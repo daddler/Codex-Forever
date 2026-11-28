@@ -30,7 +30,7 @@ local KEY = "comfort"
 
 DM.PIC_W, DM.PIC_H = 1002, 668
 DM.HEAD = 30
-DM.DEFAULTS = { dungeonMaps = true, dungeonPinSize = 100, dungeonPos = true }
+DM.DEFAULTS = { dungeonMaps = true, dungeonPinSize = 100, dungeonPos = true, mapMovable = false }
 -- 1.0.10.6 (Wunsch: "sehen, wo man in der Dungeon gerade steht"): eigene
 -- Lage aus ui/dungeonpos.lua, nur bei offener Karte und ausserhalb des Kampfes.
 DM.POS_SIZE = 22
@@ -554,7 +554,10 @@ function DM.BuildRows(B)
             format = function(v) return v == 0 and "aus" or string.format("%d %%", v) end,
             description = "Größe der Bosspunkte auf der Dungeonkarte. Rechtsklick auf einen Boss öffnet ihn im Codex." },
           { type = "toggle", label = "Eigene Lage auf der Dungeonkarte", key = "dungeonPos",
-            description = "Zeigt in klassischen Instanzen, wo du stehst – solange die Karte offen ist, kein Kampf läuft und keine Quest verfolgt wird. Dafür verfolgt das Spiel kurz Flugmeister; eine Kartenmarke kommt beim Schließen zurück." })
+            description = "Zeigt in klassischen Instanzen, wo du stehst – solange die Karte offen ist, kein Kampf läuft und keine Quest verfolgt wird. Dafür verfolgt das Spiel kurz Flugmeister; eine Kartenmarke kommt beim Schließen zurück." },
+          -- 1.0.10.10 (Wunsch): die Weltkarte ziehen wie andere Fenster (ui/movewindows.lua).
+          { type = "toggle", label = "Weltkarte verschiebbar", key = "mapMovable",
+            description = "Die Weltkarte lässt sich an der Kopfzeile ziehen wie die anderen Fenster; Umschalt + Rechtsklick setzt sie zurück. Achtung: Das Spiel mag es nicht, wenn ein Addon die Karte versetzt – im Kampf kann es zu Fehlermeldungen kommen („Blockiert …“). Dann wieder ausschalten." })
 end
 
 local mod = K.Module(KEY)

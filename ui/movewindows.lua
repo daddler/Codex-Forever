@@ -65,6 +65,18 @@ MW.WINDOWS = {
     -- (RegisterForDrag, StartMoving) nahm WeintCodex ihm das Ziehen weg.
 }
 MW.NEVER = { CooldownViewerSettings = true }
+-- 1.0.10.10 (Wunsch: Weltkarte verschiebbar, "mit der Info, dass es dann zu
+-- Fehlermeldungen kommen kann"): die Karte nur mit dem Schalter
+-- "Weltkarte verschiebbar" (Seite "Karte", comfort.mapMovable, ab Werk aus).
+-- Der Grund von 1.0.6.6 gilt weiter - der Spieler entscheidet.
+MW.MAP = "WorldMapFrame"
+function MW.MapAllowed()
+    return K.Get and K.Get("comfort", "mapMovable") == true or false
+end
+-- Fenster, das gerade nicht gezogen/gesetzt werden darf (Karte ohne Schalter).
+local function Off(f)
+    return f == _G[MW.MAP] and not MW.MapAllowed()
+end
 MW.CONFLICTS = { "MoveAny", "BlizzMove" }
 -- 6.29.8.0 (Beta-Test: "Das Beutefenster ... muss auch frei verschiebbar
 -- sein"): Beute behaelt ihren Platz dauerhaft (je Profil), sonst stuende
@@ -155,7 +167,7 @@ end
 -- Den gemerkten Platz setzen (beim Zeigen und nachdem das Spiel ordnet).
 function MW.Apply(f)
     local pos = hooked[f] and open[f]
-    if type(pos) ~= "table" or moving[f] or Maximized(f) then return false end
+    if type(pos) ~= "table" or moving[f] or Maximized(f) or Off(f) then return false end
     if Blocked(f) then pending[f] = true return false end
     RememberDefault(f)
     f:ClearAllPoints()
@@ -219,7 +231,7 @@ function MW.ResetAll()
 end
 
 local function OnDragStart(f)
-    if Blocked(f) or Maximized(f) then return end
+    if Blocked(f) or Maximized(f) or Off(f) then return end
     RememberDefault(f)
     moving[f] = true
     f:StartMoving()
@@ -343,6 +355,7 @@ function MW.HookAll()
     for _, name in ipairs(MW.WINDOWS) do
         if MW.Hook(_G[name], name) then n = n + 1 end
     end
+    if MW.MapAllowed() and MW.Hook(_G[MW.MAP], MW.MAP) then n = n + 1 end
     return n
 end
 
@@ -428,3 +441,14 @@ MW.events = ev
 
 -- /wcui speicher: interne Tabellen dieser Datei (1.0.8.27).
 WeintCodex.Hold("ui/movewindows.lua", function() return { hooked = hooked, moving = moving, pending = pending, default = default, mine = mine, open = open } end)
+
+-- 1.0.10.10: Schalter "Weltkarte verschiebbar" umgelegt - an: sofort
+-- einrichten; aus: zurueck an den Platz des Spiels (ziehen geht nicht mehr).
+if K.Listen then
+    K.Listen(function(kind, moduleKey)
+        if kind ~= "setting" or moduleKey ~= "comfort" or not MW.active then return end
+        local f = _G[MW.MAP]
+        if type(f) ~= "table" then return end
+        if MW.MapAllowed() then MW.Hook(f, MW.MAP) else MW.Reset(f) end
+    end)
+end

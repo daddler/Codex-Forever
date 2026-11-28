@@ -4695,6 +4695,7 @@ Rights Reserved“: Verhalten übernommen, kein Code.
 | zurück | Umschalt + Rechtsklick; `/wcui fenster zurück` alle offenen |
 | welche | `MW.WINDOWS`, nur oberste (Eltern `UIParent`); `ADDON_LOADED` nimmt nachgeladene dazu |
 | Vorrang | MoveAny oder BlizzMove geladen: WeintCodex tut nichts |
+| Weltkarte (1.0.10.10) | seit 1.0.6.6 nicht mehr (Platz eines Addons verunreinigt ihren Aufbau, „Blockiert: SetPassThroughButtons“ im Kampf); auf Wunsch wieder mit Schalter „Weltkarte verschiebbar“ (Seite „Karte“, `comfort.mapMovable`, ab Werk aus, Warnung im Text): `MW.MapAllowed`, ohne Schalter weder ziehen noch setzen, Umlegen richtet ein bzw. setzt zurück (`K.Listen`) |
 
 **Gemessen (05.10.2026, Client 1.60.1):** Ziehen, Schließen, Zurück an den
 Platz des Spiels – außerhalb des Kampfes blockiert nichts. Im Kampf

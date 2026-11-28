@@ -20407,6 +20407,23 @@ do
         _G.WorldMapFrame = map
         stub.FireEvent("ADDON_LOADED", "Blizzard_WorldMap")
         assert(not MW.hooked[map], "Weltkarte wird wieder verschoben")
+        -- 1.0.10.10: mit dem Schalter (ab Werk aus) doch - auf Wunsch.
+        assert(K.Get("comfort", "mapMovable") == false, "Weltkarte ab Werk verschiebbar")
+        K.Set("comfort", "mapMovable", true)
+        assert(MW.hooked[map] == "WorldMapFrame", "Schalter an: Karte nicht ziehbar")
+        map:Show()
+        map._scripts.OnDragStart(map)
+        assert(map._moving, "Karte laesst sich nicht ziehen")
+        map._l, map._t = 222, 600
+        map._scripts.OnDragStop(map)
+        assert(MW.open[map] and map._pt[4] == 222, "Platz der Karte nicht gesetzt")
+        -- Schalter aus: zurueck an den Platz des Spiels, Ziehen geht nicht mehr.
+        K.Set("comfort", "mapMovable", false)
+        assert(MW.open[map] == nil and map._pt[4] == 16, "Schalter aus: Karte bleibt versetzt")
+        map._moving = false
+        map._scripts.OnDragStart(map)
+        assert(not map._moving, "Schalter aus: Karte trotzdem ziehbar")
+        map:Hide()
         -- Umschalt + Rechtsklick: an den Platz des Spiels.
         cf._scripts.OnDragStart(cf)
         cf._l, cf._t = 300, 651
