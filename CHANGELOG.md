@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.11.1] – 2026-11-28
+
+### Geändert
+- Lageplan: Mausrad zoomt um den Zeiger (bis 8×), Ziehen verschiebt; Ebenenwechsel dort nur noch über die Pfeile.
+
 ## [1.0.11.0] – 2026-11-28
 
 ### Hinzugefügt

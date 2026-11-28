@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.11.1",
+        date    = "28.11.2026",
+        notes   = {
+            "|cff7C6CFFLageplan zoomen|r – das Mausrad zoomt den Lageplan um den Mauszeiger, mit gedrückter linker Maustaste verschiebst du ihn. Die Ebene wechselst du dort nur noch mit den Pfeilen oben.",
+        },
+    },
+    {
         version = "1.0.11.0",
         date    = "28.11.2026",
         notes   = {
