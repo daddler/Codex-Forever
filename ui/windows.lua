@@ -1196,14 +1196,16 @@ W.IsDark = IsDark
 local lit = setmetatable({}, { __mode = "k" })
 local litGuard = false
 local function Lighten(fs)
-    if lit[fs] then return end
     local ok, r, g, b = pcall(fs.GetTextColor, fs)
     if not ok or not IsDark(r, g, b) then return end
-    lit[fs] = true
     local c = C.textNormal
     litGuard = true
     fs:SetTextColor(c[1], c[2], c[3])
     litGuard = false
+    -- 1.0.11.2: auch spaeter wieder dunkel Gefaerbtes (Schriftart neu
+    -- gesetzt) wird beim naechsten Lauf hell; der Haken nur einmal.
+    if lit[fs] then return end
+    lit[fs] = true
     if _G.hooksecurefunc then
         _G.hooksecurefunc(fs, "SetTextColor", function(self, nr, ng, nb)
             if litGuard or not IsDark(nr, ng, nb) then return end
@@ -1240,8 +1242,37 @@ local function LightenCodes(fs)
     if cok and n > 0 then pcall(fs.SetText, fs, out) end
 end
 
+-- 1.0.11.2 (Spieler: "der Text ist sofort wieder weg" - Buecher, Quests):
+-- Buchseiten sind SimpleHTML, keine Schrift; das Spiel faerbt sie je
+-- Material dunkel (Pergament), das Pergament blenden wir aus - dunkle
+-- Schrift auf dunklem Grund. Hell je Textart, auch wenn das Spiel spaeter
+-- wieder faerbt (SetTextColor([art,] r, g, b)).
+W.HTML_KINDS = { "P", "H1", "H2", "H3" }
+local function LightenHTML(h)
+    local c = C.textNormal
+    litGuard = true
+    for _, k in ipairs(W.HTML_KINDS) do pcall(h.SetTextColor, h, k, c[1], c[2], c[3]) end
+    litGuard = false
+    if lit[h] then return end
+    lit[h] = true
+    if _G.hooksecurefunc then
+        _G.hooksecurefunc(h, "SetTextColor", function(self, a, r, g, b)
+            if litGuard then return end
+            if type(a) ~= "string" then a, r, g, b = nil, a, r, g end
+            if not IsDark(r, g, b) then return end
+            litGuard = true
+            if a then pcall(self.SetTextColor, self, a, c[1], c[2], c[3])
+            else for _, k in ipairs(W.HTML_KINDS) do pcall(self.SetTextColor, self, k, c[1], c[2], c[3]) end end
+            litGuard = false
+        end)
+    end
+end
+W.LightenHTML = LightenHTML
+
 local function LightenText(f, depth, codes)
     if depth > 10 or type(f) ~= "table" or (f.IsForbidden and f:IsForbidden()) then return end
+    local tok, kind = pcall(f.GetObjectType, f)
+    if tok and kind == "SimpleHTML" then LightenHTML(f) end
     for _, r in ipairs(Regions(f, "light", depth)) do
         local ok, isText = pcall(IsFontString, r)
         if ok and isText then
@@ -2790,6 +2821,7 @@ local function InnerWindow(n, f)
         Step(n, "Text", LightenText, f, 0)
         W.HideLarge(f)
     elseif W.DIALOGS[n] then
+        W.dialogsOn = true
         Step(n, "Text", LightenText, f, 0, true)
         W.HideLarge(f)
     end
@@ -3056,3 +3088,24 @@ end))
 
 -- /wcui speicher: interne Tabellen dieser Datei (1.0.8.27).
 WeintCodex.Hold("ui/windows.lua", function() return { LARGE_PATTERNS = LARGE_PATTERNS, done = done, stats = stats, BLACK = BLACK, WHOLE = WHOLE, KEEP_ATLAS = KEEP_ATLAS, barDone = barDone, entries = entries, edged = edged, headerDone = headerDone, listHeads = listHeads, seen = seen, slotDone = slotDone, tabDone = tabDone, lit = lit, spellDone = spellDone, toned = toned, desat = desat, tabSkin = tabSkin, btnSkin = btnSkin, STATE_GETTERS = STATE_GETTERS, popupDone = popupDone, statDone = statDone, soft = soft, softRoot = softRoot, navDone = navDone, softOverlay = softOverlay, mapParts = mapParts, SIDE_KEYS = SIDE_KEYS, sideDone = sideDone, FLAG_ORDER = FLAG_ORDER, LIGHT_ORDER = LIGHT_ORDER, insetDone = insetDone, insetKeep = insetKeep, ownBgDone = ownBgDone, listDone = listDone, subName = subName, stepName = stepName, scrollHooked = scrollHooked, hookedWin = hookedWin, tick = tick, hookedShow = hookedShow } end)
+
+-- 1.0.11.2: nach jeder neuen Seite (Buch, Questtext) faerbt das Spiel neu -
+-- gleich danach hell, nicht erst beim naechsten Lauf des Fenster-Stils.
+do
+    local ev = CreateFrame("Frame")
+    for _, e in ipairs({ "ITEM_TEXT_READY", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "QUEST_GREETING" }) do
+        pcall(ev.RegisterEvent, ev, e)
+    end
+    local function Relight()
+        for n in pairs(W.DIALOGS) do
+            local f = _G[n]
+            if type(f) == "table" and f.IsShown and K.Bool(f:IsShown(), false) then LightenText(f, 0, true) end
+        end
+    end
+    ev:SetScript("OnEvent", function()
+        if not W.dialogsOn then return end
+        local t = _G.C_Timer
+        if t and t.After then t.After(0, Relight) else Relight() end
+    end)
+    W.Relight = Relight
+end
