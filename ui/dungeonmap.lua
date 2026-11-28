@@ -207,8 +207,15 @@ end
 function DM.PinWorld(inst, p)
     local DPm = WeintCodex.UIDungeonPos
     local b = DPm and DPm.Bounds and DPm.Bounds(inst, p[3])
-    if not b then return nil end
-    return b[2] - p[5] * (b[2] - b[1]), b[4] - p[4] * (b[4] - b[3])
+    if b then return b[2] - p[5] * (b[2] - b[1]), b[4] - p[4] * (b[4] - b[3]) end
+    -- Zeichnung mit Einpassung (data/dungeonpingeo.lua): Bildpunkt -> Lageplan
+    -- (rechts = -Welt y, unten = -Welt x).
+    local geo = WeintCodex.DungeonPinGeo
+    local m = geo and geo[inst] and geo[inst][p[3]]
+    if not m then return nil end
+    local px, py = p[4] * m[7], p[5] * m[8]
+    local sx, sy = m[1] * px + m[2] * py + m[3], m[4] * px + m[5] * py + m[6]
+    return -sy, -sx
 end
 
 -- Der Boss im Codex (Name, Reihenfolge) oder nil.

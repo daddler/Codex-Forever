@@ -196,7 +196,10 @@ def build(inst, maps, mini):
     # Ausschnitt: nur um die grossen Gebaeude (>= BIG Bilder) - kleine
     # verstreute Bauten der Umgebung (Burg Schattenfang, Krol'dok) machten
     # den Dungeon sonst winzig. Gezeichnet wird trotzdem alles.
-    big = [g for g in gs if g["parts"] >= BIG] or gs
+    # Neue Forever-Dungeons (Nummer >= 2900) liegen im Freien aus vielen
+    # kleinen Bauten (Krol'dok: die grossen Gebaeude sind nur eine Hoehle) -
+    # dort zaehlen alle.
+    big = ([g for g in gs if g["parts"] >= BIG] if inst < 2900 else gs) or gs
     ext = None
     if big:
         xs0 = [g["sx"] - math.hypot(g["w"], g["h"]) / 2 for g in big]
@@ -204,6 +207,13 @@ def build(inst, maps, mini):
         ys0 = [g["sy"] - math.hypot(g["w"], g["h"]) / 2 for g in big]
         ys1 = [g["sy"] + math.hypot(g["w"], g["h"]) / 2 for g in big]
         ext = (min(xs0) - MARGIN, min(ys0) - MARGIN, max(xs1) + MARGIN, max(ys1) + MARGIN)
+    # Forever-Dungeons im Freien: auch das (nicht leere) Gelaende gehoert dazu.
+    if inst >= 2900 and terrain:
+        tx0 = min(t[1] for t in terrain) - TILE / 2
+        ty0 = min(t[2] for t in terrain) - TILE / 2
+        tx1 = max(t[1] for t in terrain) + TILE / 2
+        ty1 = max(t[2] for t in terrain) + TILE / 2
+        ext = (min(ext[0], tx0), min(ext[1], ty0), max(ext[2], tx1), max(ext[3], ty1)) if ext else (tx0, ty0, tx1, ty1)
     return {"name": m["MapName_lang"], "t": terrain, "g": gs, "levels": lv, "ext": ext}
 
 

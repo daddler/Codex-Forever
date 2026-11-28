@@ -154,6 +154,8 @@ data/dungeonmaps.lua
 data/dungeonpos.lua
 # Lageplan der Dungeons aus den Minikarten-Bildern des Spiels (1.0.11.0, erzeugt von .github/scripts/import_dungeonminimap.py); gelesen von ui/dungeonmm.lua.
 data/dungeonminimap.lua
+# Einpassung der Zeichnungen auf den Lageplan, fuer die Bosspunkte (1.0.11.0); gelesen von ui/dungeonmap.lua.
+data/dungeonpingeo.lua
 data/dungeonpins.lua
 # Karten der neuen Forever-Dungeons (Santiago Reyes, 1.0.5.43).
 data/dungeonmaps_forever.lua
