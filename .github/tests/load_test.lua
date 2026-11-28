@@ -24114,7 +24114,10 @@ do
         -- Laufen mit 7 yd/s (Schritte zu 0,06 s), dann kurz stehen.
         local function Walk(axis, yards)
             local step = yards > 0 and 0.42 or -0.42
+            -- wie im Spiel: Laufen beginnt/endet mit einem Ereignis (DP.Motion)
+            DP.Motion(now)
             for _ = 1, math.floor(math.abs(yards) / 0.42) do now = now + 0.06 me[axis] = me[axis] + step DP.Step() end
+            DP.Motion(now)
             for _ = 1, 10 do now = now + 0.06 DP.Step() end
         end
         Walk(1, 30)
@@ -24159,6 +24162,23 @@ do
             .. (DP.stats.fixes - fixes0) .. ")")
         hd = DP.Heading(33)
         assert(math.abs(hd - 3 * math.pi / 2) < 0.5, "Richtung Osten falsch: " .. tostring(hd))
+        -- 1.0.10.10: Geschwindigkeit aus der Aenderung der Entfernungen -
+        -- schraeg nach Nordwesten, die Richtung kommt aus der Geschwindigkeit
+        -- (nicht erst nach 8 Yards Weg) und stimmt.
+        for _ = 1, 20 do now = now + 0.06 DP.Step() end
+        DP.Motion(now)
+        DP.state.heading = nil
+        for _ = 1, 60 do now = now + 0.06 me[1] = me[1] + 0.3 me[2] = me[2] + 0.3 DP.Step() end
+        local speed = math.sqrt(DP.state.vx ^ 2 + DP.state.vy ^ 2)
+        assert(math.abs(speed - 7.07) < 2, "Geschwindigkeit falsch: " .. speed)
+        hd = DP.Heading(33)
+        assert(hd and math.abs(hd - math.pi / 4) < 0.35, "Richtung Nordwesten falsch: " .. tostring(hd))
+        -- Die Lage laeuft mit (vorausgeschaetzt), nicht hinterher.
+        local gx, gy = DP.Get(33)
+        assert(math.abs(gx - me[1]) < 4 and math.abs(gy - me[2]) < 4, "Lage hinkt: " .. (gx - me[1]) .. ", " .. (gy - me[2]))
+        -- Stehen bleiben: Geschwindigkeit weg, Richtung bleibt.
+        DP.Motion(now)
+        assert(DP.state.vx == 0 and DP.Heading(33), "Stehen: Geschwindigkeit/Richtung")
         -- Kampf: Messung endet sofort, die Kartenmarke kommt zurueck.
         combat = true
         DP.Step()

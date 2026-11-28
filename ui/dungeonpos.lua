@@ -38,7 +38,7 @@ DP.STEP = 0.05        -- s: so lange mindestens je Messpunkt
 DP.TIMEOUT = 0.4      -- s: dann gilt der Messpunkt als stumm
 DP.MAX_AGE = 1.6      -- s: aeltere Entfernungen zaehlen nicht mehr
 DP.MIN_FIX = 4        -- so viele Entfernungen mindestens
-DP.ANCHORS = 10       -- Messpunkte im Umlauf
+DP.ANCHORS = 6        -- Messpunkte im Umlauf (1.0.10.10: 6 statt 10 - eine Runde ist schneller, die Geschwindigkeit frischer)
 DP.RES_OK = 12        -- Yards: mittlerer Rest, darueber verworfen
 DP.SHOW_AGE = 3       -- s: so lange gilt eine Lage
 -- 1.0.10.7 (Spieler: "besser wieder der Spielerpfeil"): in Instanzen nennt
@@ -57,10 +57,25 @@ DP.JUMP = 15
 DP.SPEED = 12
 DP.TRUST_AGE = 5
 DP.SETTLE = 0.25      -- s: ohne verlaessliche Lage so lange nach dem Wechsel warten
+-- 1.0.10.10 (Spieler zeigte ein Addon, bei dem der Pfeil geht; Ideen
+-- uebernommen, kein Code - es hat keine Lizenz): Geschwindigkeit aus der
+-- AENDERUNG der Entfernungen. Laeuft man, waechst oder schrumpft jede
+-- Entfernung um (Richtung zum Messpunkt . Geschwindigkeit) je Sekunde;
+-- aus zwei Messungen je Messpunkt und mindestens drei Messpunkten folgt die
+-- Geschwindigkeit in der Ebene (kleinste Quadrate) - und daraus die
+-- Richtung, ohne erst 8 Yards abzuwarten. Dieselbe Geschwindigkeit rechnet
+-- aeltere Entfernungen auf "jetzt" um, und die Lage wird ein Stueck
+-- vorausgeschaetzt. Beginnt oder endet das Laufen (Ereignis des Spiels),
+-- gilt die alte Geschwindigkeit nicht mehr.
+DP.RATE_SPAN = 3      -- s: hoechstens so weit duerfen zwei Messungen eines Punktes auseinander liegen
+DP.MIN_SPEED = 0.4    -- yd/s: darunter steht man
+DP.MAX_SPEED = 45     -- yd/s: darueber war es eine Fehlmessung
+DP.HEAD_SPEED = 1.5   -- yd/s: ab hier gilt die Richtung
+DP.AHEAD = 0.3        -- s: so weit die Lage hoechstens vorausgeschaetzt wird
 DP.TAXI = _G.Enum and _G.Enum.SuperTrackingMapPinType and _G.Enum.SuperTrackingMapPinType.TaxiNode or 2
 
 local floor, sqrt, abs = math.floor, math.sqrt, math.abs
-local state = { active = false, readings = {}, misses = {}, list = {}, saved = nil }
+local state = { active = false, readings = {}, misses = {}, list = {}, saved = nil, vx = 0, vy = 0, motionSince = 0 }
 DP.state = state
 DP.stats = { readings = 0, misses = 0, refused = 0, fixes = 0, rejected = 0 }
 
@@ -225,15 +240,70 @@ function DP.Trilaterate(pts, dist)
     return x, y, z, sqrt(sum / n)
 end
 
+-- Lage jetzt: die letzte, um die Geschwindigkeit hoechstens DP.AHEAD s weiter.
+local function Ahead(now)
+    local f = state.fix
+    local t = math.min(now - f.t, DP.AHEAD)
+    return f.x + state.vx * t, f.y + state.vy * t, f.z
+end
+
+-- Geschwindigkeit in der Ebene aus den Aenderungen der Entfernungen.
+local function Velocity(now)
+    local f = state.fix
+    if not f then return end
+    local d = Data()
+    local s11, s12, s22, t1, t2, used = 0, 0, 0, 0, 0, 0
+    for id, r in pairs(state.readings) do
+        local node = d.NODES[id]
+        if node and r.pt and r.pt >= state.motionSince and now - r.t <= DP.MAX_AGE
+           and r.t > r.pt and r.t - r.pt <= DP.RATE_SPAN then
+            local dx, dy, dz = f.x - node[1], f.y - node[2], f.z - node[3]
+            local range = sqrt(dx * dx + dy * dy + dz * dz)
+            if range > 0 then
+                local ux, uy = dx / range, dy / range
+                local rate = (r.d - r.pd) / (r.t - r.pt)
+                s11, s12, s22 = s11 + ux * ux, s12 + ux * uy, s22 + uy * uy
+                t1, t2 = t1 + ux * rate, t2 + uy * rate
+                used = used + 1
+            end
+        end
+    end
+    local det = s11 * s22 - s12 * s12
+    if used < 3 or det < 1e-6 then return end
+    local vx, vy = (t1 * s22 - t2 * s12) / det, (s11 * t2 - s12 * t1) / det
+    local speed = sqrt(vx * vx + vy * vy)
+    if speed < DP.MIN_SPEED or speed > DP.MAX_SPEED then
+        state.vx, state.vy = 0, 0
+        return
+    end
+    state.vx, state.vy = vx, vy
+    if speed >= DP.HEAD_SPEED then state.heading = math.atan2(vy, vx) % (2 * math.pi) end
+end
+DP.Velocity = Velocity
+
+-- Laufen beginnt/endet: die alte Geschwindigkeit gilt nicht mehr.
+function DP.Motion(now)
+    state.vx, state.vy, state.motionSince = 0, 0, now or Now()
+end
+
 local pts, dist = {}, {}
 local function Fix(now)
     local d = Data()
     local n = 0
+    local f0 = state.fix
+    local moving = f0 and (state.vx ~= 0 or state.vy ~= 0)
     for id, r in pairs(state.readings) do
         if now - r.t <= DP.MAX_AGE then
             local node = d.NODES[id]
+            local use = r.d
+            -- Aeltere Entfernung auf "jetzt" umrechnen.
+            if moving then
+                local dx, dy, dz = f0.x - node[1], f0.y - node[2], f0.z - node[3]
+                local range = sqrt(dx * dx + dy * dy + dz * dz)
+                if range > 0 then use = use + (dx * state.vx + dy * state.vy) / range * (now - r.t) end
+            end
             n = n + 1
-            pts[n], dist[n] = node, r.d
+            pts[n], dist[n] = node, use
         end
     end
     for i = #pts, n + 1, -1 do pts[i], dist[i] = nil, nil end
@@ -244,14 +314,15 @@ local function Fix(now)
     local f = state.fix or {}
     f.x, f.y, f.z, f.res, f.t, f.n = x, y, z, res, now, n
     state.fix = f
-    -- Richtung aus der Bewegung (x = Norden, y = Westen; 0 = Norden, gegen
+    Velocity(now)
+    -- Ersatz (1.0.10.7): Richtung aus der Bewegung (x = Norden, y = Westen; 0 = Norden, gegen
     -- den Uhrzeigersinn wie GetPlayerFacing).
     if not state.refX then
         state.refX, state.refY = x, y
     else
         local dx, dy = x - state.refX, y - state.refY
         if dx * dx + dy * dy >= DP.HEAD_MOVE * DP.HEAD_MOVE then
-            state.heading = math.atan2(dy, dx) % (2 * math.pi)
+            if state.vx == 0 and state.vy == 0 then state.heading = math.atan2(dy, dx) % (2 * math.pi) end
             state.refX, state.refY = x, y
         end
     end
@@ -280,7 +351,8 @@ function DP.Plausible(id, d, now)
     if not (f and node) then return true end
     local age = now - f.t
     if age > DP.TRUST_AGE then return true end
-    local expect = sqrt((f.x - node[1]) ^ 2 + (f.y - node[2]) ^ 2 + (f.z - node[3]) ^ 2)
+    local x, y, z = Ahead(now)
+    local expect = sqrt((x - node[1]) ^ 2 + (y - node[2]) ^ 2 + (z - node[3]) ^ 2)
     return abs(d - expect) <= DP.JUMP + DP.SPEED * age
 end
 
@@ -328,8 +400,11 @@ function DP.Step()
         d = nil
     end
     if d and (d ~= state.last or age >= DP.TIMEOUT) then
-        state.readings[state.cur] = state.readings[state.cur] or {}
-        state.readings[state.cur].d, state.readings[state.cur].t = d, now
+        local r = state.readings[state.cur] or {}
+        state.readings[state.cur] = r
+        -- Die vorige Messung desselben Punktes bleibt fuer die Geschwindigkeit.
+        if r.t and r.t >= state.motionSince then r.pd, r.pt = r.d, r.t else r.pd, r.pt = nil, nil end
+        r.d, r.t = d, now
         state.last = d
         DP.stats.readings = DP.stats.readings + 1
         Fix(now)
@@ -358,6 +433,7 @@ function DP.Start(inst)
     state.active, state.inst, state.list, state.idx, state.cur, state.last = true, inst, list, 0, nil, nil
     for k in pairs(state.readings) do state.readings[k] = nil end
     state.refX, state.refY, state.heading = nil, nil, nil
+    DP.Motion(Now())
     frame:SetScript("OnUpdate", function() DP.Step() end)
     return true
 end
@@ -373,8 +449,10 @@ end
 -- Die eigene Lage x, y (Welt), wenn frisch und zur Instanz gehoerend; sonst nil.
 function DP.Get(inst)
     local f = state.fix
-    if not f or state.inst ~= inst or Now() - f.t > DP.SHOW_AGE then return nil end
-    return f.x, f.y, f.z, f.res
+    local now = Now()
+    if not f or state.inst ~= inst or now - f.t > DP.SHOW_AGE then return nil end
+    local x, y, z = Ahead(now)
+    return x, y, z, f.res
 end
 
 -- Blickrichtung aus der Bewegung (Bogenmass wie GetPlayerFacing) oder nil.
@@ -400,6 +478,14 @@ for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_ENTERING_WORLD", "PLAYER_L
     pcall(ev.RegisterEvent, ev, e)
 end
 ev:SetScript("OnEvent", WeintCodex.Measured("Eigene Lage im Dungeon", function() DP.Stop() end))
+
+-- 1.0.10.10: Laufen beginnt/endet - Geschwindigkeit neu.
+local mv = CreateFrame("Frame")
+DP.moveEvents = mv
+for _, e in ipairs({ "PLAYER_STARTED_MOVING", "PLAYER_STOPPED_MOVING" }) do
+    pcall(mv.RegisterEvent, mv, e)
+end
+mv:SetScript("OnEvent", function() if state.active then DP.Motion(Now()) end end)
 
 -- /wcui dungeonkarte: was die Lage-Messung gerade weiss.
 function DP.StatusLines()
