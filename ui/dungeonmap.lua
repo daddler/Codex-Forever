@@ -619,6 +619,8 @@ function DM.Refresh()
     view = view or Build(wm)
     DM.view = view
     view.map, view.inst = m, id
+    local gok, gid = pcall(wm.GetMapID, wm)
+    view.gameMap = gok and K.Plain(gid) or nil
     view:Show()
     local MMm = WeintCodex.UIDungeonMM
     if not DM.ShowFloor(DM.floorOf[id] or ((MMm and MMm.Has(id)) and 0 or 1)) then
@@ -635,6 +637,35 @@ function DM.Hook()
     DM._hooked = true
     wm:HookScript("OnShow", function() pcall(DM.Refresh) end)
     wm:HookScript("OnHide", function() hiddenFor = nil end)
+    -- 1.0.11.4 (Spieler: "Quest anklicken in der Instanz - kein Text"): eine
+    -- Quest aus der Questliste, dem Questlog an der Karte oder der Zielliste
+    -- oeffnet ihre Beschreibung und stellt die Karte auf ihr Gebiet. Die
+    -- Dungeonkarte lag darueber (Rahmenebene 9300). Wechselt die Karte des
+    -- Spiels oder oeffnet sich eine Questbeschreibung, tritt sie zurueck wie
+    -- mit "Weltkarte" - bis die Karte wieder geschlossen wird.
+    local function StepBack()
+        if view and view:IsShown() then
+            hiddenFor = view.inst
+            view:Hide()
+        end
+    end
+    DM.StepBack = StepBack
+    if _G.hooksecurefunc then
+        if type(wm.OnMapChanged) == "function" then
+            pcall(_G.hooksecurefunc, wm, "OnMapChanged", function(self)
+                if not (view and view:IsShown()) then return end
+                local ok, id = pcall(self.GetMapID, self)
+                id = ok and K.Plain(id) or nil
+                if view.gameMap and id and id ~= view.gameMap then StepBack() end
+            end)
+        end
+        for _, fn in ipairs({ "QuestMapFrame_ShowQuestDetails", "QuestMapFrame_OpenToQuestDetails", "QuestLogPopupDetailFrame_Show" }) do
+            if type(_G[fn]) == "function" then pcall(_G.hooksecurefunc, fn, StepBack) end
+        end
+        local qm = _G.QuestMapFrame
+        local det = type(qm) == "table" and qm.DetailsFrame
+        if type(det) == "table" and det.HookScript then det:HookScript("OnShow", StepBack) end
+    end
 end
 
 local ev = CreateFrame("Frame")
