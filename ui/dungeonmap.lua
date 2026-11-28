@@ -548,16 +548,20 @@ end))
 
 -- Zeile auf der Seite "Karte" im Komfort (ui/mapentrances.lua ruft sie).
 function DM.BuildRows(B)
+    -- 1.0.10.11: hoechstens 15 sichtbare Einstellungen je Seite - Groesse der
+    -- Bosspunkte und eigene Lage unter "Feineinstellungen".
     B:Row({ type = "toggle", label = "Dungeonkarten", key = "dungeonMaps",
             description = "In Dungeons und Schlachtzügen zeigt die Weltkarte (M) die Karte der Instanz, mit Ebenen. Klassische Instanzen: Bilder aus dem Spiel. Neue Dungeons: Zeichnungen von Santiago Reyes (Atlas de Azeroth: Forever)." },
-          { type = "slider", label = "Bosse auf der Karte", key = "dungeonPinSize", min = 0, max = 150, step = 10,
-            format = function(v) return v == 0 and "aus" or string.format("%d %%", v) end,
-            description = "Größe der Bosspunkte auf der Dungeonkarte. Rechtsklick auf einen Boss öffnet ihn im Codex." },
-          { type = "toggle", label = "Eigene Lage auf der Dungeonkarte", key = "dungeonPos",
-            description = "Zeigt in klassischen Instanzen, wo du stehst – solange die Karte offen ist, kein Kampf läuft und keine Quest verfolgt wird. Dafür verfolgt das Spiel kurz Flugmeister; eine Kartenmarke kommt beim Schließen zurück." },
           -- 1.0.10.10 (Wunsch): die Weltkarte ziehen wie andere Fenster (ui/movewindows.lua).
           { type = "toggle", label = "Weltkarte verschiebbar", key = "mapMovable",
             description = "Die Weltkarte lässt sich an der Kopfzeile ziehen wie die anderen Fenster; Umschalt + Rechtsklick setzt sie zurück. Achtung: Das Spiel mag es nicht, wenn ein Addon die Karte versetzt – im Kampf kann es zu Fehlermeldungen kommen („Blockiert …“). Dann wieder ausschalten." })
+    B:Advanced()
+    B:Row({ type = "slider", label = "Bosse auf der Karte", key = "dungeonPinSize", min = 0, max = 150, step = 10,
+            format = function(v) return v == 0 and "aus" or string.format("%d %%", v) end,
+            description = "Größe der Bosspunkte auf der Dungeonkarte. Rechtsklick auf einen Boss öffnet ihn im Codex." },
+          { type = "toggle", label = "Eigene Lage auf der Dungeonkarte", key = "dungeonPos",
+            description = "Zeigt in klassischen Instanzen, wo du stehst – solange die Karte offen ist, kein Kampf läuft und keine Quest verfolgt wird. Dafür verfolgt das Spiel kurz Flugmeister; eine Kartenmarke kommt beim Schließen zurück." })
+    if B.EndAdvanced then B:EndAdvanced() end
 end
 
 local mod = K.Module(KEY)

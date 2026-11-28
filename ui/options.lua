@@ -578,7 +578,15 @@ function Builder:Cell(spec)
     return w
 end
 
-function Builder:Row(a, b)
+-- 1.0.10.11 (Meldung: "Der Schalter ist nicht da"): zwei Zellen je Zeile;
+-- was darueber hinaus uebergeben wird, kommt in die naechste Zeile, statt
+-- still verloren zu gehen (so fehlten "Eigene Lage" und "Weltkarte
+-- verschiebbar" auf der Seite "Karte").
+function Builder:Row(a, b, ...)
+    if select("#", ...) > 0 then
+        self:Row(a, b)
+        return self:Row(...)
+    end
     if self.skip then
         local z = self.zone
         if a and a.type ~= "empty" then z.count = z.count + 1 end
@@ -1466,7 +1474,7 @@ end
 function Recorder:Cell(spec)
     if type(spec) == "table" and spec.type ~= "empty" then self:Add(spec.label, spec.description, spec) end
 end
-function Recorder:Row(a, b) self:Cell(a) self:Cell(b) end
+function Recorder:Row(...) for i = 1, select("#", ...) do self:Cell((select(i, ...))) end end
 function Recorder:GameEditMode() self:Add(O.GAME_EDIT_TEXT) end
 function Recorder:GameSettings(_, text) self:Add(text) end
 

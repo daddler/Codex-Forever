@@ -12668,6 +12668,18 @@ do
         assert(has(O.Search("sortieren taschen", 60), "kategorien"), "Taschen sortieren findet Kategorien nicht")
         assert(has(O.Search("aggro", 60), "farben"), "Aggro findet Bedrohung nicht")
         assert(#O.Search("taschen xyzzy", 60) == 0, "Wort ohne Treffer zaehlt nicht")
+        -- 1.0.10.11 ("Der Schalter ist nicht da"): eine Zeile mit mehr als zwei
+        -- Eintraegen verlor alles ab dem dritten - auf der Seite und in der Suche.
+        assert(has(O.Search("weltkarte verschiebbar", 60), "karte"), "Weltkarte verschiebbar nicht auf der Seite Karte")
+        assert(has(O.Search("eigene lage dungeonkarte", 60), "karte"), "Eigene Lage nicht auf der Seite Karte")
+        do
+            local B3 = O.NewBuilder("comfort", CreateFrame("Frame", nil, UIParent))
+            B3:Row({ type = "toggle", label = "a", key = "dungeonMaps" }, { type = "toggle", label = "b", key = "dungeonPos" },
+                   { type = "toggle", label = "c", key = "mapMovable" })
+            local n = 0
+            for _, w in ipairs(B3.widgets) do if w then n = n + 1 end end
+            assert(n == 3, "Zeile mit drei Eintraegen zeigt " .. n)
+        end
         -- 1.0.8.11: Saetze, Staemme, Tippfehler, Wertung - und die eine
         -- Suche in der Titelleiste findet auch Hilfe und Einstellungen.
         do
