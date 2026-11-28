@@ -24052,7 +24052,7 @@ do
         assert(DM.Refresh() == true, "Zeichnung nicht gezeigt")
         DM.view.page:SetSize(1024, 684)
         assert(DM.PlacePins() == 4, "Bosse auf der Zeichnung nicht gesetzt")
-        assert(DM.pinList[1].origin == "Lage von Spielern gesammelt", "Herkunft nicht genannt")
+        assert(DM.pinList[1].origin == "Lage von Spielern gesammelt", "Herkunft nicht genannt: " .. tostring(DM.pinList[1].origin) .. " Ebene " .. tostring(DM.view.floor))
         _G.GetInstanceInfo = function() return "Deadmines", "party", 1, "", 5, 0, false, 36 end
         DM.floorOf[36] = 2
         assert(DM.Refresh() == true, "Karte nicht gezeigt")

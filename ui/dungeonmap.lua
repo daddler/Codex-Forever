@@ -207,9 +207,25 @@ end
 function DM.PinWorld(inst, p)
     local DPm = WeintCodex.UIDungeonPos
     local b = DPm and DPm.Bounds and DPm.Bounds(inst, p[3])
+    -- Ebene ohne Grenzen: haben alle bekannten Ebenen der Instanz dieselben
+    -- (Blackrockspitze), gelten sie auch hier.
+    if not b and DPm and DPm.Bounds then
+        local first, same
+        for f = 1, 12 do
+            local o = DPm.Bounds(inst, f)
+            if o then
+                if not first then first, same = o, true
+                elseif o[1] ~= first[1] or o[2] ~= first[2] or o[3] ~= first[3] or o[4] ~= first[4] then same = false end
+            end
+        end
+        if first and same then b = first end
+    end
     if b then return b[2] - p[5] * (b[2] - b[1]), b[4] - p[4] * (b[4] - b[3]) end
     -- Zeichnung mit Einpassung (data/dungeonpingeo.lua): Bildpunkt -> Lageplan
     -- (rechts = -Welt y, unten = -Welt x).
+    local room = WeintCodex.DungeonPinRoom
+    local r = room and room[inst] and room[inst][p[2]]
+    if r then return -r[2], -r[1], r[3] and true or false end
     local geo = WeintCodex.DungeonPinGeo
     local m = geo and geo[inst] and geo[inst][p[3]]
     if not m then return nil end
@@ -336,9 +352,11 @@ function DM.PlacePins()
                 b.num:SetPoint("CENTER", b, "CENTER", 0, 0)
             end
             b:ClearAllPoints()
+            local rough = false
             if view.floor == 0 then
-                local wx, wy = DM.PinWorld(view.inst, p)
+                local wx, wy, r = DM.PinWorld(view.inst, p)
                 b.x, b.y = WeintCodex.UIDungeonMM.WorldToPage(wx, wy)
+                rough = r == true
             else
                 b.x, b.y = p[4] * w, -p[5] * h
             end
@@ -346,6 +364,7 @@ function DM.PlacePins()
             b.dungeon, b.boss, b.label = p[1], p[2], boss.name
             -- 1.0.8.21: Herkunft der Lage (Spieltabelle aus Classic oder von Spielern gesammelt).
             b.origin = (p[6] == "n") and "Lage von Spielern gesammelt" or "Lage aus Classic"
+            if rough then b.origin = b.origin .. " · auf dem Lageplan nur ungefähr" end
             b.num:SetText(boss.order and tostring(boss.order) or "")
             b.num:SetShown(scale >= 0.7)
             b.badge:SetShown(art and boss.order ~= nil and scale >= 0.7 or false)
