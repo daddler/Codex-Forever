@@ -159,6 +159,8 @@ local function Layout()
         if DM.PlacePins then DM.PlacePins() end
         return
     end
+    view.page:ClearAllPoints()
+    view.page:SetPoint("CENTER")
     local fl = view.map and view.floor and view.map.floors[view.floor]
     if fl and fl.files then
         -- 1.0.5.38: gezeichnete Karte, 1024 breit, in zwei Bildern (512 + 256 Zeilen).
@@ -561,12 +563,33 @@ local function Build(wm)
     f.world:SetSize(84, 22)
     f.world:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -4)
 
-    f:SetScript("OnMouseWheel", function(_, delta) DM.ShowFloor(view.floor + (delta > 0 and -1 or 1)) end)
+    -- 1.0.11.1: auf dem Lageplan zoomt das Mausrad (Ziehen verschiebt);
+    -- die Ebene wechseln nur noch < und >.
+    f:SetScript("OnMouseWheel", function(_, delta)
+        local MMm = WeintCodex.UIDungeonMM
+        if view.floor == 0 and MMm then
+            MMm.Wheel(view, delta)
+            if DM.PlacePins then DM.PlacePins() end
+            pcall(DM.PlacePlayer)
+        else
+            DM.ShowFloor(view.floor + (delta > 0 and -1 or 1))
+        end
+    end)
+    f:SetScript("OnMouseDown", function(_, btn)
+        local MMm = WeintCodex.UIDungeonMM
+        if btn == "LeftButton" and view.floor == 0 and MMm then MMm.DragStart(view) end
+    end)
+    f:SetScript("OnMouseUp", function()
+        local MMm = WeintCodex.UIDungeonMM
+        if MMm then MMm.DragStop() end
+    end)
     f:SetScript("OnSizeChanged", Layout)
     f:SetScript("OnShow", Layout)
     -- Eigene Lage: im Takt, nur solange die Karte offen ist.
     local acc = 0
     f:SetScript("OnUpdate", function(_, el)
+        local MMm = WeintCodex.UIDungeonMM
+        if MMm and MMm.dragX then MMm.DragStep(view) end
         acc = acc + (el or 0)
         if acc < DM.POS_TICK then return end
         acc = 0
@@ -576,6 +599,8 @@ local function Build(wm)
         local DPm = WeintCodex.UIDungeonPos
         if DPm then DPm.Stop() end
         if f.me then f.me:Hide() end
+        local MMm = WeintCodex.UIDungeonMM
+        if MMm then MMm.DragStop() end
     end)
     f:Hide()
     return f

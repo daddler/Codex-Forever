@@ -132,6 +132,7 @@ function MM.Canvas(view)
     canvas:SetAllPoints(view.page)
     canvas:SetFrameLevel((K.Plain(view.page:GetFrameLevel()) or 1) + 1)
     if canvas.SetClipsChildren then canvas:SetClipsChildren(true) end
+    if view.port.SetClipsChildren then view.port:SetClipsChildren(true) end
     canvas.bg = canvas:CreateTexture(nil, "BACKGROUND")
     canvas.bg:SetAllPoints(canvas)
     local s0 = C.surface0 or C.surface1
@@ -235,6 +236,7 @@ function MM.Show(view, inst)
     MM.Canvas(view)
     if MM.cur ~= m then
         MM.cur, MM.level, MM.manual = m, 0, false
+        MM.zoom, MM.panX, MM.panY = 1, 0, 0
     end
     canvas:Show()
     MM.Layout(view)
@@ -350,8 +352,9 @@ function MM.Layout(view)
         end
     end
     local ew, eh = vx1 - vx0, vy1 - vy0
-    local s = math.min(w / ew, (h - 16) / eh)
+    local s = math.min(w / ew, (h - 16) / eh) * (MM.zoom or 1)
     view.page:SetSize(ew * s, eh * s)
+    MM.Pan(view, 0, 0)
     MM.scale, MM.vx0, MM.vy0 = s, vx0, vy0
     local function Place(tex, x, y, ax, ay, bx, by)
         local bw, bh, a1, a2, a3, a4, a5, a6, a7, a8 = MM.Quad(ax * s, ay * s, bx * s, by * s)
@@ -407,6 +410,63 @@ function MM.WorldToPage(x, y, lv)
     lv = lv or MM.LevelAt(m, x, y, nil)
     local vx, vy = ToView(m, sx, sy, lv)
     return (vx - MM.vx0) * s, -(vy - MM.vy0) * s
+end
+
+-- 1.0.11.1: Zoomen (Mausrad, um den Zeiger) und Verschieben (Ziehen).
+MM.ZOOM_MAX = 8
+MM.zoom, MM.panX, MM.panY = 1, 0, 0
+
+-- Seite verschieben, nie weiter als ihr Rand ueber den Ausschnitt reicht.
+function MM.Pan(view, dx, dy)
+    local w, h = K.Plain(view.port:GetWidth()), K.Plain(view.port:GetHeight())
+    local pw, ph = K.Plain(view.page:GetWidth()), K.Plain(view.page:GetHeight())
+    if type(w) ~= "number" or type(pw) ~= "number" then return end
+    local mx, my = math.max(0, (pw - w) / 2), math.max(0, (ph - h) / 2)
+    MM.panX = math.max(-mx, math.min(mx, (MM.panX or 0) + dx))
+    MM.panY = math.max(-my, math.min(my, (MM.panY or 0) + dy))
+    view.page:ClearAllPoints()
+    view.page:SetPoint("CENTER", view.port, "CENTER", MM.panX, MM.panY)
+end
+
+-- Zeiger relativ zur Mitte des Ausschnitts (y nach oben), in Punkten der Seite.
+local function Cursor(view)
+    local gc = _G.GetCursorPosition
+    if type(gc) ~= "function" then return nil end
+    local cx, cy = gc()
+    local sc = K.Plain(view.port:GetEffectiveScale()) or 1
+    local l, b = K.Plain(view.port:GetLeft()), K.Plain(view.port:GetBottom())
+    local w, h = K.Plain(view.port:GetWidth()), K.Plain(view.port:GetHeight())
+    if type(cx) ~= "number" or type(l) ~= "number" or type(w) ~= "number" then return nil end
+    return cx / sc - l - w / 2, cy / sc - b - h / 2
+end
+
+function MM.Wheel(view, delta)
+    local z0 = MM.zoom or 1
+    local z1 = math.max(1, math.min(MM.ZOOM_MAX, z0 * (delta > 0 and 1.25 or 0.8)))
+    if z1 == z0 then return end
+    local cx, cy = Cursor(view)
+    cx, cy = cx or 0, cy or 0
+    -- Punkt unter dem Zeiger bleibt stehen.
+    local f = z1 / z0
+    MM.zoom = z1
+    MM.panX = cx - (cx - (MM.panX or 0)) * f
+    MM.panY = cy - (cy - (MM.panY or 0)) * f
+    if z1 == 1 then MM.panX, MM.panY = 0, 0 end
+    MM.Layout(view)
+end
+
+function MM.DragStart(view)
+    local x, y = Cursor(view)
+    MM.dragX, MM.dragY = x, y
+end
+function MM.DragStop() MM.dragX, MM.dragY = nil, nil end
+-- Im Takt (OnUpdate): legt keine Tabelle an.
+function MM.DragStep(view)
+    if not MM.dragX then return end
+    local x, y = Cursor(view)
+    if not x then return end
+    MM.Pan(view, x - MM.dragX, y - MM.dragY)
+    MM.dragX, MM.dragY = x, y
 end
 
 -- Gestapelt <-> flach.
