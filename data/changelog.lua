@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.11.0",
+        date    = "28.11.2026",
+        notes   = {
+            "|cff7C6CFFLageplan für alle Dungeons|r – die Dungeonkarte (M) zeigt zuerst eine Draufsicht aus den Kartenbildern des Spiels, für alle 28 Dungeons, auch die neuen. Die Ebenen liegen schräg übereinander; unten links wählst du eine Ebene, unten rechts schaltest du auf „Flach“. Mit den Pfeilen oben geht es weiter zu den bisherigen Karten.",
+            "|cff7C6CFFBosse und eigene Lage auf dem Lageplan|r – die Bosse stehen an ihrer Stelle (wo nur ungefähr, sagt es der Tooltip), dein Pfeil läuft mit und die Ebene springt mit, bis du selbst eine wählst. Bei Shaper's Terrace und der Ausgrabungsstätte fehlen die Bosse noch.",
+        },
+    },
+    {
         version = "1.0.10.11",
         date    = "28.11.2026",
         notes   = {

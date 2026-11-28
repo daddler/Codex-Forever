@@ -9,6 +9,19 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.11.0] – 2026-11-28
+
+### Hinzugefügt
+- **Lageplan aller 28 Dungeons** (`ui/dungeonmm.lua`, `data/dungeonminimap.lua`
+  aus `.github/scripts/import_dungeonminimap.py`: Minikarten-Bilder des
+  Forever-Clients 1.60.1.71139 über wago.tools, nur Dateinummern): Ebene 0 der
+  Dungeonkarte, Ebenen nach Höhe, schräg gestapelt oder flach, eigene Lage
+  mit Ebenenwahl. Idee nach DungeonNav (keine Lizenz – nichts übernommen).
+- **Bosse auf dem Lageplan**: klassische über die Grenzen ihrer Ebene,
+  Forever-Zeichnungen eingepasst (`data/dungeonpingeo.lua`: Drowned City,
+  Ruinen, Krol'dok, Hall of Thanes per Passpunkte/ECC; Alcaz, Dalaran
+  raumweise). Offen: Shaper's Terrace, Ausgrabungsstätte (8 Bosse).
+
 ## [1.0.10.11] – 2026-11-28
 
 ### Behoben
