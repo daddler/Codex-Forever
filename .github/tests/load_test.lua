@@ -23994,6 +23994,9 @@ do
             end
         end
         local oII, oGI, oWM = _G.IsInInstance, _G.GetInstanceInfo, _G.WorldMapFrame
+        -- Ebenen des Spiels und Zeichnungen allein (ohne Lageplan, 1.0.11.0 eigener Test).
+        local oMini = WeintCodex.DungeonMinimap
+        WeintCodex.DungeonMinimap = nil
         _G.WorldMapFrame = _G.WorldMapFrame or CreateFrame("Frame", "WorldMapFrame", UIParent)
         _G.IsInInstance = function() return true, "party" end
         _G.GetInstanceInfo = function() return "Burg", "party", 1, "", 5, 0, false, 33 end
@@ -24009,6 +24012,7 @@ do
         _G.GetInstanceInfo = function() return "Neu", "party", 1, "", 5, 0, false, 99999 end
         assert(DM.Refresh() == false and not DM.view:IsShown(), "Karte ohne Bestand gezeigt")
         _G.IsInInstance, _G.GetInstanceInfo, _G.WorldMapFrame = oII, oGI, oWM
+        WeintCodex.DungeonMinimap = oMini
     end)
     Check(ok, "Dungeonkarten: bekannte Instanz zeigt ihre Ebenen" .. (ok and "" or (": " .. tostring(err))))
 end
@@ -24016,6 +24020,9 @@ end
 -- 1.0.8.20: Bosse auf den Dungeonkarten (data/dungeonpins.lua, Tabellen des Spiels).
 do
     local oII, oGI, oWM = _G.IsInInstance, _G.GetInstanceInfo, _G.WorldMapFrame
+    -- Ebenen des Spiels allein (Lageplan: eigener Test, 1.0.11.0).
+    local oMini = WeintCodex.DungeonMinimap
+    WeintCodex.DungeonMinimap = nil
     local ok, err = pcall(function()
         local DM, P, MD = WeintCodex.UIDungeonMap, WeintCodex.DungeonPins, WeintCodex.DungeonMapData
         local D = WeintCodex.DungeonData
@@ -24080,7 +24087,78 @@ do
     end)
     WeintCodex.UIDungeonMap.floorOf[36] = nil
     _G.IsInInstance, _G.GetInstanceInfo, _G.WorldMapFrame = oII, oGI, oWM
+    WeintCodex.DungeonMinimap = oMini
     Check(ok, "Dungeonkarten: Bosse an ihrer Stelle, Rechtsklick oeffnet den Codex" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.0.11.0: Lageplan aus den Minikarten-Bildern des Spiels (ui/dungeonmm.lua).
+do
+    local oII, oGI, oWM, oMini = _G.IsInInstance, _G.GetInstanceInfo, _G.WorldMapFrame, WeintCodex.DungeonMinimap
+    local ok, err = pcall(function()
+        local DM, MM, D = WeintCodex.UIDungeonMap, WeintCodex.UIDungeonMM, WeintCodex.DungeonMinimap
+        assert(MM and D and D.MAPS, "Lageplan fehlt")
+        -- Bestand: alle Dungeons der Dungeonkarte, Zahlen in Fuenfern/Neunern.
+        local n = 0
+        for inst, m in pairs(D.MAPS) do
+            n = n + 1
+            assert(WeintCodex.DungeonMapData.MAPS[inst], "Lageplan ohne Dungeonkarte: " .. inst)
+            assert(#(m.t or {}) % 3 == 0 and #(m.g or {}) % 9 == 0, "Liste kaputt: " .. inst)
+            assert(MM.Has(inst), "Lageplan leer: " .. inst)
+            local g = m.g or {}
+            for i = 1, #g, 9 do
+                assert(g[i] > 0 and g[i + 3] > 0 and g[i + 4] > 0 and g[i + 6] <= g[i + 7], "Teil kaputt: " .. inst)
+                assert(m.levels[g[i + 8]], "Teil auf fehlender Ebene: " .. inst)
+            end
+        end
+        assert(n >= 25, "zu wenige Lageplaene: " .. n)
+        -- Rechnung: ein Bild um -90 Grad (im Uhrzeigersinn): links oben zeigt
+        -- links unten des Bildes; Rahmen vertauscht Breite und Hoehe.
+        local bw, bh, ulx, uly, llx, lly, urx, ury, lrx, lry = MM.Corners(40, 20, -math.pi / 2)
+        local function near(a, b) return math.abs(a - b) < 1e-6 end
+        assert(near(bw, 20) and near(bh, 40), "Rahmen gedreht falsch")
+        assert(near(ulx, 0) and near(uly, 1) and near(urx, 0) and near(ury, 0)
+            and near(llx, 1) and near(lly, 1) and near(lrx, 1) and near(lry, 0), "Ecken gedreht falsch")
+        local _, _, a1, a2, _, _, _, _, a7, a8 = MM.Corners(40, 20, 0)
+        assert(near(a1, 0) and near(a2, 0) and near(a7, 1) and near(a8, 1), "ungedreht falsch")
+        -- Eigener kleiner Plan: zwei Ebenen, Teil 1 unten, Teil 2 oben.
+        WeintCodex.DungeonMinimap = { MAPS = { [33] = { name = "Test",
+            t = { 1001, 0, 0 },
+            g = { 2001, 100, 50, 40, 20, 0, -10, 0, 1,   2002, 100, 50, 40, 20, 0, 20, 30, 2 },
+            levels = { { -10, 0 }, { 20, 30 } } } } }
+        local m = WeintCodex.DungeonMinimap.MAPS[33]
+        -- Welt (x Norden, y Westen) -> Bildschirm (rechts = -y, unten = -x).
+        assert(MM.LevelAt(m, -50, -100, -5) == 1 and MM.LevelAt(m, -50, -100, 25) == 2, "Ebene nach Hoehe")
+        assert(MM.LevelAt(m, -50, -300, -5) == nil, "Ebene ausserhalb")
+        _G.WorldMapFrame = _G.WorldMapFrame or CreateFrame("Frame", "WorldMapFrame", UIParent)
+        _G.IsInInstance = function() return true, "party" end
+        _G.GetInstanceInfo = function() return "Burg", "party", 1, "", 5, 0, false, 33 end
+        DM.floorOf[33] = nil
+        assert(DM.Refresh() == true and DM.view.floor == 0, "Lageplan nicht zuerst")
+        assert(DM.view.title:GetText():find("Lageplan", 1, true), "Titel: " .. tostring(DM.view.title:GetText()))
+        assert(MM.canvas:IsShown() and not DM.view.tiles[1]:IsShown(), "Lageplan nicht gezeigt")
+        DM.view.port:SetSize(800, 600)
+        MM.Layout(DM.view)
+        assert(MM.count == 3 and MM.pool[2]:GetTexture() == 2001, "Bilder nicht gesetzt")
+        -- Ebene waehlen: die andere verblasst; eigene Lage nimmt die Ebene mit.
+        MM.SetLevel(2, false)
+        assert(select(4, MM.pool[2]:GetVertexColor()) < 0.5 and select(4, MM.pool[3]:GetVertexColor()) == 1, "Ebene nicht hervorgehoben")
+        MM.Follow(-50, -100, -5)
+        assert(MM.level == 1, "Ebene springt nicht mit")
+        MM.SetLevel(2, true)
+        MM.Follow(-50, -100, -5)
+        assert(MM.level == 2, "gewaehlte Ebene ueberschrieben")
+        local px, py = MM.WorldToPage(-50, -100)
+        assert(px and py and px > 0 and py < 0, "Lage nicht auf der Seite")
+        -- Weiterblaettern: Ebene 1 der Bilder des Spiels, Lageplan weg.
+        DM.ShowFloor(1)
+        assert(DM.view.floor == 1 and not MM.canvas:IsShown(), "Lageplan bleibt beim Blaettern")
+        DM.ShowFloor(0)
+        assert(MM.canvas:IsShown(), "zurueck zum Lageplan")
+        DM.floorOf[33] = nil
+    end)
+    _G.IsInInstance, _G.GetInstanceInfo, _G.WorldMapFrame = oII, oGI, oWM
+    WeintCodex.DungeonMinimap = oMini
+    Check(ok, "Dungeonkarten: Lageplan aus den Bildern des Spiels, Ebenen, eigene Lage" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.0.10.6: eigene Lage im Dungeon - Entfernungen zu Flugmeistern ueber die

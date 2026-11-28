@@ -153,6 +153,12 @@ local function Layout()
     if not (view and view:IsShown()) then return end
     local w, h = K.Plain(view.port:GetWidth()), K.Plain(view.port:GetHeight())
     if type(w) ~= "number" or type(h) ~= "number" or w <= 0 or h <= 0 then return end
+    -- 1.0.11.0: Ebene 0 = Lageplan aus den Minikarten-Bildern (ui/dungeonmm.lua).
+    if view.floor == 0 and WeintCodex.UIDungeonMM then
+        WeintCodex.UIDungeonMM.Layout(view)
+        if DM.PlacePins then DM.PlacePins() end
+        return
+    end
     local fl = view.map and view.floor and view.map.floors[view.floor]
     if fl and fl.files then
         -- 1.0.5.38: gezeichnete Karte, 1024 breit, in zwei Bildern (512 + 256 Zeilen).
@@ -190,9 +196,19 @@ function DM.Pins(inst, floor)
     local all = WeintCodex.DungeonPins
     local out = {}
     for _, p in ipairs(type(all) == "table" and all[inst] or {}) do
-        if p[3] == floor then out[#out + 1] = p end
+        -- Ebene 0 (Lageplan): alle, die sich in Weltkoordinaten umrechnen lassen.
+        if p[3] == floor or (floor == 0 and DM.PinWorld(inst, p)) then out[#out + 1] = p end
     end
     return out
+end
+
+-- 1.0.11.0: Lage eines Bosspunkts in der Welt (x, y) ueber die Grenzen
+-- seiner Ebene (data/dungeonpos.lua), sonst nil.
+function DM.PinWorld(inst, p)
+    local DPm = WeintCodex.UIDungeonPos
+    local b = DPm and DPm.Bounds and DPm.Bounds(inst, p[3])
+    if not b then return nil end
+    return b[2] - p[5] * (b[2] - b[1]), b[4] - p[4] * (b[4] - b[3])
 end
 
 -- Der Boss im Codex (Name, Reihenfolge) oder nil.
@@ -313,8 +329,13 @@ function DM.PlacePins()
                 b.num:SetPoint("CENTER", b, "CENTER", 0, 0)
             end
             b:ClearAllPoints()
-            b.x, b.y = p[4] * w, -p[5] * h
-            b:SetPoint("CENTER", view.page, "TOPLEFT", b.x, b.y)
+            if view.floor == 0 then
+                local wx, wy = DM.PinWorld(view.inst, p)
+                b.x, b.y = WeintCodex.UIDungeonMM.WorldToPage(wx, wy)
+            else
+                b.x, b.y = p[4] * w, -p[5] * h
+            end
+            if b.x then b:SetPoint("CENTER", view.page, "TOPLEFT", b.x, b.y) end
             b.dungeon, b.boss, b.label = p[1], p[2], boss.name
             -- 1.0.8.21: Herkunft der Lage (Spieltabelle aus Classic oder von Spielern gesammelt).
             b.origin = (p[6] == "n") and "Lage von Spielern gesammelt" or "Lage aus Classic"
@@ -322,7 +343,7 @@ function DM.PlacePins()
             b.num:SetShown(scale >= 0.7)
             b.badge:SetShown(art and boss.order ~= nil and scale >= 0.7 or false)
             b:SetFrameLevel((K.Plain(view.page:GetFrameLevel()) or 1) + 5)
-            b:Show()
+            b:SetShown(b.x ~= nil)
         end
     end
     return n
@@ -338,7 +359,10 @@ function DM.PlacePlayer()
     if not view then return false end
     local DPm = WeintCodex.UIDungeonPos
     local mark = view.me
-    local want = DM.PosWanted() and view:IsShown() and DPm and DPm.Bounds(view.inst, view.floor) ~= nil
+    local MMm = WeintCodex.UIDungeonMM
+    local onPlan = view.floor == 0 and MMm ~= nil
+    local want = DM.PosWanted() and view:IsShown() and DPm
+        and (onPlan or DPm.Bounds(view.inst, view.floor) ~= nil)
     if not want then
         if DPm then DPm.Stop() end
         if mark then mark:Hide() end
@@ -359,9 +383,19 @@ function DM.PlacePlayer()
     else
         view.posNote:Hide()
     end
-    local u, v = DPm.OnFloor(view.inst, view.floor)
-    local w, h = K.Plain(view.page:GetWidth()), K.Plain(view.page:GetHeight())
-    if not (u and type(w) == "number" and type(h) == "number" and w > 0 and h > 0) then
+    local px, py
+    if onPlan then
+        local x, y, z = DPm.Get(view.inst)
+        if x then
+            MMm.Follow(x, y, z)
+            px, py = MMm.WorldToPage(x, y)
+        end
+    else
+        local u, v = DPm.OnFloor(view.inst, view.floor)
+        local w, h = K.Plain(view.page:GetWidth()), K.Plain(view.page:GetHeight())
+        if u and type(w) == "number" and type(h) == "number" and w > 0 and h > 0 then px, py = u * w, -v * h end
+    end
+    if not px then
         if mark then mark:Hide() end
         return false
     end
@@ -390,7 +424,7 @@ function DM.PlacePlayer()
         if mark.tex.SetRotation then mark.tex:SetRotation(0) end
     end
     mark:ClearAllPoints()
-    mark:SetPoint("CENTER", view.page, "TOPLEFT", u * w, -v * h)
+    mark:SetPoint("CENTER", view.page, "TOPLEFT", px, py)
     mark:Show()
     return true
 end
@@ -399,9 +433,24 @@ end
 function DM.ShowFloor(i)
     local m, id = view.map, view.inst
     local n = #m.floors
-    i = ((i - 1) % n) + 1
+    local MMm = WeintCodex.UIDungeonMM
+    -- 1.0.11.0: mit Lageplan zaehlt Ebene 0 mit.
+    local lo = (MMm and MMm.Has(id)) and 0 or 1
+    i = ((i - lo) % (n - lo + 1)) + lo
     DM.floorOf[id] = i
     view.floor = i
+    if i == 0 then
+        for _, t in ipairs(view.tiles) do t:Hide() end
+        view.credit:SetText("Lageplan aus den Kartenbildern des Spiels")
+        view.credit:Show()
+        view.title:SetText((m.name or "Dungeon") .. " – Lageplan")
+        view.prev:SetShown(n > 0)
+        view.next:SetShown(n > 0)
+        MMm.Show(view, id)
+        Layout()
+        return true
+    end
+    if MMm then MMm.Hide() end
     local f = m.floors[i]
     local list = f.files or f.tiles
     for k, t in ipairs(view.tiles) do
@@ -518,7 +567,8 @@ function DM.Refresh()
     DM.view = view
     view.map, view.inst = m, id
     view:Show()
-    if not DM.ShowFloor(DM.floorOf[id] or 1) then
+    local MMm = WeintCodex.UIDungeonMM
+    if not DM.ShowFloor(DM.floorOf[id] or ((MMm and MMm.Has(id)) and 0 or 1)) then
         view:Hide()
         DM.missing = id
         return false

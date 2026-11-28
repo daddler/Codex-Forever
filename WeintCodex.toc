@@ -152,6 +152,8 @@ data/mapreveal.lua
 data/dungeonmaps.lua
 # Eigene Lage im Dungeon: Messpunkte und Kartengrenzen (1.0.10.6, erzeugt von .github/scripts/import_dungeonpos.py); gelesen von ui/dungeonpos.lua.
 data/dungeonpos.lua
+# Lageplan der Dungeons aus den Minikarten-Bildern des Spiels (1.0.11.0, erzeugt von .github/scripts/import_dungeonminimap.py); gelesen von ui/dungeonmm.lua.
+data/dungeonminimap.lua
 data/dungeonpins.lua
 # Karten der neuen Forever-Dungeons (Santiago Reyes, 1.0.5.43).
 data/dungeonmaps_forever.lua
@@ -389,6 +391,7 @@ ui/minimapclick.lua
 # Instanzeingaenge auf der Weltkarte (6.20.0.0, Komfort): eigene Symbole, Daten aus J.ENTRANCES.
 ui/mapentrances.lua
 ui/dungeonpos.lua
+ui/dungeonmm.lua
 ui/dungeonmap.lua
 # Flugzeit beim Fliegen (6.54.0.0), Abschnitt auf der Komfortseite "Karte".
 ui/flighttimer.lua

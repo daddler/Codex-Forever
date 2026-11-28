@@ -1,0 +1,319 @@
+--------------------------------------------------
+-- WeintCodex :: Komfort - Lageplan der Dungeons (1.0.11.0)
+--------------------------------------------------
+-- Wunsch: "Bau die Karten fuer alle Dungeons. Das soll so aussehen wie das
+-- Addon, was ich dir geschickt habe" (DungeonNav - ohne Lizenz, daraus ist
+-- nichts uebernommen; nur die Idee: die Minikarten-Bilder, die das Spiel
+-- fuer jede Instanz mitbringt, zu einer Draufsicht zusammensetzen).
+--
+-- Daten: data/dungeonminimap.lua (erzeugt von
+-- .github/scripts/import_dungeonminimap.py aus den Dateien des
+-- Forever-Clients). Gelaende als Kacheln zu 533,33 Yards, Gebaeude als
+-- Bilder je Teil mit Lage, Groesse, Drehung und Hoehe; Ebenen nach Luecken
+-- in der Hoehe.
+--
+-- Anzeige: Ebene 0 der Dungeonkarte (ui/dungeonmap.lua), vor den Bildern
+-- der Ebenen des Spiels und den Zeichnungen. Ebenen waehlbar ("Alle" oder
+-- eine); mit eigener Lage (ui/dungeonpos.lua) springt die Ebene mit, bis
+-- man selbst eine waehlt. Bosse, deren Lage in Weltkoordinaten umrechenbar
+-- ist (Grenzen der Karte bekannt), stehen auch hier.
+--
+-- Bildschirm: rechts = -Welt y, unten = -Welt x (Norden oben), in Yards.
+--------------------------------------------------
+
+WeintCodex = WeintCodex or {}
+WeintCodex.UIDungeonMM = {}
+
+local MM = WeintCodex.UIDungeonMM
+local K = WeintCodex.UIKit
+local C = WeintCodex.Colors
+
+MM.MARGIN = 40          -- Yards Rand um die Gebaeude
+MM.TILE = 533.333333    -- Gelaendekachel
+MM.FADE = 0.18          -- andere Ebenen, wenn eine gewaehlt ist
+MM.LEVEL_BTN = 26
+
+local function Data() return WeintCodex.DungeonMinimap end
+
+-- Hat die Instanz einen Lageplan?
+function MM.Has(inst)
+    local d = Data()
+    local m = d and d.MAPS and d.MAPS[inst]
+    return m ~= nil and ((m.g and #m.g > 0) or (m.t and #m.t > 0))
+end
+
+function MM.Map(inst)
+    local d = Data()
+    return d and d.MAPS and d.MAPS[inst] or nil
+end
+
+-- Ausschnitt in Yards: Gebaeude mit Rand, sonst das Gelaende.
+-- Ergebnis zwischengespeichert in der Kartentabelle (einmal je Sitzung).
+function MM.Extent(m)
+    if m._ext then return m._ext end
+    local x0, y0, x1, y1
+    local function Add(cx, cy, w, h)
+        local r = math.sqrt(w * w + h * h) / 2
+        x0 = x0 and math.min(x0, cx - r) or cx - r
+        x1 = x1 and math.max(x1, cx + r) or cx + r
+        y0 = y0 and math.min(y0, cy - r) or cy - r
+        y1 = y1 and math.max(y1, cy + r) or cy + r
+    end
+    local g = m.g or {}
+    for i = 1, #g, 9 do Add(g[i + 1], g[i + 2], g[i + 3], g[i + 4]) end
+    if x0 then
+        x0, y0, x1, y1 = x0 - MM.MARGIN, y0 - MM.MARGIN, x1 + MM.MARGIN, y1 + MM.MARGIN
+    else
+        local t = m.t or {}
+        for i = 1, #t, 3 do Add(t[i + 1], t[i + 2], MM.TILE / 1.4143, MM.TILE / 1.4143) end
+    end
+    m._ext = { x0 = x0 or 0, y0 = y0 or 0, x1 = x1 or 1, y1 = y1 or 1 }
+    return m._ext
+end
+
+-- Welt (x Norden, y Westen) -> Bildschirm in Yards.
+function MM.WorldToScreen(x, y) return -y, -x end
+
+-- Ebene zu einer Lage (Welt x, y, z): Teil, in dem man steht, sonst nil.
+function MM.LevelAt(m, x, y, z)
+    local sx, sy = MM.WorldToScreen(x, y)
+    local g = m.g or {}
+    local best, bestD
+    for i = 1, #g, 9 do
+        local cx, cy, w, h, rot = g[i + 1], g[i + 2], g[i + 3], g[i + 4], g[i + 5]
+        local zmin, zmax = g[i + 6], g[i + 7]
+        if z >= zmin - 3 and z <= zmax + 3 then
+            -- in das ungedrehte Bild zurueckdrehen (Bild ist um rot gegen
+            -- den Uhrzeigersinn gedreht; Bildschirm-y zeigt nach unten)
+            local dx, dy = sx - cx, sy - cy
+            local c, s = math.cos(rot), math.sin(rot)
+            local ux, uy = dx * c - dy * s, dx * s + dy * c
+            if math.abs(ux) <= w / 2 and math.abs(uy) <= h / 2 then
+                local d = math.abs(z - (zmin + zmax) / 2)
+                if not bestD or d < bestD then best, bestD = g[i + 8], d end
+            end
+        end
+    end
+    return best
+end
+
+--------------------------------------------------
+-- Zeichnen
+--------------------------------------------------
+
+local canvas, pool, levelBtns = nil, {}, {}
+MM.pool = pool
+
+local function Tex(i)
+    local t = pool[i]
+    if t then return t end
+    t = canvas:CreateTexture(nil, "ARTWORK")
+    pool[i] = t
+    return t
+end
+
+-- Leinwand im Rahmen der Dungeonkarte (view.page), einmal.
+function MM.Canvas(view)
+    if canvas then return canvas end
+    canvas = CreateFrame("Frame", nil, view.page)
+    canvas:SetAllPoints(view.page)
+    canvas:SetFrameLevel((K.Plain(view.page:GetFrameLevel()) or 1) + 1)
+    if canvas.SetClipsChildren then canvas:SetClipsChildren(true) end
+    canvas.bg = canvas:CreateTexture(nil, "BACKGROUND")
+    canvas.bg:SetAllPoints(canvas)
+    local s0 = C.surface0 or C.surface1
+    canvas.bg:SetColorTexture(s0[1] * 0.6, s0[2] * 0.6, s0[3] * 0.6, 1)
+    canvas:Hide()
+    MM.canvas = canvas
+    return canvas
+end
+
+-- Leiste der Ebenen unten links: "Alle", 1 .. n.
+local function LevelBar(view, n)
+    for i = 1, math.max(#levelBtns, n + 1) do
+        local b = levelBtns[i]
+        if i <= n + 1 and n > 1 then
+            if not b then
+                b = CreateFrame("Button", nil, view)
+                b:SetSize(i == 1 and 44 or MM.LEVEL_BTN, 22)
+                b.bg = b:CreateTexture(nil, "BACKGROUND")
+                b.bg:SetAllPoints(b)
+                b.text = K.NewText(b, 12)
+                b.text:SetPoint("CENTER")
+                b:SetScript("OnClick", function(self)
+                    MM.SetLevel(self.level, true)
+                end)
+                levelBtns[i] = b
+            end
+            b.level = i - 1
+            b.text:SetText(i == 1 and "Alle" or tostring(i - 1))
+            b:ClearAllPoints()
+            if i == 1 then
+                b:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", 8, 22)
+            else
+                b:SetPoint("LEFT", levelBtns[i - 1], "RIGHT", 4, 0)
+            end
+            b:SetFrameLevel((K.Plain(view:GetFrameLevel()) or 1) + 30)
+            b:Show()
+        elseif b then
+            b:Hide()
+        end
+    end
+end
+
+local function PaintBar()
+    local cur = MM.level or 0
+    for _, b in ipairs(levelBtns) do
+        if b:IsShown() then
+            local on = b.level == cur
+            local a = on and (C.accent or C.textBright) or (C.surface2 or C.surface1)
+            b.bg:SetColorTexture(a[1], a[2], a[3], on and 0.9 or 0.8)
+            local tc = on and (C.textBright or C.textNormal) or (C.textMuted or C.textNormal)
+            b.text:SetTextColor(tc[1], tc[2], tc[3])
+        end
+    end
+end
+
+-- Ebene waehlen (0 = alle). by = true: vom Spieler (dann kein Mitspringen).
+function MM.SetLevel(lv, byPlayer)
+    MM.level = lv or 0
+    if byPlayer then MM.manual = true end
+    MM.Paint()
+    PaintBar()
+end
+
+-- Farbe/Deckkraft je Teil nach gewaehlter Ebene.
+function MM.Paint()
+    local m = MM.cur
+    if not (m and canvas) then return end
+    local nT = #(m.t or {}) / 3
+    local nl = #(m.levels or {})
+    local cur = MM.level or 0
+    for k = 1, nT do
+        local t = pool[k]
+        if t then t:SetVertexColor(0.55, 0.55, 0.55, cur == 0 and 1 or 0.6) end
+    end
+    local g = m.g or {}
+    local k = nT
+    for i = 1, #g, 9 do
+        k = k + 1
+        local t = pool[k]
+        if t then
+            local lv = g[i + 8]
+            local shade = nl > 1 and (0.6 + 0.4 * lv / nl) or 1
+            if cur == 0 then
+                t:SetVertexColor(shade, shade, shade, 1)
+                t:SetShown(true)
+            elseif lv == cur then
+                t:SetVertexColor(1, 1, 1, 1)
+                t:SetShown(true)
+            else
+                t:SetVertexColor(0.5, 0.5, 0.5, MM.FADE)
+                t:SetShown(lv < cur)
+            end
+        end
+    end
+end
+
+-- Zeigen (oder neu setzen, wenn sich die Groesse aendert).
+function MM.Show(view, inst)
+    local m = MM.Map(inst)
+    if not m then return false end
+    MM.Canvas(view)
+    if MM.cur ~= m then
+        MM.cur, MM.level, MM.manual = m, 0, false
+    end
+    canvas:Show()
+    MM.Layout(view)
+    LevelBar(view, #(m.levels or {}))
+    PaintBar()
+    return true
+end
+
+function MM.Hide()
+    if canvas then canvas:Hide() end
+    for _, b in ipairs(levelBtns) do b:Hide() end
+end
+
+-- Ein Bild (ungedreht wd x hd Bildpunkte) um phi gegen den Uhrzeigersinn
+-- gedreht zeichnen: Rahmen = umschliessendes Rechteck, die Ecken der Textur
+-- zurueckgedreht (SetRotation dreht nur die Textur im Rahmen - bei nicht
+-- quadratischen Bildern verzerrt). Ausserhalb des Bildes: durchsichtig.
+function MM.Corners(wd, hd, phi)
+    local c, s = math.cos(phi), math.sin(phi)
+    local bw = math.abs(wd * c) + math.abs(hd * s)
+    local bh = math.abs(wd * s) + math.abs(hd * c)
+    local function UV(dx, dy)
+        local ux, uy = dx * c - dy * s, dx * s + dy * c
+        return 0.5 + ux / wd, 0.5 + uy / hd
+    end
+    local ulx, uly = UV(-bw / 2, -bh / 2)
+    local llx, lly = UV(-bw / 2, bh / 2)
+    local urx, ury = UV(bw / 2, -bh / 2)
+    local lrx, lry = UV(bw / 2, bh / 2)
+    return bw, bh, ulx, uly, llx, lly, urx, ury, lrx, lry
+end
+
+-- Seite einpassen und alle Bilder setzen.
+function MM.Layout(view)
+    local m = MM.cur
+    if not (m and canvas) then return end
+    local w, h = K.Plain(view.port:GetWidth()), K.Plain(view.port:GetHeight())
+    if type(w) ~= "number" or type(h) ~= "number" or w <= 0 or h <= 0 then return end
+    local e = MM.Extent(m)
+    local ew, eh = e.x1 - e.x0, e.y1 - e.y0
+    local s = math.min(w / ew, (h - 16) / eh)
+    view.page:SetSize(ew * s, eh * s)
+    MM.scale, MM.ext = s, e
+    local t = m.t or {}
+    local k = 0
+    for i = 1, #t, 3 do
+        k = k + 1
+        local tex = Tex(k)
+        tex:SetDrawLayer("BACKGROUND", 1)
+        tex:SetTexture(t[i])
+        tex:SetTexCoord(0, 1, 0, 1)
+        tex:SetSize(MM.TILE * s, MM.TILE * s)
+        tex:ClearAllPoints()
+        tex:SetPoint("CENTER", canvas, "TOPLEFT", (t[i + 1] - e.x0) * s, -(t[i + 2] - e.y0) * s)
+        tex:Show()
+    end
+    local g = m.g or {}
+    for i = 1, #g, 9 do
+        k = k + 1
+        local tex = Tex(k)
+        -- hoehere Ebenen ueber tieferen
+        tex:SetDrawLayer("ARTWORK", math.min(7, g[i + 8]))
+        tex:SetTexture(g[i], "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        -- Das Bild liegt um 90 Grad gedreht in der Datei: ungedreht ist es
+        -- so breit wie der Teil hoch ist; gezeichnet um rot - 90 Grad.
+        local bw, bh, a1, a2, a3, a4, a5, a6, a7, a8 = MM.Corners(g[i + 4] * s, g[i + 3] * s, g[i + 5] - math.pi / 2)
+        tex:SetTexCoord(a1, a2, a3, a4, a5, a6, a7, a8)
+        tex:SetSize(math.max(1, bw), math.max(1, bh))
+        tex:ClearAllPoints()
+        tex:SetPoint("CENTER", canvas, "TOPLEFT", (g[i + 1] - e.x0) * s, -(g[i + 2] - e.y0) * s)
+        tex:Show()
+    end
+    for j = k + 1, #pool do pool[j]:Hide() end
+    MM.count = k
+    MM.Paint()
+end
+
+-- Welt -> Punkt auf der Seite (links oben = 0, 0; y nach unten negativ).
+function MM.WorldToPage(x, y)
+    local e, s = MM.ext, MM.scale
+    if not (e and s) then return nil end
+    local sx, sy = MM.WorldToScreen(x, y)
+    if sx < e.x0 or sx > e.x1 or sy < e.y0 or sy > e.y1 then return nil end
+    return (sx - e.x0) * s, -(sy - e.y0) * s
+end
+
+-- Eigene Lage: Ebene mitnehmen, solange der Spieler keine gewaehlt hat.
+function MM.Follow(x, y, z)
+    local m = MM.cur
+    if not m or MM.manual or type(z) ~= "number" then return end
+    local lv = MM.LevelAt(m, x, y, z)
+    if lv and lv ~= MM.level and #(m.levels or {}) > 1 then MM.SetLevel(lv, false) end
+end
+
+WeintCodex.Hold("ui/dungeonmm.lua", function() return { pool = pool, levelBtns = levelBtns } end)
