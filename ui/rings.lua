@@ -445,6 +445,11 @@ local OPEN = [[
         end
     end
     self:SetAttribute("shown", n)
+    -- 1.0.10.11: nichts zu zeigen (z. B. alles "[nocombat]") - kein leerer Ring.
+    if n == 0 then
+        self:Hide()
+        return
+    end
     local r = self:GetAttribute("radius") or 80
     for i = 1, total do
         local s = self:GetFrameRef("s" .. i)
@@ -512,6 +517,9 @@ local TRIGGER = [[
         return false
     end
     if not owner:IsShown() then return false end
+    -- 1.0.10.11 (Bild: Ring blieb im Kampf stehen, bis der Kampf vorbei war):
+    -- erst merken, was gewaehlt ist, dann schliessen - und die Wahl selbst
+    -- fasst nur noch geschuetzte Rahmen an (die Felder, siehe BuildRing).
     local i = owner:RunAttribute("pick")
     owner:Hide()
     if not i then return false end
@@ -627,7 +635,11 @@ local function BuildRing(i)
     for zx = 1, Z do
         for zy = 1, Z do
             nz = nz + 1
-            local z = CreateFrame("Frame", nil, ring)
+            -- 1.0.10.11: geschuetzt (SecureFrameTemplate). Im Kampf darf der
+            -- Schnipsel ungeschuetzte Rahmen nicht befragen - die Wahl brach
+            -- ab, bevor der Ring schloss; er stand bis zum Ende des Kampfes.
+            local okZ, z = pcall(CreateFrame, "Frame", nil, ring, "SecureFrameTemplate")
+            if not okZ or not z then z = CreateFrame("Frame", nil, ring) end
             z:SetSize(cell, cell)
             local ox, oy = (zx - 0.5) * cell - size / 2, (zy - 0.5) * cell - size / 2
             z:SetPoint("CENTER", ring, "CENTER", ox, oy)

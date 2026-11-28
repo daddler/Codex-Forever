@@ -5213,6 +5213,11 @@ do
         assert(f.count == 9 and f.ring:GetAttribute("count") == 9, "Ring nicht gefuellt")
         assert(math.abs(f.ring:GetAttribute("u9_1x")) < 1e-6 and math.abs(f.ring:GetAttribute("u9_1y") - 1) < 1e-6, "erster Platz nicht oben")
         assert(f.ring:GetAttribute("zones") == RG.ZONES * RG.ZONES, "Raster fehlt")
+        -- 1.0.10.11 (Ring blieb im Kampf stehen): die Felder sind geschuetzt,
+        -- sonst bricht die Wahl im Kampf ab, bevor der Ring schliesst; ein
+        -- Ring ohne sichtbaren Platz oeffnet gar nicht erst.
+        assert(f.zones[1]._template == "SecureFrameTemplate", "Felder des Rings ungeschuetzt: " .. tostring(f.zones[1]._template))
+        assert(f.ring:GetAttribute("open"):find("if n == 0 then", 1, true), "leerer Ring oeffnet")
         assert(f.zones[1]:GetAttribute("zx") < 0, "Feld ohne Lage")
         assert(f.slots[1]:GetAttribute("macrotext") == "/tm 1", "Platz ohne Makro")
         assert(RG.StatusLine():find("4 Ringe"), "Statuszeile")
