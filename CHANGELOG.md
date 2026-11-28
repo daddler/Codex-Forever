@@ -9,6 +9,17 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.10.11] – 2026-11-28
+
+### Behoben
+- **`Builder:Row` verlor ab der dritten Zelle alles** (`ui/options.lua`):
+  „Eigene Lage“ (seit 1.0.10.6) und „Weltkarte verschiebbar“ fehlten auf der
+  Seite Karte. Überzählige Zellen kommen jetzt in die nächste Zeile (auch in
+  der Suche); Bosspunkte und eigene Lage unter Feineinstellungen.
+- **Ringe im Kampf** (`ui/rings.lua`): Felder der Wahl als geschützte Rahmen
+  (`SecureFrameTemplate`) – vorher brach die Wahl im Kampf vermutlich ab und
+  der Ring stand bis zum Kampfende; ohne sichtbaren Platz öffnet kein Ring.
+
 ## [1.0.10.10] – 2026-11-28
 
 ### Geändert

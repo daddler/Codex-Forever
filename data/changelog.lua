@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.10.11",
+        date    = "28.11.2026",
+        notes   = {
+            "|cff7C6CFFFehlende Schalter auf der Seite Karte|r – „Weltkarte verschiebbar“ und „Eigene Lage auf der Dungeonkarte“ waren nicht zu sehen. Jetzt sind sie da.",
+            "|cff7C6CFFRinge im Kampf|r – ein im Kampf geöffneter Ring blieb stehen, bis der Kampf vorbei war. Jetzt schließt er beim Loslassen. Ein Ring ohne Eintrag, der gerade gilt, öffnet gar nicht erst.",
+        },
+    },
+    {
         version = "1.0.10.10",
         date    = "28.11.2026",
         notes   = {
