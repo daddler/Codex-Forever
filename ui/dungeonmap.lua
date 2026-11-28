@@ -388,7 +388,7 @@ function DM.PlacePlayer()
         local x, y, z = DPm.Get(view.inst)
         if x then
             MMm.Follow(x, y, z)
-            px, py = MMm.WorldToPage(x, y)
+            px, py = MMm.WorldToPage(x, y, MMm.cur and MMm.LevelAt(MMm.cur, x, y, z))
         end
     else
         local u, v = DPm.OnFloor(view.inst, view.floor)
@@ -413,6 +413,8 @@ function DM.PlacePlayer()
     -- 1.0.10.7: in Instanzen schweigt GetPlayerFacing - dann die Richtung
     -- aus der Bewegung; bis man einige Schritte gelaufen ist, der Punkt.
     if type(facing) ~= "number" then facing = DPm.Heading and DPm.Heading(view.inst) end
+    -- Gestapelter Lageplan: die Ansicht ist gedreht, der Pfeil mit.
+    if type(facing) == "number" and onPlan and MMm.stacked then facing = facing + MMm.ANGLE end
     if type(facing) == "number" then
         mark.tex:SetTexture("Interface\\Minimap\\MinimapArrow")
         mark.tex:SetVertexColor(1, 1, 1, 1)

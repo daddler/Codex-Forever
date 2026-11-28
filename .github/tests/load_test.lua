@@ -24120,6 +24120,10 @@ do
             and near(llx, 1) and near(lly, 1) and near(lrx, 1) and near(lry, 0), "Ecken gedreht falsch")
         local _, _, a1, a2, _, _, _, _, a7, a8 = MM.Corners(40, 20, 0)
         assert(near(a1, 0) and near(a2, 0) and near(a7, 1) and near(a8, 1), "ungedreht falsch")
+        -- Gestapelt: ein gestauchtes Viereck behaelt seine Ecken (u, v 0..1).
+        local qw, qh, q1, q2, q3, q4, q5, q6, q7, q8 = MM.Quad(10, 0, 0, 5)
+        assert(near(qw, 10) and near(qh, 5) and near(q1, 0) and near(q2, 0) and near(q3, 0) and near(q4, 1)
+            and near(q5, 1) and near(q6, 0) and near(q7, 1) and near(q8, 1), "Viereck falsch")
         -- Eigener kleiner Plan: zwei Ebenen, Teil 1 unten, Teil 2 oben.
         WeintCodex.DungeonMinimap = { MAPS = { [33] = { name = "Test",
             t = { 1001, 0, 0 },
@@ -24154,6 +24158,16 @@ do
         assert(MM.level == 2, "gewaehlte Ebene ueberschrieben")
         local px, py = MM.WorldToPage(-50, -100)
         assert(px and py and px > 0 and py < 0, "Lage nicht auf der Seite")
+        -- Gestapelt (ab Werk): Ebene 2 liegt hoeher auf der Seite als Ebene 1.
+        assert(MM.stacked, "ab Werk nicht gestapelt")
+        local _, y1 = MM.WorldToPage(-50, -100, 1)
+        local _, y2 = MM.WorldToPage(-50, -100, 2)
+        assert(y2 > y1, "Ebene 2 nicht ueber Ebene 1: " .. y1 .. " / " .. y2)
+        MM.SetStacked(false, DM.view)
+        local _, f1 = MM.WorldToPage(-50, -100, 1)
+        local _, f2 = MM.WorldToPage(-50, -100, 2)
+        assert(f1 == f2, "flach: Ebenen versetzt")
+        MM.SetStacked(true, DM.view)
         -- Weiterblaettern: Ebene 1 der Bilder des Spiels, Lageplan weg.
         DM.ShowFloor(1)
         assert(DM.view.floor == 1 and not MM.canvas:IsShown(), "Lageplan bleibt beim Blaettern")

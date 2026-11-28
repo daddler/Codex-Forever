@@ -32,6 +32,14 @@ MM.MARGIN = 40          -- Yards Rand um die Gebaeude
 MM.TILE = 533.333333    -- Gelaendekachel
 MM.FADE = 0.18          -- andere Ebenen, wenn eine gewaehlt ist
 MM.LEVEL_BTN = 26
+-- 1.0.11.0 (Wunsch: "Dann mach du das doch auch so" - Ebenen schraeg
+-- uebereinander gestapelt): Ansicht um MM.ANGLE gedreht, nach hinten auf
+-- MM.TILT gestaucht, jede hoehere Ebene um einen Abstand angehoben.
+-- Schalter "Gestapelt"/"Flach" neben den Ebenen.
+MM.ANGLE = math.rad(30)
+MM.TILT = 0.55
+MM.SPREAD = 0.42        -- Abstand der Ebenen: Anteil der gestauchten Hoehe, verteilt
+MM.stacked = true
 
 local function Data() return WeintCodex.DungeonMinimap end
 
@@ -87,14 +95,14 @@ function MM.LevelAt(m, x, y, z)
     for i = 1, #g, 9 do
         local cx, cy, w, h, rot = g[i + 1], g[i + 2], g[i + 3], g[i + 4], g[i + 5]
         local zmin, zmax = g[i + 6], g[i + 7]
-        if z >= zmin - 3 and z <= zmax + 3 then
+        if type(z) ~= "number" or (z >= zmin - 3 and z <= zmax + 3) then
             -- in das ungedrehte Bild zurueckdrehen (Bild ist um rot gegen
             -- den Uhrzeigersinn gedreht; Bildschirm-y zeigt nach unten)
             local dx, dy = sx - cx, sy - cy
             local c, s = math.cos(rot), math.sin(rot)
             local ux, uy = dx * c - dy * s, dx * s + dy * c
             if math.abs(ux) <= w / 2 and math.abs(uy) <= h / 2 then
-                local d = math.abs(z - (zmin + zmax) / 2)
+                local d = type(z) == "number" and math.abs(z - (zmin + zmax) / 2) or (zmax - zmin)
                 if not bestD or d < bestD then best, bestD = g[i + 8], d end
             end
         end
@@ -232,25 +240,45 @@ function MM.Show(view, inst)
     MM.Layout(view)
     LevelBar(view, #(m.levels or {}))
     PaintBar()
+    if not MM.modeBtn then
+        local b = CreateFrame("Button", nil, view)
+        b:SetSize(76, 22)
+        b.bg = b:CreateTexture(nil, "BACKGROUND")
+        b.bg:SetAllPoints(b)
+        local a = C.surface2 or C.surface1
+        b.bg:SetColorTexture(a[1], a[2], a[3], 0.8)
+        b.text = K.NewText(b, 12)
+        b.text:SetPoint("CENTER")
+        b:SetScript("OnClick", function() MM.SetStacked(not MM.stacked, view) if WeintCodex.UIDungeonMap.PlacePins then WeintCodex.UIDungeonMap.PlacePins() end end)
+        MM.modeBtn = b
+    end
+    MM.modeBtn:ClearAllPoints()
+    MM.modeBtn:SetPoint("BOTTOMRIGHT", view, "BOTTOMRIGHT", -8, 22)
+    MM.modeBtn:SetFrameLevel((K.Plain(view:GetFrameLevel()) or 1) + 30)
+    MM.modeBtn.text:SetText(MM.stacked and "Flach" or "Gestapelt")
+    MM.modeBtn:SetShown(#(m.levels or {}) > 1)
     return true
 end
 
 function MM.Hide()
     if canvas then canvas:Hide() end
+    if MM.modeBtn then MM.modeBtn:Hide() end
     for _, b in ipairs(levelBtns) do b:Hide() end
 end
 
--- Ein Bild (ungedreht wd x hd Bildpunkte) um phi gegen den Uhrzeigersinn
--- gedreht zeichnen: Rahmen = umschliessendes Rechteck, die Ecken der Textur
--- zurueckgedreht (SetRotation dreht nur die Textur im Rahmen - bei nicht
--- quadratischen Bildern verzerrt). Ausserhalb des Bildes: durchsichtig.
-function MM.Corners(wd, hd, phi)
-    local c, s = math.cos(phi), math.sin(phi)
-    local bw = math.abs(wd * c) + math.abs(hd * s)
-    local bh = math.abs(wd * s) + math.abs(hd * c)
-    local function UV(dx, dy)
-        local ux, uy = dx * c - dy * s, dx * s + dy * c
-        return 0.5 + ux / wd, 0.5 + uy / hd
+-- Ein Viereck mit den Kanten a (Bild nach rechts) und b (Bild nach unten),
+-- beides Vektoren auf dem Bildschirm (y nach unten): Rahmen = umschliessendes
+-- Rechteck, die Ecken der Textur dorthin zurueckgerechnet (SetRotation dreht
+-- nur die Textur im Rahmen - bei nicht quadratischen Bildern verzerrt; so
+-- gehen Drehung und Stauchung zusammen). Ausserhalb des Bildes: durchsichtig.
+function MM.Quad(ax, ay, bx, by)
+    local bw = math.abs(ax) + math.abs(bx)
+    local bh = math.abs(ay) + math.abs(by)
+    local det = ax * by - ay * bx
+    if math.abs(det) < 1e-9 then return 1, 1, 0, 0, 0, 1, 1, 0, 1, 1 end
+    local function UV(px, py)
+        -- p = (u - 0.5) * a + (v - 0.5) * b
+        return 0.5 + (px * by - py * bx) / det, 0.5 + (ax * py - ay * px) / det
     end
     local ulx, uly = UV(-bw / 2, -bh / 2)
     local llx, lly = UV(-bw / 2, bh / 2)
@@ -259,29 +287,93 @@ function MM.Corners(wd, hd, phi)
     return bw, bh, ulx, uly, llx, lly, urx, ury, lrx, lry
 end
 
+-- Flach: ein Bild wd x hd, um phi gegen den Uhrzeigersinn gedreht.
+function MM.Corners(wd, hd, phi)
+    local c, s = math.cos(phi), math.sin(phi)
+    return MM.Quad(wd * c, -wd * s, hd * s, hd * c)
+end
+
+-- Ansicht: Drehung und Stauchung (gestapelt) oder nichts (flach).
+local VA, VB, VC, VD = 1, 0, 0, 1          -- lineare Abbildung (x', y') = (VA x + VB y, VC x + VD y)
+local function SetView()
+    if MM.stacked then
+        local c, s = math.cos(MM.ANGLE), math.sin(MM.ANGLE)
+        -- gegen den Uhrzeigersinn (y nach unten), dann y stauchen
+        VA, VB, VC, VD = c, s, -s * MM.TILT, c * MM.TILT
+    else
+        VA, VB, VC, VD = 1, 0, 0, 1
+    end
+end
+local function V(x, y) return VA * x + VB * y, VC * x + VD * y end
+
+-- Versatz einer Ebene nach oben (gestapelt), in Yards der Ansicht.
+local function Lift(m, lv)
+    if not MM.stacked then return 0 end
+    local n = #(m.levels or {})
+    if n < 2 or not lv then return 0 end
+    return -(lv - 1 - (n - 1) / 2) * (MM.lift or 0)
+end
+
+-- Plan (Yards, rechts/unten) -> Ansicht, um die Mitte des Ausschnitts.
+local function ToView(m, sx, sy, lv)
+    local e = MM.Extent(m)
+    local x, y = V(sx - (e.x0 + e.x1) / 2, sy - (e.y0 + e.y1) / 2)
+    return x, y + Lift(m, lv)
+end
+MM.ToView = ToView
+
 -- Seite einpassen und alle Bilder setzen.
 function MM.Layout(view)
     local m = MM.cur
     if not (m and canvas) then return end
     local w, h = K.Plain(view.port:GetWidth()), K.Plain(view.port:GetHeight())
     if type(w) ~= "number" or type(h) ~= "number" or w <= 0 or h <= 0 then return end
+    SetView()
     local e = MM.Extent(m)
-    local ew, eh = e.x1 - e.x0, e.y1 - e.y0
+    local nl = #(m.levels or {})
+    -- Abstand der Ebenen nach der gestauchten Hoehe des Ausschnitts.
+    local hx = (e.x1 - e.x0) / 2
+    local hy = (e.y1 - e.y0) / 2
+    local _, ch1 = V(hx, hy)
+    local _, ch2 = V(hx, -hy)
+    local ch = math.max(math.abs(ch1), math.abs(ch2)) * 2
+    MM.lift = nl > 1 and (ch * MM.SPREAD / (nl - 1)) or 0
+    -- Rahmen der Ansicht: die vier Ecken des Ausschnitts je Ebene.
+    local vx0, vy0, vx1, vy1
+    for lv = 1, math.max(1, nl) do
+        for _, c in ipairs({ { e.x0, e.y0 }, { e.x1, e.y0 }, { e.x0, e.y1 }, { e.x1, e.y1 } }) do
+            local x, y = ToView(m, c[1], c[2], nl > 1 and lv or nil)
+            vx0 = vx0 and math.min(vx0, x) or x
+            vx1 = vx1 and math.max(vx1, x) or x
+            vy0 = vy0 and math.min(vy0, y) or y
+            vy1 = vy1 and math.max(vy1, y) or y
+        end
+    end
+    local ew, eh = vx1 - vx0, vy1 - vy0
     local s = math.min(w / ew, (h - 16) / eh)
     view.page:SetSize(ew * s, eh * s)
-    MM.scale, MM.ext = s, e
+    MM.scale, MM.vx0, MM.vy0 = s, vx0, vy0
+    local function Place(tex, x, y, ax, ay, bx, by)
+        local bw, bh, a1, a2, a3, a4, a5, a6, a7, a8 = MM.Quad(ax * s, ay * s, bx * s, by * s)
+        tex:SetTexCoord(a1, a2, a3, a4, a5, a6, a7, a8)
+        tex:SetSize(math.max(1, bw), math.max(1, bh))
+        tex:ClearAllPoints()
+        tex:SetPoint("CENTER", canvas, "TOPLEFT", (x - vx0) * s, -(y - vy0) * s)
+        tex:Show()
+    end
     local t = m.t or {}
     local k = 0
+    -- Gelaende: unter der untersten Ebene.
+    local T = MM.TILE
+    local tax, tay = V(T, 0)
+    local tbx, tby = V(0, T)
     for i = 1, #t, 3 do
         k = k + 1
         local tex = Tex(k)
         tex:SetDrawLayer("BACKGROUND", 1)
-        tex:SetTexture(t[i])
-        tex:SetTexCoord(0, 1, 0, 1)
-        tex:SetSize(MM.TILE * s, MM.TILE * s)
-        tex:ClearAllPoints()
-        tex:SetPoint("CENTER", canvas, "TOPLEFT", (t[i + 1] - e.x0) * s, -(t[i + 2] - e.y0) * s)
-        tex:Show()
+        tex:SetTexture(t[i], "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        local x, y = ToView(m, t[i + 1], t[i + 2], nl > 1 and 1 or nil)
+        Place(tex, x, y, tax, tay, tbx, tby)
     end
     local g = m.g or {}
     for i = 1, #g, 9 do
@@ -292,12 +384,12 @@ function MM.Layout(view)
         tex:SetTexture(g[i], "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
         -- Das Bild liegt um 90 Grad gedreht in der Datei: ungedreht ist es
         -- so breit wie der Teil hoch ist; gezeichnet um rot - 90 Grad.
-        local bw, bh, a1, a2, a3, a4, a5, a6, a7, a8 = MM.Corners(g[i + 4] * s, g[i + 3] * s, g[i + 5] - math.pi / 2)
-        tex:SetTexCoord(a1, a2, a3, a4, a5, a6, a7, a8)
-        tex:SetSize(math.max(1, bw), math.max(1, bh))
-        tex:ClearAllPoints()
-        tex:SetPoint("CENTER", canvas, "TOPLEFT", (g[i + 1] - e.x0) * s, -(g[i + 2] - e.y0) * s)
-        tex:Show()
+        local wd, hd, phi = g[i + 4], g[i + 3], g[i + 5] - math.pi / 2
+        local c, sn = math.cos(phi), math.sin(phi)
+        local ax, ay = V(wd * c, -wd * sn)
+        local bx, by = V(hd * sn, hd * c)
+        local x, y = ToView(m, g[i + 1], g[i + 2], g[i + 8])
+        Place(tex, x, y, ax, ay, bx, by)
     end
     for j = k + 1, #pool do pool[j]:Hide() end
     MM.count = k
@@ -305,12 +397,23 @@ function MM.Layout(view)
 end
 
 -- Welt -> Punkt auf der Seite (links oben = 0, 0; y nach unten negativ).
-function MM.WorldToPage(x, y)
-    local e, s = MM.ext, MM.scale
-    if not (e and s) then return nil end
+-- lv: Ebene (gestapelt angehoben), sonst die unterste.
+function MM.WorldToPage(x, y, lv)
+    local m, s = MM.cur, MM.scale
+    if not (m and s and MM.vx0) then return nil end
+    local e = MM.Extent(m)
     local sx, sy = MM.WorldToScreen(x, y)
     if sx < e.x0 or sx > e.x1 or sy < e.y0 or sy > e.y1 then return nil end
-    return (sx - e.x0) * s, -(sy - e.y0) * s
+    lv = lv or MM.LevelAt(m, x, y, nil)
+    local vx, vy = ToView(m, sx, sy, lv)
+    return (vx - MM.vx0) * s, -(vy - MM.vy0) * s
+end
+
+-- Gestapelt <-> flach.
+function MM.SetStacked(on, view)
+    MM.stacked = on and true or false
+    if view then MM.Layout(view) end
+    if MM.modeBtn then MM.modeBtn.text:SetText(MM.stacked and "Flach" or "Gestapelt") end
 end
 
 -- Eigene Lage: Ebene mitnehmen, solange der Spieler keine gewaehlt hat.
