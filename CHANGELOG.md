@@ -9,6 +9,20 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.10.10] – 2026-11-28
+
+### Geändert
+- **Richtung aus der Geschwindigkeit** (`ui/dungeonpos.lua`): Geschwindigkeit
+  aus der Änderung der Entfernungen (`DP.Velocity`, kleinste Quadrate),
+  Richtung ab 1,5 yd/s; ältere Entfernungen auf „jetzt“ umgerechnet, Lage bis
+  0,3 s vorausgeschätzt; `PLAYER_STARTED/STOPPED_MOVING` setzen zurück; 6 statt
+  10 Messpunkte. Ideen aus DungeonNav (keine Lizenz – kein Code übernommen).
+
+### Hinzugefügt
+- **Schalter „Weltkarte verschiebbar“** (`ui/movewindows.lua`, Seite Karte,
+  `comfort.mapMovable`, ab Werk aus, mit Warnung): auf Wunsch trotz der Sperre
+  seit 1.0.6.6.
+
 ## [1.0.10.9] – 2026-11-28
 
 ### Behoben

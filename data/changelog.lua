@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.10.10",
+        date    = "28.11.2026",
+        notes   = {
+            "|cff7C6CFFPfeil auf der Dungeonkarte, schneller und genauer|r – die Laufrichtung kommt jetzt aus dem Tempo, mit dem sich die Entfernungen ändern, statt erst nach einigen Metern Weg. Die Lage läuft beim Laufen mit, statt hinterherzuhinken.",
+            "|cff7C6CFFWeltkarte verschiebbar|r – auf Wunsch lässt sich die Karte an der Kopfzeile ziehen (Welt & Karte → Karte, ab Werk aus). Das Spiel mag das nicht immer: Kommt es im Kampf zu Fehlermeldungen, schalte es wieder aus.",
+        },
+    },
+    {
         version = "1.0.10.9",
         date    = "28.11.2026",
         notes   = {
