@@ -51,6 +51,11 @@ end
 -- Ergebnis zwischengespeichert in der Kartentabelle (einmal je Sitzung).
 function MM.Extent(m)
     if m._ext then return m._ext end
+    -- Vom Import vorgegeben (um die grossen Gebaeude des Dungeons).
+    if type(m.ext) == "table" and #m.ext == 4 then
+        m._ext = { x0 = m.ext[1], y0 = m.ext[2], x1 = m.ext[3], y1 = m.ext[4] }
+        return m._ext
+    end
     local x0, y0, x1, y1
     local function Add(cx, cy, w, h)
         local r = math.sqrt(w * w + h * h) / 2

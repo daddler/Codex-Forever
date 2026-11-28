@@ -52,6 +52,8 @@ C = 17066.666666
 TILE = 533.333333
 GAP = 9          # Yards Luecke in der Hoehe trennt zwei Ebenen
 MAX_LEVELS = 6
+BIG = 8          # so viele Bilder hat ein Gebaeude des Dungeons mindestens
+MARGIN = 40      # Yards Rand
 INSTANCES = [33, 34, 36, 43, 47, 48, 70, 90, 109, 129, 189, 209, 229, 230, 289, 329, 349, 389, 429,
              2959, 2970, 2974, 2994, 2998, 2999, 3001, 3039, 3065]
 
@@ -131,7 +133,7 @@ def blank(fd):
         im = Image.open(io.BytesIO(get(fd))).convert("L").resize((32, 32))
     except Exception:
         return False
-    return ImageStat.Stat(im).stddev[0] < 3
+    return ImageStat.Stat(im).stddev[0] < 6
 
 
 def levels(gs):
@@ -189,9 +191,20 @@ def build(inst, maps, mini):
             lx, ly = g[1] + bx * 128 + W / 4, g[2] + by * 128 + H / 4
             rx, ry = lx * c - ly * s, lx * s + ly * c
             gs.append({"fd": fd, "sx": ry - T[1], "sy": rx - T[0], "w": H / 2, "h": W / 2, "rot": th,
-                       "zmin": g[3] + z0, "zmax": g[6] + z0})
+                       "zmin": g[3] + z0, "zmax": g[6] + z0, "wmo": (e[0], e[1]), "parts": len(mini[wid])})
     lv, _ = levels(gs)
-    return {"name": m["MapName_lang"], "t": terrain, "g": gs, "levels": lv}
+    # Ausschnitt: nur um die grossen Gebaeude (>= BIG Bilder) - kleine
+    # verstreute Bauten der Umgebung (Burg Schattenfang, Krol'dok) machten
+    # den Dungeon sonst winzig. Gezeichnet wird trotzdem alles.
+    big = [g for g in gs if g["parts"] >= BIG] or gs
+    ext = None
+    if big:
+        xs0 = [g["sx"] - math.hypot(g["w"], g["h"]) / 2 for g in big]
+        xs1 = [g["sx"] + math.hypot(g["w"], g["h"]) / 2 for g in big]
+        ys0 = [g["sy"] - math.hypot(g["w"], g["h"]) / 2 for g in big]
+        ys1 = [g["sy"] + math.hypot(g["w"], g["h"]) / 2 for g in big]
+        ext = (min(xs0) - MARGIN, min(ys0) - MARGIN, max(xs1) + MARGIN, max(ys1) + MARGIN)
+    return {"name": m["MapName_lang"], "t": terrain, "g": gs, "levels": lv, "ext": ext}
 
 
 def num(v):
@@ -219,6 +232,7 @@ def main():
         "-- Client. Gelesen von ui/dungeonmm.lua.",
         "--   t = { Datei, mitte rechts, mitte unten, ... } (Gelaende, 533,33 Yards)",
         "--   g = { Datei, mitte rechts, mitte unten, Breite, Hoehe, Drehung, zmin, zmax, Ebene, ... }",
+        "--   ext = { links, oben, rechts, unten } Ausschnitt (um die grossen Gebaeude)",
         "--   Bildschirm: rechts = -Welt y, unten = -Welt x, in Yards; Drehung gegen den Uhrzeigersinn",
         "--------------------------------------------------",
         "",
@@ -239,6 +253,9 @@ def main():
         out.append(f'        [{inst}] = {{ name = "{d["name"]}",')
         out.append(f"            t = {{ {t} }},")
         out.append(f"            g = {{ {g} }},")
+        ext = (f"            ext = {{ {', '.join(num(v) for v in d['ext'])} }},") if d["ext"] else None
+        if ext:
+            out.append(ext)
         out.append(f"            levels = {{ {lv} }} }},")
         print(inst, d["name"], len(d["t"]), len(d["g"]), len(d["levels"]), "Ebenen", flush=True)
     out += ["    },", "}"]

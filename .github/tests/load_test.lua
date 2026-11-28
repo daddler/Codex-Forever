@@ -24137,8 +24137,13 @@ do
         assert(DM.view.title:GetText():find("Lageplan", 1, true), "Titel: " .. tostring(DM.view.title:GetText()))
         assert(MM.canvas:IsShown() and not DM.view.tiles[1]:IsShown(), "Lageplan nicht gezeigt")
         DM.view.port:SetSize(800, 600)
+        for _, t in ipairs(MM.pool) do
+            t.SetTexture = function(self, v) self._file = v end
+            t.SetVertexColor = function(self, r, g, b, a) self._a = a end
+            t.GetVertexColor = function(self) return 1, 1, 1, self._a end
+        end
         MM.Layout(DM.view)
-        assert(MM.count == 3 and MM.pool[2]:GetTexture() == 2001, "Bilder nicht gesetzt")
+        assert(MM.count == 3 and MM.pool[1]._file == 1001 and MM.pool[2]._file == 2001, "Bilder nicht gesetzt: " .. tostring(MM.count))
         -- Ebene waehlen: die andere verblasst; eigene Lage nimmt die Ebene mit.
         MM.SetLevel(2, false)
         assert(select(4, MM.pool[2]:GetVertexColor()) < 0.5 and select(4, MM.pool[3]:GetVertexColor()) == 1, "Ebene nicht hervorgehoben")
