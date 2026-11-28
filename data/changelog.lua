@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.11.3",
+        date    = "28.11.2026",
+        notes   = {
+            "|cff7C6CFFBücher zeigen ihren Inhalt wieder|r – Bilder und Text auf der Seite wurden zusammen mit dem Pergament ausgeblendet.",
+        },
+    },
+    {
         version = "1.0.11.2",
         date    = "28.11.2026",
         notes   = {

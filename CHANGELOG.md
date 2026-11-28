@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.11.3] – 2026-11-28
+
+### Behoben
+- Bücher/Questtext: Inhalt im Bildlauf (Bilder der Buchseite) wird nicht mehr ausgeblendet; Fensterbericht misst die Buchseite.
+
 ## [1.0.11.2] – 2026-11-28
 
 ### Behoben
