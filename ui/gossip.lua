@@ -108,6 +108,17 @@ function GS.Report(f, out)
     local label = ok and GS.WINDOWS[name] or "Gespräch"
     local card = w.card and (w.card.on and ", Gespräch auf Fläche" or ", Fläche zu") or ""
     out[#out + 1] = string.format("   %s (Stil %s): Kante in Gold, kein Schein der Klasse%s", label, GS.STYLE.name, card)
+    -- 1.0.11.3: leere Buchseite messen (Seite da? sichtbar? Groesse? Text?).
+    local pg = _G.ItemTextPageText
+    if name == "ItemTextFrame" and type(pg) == "table" then
+        local function A(fn) local ok2, v = pcall(fn, pg) return ok2 and tostring(v) or "?" end
+        local sf = _G.ItemTextScrollFrame
+        local sfa = type(sf) == "table" and select(2, pcall(sf.GetEffectiveAlpha, sf)) or "?"
+        local txt = _G.ItemTextGetText and select(2, pcall(_G.ItemTextGetText))
+        out[#out + 1] = string.format("   Seite: sichtbar %s, Deckkraft %s (Bildlauf %s), %s x %s, Text %s Zeichen",
+            A(pg.IsVisible), A(pg.GetEffectiveAlpha), tostring(sfa), A(pg.GetWidth), A(pg.GetHeight),
+            type(txt) == "string" and tostring(#txt) or "?")
+    end
     return out
 end
 

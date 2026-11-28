@@ -1364,7 +1364,7 @@ local function IsBig(r, limit)
     return type(w) == "number" and type(h) == "number" and w * h >= limit
 end
 
-local function HideLarge(f, limit, depth, toneRoot, tone)
+local function HideLarge(f, limit, depth, toneRoot, tone, skipContent)
     if depth > 10 or type(f) ~= "table" or (f.IsForbidden and f:IsForbidden()) then return end
     tone = tone or (toneRoot ~= nil and f == toneRoot)
     for _, r in ipairs(Regions(f, "large", depth)) do
@@ -1379,11 +1379,21 @@ local function HideLarge(f, limit, depth, toneRoot, tone)
             end
         end
     end
-    for _, ch in ipairs(Children(f, "large", depth)) do HideLarge(ch, limit, depth + 1, toneRoot, tone) end
+    for _, ch in ipairs(Children(f, "large", depth)) do
+        -- 1.0.11.3 (Buch "Verblasste Fotografie" leer): in Gespraechen,
+        -- Buechern und Questtext gehoert alles im Bildlauf zum Inhalt -
+        -- Bilder einer Buchseite sind gross und wurden ausgeblendet.
+        local skip = false
+        if skipContent then
+            local ok, kind = pcall(ch.GetObjectType, ch)
+            skip = ok and (kind == "ScrollFrame" or kind == "SimpleHTML")
+        end
+        if not skip then HideLarge(ch, limit, depth + 1, toneRoot, tone, skipContent) end
+    end
 end
 -- Pergament des Zauberbuchs: weg (entsaettigt waere es graues Papier).
 -- Landschaften hinter den Talentbaeumen: gedaempft, wenn windowArt an ist.
-function W.HideLarge(f)
+function W.HideLarge(f, skipContent)
     local w, h = K.Plain(f:GetWidth()), K.Plain(f:GetHeight())
     if type(w) ~= "number" or type(h) ~= "number" or w * h <= 0 then return end
     local toneRoot
@@ -1394,7 +1404,7 @@ function W.HideLarge(f)
             toneRoot = f
         end
     end
-    HideLarge(f, w * h * W.LARGE_SHARE, 0, toneRoot, false)
+    HideLarge(f, w * h * W.LARGE_SHARE, 0, toneRoot, false, skipContent)
 end
 
 -- Schein in der Klassenfarbe oben im Fenster, nach unten auslaufend: das
@@ -2823,7 +2833,7 @@ local function InnerWindow(n, f)
     elseif W.DIALOGS[n] then
         W.dialogsOn = true
         Step(n, "Text", LightenText, f, 0, true)
-        W.HideLarge(f)
+        W.HideLarge(f, true)
     end
 end
 
