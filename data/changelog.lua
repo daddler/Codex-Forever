@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.11.2",
+        date    = "28.11.2026",
+        notes   = {
+            "|cff7C6CFFText in Büchern und Quests wieder lesbar|r – die Schrift blieb dunkel auf dunklem Grund und war scheinbar weg; sie ist jetzt hell, auch nach dem Umblättern.",
+        },
+    },
+    {
         version = "1.0.11.1",
         date    = "28.11.2026",
         notes   = {
