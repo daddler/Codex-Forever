@@ -52,10 +52,10 @@ local ADD = {
         { id = 97244, name = "Call of Fire", lv = 10, rl = 10, ra = 8589934770, giver = -97244, pre = { 97243 }, ofa = true },
         { id = 97245, name = "Call of Fire", lv = 10, rl = 10, ra = 8589934770, giver = -97245, pre = { 97244 }, ofa = true },
         { id = 97257, name = "Call of Fire", lv = 10, rl = 10, ra = 8589934770, giver = -97257, pre = { 97245 }, ofa = true },
-        { id = 98517, name = "Call of Fire", lv = 10, rl = 10, ra = 8589934592, giver = 3344, pre = {  }, ofa = true },
+        { id = 98517, name = "Call of Fire", lv = 10, rl = 10, ra = 8589934592, giver = 3173, pre = {  }, ofa = true },
     },
 }
-Q.OFA_NPCS[-79358] = { "Veyric Thunderhame", 1455, 47.1, 13.8, "A" }
+Q.OFA_NPCS[-79358] = { "Veyric Thunderhame", 1417, 59.8, 27.6, "A" }
 Q.OFA_NPCS[-79360] = { "Rau Cliffrunner", 1441, 46.1, 51.7, "H" }
 Q.OFA_NPCS[-79364] = { "Rau Cliffrunner", 1441, 46.1, 51.7, "H" }
 Q.OFA_NPCS[-79366] = { "Rau Cliffrunner", 1441, 46.1, 51.7, "H" }
@@ -81,11 +81,11 @@ Q.OFA_NPCS[-94502] = { "Norric Lochthane", 1432, 41.8, 19.1, "A" }
 Q.OFA_NPCS[-94503] = { "Forgotten Shrine", 1436, 45.6, 59.9, "A" }
 Q.OFA_NPCS[-94505] = { "Minor Manifestation of Water", 1421, 38.7, 44.6, "A" }
 Q.OFA_NPCS[-94789] = { "Eldrun Stormbreaker", 1455, 47.1, 13.8, "A" }
-Q.OFA_NPCS[-96016] = { "Veyric Thunderhame", 1455, 47.1, 13.8, "A" }
-Q.OFA_NPCS[-96135] = { "Veyric Thunderhame", 1455, 47.1, 13.8, "A" }
+Q.OFA_NPCS[-96016] = { "Veyric Thunderhame", 1417, 59.8, 27.6, "A" }
+Q.OFA_NPCS[-96135] = { "Veyric Thunderhame", 1417, 59.8, 27.6, "A" }
 Q.OFA_NPCS[-96136] = { "Alaana Stormwalker", 1412, 33.4, 22.6, "AH" }
 Q.OFA_NPCS[-96243] = { "Eldrun Stormbreaker", 1455, 47.1, 13.8, "A" }
-Q.OFA_NPCS[-96264] = { "Veyric Thunderhame", 1455, 47.1, 13.8, "A" }
+Q.OFA_NPCS[-96264] = { "Veyric Thunderhame", 1417, 59.8, 27.6, "A" }
 Q.OFA_NPCS[-97243] = { "Sessaria Skystride", 2521, 58.3, 78.5, "AH" }
 Q.OFA_NPCS[-97244] = { "Olariaan Swiftburn", 2521, 51.2, 86.2, "H" }
 Q.OFA_NPCS[-97245] = { "Olariaan Swiftburn", 2521, 51.2, 86.2, "H" }

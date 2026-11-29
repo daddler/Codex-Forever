@@ -19,7 +19,7 @@ J.OFA_DROP = {
     blackmaw_hold = { [280059] = { 36, true }, [280060] = { 34, true }, [280062] = { 32, true }, [280063] = { 32, true }, [280064] = { 36, true }, [280066] = { 35, true }, [280067] = { 27, true }, [280068] = { 43, true }, [280069] = { 24, true }, [280070] = { 32, true }, [280071] = { 37, true }, [280073] = { 33, true }, [280076] = { 32, true } },
     blackrock_depths = { [11702] = { 19, true }, [11703] = { 19, true }, [11722] = { 23, true }, [11735] = { 8, false }, [11744] = { 26, true }, [11745] = { 23, true }, [11926] = { 27, false }, [11929] = { 50, false }, [12791] = { 41, true }, [12793] = { 29, true }, [18043] = { 20, false }, [18044] = { 24, false }, [22270] = { 18, true }, [22275] = { 23, false }, [276877] = { 30, true }, [276879] = { 24, true }, [277117] = { 21, true } },
     city_of_dalaran = { [273031] = { 35, true }, [273033] = { 29, true }, [273035] = { 32, true }, [273036] = { 36, true }, [273037] = { 28, true }, [273038] = { 36, true }, [273039] = { 36, true }, [273040] = { 32, true }, [273042] = { 35, true }, [273043] = { 30, true }, [273044] = { 33, true }, [273045] = { 37, true }, [273046] = { 36, true }, [273048] = { 30, true }, [273049] = { 32, true }, [273051] = { 33, true }, [273053] = { 30, true }, [273054] = { 35, true }, [273055] = { 35, true }, [273099] = { 10, true } },
-    dire_maul = { [18354] = { 24, false } },
+    dire_maul = { [18301] = { 28, false }, [18302] = { 29, false }, [18305] = { 24, false }, [18306] = { 25, false }, [18307] = { 24, false }, [18308] = { 25, false }, [18309] = { 19, false }, [18310] = { 19, false }, [18311] = { 9, false }, [18312] = { 19, false }, [18313] = { 19, false }, [18314] = { 19, false }, [18315] = { 19, false }, [18317] = { 19, false }, [18318] = { 19, false }, [18319] = { 10, false }, [18321] = { 19, false }, [18322] = { 20, false }, [18323] = { 19, false }, [18324] = { 10, false }, [18325] = { 29, false }, [18326] = { 19, false }, [18327] = { 19, false }, [18328] = { 19, false }, [18345] = { 33, false }, [18346] = { 29, false }, [18347] = { 24, false }, [18349] = { 24, false }, [18350] = { 25, false }, [18351] = { 23, false }, [18352] = { 24, false }, [18353] = { 24, false }, [18370] = { 9, false }, [18371] = { 9, false }, [18372] = { 10, false }, [18373] = { 10, false }, [18374] = { 20, false }, [18375] = { 17, false }, [18376] = { 18, false }, [18377] = { 26, false }, [18378] = { 21, false }, [18379] = { 25, false }, [18380] = { 23, false }, [18381] = { 23, false }, [18382] = { 24, false }, [18383] = { 24, false }, [18384] = { 20, false }, [18385] = { 21, false }, [18386] = { 22, false }, [18387] = { 30, false }, [18388] = { 10, false }, [18389] = { 20, false }, [18390] = { 25, false }, [18391] = { 24, false }, [18392] = { 19, false }, [18393] = { 24, false }, [18394] = { 19, false }, [18395] = { 24, false }, [18396] = { 20, false }, [18397] = { 19, false }, [18425] = { 57, false }, [18450] = { 13, false }, [18451] = { 12, false }, [18458] = { 10, false }, [18459] = { 13, false }, [18460] = { 12, false }, [18462] = { 13, false }, [18463] = { 11, false }, [18464] = { 13, false }, [18483] = { 8, false }, [18484] = { 8, false }, [18485] = { 8, false }, [18490] = { 8, false }, [18493] = { 6, false }, [18494] = { 7, false }, [18496] = { 7, false }, [18497] = { 6, false }, [18498] = { 7, false }, [18502] = { 22, false }, [18503] = { 23, false }, [18505] = { 21, false }, [18507] = { 23, false }, [18520] = { 24, false }, [18521] = { 25, false }, [18522] = { 24, false }, [18523] = { 24, false }, [18524] = { 24, false }, [18525] = { 24, false }, [18526] = { 24, false }, [18527] = { 24, false } },
     drowned_city = { [286658] = { 49, true }, [286662] = { 51, true } },
     excavation_site = { [270180] = { 73, true }, [273022] = { 36, true }, [273023] = { 31, true }, [273024] = { 33, true }, [273025] = { 32, true }, [273026] = { 35, true }, [273027] = { 33, true }, [273028] = { 34, true }, [273029] = { 34, true }, [273030] = { 32, true } },
     gnomeregan = { [9445] = { 32, true }, [9450] = { 33, true }, [274042] = { 33, true }, [274043] = { 34, true }, [274068] = { 34, true } },
@@ -44,6 +44,10 @@ J.OFA_DROP = {
 }
 
 J.OFA_QUESTS = {
+    alcaz_island_prison = {
+        { id = 96369, name = "Bad News for Folkar", level = 53, requires = 48, faction = "horde" },
+        { id = 95483, name = "Thrall Needs to Know", level = 53, requires = 48, faction = "horde" },
+    },
     blackfathom_deeps = {
         { id = 1654, name = "The Test of Righteousness", level = 22, requires = 20, faction = "alliance", classes = { "PALADIN" } },
     },
@@ -59,8 +63,11 @@ J.OFA_QUESTS = {
         { id = 92459, name = "Friend of the Kirin Tor", level = 33, requires = 24, faction = "alliance" },
     },
     dire_maul = {
+        { id = 5526, name = "Shards of the Felvine", level = 60, requires = 56, faction = "both" },
+        { id = 7463, name = "Arcane Refreshment", level = 60, requires = 60, faction = "both", classes = { "MAGE" } },
         { id = 96076, name = "In Demand - Ancient Elven Curiosities", level = 60, requires = 60, faction = "both" },
         { id = 7581, name = "The Prison's Bindings", level = 60, requires = 60, faction = "both", classes = { "WARLOCK" } },
+        { id = 7631, name = "Dreadsteed of Xoroth", level = 60, requires = 60, faction = "both", classes = { "WARLOCK" } },
         { id = 7643, name = "Ancient Equine Spirit", level = 60, requires = 60, faction = "alliance", classes = { "PALADIN" } },
     },
     drowned_city = {

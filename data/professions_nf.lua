@@ -2146,6 +2146,7 @@ P.NF_SRC = {
     [1293088] = "b\tCrowd Pummeler 9-60",
     [1294014] = "s\tDala Fairmaw\tAH\t",
     [1294054] = "s\tDala Fairmaw\tAH\t",
+    [1294289] = "v\t253139\tGorhak\tAH\t1443\t66.2\t79.4\t\ns\tMolkar\tAH\t",
     [1295805] = "s\tFimbo Greasemitz\tAH\t2000",
     [1295834] = "v\t259860\tMartha Wellsworth\t-\t2548\t64.2\t84\t",
     [1297120] = "v\t15179\tMishta\tAH\t1451\t49.8\t36.4\t",

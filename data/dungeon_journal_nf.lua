@@ -239,6 +239,7 @@ J.NF_LOOT = {
             { 11669, "Naglering", "Finger", 3, chance = 11 },
             { 11819, "Second Wind", "Schmuck", 3, chance = 9 },
             { 273113, nil, nil, nil },
+            { 273127, nil, nil, nil },
         },
         high_interrogator_gerstahn = {
             { 11624, "Kentic Amice", "Schulter, Stoff", 3, chance = 22 },
@@ -2179,11 +2180,6 @@ J.NF_OTHERS = {
             { 18477, "Shaggy Leggings", "Leder", 2 },
             { 18479, "Carrion Scorpid Helm", "Schwere Rüstung", 2 },
         } },
-        { name = "Revanchion", items = {
-            { 23128, "The Shadow's Grasp", "Stoff", 3, chance = 56 },
-            { 23127, "Cloak of Revanchion", "Stoff", 3, chance = 33 },
-            { 23129, "Bracers of Mending", "Stoff", 3, chance = 11 },
-        } },
         { name = "Cho'Rush the Observer", items = {
             { 18484, "Cho'Rush's Blade", "Einhändig, Schwert", 3, chance = 44 },
             { 18483, "Mana Channeling Wand", "Distanz, Zauberstab", 3, chance = 42 },
@@ -2204,6 +2200,11 @@ J.NF_OTHERS = {
             { 18476, "Mud Stained Boots", "Leder", 2, chance = 2 },
             { 18495, "Redoubt Cloak", "Stoff", 3, chance = 1 },
             { 18537, "Counterattack Lodestone", nil, 3, chance = 1 },
+        } },
+        { name = "Revanchion", items = {
+            { 23128, "The Shadow's Grasp", "Stoff", 3, chance = 56 },
+            { 23127, "Cloak of Revanchion", "Stoff", 3, chance = 33 },
+            { 23129, "Bracers of Mending", "Stoff", 3, chance = 11 },
         } },
     },
     drowned_city = {
@@ -2874,6 +2875,7 @@ J.NF_QUESTS = {
     blackfathom_deeps = {
         { id = 1442, name = "Seeking the Kor Gem", level = 22, requires = 20, faction = "alliance", classes = { "PALADIN" }, giverNpc = { name = "Thundris Windwirker", map = 1439, x = 0.374, y = 0.401 }, turninNpc = { name = "Thundris Windwirker", map = 1439, x = 0.374, y = 0.401 } },
         { id = 95036, name = "A Moon-Kissed Blade", level = 25, requires = 20, faction = "horde", classes = { "PALADIN" }, giverNpc = { name = "Lumina Windsinger", map = 1421, x = 0.434, y = 0.41 }, turninNpc = { name = "Trevan Rol", map = 1421, x = 0.434, y = 0.411 } },
+        { id = 95042, name = "Seeking the Kor Gem", level = 25, requires = 20, faction = "horde", classes = { "PALADIN" }, giverNpc = { name = "Ulric Frostveil", map = 1440, x = 0.118, y = 0.345 }, turninNpc = { name = "Ulric Frostveil", map = 1440, x = 0.118, y = 0.345 } },
     },
     blackmaw_hold = {
         { id = 92343, name = "Get to the Roots of It", level = 55, requires = 45, faction = "horde", giverNpc = { name = "Nara Wildmane", map = 1456, x = 0.757, y = 0.316 }, turninNpc = { name = "Nara Wildmane", map = 1456, x = 0.757, y = 0.316 } },

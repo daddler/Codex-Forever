@@ -128,6 +128,12 @@ def main():
                 if source in (None, "unknown") or not r.get("item"):
                     stats["skipped_unknown"] += 1
                     continue
+                # Ohne Namen kein Eintrag (Professions 1.6.0 nennt fuer neue
+                # Forever-Rezepte keinen) - die Seite braucht einen Namen,
+                # und geraten wird keiner. Die Herkunft oben bleibt stehen.
+                if not r.get("name"):
+                    stats["skipped_noname"] = stats.get("skipped_noname", 0) + 1
+                    continue
                 parts = []
                 rr = reag.get(str(s)) or []
                 # Seit Professions 1.4.4 steht bei Rezepten, die mehr als
@@ -140,7 +146,7 @@ def main():
                 head = " ".join([str(s), num(r["item"]), num(r.get("skill")) or "-", num(r.get("yellow")) or "-", "-",
                                  num(r.get("grey")) or "-", "x", "t" if source == "trainer" else "-",
                                  num(r.get("recipe")) or "-", "-"])
-                add.setdefault(key, []).append(head + "|" + ",".join(parts) + "|")
+                add.setdefault(key, []).append(head + "|" + ",".join(parts) + "|" + r["name"])
                 stats["added"] += 1
                 continue
             f = {}

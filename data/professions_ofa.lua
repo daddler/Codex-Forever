@@ -52,12 +52,19 @@ P.OFA_FIX = {
     [2544] = "75 115 135 155",
     [2546] = "80 120 140 160",
     [2661] = "30 70 90 110",
+    [2662] = "15 50 70 90",
     [2664] = "65 90 102 115",
-    [2665] = "75 40 47 55",
-    [2674] = "125 100 107 115",
-    [2675] = "130 150 165 180",
+    [2666] = "45 85 105 125",
+    [2667] = "55 95 115 135",
+    [2668] = "80 120 135 150",
+    [2670] = "80 120 135 150",
+    [2672] = "95 125 140 155",
+    [2675] = "120 150 165 180",
     [2737] = "15 55 75 95",
     [2738] = "20 60 80 100",
+    [2739] = "25 65 85 105",
+    [2740] = "85 115 130 145",
+    [2741] = "90 120 135 150",
     [2964] = "55 70 77 85",
     [3170] = "15 60 80 100",
     [3171] = "90 120 140 160",
@@ -160,6 +167,7 @@ P.OFA_FIX = {
     [7636] = "75 90 107 125",
     [7745] = "100 130 150 170",
     [7748] = "60 105 125 145",
+    [7771] = "70 110 130 150",
     [7779] = "80 115 135 155",
     [7788] = "90 120 140 160",
     [7795] = "100 130 150 170",
@@ -251,6 +259,7 @@ P.OFA_FIX = {
     [11450] = "195 215 235 255",
     [11451] = "205 220 240 260",
     [11452] = "215 225 245 265",
+    [11454] = "205 200 212 225",
     [11460] = "230 245 265 285",
     [11461] = "235 250 270 290",
     [11465] = "235 250 270 290",
@@ -436,6 +445,14 @@ P.OFA_FIX = {
     [1255113] = "105 105 105 105",
     [1255114] = "105 105 105 105",
     [1255115] = "105 105 105 105",
+    [1257368] = "35 55 55 55",
+    [1257369] = "35 55 55 55",
+    [1257426] = "150 145 145 145",
+    [1257427] = "150 145 145 145",
+    [1257428] = "150 145 145 145",
+    [1257429] = "150 145 145 145",
+    [1257430] = "150 145 145 145",
+    [1257431] = "150 145 145 145",
     [1262978] = "140 145 145 145",
     [1262996] = "140 140 140 140",
     [1263005] = "140 140 140 140",
@@ -447,6 +464,7 @@ P.OFA_FIX = {
     [1263425] = "20 20 20 20",
     [1283400] = "90 95 95 95",
     [1291341] = "200 205 205 205",
+    [1294289] = "165 170 175 180",
 }
 
 P.OFA_REAG = {
@@ -505,8 +523,9 @@ P.OFA_FEES = {
     [19791] = 4500,
 }
 P.OFA_RANK_COST = {
-    { "cooking", 225, 10000 },
     { "first-aid", 225, 10000 },
+    { "cooking", 225, 10000 },
+    { "fishing", 225, 10000 },
 }
 P.OFA_REAGENT_VENDORS = {
     [765] = { false, "Hula'mahi", "Maria Lumere", "Selina Weston" },
@@ -546,7 +565,7 @@ P.OFA_REAGENT_VENDORS = {
     [6530] = { false, "Amy Davenport", "Andrew Hilbert", "Banalash", "Burbik Gearspanner", "Christoph Jeffcoat", "Dalria", "Daniel Bartlett", "Drac Roughcut", "Edna Mullby", "Felicia Doan", "Felika", "Fillius Fizzlespinner", "Gina MacGregor", "Gunder Thornbush", "Hammon Karwn", "Helenia Olden", "Jandia", "Keena", "Kersok Prond", "Khara Deepwater", "Kilxx", "Lindea Rabonne", "Lizbeth Cromwell", "Martine Tramblay", "Micha Yance", "Mythrin'dir", "Nerrist", "Old Man Heming", "Ranik", "Sewa Mistrunner", "Shandrina", "Shankys", "Stuart Fleming", "Syurana", "Tansy Puddlefizz", "Tari'qa", "Ullanna", "Vernon Hale", "Voloren", "Zizzek" },
     [8766] = { false, "Allyndia", "Barkeep Dobbins", "Barkeep Hann", "Barkeep Kelly", "Bernie Heisten", "Corporal Bluth", "Dalaran Brewmaster", "Dendrythis", "Denni'ka", "Elly Langston", "Fyrenna", "Gabrielle Chase", "Gretchen Vogel", "Grimtak", "Gruna", "Innkeeper Anderson", "Innkeeper Belm", "Innkeeper Boorand Plainswind", "Innkeeper Farley", "Innkeeper Helbrek", "Innkeeper Shay", "Jaeana", "Jhawna Oatwind", "Joshua Maclure", "Kazan Mogosh", "Keeg Gibn", "Kira Songshine", "Kurll", "Kyndri", "Laer Stepperunner", "Lyranne Feathersong", "Maliynn", "Malygen", "Moodan Sungrain", "Nantar", "Neema", "Nixxrax Fillamug", "Sergeant De Vries", "Thultash", "Zlagk" },
     [8846] = { false, "Vi'el" },
-    [10284] = { false, "Aza'bek", "Derak Nightfall", "Derek Odds", "Emrul Riknussun", "Erika Tate", "Fimbo Greasemitz", "Fyldan", "Gloria Femmel", "Kalsey Sanden", "Kelsey Yance", "Micha Yance", "Miranda Turner", "Naal Mistrunner", "Nyoma", "Otho Moji'ko", "Paige", "Qujo", "Ronald Burch", "Tarban Hearthgrain", "Wulan", "Xen'to", "Zerril Softbreeze" },
+    [10284] = { false, "Aza'bek", "Derak Nightfall", "Derek Odds", "Emrul Riknussun", "Erika Tate", "Fyldan", "Gloria Femmel", "Kalsey Sanden", "Kelsey Yance", "Micha Yance", "Miranda Turner", "Naal Mistrunner", "Nyoma", "Otho Moji'ko", "Paige", "Qujo", "Ronald Burch", "Tarban Hearthgrain", "Wulan", "Xen'to", "Zerril Softbreeze" },
     [10308] = { false, "Professor Thaddeus Paleo" },
     [10647] = { false, "Adair Gilroy", "Billibub Cogspinner", "Elizabeth Van Talen", "Fradd Swiftgear", "Gagsprocket", "Gearcutter Cogspinner", "Gnaz Blunderflame", "Herble Baubbletump", "Jinky Twizzlefixxit", "Jubie Gadgetspring", "Knaz Blunderflame", "Kor'gar", "Loslor Rudge", "Mazk Snipeshot", "Namdo Bizzfizzle", "Neal Allen", "Rizz Loosebolt", "Ruppo Zipcoil", "Salazar Bloch", "Sovik", "Wizzle Brassbolts", "Xizzer Fizzbolt", "Yuka Screwspigot", "Zan Shivsproket", "Zorbin Fandazzle" },
     [10648] = { false, "Adair Gilroy", "Billibub Cogspinner", "Elizabeth Van Talen", "Fradd Swiftgear", "Gagsprocket", "Gearcutter Cogspinner", "Gnaz Blunderflame", "Herble Baubbletump", "Jinky Twizzlefixxit", "Jubie Gadgetspring", "Knaz Blunderflame", "Kor'gar", "Loslor Rudge", "Mazk Snipeshot", "Namdo Bizzfizzle", "Neal Allen", "Rizz Loosebolt", "Ruppo Zipcoil", "Salazar Bloch", "Sovik", "Wizzle Brassbolts", "Xizzer Fizzbolt", "Yuka Screwspigot", "Zan Shivsproket", "Zorbin Fandazzle" },
@@ -561,7 +580,7 @@ P.OFA_REAGENT_VENDORS = {
     [17202] = { false, "Khole Jinglepocket", "Nardstrum Copperpinch", "Penney Copperpinch", "Seersa Copperpinch", "Wulmort Jinglepocket" },
     [18567] = { false, "Aedi Thriceforged", "Craftsman Wilhelm", "Elisa Steelhand", "Gharash", "Harggan", "Hraq", "Hurklor", "Jansen Underwood", "Jazzrik", "Kaita Deepforge", "Karen Taylor", "Krinkle Goodsteel", "Master Smith Burninate", "Mika Darby", "Samuel Van Brunt", "Smith Slagtree", "Sumi", "Taur Stonehoof", "Thrawn Boltar", "Thurgrum Deepforge", "Toron Rockhoof", "Vargus" },
     [247786] = { false, "Eaysaa Brightgust", "Jessara Cordell", "Kania", "Kithas", "Leo Sarn", "Lilly", "Nasalanna Windsinger", "Nata Dawnstrider", "Thaddeus Webb", "Tilli Thistlefuzz", "Vaean" },
-    [272941] = { false, "Aza'bek", "Derak Nightfall", "Derek Odds", "Emrul Riknussun", "Erika Tate", "Fimbo Greasemitz", "Fyldan", "Gloria Femmel", "Kalsey Sanden", "Kelsey Yance", "Micha Yance", "Miranda Turner", "Naal Mistrunner", "Nyalah Brightfire", "Nyoma", "Otho Moji'ko", "Paige", "Qujo", "Ronald Burch", "Tarban Hearthgrain", "Terry Palin", "Wulan", "Xen'to", "Zerril Softbreeze" },
+    [272941] = { false, "Aza'bek", "Derak Nightfall", "Derek Odds", "Emrul Riknussun", "Erika Tate", "Fyldan", "Gloria Femmel", "Kalsey Sanden", "Kelsey Yance", "Micha Yance", "Miranda Turner", "Naal Mistrunner", "Nyalah Brightfire", "Nyoma", "Otho Moji'ko", "Paige", "Qujo", "Ronald Burch", "Tarban Hearthgrain", "Terry Palin", "Wulan", "Xen'to", "Zerril Softbreeze" },
 }
 for key, list in pairs(P.OFA_TRAINERS) do
     P.NF_TRAINERS = P.NF_TRAINERS or {}

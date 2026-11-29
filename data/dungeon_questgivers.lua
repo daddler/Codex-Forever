@@ -79,6 +79,7 @@ local NEW = {
     [94984] = { map = 2548, x = 0.667, y = 0.811, who = "Ashe Amberhall" }, -- kroldok_stronghold: Tome of Twilight
     [94998] = { map = 2548, x = 0.667, y = 0.811, who = "Ashe Amberhall" }, -- kroldok_stronghold: Curios of Curiosity
     [95036] = { map = 1421, x = 0.434, y = 0.41, who = "Lumina Windsinger" }, -- blackfathom_deeps: A Moon-Kissed Blade
+    [95042] = { map = 1440, x = 0.118, y = 0.345, who = "Ulric Frostveil" }, -- blackfathom_deeps: Seeking the Kor Gem
     [95140] = { map = 1421, x = 0.434, y = 0.41, who = "Lumina Windsinger" }, -- blackfathom_deeps: Old Fire-Eye
     [95161] = { map = 1453, x = 0.563, y = 0.54, who = "Waisenmatrone Nightingale" }, -- ruins_of_lordaeron: Remember That I Love You
     [95262] = { map = 1445, x = 0.635, y = 0.423, who = "Sully McCleary" }, -- alcaz_island_prison: The Secret Prison
@@ -102,7 +103,7 @@ local NEW = {
     [96076] = { map = 1434, x = 0.285, y = 0.759, who = "Pix Xizzix" }, -- dire_maul: In Demand - Ancient Elven Curiosities
     [96078] = { map = 1434, x = 0.323, y = 0.277, who = "Kin'weelay" }, -- drowned_city: A Tale Spun Around the Fire
     [96246] = { map = 1447, x = 0.42, y = 0.389, who = "Ekkal" }, -- blackmaw_hold: Blackmaw Pouches
-    [96264] = { map = 1455, x = 0.471, y = 0.138, who = "Veyric Thunderhame" }, -- razorfen_kraul: Elemental Aid
+    [96264] = { map = 1417, x = 0.598, y = 0.276, who = "Veyric Thunderhame" }, -- razorfen_kraul: Elemental Aid
     [96332] = { map = 1445, x = 0.703, y = 0.189, who = "Sergeant Ulka" }, -- alcaz_island_prison: A Little Payback
     [96334] = { map = 1445, x = 0.703, y = 0.189, who = "Sergeant Ulka" }, -- alcaz_island_prison: Blood Red Bandanas
     [96377] = { map = 1453, x = 0.783, y = 0.711, who = "Renzik \"Das Messer\"" }, -- alcaz_island_prison: State Secrets
@@ -143,4 +144,4 @@ for _, d in pairs(J.DATA) do for _, q in ipairs(d.quests or {}) do
     local p = NEW[q.id] or MOVED[q.id]
     if p and not q.giver and not q.giverNpc then q.giverNpc = { name = p.who, map = p.map, x = p.x, y = p.y } end
 end end
-J.GIVERS_NEW, J.GIVERS_MOVED = 117, 5
+J.GIVERS_NEW, J.GIVERS_MOVED = 118, 5

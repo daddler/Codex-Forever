@@ -18,7 +18,6 @@ for npc, e in pairs({
     [250660] = { "ruins_of_lordaeron", "the_butcher", "The Butcher", "The Butcher" },   -- OneForAll
     [255699] = { "ruins_of_lordaeron", "lordaeron_captain", "Lordaeron Captain", "Lordaeron Captain" },   -- OneForAll
     [256035] = { "ruins_of_lordaeron", "viktor_the_vile", "Viktor the Vile", "Viktor the Vile" },   -- OneForAll
-    [11032] = { "stratholme", "malor_the_zealous", "Malor the Zealous", "Malor the Zealous" },   -- OneForAll
     [11120] = { "stratholme", "crimson_hammersmith", "Crimson Hammersmith", "Crimson Hammersmith" },   -- OneForAll
     [16101] = { "stratholme", "jarien_and_sothos", "Jarien and Sothos", "Jarien and Sothos" },   -- OneForAll
 }) do

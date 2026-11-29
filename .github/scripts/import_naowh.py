@@ -46,7 +46,7 @@ NF_VERSION = "1.2.33"
 DUNGEON_MAP = {
     "AlcazPrison": "alcaz_island_prison", "BlackfathomDeeps": "blackfathom_deeps",
     "BlackmawHold": "blackmaw_hold", "BlackrockDepths": "blackrock_depths",
-    "Dalaran": "city_of_dalaran", "Deadmines": "the_deadmines", "DireMaul": "dire_maul",
+    "Dalaran": "city_of_dalaran", "Deadmines": "the_deadmines", "DireMaul": "dire_maul", "DireMaulEast": "dire_maul", "DireMaulWest": "dire_maul", "DireMaulNorth": "dire_maul",
     "DrownedCity": "drowned_city", "ExcavationSite": "excavation_site",
     "Gnomeregan": "gnomeregan", "HallOfThanes": "hall_of_thanes",
     "Kroldok": "kroldok_stronghold", "LowerBlackrockSpire": "lower_blackrock_spire",
@@ -228,6 +228,7 @@ QUEST_DUNGEON = {
     "scarletmonasterylibrary": "scarlet_monastery", "scarletmonasteryarmory": "scarlet_monastery",
     "scarletmonasterycathedral": "scarlet_monastery", "sunkentemple": "sunken_temple",
     "alcazprison": "alcaz_island_prison",
+    "diremauleast": "dire_maul", "diremaulwest": "dire_maul", "diremaulnorth": "dire_maul",
 }
 FACTION = {"A": "alliance", "H": "horde", "B": "both"}
 

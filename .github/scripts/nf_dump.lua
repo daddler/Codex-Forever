@@ -17,6 +17,13 @@ local function load(path)
     fn()
 end
 
+-- Seit Naowh Forever 1.6.0 liegen die Gegenstandsdaten im Hauptaddon
+-- (NaowhForever/Shared/Data/ItemFacts.lua), Items.lua verweist nur darauf.
+do
+    local shared = dir .. "/../../NaowhForever/Shared/Data/ItemFacts.lua"
+    local fh = io.open(shared)
+    if fh then fh:close() load(shared) end
+end
 for _, f in ipairs({ "Build.lua", "Items.lua", "BossInfo.lua", "Abilities.lua", "Quests.lua" }) do load(dir .. "/" .. f) end
 local p = io.popen('ls "' .. dir .. '/Dungeons"')
 for f in p:lines() do load(dir .. "/Dungeons/" .. f) end
