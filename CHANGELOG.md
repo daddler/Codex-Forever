@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.11.6] – 2026-11-29
+
+### Geändert
+- `/wcui dungeonkarte`: Zeile „Messung“ mit Grund und Zahl der Anker der Instanz.
+
 ## [1.0.11.5] – 2026-11-29
 
 ### Geändert

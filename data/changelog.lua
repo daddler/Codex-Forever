@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.11.6",
+        date    = "29.11.2026",
+        notes   = {
+            "|cff7C6CFFBericht der Dungeonkarte sagt, warum die eigene Lage fehlt|r – verfolgte Quest, Kampf oder Karte zu, dazu die Zahl der Bezugspunkte im Dungeon.",
+        },
+    },
+    {
         version = "1.0.11.5",
         date    = "29.11.2026",
         notes   = {
