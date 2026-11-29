@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.11.4] – 2026-11-28
+
+### Behoben
+- Questbeschreibung in Instanzen: Dungeonkarte tritt zurück, wenn eine Quest geöffnet wird oder die Karte des Spiels das Gebiet wechselt.
+
 ## [1.0.11.3] – 2026-11-28
 
 ### Behoben

@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.11.4",
+        date    = "28.11.2026",
+        notes   = {
+            "|cff7C6CFFQuests in Instanzen wieder lesbar|r – eine angeklickte Quest öffnete in Dungeons keine Beschreibung, die Dungeonkarte lag darüber. Jetzt tritt sie zurück, bis du die Karte wieder öffnest.",
+        },
+    },
+    {
         version = "1.0.11.3",
         date    = "28.11.2026",
         notes   = {
