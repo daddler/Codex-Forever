@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.11.5] – 2026-11-29
+
+### Geändert
+- Daten aus Update_29_11: Naowh Forever 1.6.0, QuestieDB 1.1.7/Questie 12.16, OneForAll 6.4.0, AtlasLoot 1.5.4. Import fasst Düsterbruch Ost/West/Nord zusammen; Gegenstandsdaten aus dem Naowh-Hauptaddon; Rezepte ohne Namen nicht angelegt.
+
 ## [1.0.11.4] – 2026-11-28
 
 ### Behoben

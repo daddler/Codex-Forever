@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.11.5",
+        date    = "29.11.2026",
+        notes   = {
+            "|cff7C6CFFDaten auf neuem Stand|r – Beute mit Dropchancen, Quests, Questgeber, Rezeptherkunft, Klassenquests und Wildtierorte aus den neuesten Sammlungen der Spieler; der Düsterbruch hat seine Beute und Quests wieder vollständig.",
+        },
+    },
+    {
         version = "1.0.11.4",
         date    = "28.11.2026",
         notes   = {
