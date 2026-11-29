@@ -417,6 +417,12 @@ end
 
 -- Verfolgt das Spiel gerade eine Quest? Dann wird nicht gemessen: sie
 -- kaeme danach nicht zurueck (siehe Restore).
+function DP.HereInst()
+    if not _G.GetInstanceInfo then return 0 end
+    local r = { pcall(_G.GetInstanceInfo) }
+    return r[1] and K.Plain(r[9]) or 0
+end
+
 function DP.QuestTracked()
     local st = _G.C_SuperTrack
     local q = st and Call(st.GetSuperTrackedQuestID)
@@ -495,6 +501,12 @@ function DP.StatusLines()
             .. " · misst " .. (state.active and "ja" or "nein")
             .. string.format(" · Entfernungen %d, stumm %d, abgelehnt %d, alt %d, Lagen %d, verworfen %d",
                 s.readings, s.misses, s.refused, s.stale or 0, s.fixes, s.rejected),
+        -- 1.0.11.6: warum nicht gemessen wird, und fuer welche Instanz.
+        "Messung: " .. (state.active and ("läuft für Instanz " .. tostring(state.inst))
+            or (DP.QuestTracked() and "aus – eine Quest wird verfolgt")
+            or (InCombat() and "aus – im Kampf")
+            or "aus – startet nur bei offener Dungeonkarte (M)")
+            .. string.format(" · Anker hier: %d", #DP.Anchors(DP.HereInst and DP.HereInst() or 0)),
         "Richtung aus der Bewegung: " .. (state.heading and string.format("%.0f°", math.deg(state.heading)) or "noch keine")
             .. " · Blickrichtung vom Spiel: " .. ((_G.GetPlayerFacing and type(K.Plain(_G.GetPlayerFacing())) == "number") and "ja" or "nein"),
     }
