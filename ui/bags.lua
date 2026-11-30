@@ -1374,7 +1374,24 @@ local function Build()
     local sbg = search:CreateTexture(nil, "BACKGROUND")
     sbg:SetAllPoints(search)
     sbg:SetColorTexture(unpack(C.surface1))
+    -- 1.0.11.7 (Spieler: "Suchfeld ist für einige nicht ersichtlich"): Hinweis
+    -- im leeren Feld und eine feine Kante.
+    local tn = C.textNormal
+    K.Border(search, 1, tn[1], tn[2], tn[3], 0.2)
+    local hint = K.NewText(search)
+    hint:SetFont(F.sans, 11, "")
+    hint:SetPoint("LEFT", search, "LEFT", 7, 0)
+    hint:SetTextColor(tn[1], tn[2], tn[3], 0.6)
+    hint:SetText("Suchen …")
+    search.hint = hint
+    local function Hint(self)
+        local t = self:GetText()
+        hint:SetShown((t == nil or t == "") and not self:HasFocus())
+    end
+    search:SetScript("OnEditFocusGained", Hint)
+    search:SetScript("OnEditFocusLost", Hint)
     search:SetScript("OnTextChanged", function(self)
+        Hint(self)
         local cc = _G.C_Container
         if cc and cc.SetItemSearch then cc.SetItemSearch(self:GetText() or "") end
     end)
