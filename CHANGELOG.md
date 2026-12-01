@@ -9,6 +9,16 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.13.0] – 2026-12-01
+
+### Neu
+- Planer: Rechnung auf Knopfdruck mit Ladebalken (`PT.StartPlan`, Coroutine), Hinweis auf den AH-Scan, Herstellzeit (`PT.PlanTime`).
+- Sammelberufe: bestes Gebiet je Bereich.
+- Endgame: Fahrplan (`EG.Path`) mit Schlüsseln, Wochenquests (`data/weeklies.lua`).
+
+### Geändert
+- Feuerwerk zu Stufe 60 gut 4 s länger; kein Erfahrungsessen auf der Höchststufe.
+
 ## [1.0.12.2] – 2026-12-01
 
 ### Geändert

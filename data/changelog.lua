@@ -22,6 +22,17 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.13.0",
+        date    = "01.12.2026",
+        notes   = {
+            "|cff7C6CFFDer Planer rechnet auf Knopfdruck|r – erst das Auktionshaus scannen, dann „Besten Weg berechnen“ mit Ladebalken; dazu die Zeit fürs Herstellen.",
+            "|cff7C6CFFSammelberufe nennen das beste Gebiet|r für deinen Fertigkeitsbereich und deine Fraktion.",
+            "|cff7C6CFFEndgame hat einen Fahrplan|r – Schritt für Schritt von Stufe 60 bis zu den Einstimmungen, mit den Schlüsseln, die du vor den Dungeons brauchst.",
+            "|cff7C6CFFWochenquests|r – wer sie vergibt, wo er steht und zu welchen Bossen du musst.",
+            "|cff7C6CFFDas Feuerwerk zu Stufe 60 dauert länger|r, und auf der Höchststufe erinnert nichts mehr an Erfahrungsessen.",
+        },
+    },
+    {
         version = "1.0.12.2",
         date    = "01.12.2026",
         notes   = {
