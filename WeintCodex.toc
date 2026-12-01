@@ -121,6 +121,8 @@ data/recipe_sources.lua
 data/professions_nf.lua
 # Kisten fuer die Haendlergunst (1.0.12.0, erzeugt von .github/scripts/import_favorcrates.py); gelesen von modules/proftools.lua.
 data/favorcrates.lua
+# Sammelberufe skillen (1.0.12.1, von Hand nach OneForAll); gelesen von modules/proftools.lua.
+data/gatherguide.lua
 # Verpassbare Dungeonquests (1.0.12.1, erzeugt von .github/scripts/import_questmissable.py); gelesen von modules/dungeonpages.lua.
 data/questmissable.lua
 data/professions_ofa.lua
@@ -165,6 +167,8 @@ data/dungeonpins.lua
 data/dungeonmaps_forever.lua
 # Geistheiler und Uebergaenge auf der Weltkarte (6.21.0.0, erzeugt); gelesen von ui/mapmarks.lua.
 data/mapmarks.lua
+# Kraftorte der Skyborne (1.0.12.1, erzeugt von .github/scripts/import_skyborne.py); gelesen von ui/mapmarks.lua.
+data/skyborne.lua
 # Reisedaten des Routenplaners (6.31.2.0, erzeugt von .github/scripts/import_travel.py); gelesen von ui/route.lua.
 data/travel.lua
 # Gelaendekarte (6.32.0.0, erzeugt von .github/scripts/import_nav.py); gelesen von ui/navmesh.lua.

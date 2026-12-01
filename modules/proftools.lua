@@ -1609,6 +1609,10 @@ function PT.DrawPlanner(body, w)
         y = Note(body, y, w, PRO.ProfName(sel) .. " hast du nicht gelernt – geplant wird " .. PRO.ProfName(key) .. ".")
     end
     local s = skills[key]
+    -- 1.0.12.1: Sammelberufe haben keine Rezepte - dort die Anleitung.
+    if WeintCodex.GatherGuide and WeintCodex.GatherGuide[key] then
+        return PT.DrawGatherGuide(body, y, w, key, s)
+    end
     local maxTarget, cap = PT.Goal(key, s)
     -- 1.0.7.38: Ziel waehlbar (naechster Rang, ... , alles), wie OneForAll.
     PT.planTarget = PT.planTarget or {}
@@ -1710,6 +1714,45 @@ function PT.GatherInfo(id)
         name = ok and type(info) == "table" and Plain(info.name) or nil
     end
     return g[1], type(name) == "string" and name or nil
+end
+
+-- Sammelberufe skillen (data/gatherguide.lua): je Bereich Gegenstaende und
+-- Gebiete der eigenen Fraktion; der Bereich, in dem du stehst, oben.
+function PT.DrawGatherGuide(body, y, w, key, s)
+    local g = WeintCodex.GatherGuide[key]
+    local rank = s and s.rank or 0
+    page.Title:SetText("Planer · " .. PRO.ProfName(key) .. (s and ("  " .. rank .. "/" .. (s.max or "?")) or ""))
+    if g.rule then y = Note(body, y, w, g.rule) end
+    if g.tool then
+        local mine = PT.Have(g.tool)
+        y = Row(body, y, w, "Werkzeug: " .. PRO.ItemName(g.tool), (mine or 0) > 0 and "hast du" or "fehlt",
+            { item = g.tool, tone = (mine or 0) > 0 and "textMuted" or "warningBright" })
+    end
+    local fac = _G.UnitFactionGroup and Plain(_G.UnitFactionGroup("player"))
+    for _, st in ipairs(g.steps) do
+        local here = rank >= st[1] and rank < st[2]
+        local done = rank >= st[2]
+        local zones = {}
+        for _, z in ipairs((fac == "Alliance" and st.A) or (fac == "Horde" and st.H) or {}) do zones[#zones + 1] = z end
+        for _, z in ipairs(st.B or {}) do zones[#zones + 1] = z end
+        local items = {}
+        for _, id in ipairs(st.items or {}) do items[#items + 1] = PRO.ItemName(id) end
+        y = Head(body, y - 4, w, st[1] .. "–" .. st[2] .. (here and "  · du bist hier" or (done and "  · geschafft" or "")),
+            table.concat(zones, ", "))
+        local text = table.concat(items, ", ")
+        if st.mobs then text = text .. "\n" .. st.mobs end
+        if st.note then text = text .. "\n" .. st.note end
+        y = Note(body, y, w, text)
+    end
+    if g.smelt then
+        y = Head(body, y - 4, w, "Verhütten", "bringt auch Punkte")
+        for _, sm in ipairs(g.smelt) do
+            y = Row(body, y, w, sm[4] .. "× " .. PRO.ItemName(sm[3]), sm[1] .. "–" .. sm[2], { item = sm[3],
+                tone = (rank >= sm[1] and rank < sm[2]) and "accent" or nil })
+        end
+        if g.smeltNote then y = Note(body, y, w, g.smeltNote) end
+    end
+    return Note(body, y - 6, w, "Von Spielern gesammelt. Gebiete nach Fertigkeitsbereich, wie in Classic üblich; Forever kann einzelne Vorkommen verschoben haben.")
 end
 
 function PT.DrawProfit(body, w)

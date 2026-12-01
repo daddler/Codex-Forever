@@ -48,6 +48,9 @@ MK.DEFAULTS = {
     -- 1.0.7.0 (Vergleich mit Naowh Forever "Town Pins"): Dienste in Staedten
     -- und Briefkaesten (data/towns.lua, erzeugt, `community`).
     mapTown      = false,
+    -- 1.0.12.1: Kraftorte der Skyborne (data/skyborne.lua). "auto": an fuer
+    -- Skyborne (Volk 95/96), aus fuer alle anderen; ein Klick legt es fest.
+    mapSkyborne  = "auto",
 }
 MK.TOWN_TEXT = { vendor = "Gemischtwaren", repair = "Reparieren", profession = "Berufslehrer", class = "Klassenlehrer",
     trade = "Handwerkswaren", food = "Essen und Trinken", flight = "Flugmeister", stable = "Stallmeister",
@@ -138,11 +141,20 @@ MK.HALO = 0.35       -- dunkler Hof
 MK.RIM = 0.7         -- heller Rand
 MK.TICK = 0.05
 
-local WANT = { spirit = "mapSpirit", crossing = "mapCrossings", flight = "mapFlight", travel = "mapTravel", town = "mapTown" }
-function MK.Wants(kind)
-    return K.IsActive(KEY) and K.Get(KEY, WANT[kind]) and true or false
+local WANT = { spirit = "mapSpirit", crossing = "mapCrossings", flight = "mapFlight", travel = "mapTravel", town = "mapTown", sky = "mapSkyborne" }
+MK.SKYBORNE_RACES = { [95] = true, [96] = true }
+function MK.IsSkyborne()
+    if not _G.UnitRace then return false end
+    local ok, _, _, id = pcall(_G.UnitRace, "player")
+    return ok and MK.SKYBORNE_RACES[K.Plain(id)] == true or false
 end
-function MK.Active() return MK.Wants("spirit") or MK.Wants("crossing") or MK.Wants("flight") or MK.Wants("travel") or MK.Wants("town") end
+function MK.Wants(kind)
+    if not K.IsActive(KEY) then return false end
+    local v = K.Get(KEY, WANT[kind])
+    if v == "auto" then return MK.IsSkyborne() end
+    return v and true or false
+end
+function MK.Active() return MK.Wants("spirit") or MK.Wants("crossing") or MK.Wants("flight") or MK.Wants("travel") or MK.Wants("town") or MK.Wants("sky") end
 
 -- Eigene Fraktion: 1 Allianz, 2 Horde, nil unbekannt (dann alle).
 local function MyFaction()
@@ -267,6 +279,23 @@ local function AddZone(out, d, zone, x0, x1, y0, y1)
             out[#out + 1] = c
         end
     end
+    -- 1.0.12.1: Kraftorte der Skyborne - Allianz die Leylinien, Horde die
+    -- Konvergenzen (mit "andere Fraktion" beide).
+    if not small and MK.Wants("sky") then
+        local sk = WeintCodex.SkyborneSpots or {}
+        local me = MyFaction()
+        for _, sub in ipairs({ "ley", "conv" }) do
+            if K.Get(KEY, "mapMarksOther") or me == nil or (sub == "ley" and me == 1) or (sub == "conv" and me == 2) then
+                local list = sk[sub] or {}
+                for i = 1, #list, 3 do
+                    if list[i] == zone then
+                        local x, y = P(list[i + 1] / 100, list[i + 2] / 100)
+                        out[#out + 1] = { kind = "sky", sub = sub, x = x, y = y, small = small }
+                    end
+                end
+            end
+        end
+    end
     if MK.Wants("travel") then
         local list = d.travel and d.travel[zone]
         for i = 1, list and #list or 0, 5 do
@@ -351,6 +380,15 @@ local function Tooltip(self)
     local t = C.textBright
     if e.kind == "spirit" then
         gt:SetText("Geistheiler", t[1], t[2], t[3])
+    elseif e.kind == "sky" then
+        local nrm = C.textNormal
+        if e.sub == "ley" then
+            gt:SetText("Leylinie (Skyborne, Hoher Orden)", t[1], t[2], t[3])
+            gt:AddLine("Hier das Volksmerkmal aufladen: eine Stunde volle Regeneration.", nrm[1], nrm[2], nrm[3], true)
+        else
+            gt:SetText("Elementarkonvergenz (Skyborne, Windformer)", t[1], t[2], t[3])
+            gt:AddLine("Hier das Volksmerkmal aufladen: eine Stunde 30 % schneller.", nrm[1], nrm[2], nrm[3], true)
+        end
     elseif e.kind == "flight" then
         gt:SetText("Flugmeister (" .. MK.FACTION[e.faction] .. ")", t[1], t[2], t[3])
         local z = MK.MapName(e.zone)
@@ -421,6 +459,7 @@ local function NewPin(canvas)
     -- Fraktion zeigt ein kleiner Punkt unten rechts.
     local white = { 1, 1, 1 }
     p.spirit = { Layer(p, MK.ICONS .. "spirit", 3, white, 1, 2) }
+    p.sky = { Layer(p, MK.ICONS .. "portal", 3, white, 1, 2) }
     local dot = Layer(p, disc, 5, g, 1, 0)
     dot:ClearAllPoints()
     dot:SetSize(7, 7)
@@ -467,7 +506,7 @@ local function Dress(p, e)
         p.townCount:SetText(e.n and e.n > 1 and tostring(e.n) or "")
     end
     if e.kind ~= "town" then p.townCount:SetText("") end
-    for _, kind in ipairs({ "spirit", "crossing", "flight", "travel", "town" }) do
+    for _, kind in ipairs({ "spirit", "crossing", "flight", "travel", "town", "sky" }) do
         for _, t in ipairs(p[kind]) do t:SetShown(false) end
     end
     for _, t in ipairs(p[e.kind] or {}) do t:Show() end
@@ -557,9 +596,16 @@ function MK.FilterMenu(owner)
     MU.CreateContextMenu(owner, function(_, root)
         if root.CreateTitle then root:CreateTitle("Auf der Karte zeigen") end
         for _, it in ipairs({ { "mapSpirit", "Geistheiler" }, { "mapCrossings", "Übergänge" },
-            { "mapFlight", "Flugmeister" }, { "mapTravel", "Schiffe, Zeppeline, Portale" }, { "mapTown", "Städte" } }) do
+            { "mapFlight", "Flugmeister" }, { "mapTravel", "Schiffe, Zeppeline, Portale" }, { "mapTown", "Städte" },
+            { "mapSkyborne", "Kraftorte der Skyborne" } }) do
             local k = it[1]
-            root:CreateCheckbox(it[2], function() return K.Get(KEY, k) and true or false end, function() toggle(k) end)
+            local kind = k == "mapSkyborne" and "sky" or nil
+            root:CreateCheckbox(it[2], function()
+                if kind then return MK.Wants(kind) end
+                return K.Get(KEY, k) and true or false
+            end, function()
+                if kind then K.Set(KEY, k, not MK.Wants(kind)) MK.Forget() else toggle(k) end
+            end)
         end
         if root.CreateDivider then root:CreateDivider() end
         if root.CreateTitle then root:CreateTitle("In Städten") end

@@ -562,3 +562,8 @@ Verhalten, kein Code, keine Daten daraus.
   „Entzaubern (Schnitt, aus Classic)“.
 - **Planer**: Einkaufsliste markiert, was du mit deinem Sammelberuf selbst
   sammeln kannst (`PT.GatherInfo` über `data/zonegather.lua`).
+- **Sammelberufe skillen** (1.0.12.1, `PT.DrawGatherGuide`,
+  `data/gatherguide.lua` von Hand): im Planer für Kräuterkunde, Bergbau und
+  Kürschnerei je Fertigkeitsbereich Gegenstände und Gebiete der eigenen
+  Fraktion, Bergbau mit Verhütten. Fakten aus OneForAll 6.6.0
+  (`Data/GatheringGuide.lua`, GPL-3.0), Sätze eigene, `community`.

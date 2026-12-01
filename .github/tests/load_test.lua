@@ -25978,6 +25978,19 @@ do
         Check(wpn and wpn[2][2] > wpn[1][2], "Entzaubern: Waffe mehr Essenz als Staub")
         Check(MI.Disenchant(3, 40, 4)[1][1] == 11139, "Entzaubern: blau ein Splitter")
         Check(MI.Disenchant(1, 30, 4) == nil and MI.Disenchant(2, 30, 15) == nil, "Entzaubern: grau oder kein Gegenstand der Ausrüstung - nichts")
+        Check(MI.Disenchant(4, 50, 4)[1][1] == 11178 and MI.Disenchant(4, 58, 4)[1][1] == 20725, "Entzaubern: lila Splitter, ab 56 Nexuskristall")
+        -- 1.0.12.1: Sammelberufe - Bereiche lueckenlos von 1 bis 300.
+        for prof, g in pairs(WeintCodex.GatherGuide or {}) do
+            local at, okSteps = 1, true
+            for _, st in ipairs(g.steps) do
+                if st[1] ~= at or st[2] <= st[1] or #(st.items or {}) == 0 then okSteps = false end
+                at = st[2]
+            end
+            Check(okSteps and at == 300, "Sammelberufe: " .. prof .. " von 1 bis 300 lückenlos")
+        end
+        Check(WeintCodex.QuestMissable and #(WeintCodex.QuestMissable[1198] or {}) == 1, "Verpassbare Quests: Bestand da")
+        local sky = WeintCodex.SkyborneSpots
+        Check(sky and #sky.ley % 3 == 0 and #sky.conv % 3 == 0 and #sky.ley > 30, "Skyborne: Kraftorte wohlgeformt")
     end)
     PT.UnitCost, PT.Have, AP.History, AP.Lookup = oUnit, oHave, oHist, oLook
     Check(ok, "Berufe: Kisten, Markt, Entzaubern" .. (ok and "" or (": " .. tostring(err))))

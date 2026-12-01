@@ -1272,3 +1272,24 @@ kleinsten Fenster, 80 px frei. Die klassischen Dungeons haben **keinen**
 eigenen Navigationspunkt bekommen — sie sind Dungeons, und ein zweiter
 Punkt hätte die Luft für den nächsten Bereich aufgebraucht. Siehe
 `docs/architecture/overview.md`, Abschnitt *Nichts muss scrollen*.
+
+
+## Update 01.12.2026 (1.0.12.1)
+
+- **Bosse auf dem Lageplan vollständig:** `data/dungeonpingeo.lua`
+  (`DungeonPinRoom`) für Alcaz, Dalaran und die Ausgrabungsstätte aus
+  MapUtils 1.9.9 (GPL-3.0, nur Daten: Weltgrenzen seiner Karten in
+  `instance_pos_data.lua`, Punkte in `instance_map_pins.lua`, umgerechnet wie
+  `D4:InstanceArtWorld`; Gegenprobe an vier eingepassten Dungeons 10–35 yd).
+  Shaper's Terrace und Hochland-Schrecken aus OneForAll 6.6.0
+  (`Data/DungeonMaps.lua`): Leinwand-Yards − 17066,67 = Lageplan.
+- **Verpassbare Dungeonquests** (`data/questmissable.lua`, erzeugt von
+  `.github/scripts/import_questmissable.py` aus OneForAll/QuestieDB): Satz an
+  der Quest, Status „Verpasst“ nur, wenn der Client die schließende Quest als
+  erledigt meldet.
+- **Schlüssel:** `steps` je Fraktion (OneForAll `Data/DungeonKeys.lua`),
+  Titel und „erledigt“ vom Client.
+- **Nicht übernommen** (Lizenz): DungeonNav (All Rights Reserved),
+  Quest Item Cleaner (All Rights Reserved), ForeverDungeonJournal (keine
+  Lizenz), Crafter's Journal (keine Lizenz); Naowhs Auktionspreis-Feed
+  (`NaowhForever_AuctionData`, All Rights Reserved) bewusst nicht.

@@ -5026,3 +5026,12 @@ Tooltip-Zeilen hinter dem Schalter `comfort.questItemTip` (an, auf Wunsch;
 umschaltbar im Detailbereich der Seite, nicht auf der Komfortseite – die
 hat ihre 15 Einstellungen). Regeln „behalten“ je Charakter in
 `SavedData.questItemKeep[Name-Realm]`.
+
+
+## Kraftorte der Skyborne (1.0.12.1)
+
+`ui/mapmarks.lua`, Art `sky`: Leylinien (Allianz) und Elementarkonvergenzen
+(Horde) aus `data/skyborne.lua` (erzeugt von `.github/scripts/import_skyborne.py`
+aus OneForAll, dort aus „Skyborne Leyline & Convergence Marker“, MIT).
+Einstellung `mapSkyborne` ab Werk `"auto"`: an für Skyborne (Volk 95/96),
+sonst aus; der Kartenfilter legt es fest.
