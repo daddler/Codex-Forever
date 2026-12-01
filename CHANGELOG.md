@@ -9,6 +9,17 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.12.0] – 2026-12-01
+
+### Neu
+- Berufe → Kisten: Kisten für die Händlergunst, günstigste Füllung (`data/favorcrates.lua`, `PT.DrawCrates`).
+- Marktsignale und Entzauberwert im Tooltip (`ui/marketinfo.lua`).
+
+### Geändert
+- Gewinn: Zwischenprodukte über `PT.UnitCost`, Händlerverkauf, Mengenvorschlag.
+- Planer: „selbst sammelbar“ in der Einkaufsliste.
+- Taschen: Suchfeld mit Hinweis und Kante.
+
 ## [1.0.11.6] – 2026-11-29
 
 ### Geändert

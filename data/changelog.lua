@@ -22,6 +22,17 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.12.0",
+        date    = "01.12.2026",
+        notes   = {
+            "|cff7C6CFFKisten für die Händlergunst|r – neues Werkzeug „Kisten“ auf der Seite Berufe: für jede Kiste die günstigste Füllung, mit dem, was deine Charaktere schon haben, und deiner aktuellen Gunst.",
+            "|cff7C6CFFGewinn genauer|r – Zwischenprodukte kaufen oder selbst herstellen, je nachdem was billiger ist; der Händler, wenn er mehr zahlt; dazu wie viele du herstellen solltest, ohne den Markt zu fluten.",
+            "|cff7C6CFFMarkt und Entzaubern im Tooltip|r – ob ein Preis fällt, steigt oder steht und ob viel im Angebot ist; bei Ausrüstung ungefähr, was Entzaubern bringt (Tabelle aus Classic).",
+            "|cff7C6CFFPlaner: selbst sammeln|r – die Einkaufsliste zeigt, was du mit Kräuterkunde oder Bergbau selbst sammeln kannst, mit einem Gebiet dazu.",
+            "|cff7C6CFFSuchfeld der Taschen sichtbar|r – im leeren Feld steht „Suchen …“, dazu eine feine Kante.",
+        },
+    },
+    {
         version = "1.0.11.6",
         date    = "29.11.2026",
         notes   = {
