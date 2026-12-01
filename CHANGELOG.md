@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.13.1] – 2026-12-01
+
+### Behoben
+- Endgame: Zeilen überlappten (Untertitel einzeilig), Dungeon-IDs statt Namen (`EG.DungeonById` auch klassische Dungeons).
+
 ## [1.0.13.0] – 2026-12-01
 
 ### Neu

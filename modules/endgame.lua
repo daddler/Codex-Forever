@@ -435,6 +435,8 @@ end
 function EG.DungeonById(id)
     local D = WeintCodex.DungeonData
     for _, d in ipairs((D and D.All and D.All()) or {}) do if d.id == id then return d end end
+    -- 1.0.13.1: die klassischen Dungeons stehen in einer eigenen Liste.
+    for _, d in ipairs((D and D.AllClassic and D.AllClassic()) or {}) do if d.id == id then return d end end
     return nil
 end
 
@@ -697,6 +699,9 @@ local function Row(i, body)
     r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -3)
     r.sub:SetPoint("RIGHT", r, "RIGHT", -120, 0)
     r.sub:SetJustifyH("LEFT")
+    -- 1.0.13.1: eine Zeile, sonst ueberlappt die naechste Reihe.
+    if r.sub.SetWordWrap then r.sub:SetWordWrap(false) end
+    if r.name.SetWordWrap then r.name:SetWordWrap(false) end
     r.go = Pill(r, "", { height = 24 })
     r.go:SetWidth(106)
     r.go:SetPoint("RIGHT", r, "RIGHT", -10, 0)
@@ -787,11 +792,10 @@ function EG.Lines(cat)
         for wi, e in ipairs(EG.Weeklies()) do
             for qi, q in ipairs(e.quests) do
                 local st = q.state
-                local tgt = EG.WeekTargetsText(q)
                 out[#out + 1] = { key = "week:" .. wi .. ":" .. qi, name = q.name,
                     sub = ((st == "done" and "diese Woche erledigt") or (st == "log" and "im Questlog") or (st == "open" and "offen") or "Stand unbekannt")
                         .. " · " .. (e.who or "?") .. (e.place and (", " .. e.place) or "")
-                        .. (tgt ~= "" and (" · " .. tgt) or ""),
+                        .. (#q.targets > 0 and (" · " .. #q.targets .. " Bosse") or ""),
                     color = (st == "done" and "success") or (st == "log" and "accent") or (st == nil and "textMuted") or "textNormal",
                     week = e, weekQuest = q, why = e.entry.note,
                     go = (st ~= "done" and e.map) and { text = "Pfeil zum Geber", fn = function()
@@ -968,8 +972,8 @@ function EG.Inspector(line)
             for _, t in ipairs(q.targets) do
                 local b = t.bosses[1]
                 local d = b and EG.DungeonById(b.dungeon)
-                items[#items + 1] = { label = ItemName(t.item) or ("Gegenstand " .. t.item),
-                    value = b and (b.boss .. " · " .. (d and EG.DungeonName(d) or b.dungeon)) or "Quelle unbekannt" }
+                items[#items + 1] = { label = b and b.boss or (ItemName(t.item) or ("Gegenstand " .. t.item)),
+                    value = b and (d and EG.DungeonName(d) or b.dungeon) or "?" }
             end
             blocks[#blocks + 1] = { type = "list", title = "Wohin: je ein Gegenstand von", items = items }
         end

@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.13.1",
+        date    = "01.12.2026",
+        notes   = {
+            "|cff7C6CFFEndgame ohne Überlappungen|r – jede Zeile bleibt einzeilig, Dungeons stehen mit Namen da, die Bosse der Wochenquests rechts.",
+        },
+    },
+    {
         version = "1.0.13.0",
         date    = "01.12.2026",
         notes   = {
