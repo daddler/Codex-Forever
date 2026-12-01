@@ -707,6 +707,7 @@ function PT.Route(usable, rank, target, cover)
     -- best[k] = guenstigste Kosten, um rank+k zu erreichen
     local best, back = { [0] = 0 }, {}
     for k = 0, n - 1 do
+        if PT._tick then PT._tick(k, n) end
         local base = best[k]
         if base then
             local s = rank + k
@@ -763,6 +764,7 @@ function PT.Plan(key, rank, target, cap, fresh)
         end
     end
     if not segs then
+        PT._pass = 1
         local first = PT.Route(usable, rank, target, nil)
         local need = {}
         for _, sg in ipairs(first) do
@@ -776,7 +778,9 @@ function PT.Plan(key, rank, target, cap, fresh)
             local have = (mine or 0) + (others or 0)
             if nd > 0 and have > 0 then cover[id] = math.min(1, have / nd) end
         end
+        PT._pass = 2
         segs, reach = PT.Route(usable, rank, target, cover)
+        PT._pass = nil
         PT.planCache[cacheKey] = { from = rank, segs = segs, reach = reach }
     end
 
@@ -843,6 +847,131 @@ function PT.Plan(key, rank, target, cap, fresh)
         return a.count > b.count
     end)
     return { steps = steps, shop = list, total = total, unknown = unknown, gap = gap, stop = stop }
+end
+
+-- 1.0.13.0 (Wunsch: "wie im Crafter's Journal" - erst AH scannen, dann auf
+-- Knopfdruck rechnen, mit Ladebalken): der Weg wird in einer Coroutine
+-- gerechnet, je Bild hoechstens PT.JOB_BUDGET ms, der Balken zeigt den
+-- Fortschritt beider Durchgaenge. Fertig steht er in PT.planCache - danach
+-- ist PT.Plan billig und rechnet nicht neu.
+PT.JOB_BUDGET = 8
+PT.job = nil              -- { key, co, progress, cacheKey, err }
+
+local function Clock()
+    local f = _G.debugprofilestop
+    return type(f) == "function" and f() or ((_G.GetTime and _G.GetTime() or 0) * 1000)
+end
+
+function PT.JobRunning(cacheKey)
+    local j = PT.job
+    return j and j.cacheKey == cacheKey and not j.done and j or nil
+end
+
+-- Startet die Rechnung; onDone() nach dem Ende (auch nach Fehler).
+function PT.StartPlan(key, rank, target, cap, onDone)
+    local cacheKey = key .. ":" .. target
+    PT.planCache[cacheKey] = nil
+    local job = { key = key, cacheKey = cacheKey, progress = 0, onDone = onDone }
+    job.co = coroutine.create(function()
+        PT.Plan(key, rank, target, cap, true)
+    end)
+    PT.job = job
+    local frame = PT.jobFrame
+    if not frame and _G.CreateFrame then
+        frame = CreateFrame("Frame")
+        PT.jobFrame = frame
+        frame:SetScript("OnUpdate", function() PT.StepJob() end)
+    end
+    if frame then frame:Show() else PT.StepJob(true) end
+    return job
+end
+
+-- Ein Bild weiterrechnen; all = bis zum Ende (Tests, ohne Rahmen).
+function PT.StepJob(all)
+    local j = PT.job
+    if not j or j.done then
+        if PT.jobFrame then PT.jobFrame:Hide() end
+        return
+    end
+    local stop = Clock() + PT.JOB_BUDGET
+    PT._tick = function(k, n)
+        j.progress = (((PT._pass or 1) - 1) + k / math.max(1, n)) / 2
+        if not all and Clock() > stop then coroutine.yield() end
+    end
+    local ok, err = coroutine.resume(j.co)
+    PT._tick = nil
+    if not ok then j.err = tostring(err) end
+    if not ok or coroutine.status(j.co) == "dead" then
+        j.done, j.progress, PT._pass = true, 1, nil
+        if PT.jobFrame then PT.jobFrame:Hide() end
+        if j.onDone then j.onDone(j) end
+    elseif PT.OnJobProgress then
+        PT.OnJobProgress(j)
+    end
+end
+
+-- Herstellzeit (1.0.13.0, Wunsch: "wie viel Zeit fuer das komplette
+-- Crafting"): Zauberzeit je Rezept vom Client. Antwortet er nicht, gilt
+-- PT.CAST_GUESS - und der Plan sagt, wie viele Rezepte geschaetzt sind.
+-- Sofortige Rezepte zaehlen mit der globalen Abklingzeit (1,5 s).
+PT.CAST_GUESS = 3
+PT.CAST_MIN = 1.5
+function PT.CastSeconds(spell)
+    local cs = _G.C_Spell
+    local ms
+    if cs and cs.GetSpellInfo then
+        local ok, info = pcall(cs.GetSpellInfo, spell)
+        info = ok and Plain(info) or nil
+        if type(info) == "table" then ms = Plain(info.castTime) end
+    elseif _G.GetSpellInfo then
+        local ok, _, _, _, ct = pcall(_G.GetSpellInfo, spell)
+        ms = ok and Plain(ct) or nil
+    end
+    if type(ms) ~= "number" then return nil end
+    return math.max(PT.CAST_MIN, ms / 1000)
+end
+
+-- Sekunden fuer alle Herstell-Schritte eines Plans, Anzahl geschaetzter Rezepte.
+function PT.PlanTime(plan)
+    local sec, guessed, seen = 0, 0, {}
+    for _, st in ipairs(plan.steps) do
+        if st.kind == "craft" then
+            local c = PT.CastSeconds(st.recipe.spell)
+            if not c then
+                c = PT.CAST_GUESS
+                if not seen[st.recipe] then seen[st.recipe] = true guessed = guessed + 1 end
+            end
+            sec = sec + c * st.crafts
+        end
+    end
+    return sec, guessed
+end
+
+function PT.DurationText(sec)
+    sec = math.floor(sec + 0.5)
+    if sec < 60 then return sec .. " s" end
+    local m = math.floor(sec / 60 + 0.5)
+    if m < 60 then return m .. " Min." end
+    local h = math.floor(m / 60)
+    m = m - h * 60
+    return h .. " Std." .. (m > 0 and (" " .. m .. " Min.") or "")
+end
+
+-- Wie alt sind die Preise des Auktionshauses? Satz fuer den Planer.
+function PT.PriceAge()
+    local AP = WeintCodex.UIAuctionPrices
+    local store = AP and AP.Store and AP.Store()
+    if not store then return nil, "Das Auktionshaus wurde auf diesem Realm noch nie gelesen." end
+    local now = Now()
+    local at = store.full
+    local sh = type(store.shared) == "table" and store.shared.at
+    if sh and (not at or sh > at) then at = sh end
+    if not at then return nil, "Noch kein vollständiger Scan des Auktionshauses." end
+    local hours = math.max(0, (now - at) / 3600)
+    local txt = hours < 1 and "vor weniger als einer Stunde"
+        or hours < 48 and ("vor " .. math.floor(hours) .. " Std.")
+        or ("vor " .. math.floor(hours / 24) .. " Tagen")
+    return hours, "Letzter vollständiger Scan " .. txt .. "."
 end
 
 -- Ziel und Obergrenze fuer "den Beruf maxen": bis zum hoechsten Grau
@@ -1093,6 +1222,7 @@ local function ResetPools()
     for _, pool in ipairs({ rowPool, headPool, notePool }) do
         for _, f in ipairs(pool) do f:Hide() end
     end
+    if PT.bar then PT.bar:Hide() end
     used.row, used.head, used.note = 0, 0, 0
 end
 
@@ -1581,6 +1711,40 @@ function PT.DrawGuild(body, w)
     return y
 end
 
+-- Ladebalken des Planers: zwei Flaechen, einmal gebaut.
+function PT.DrawBar(body, y, w, frac)
+    local b = PT.bar
+    if not b then
+        b = CreateFrame("Frame", nil, body)
+        b:SetHeight(10)
+        b.bg = b:CreateTexture(nil, "BACKGROUND")
+        b.bg:SetAllPoints(b)
+        b.bg:SetColorTexture(C.surface3[1], C.surface3[2], C.surface3[3], 1)
+        b.fill = b:CreateTexture(nil, "ARTWORK")
+        b.fill:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+        b.fill:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
+        PT.bar = b
+    end
+    b:SetParent(body)
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", body, "TOPLEFT", 0, y - 4)
+    b:SetWidth(w)
+    b.w = w
+    local a = C.accent
+    b.fill:SetColorTexture(a[1], a[2], a[3], 1)
+    b.fill:SetWidth(math.max(1, w * math.min(1, frac or 0)))
+    b:Show()
+    return y - 22
+end
+
+-- Waehrend der Rechnung nur den Balken nachziehen, nicht die Seite.
+function PT.OnJobProgress(j)
+    local b = PT.bar
+    if b and b:IsShown() and b.w then b.fill:SetWidth(math.max(1, b.w * math.min(1, j.progress))) end
+    local h = PT.barHead
+    if b and b:IsShown() and h and h:IsShown() and h.right then h.right:SetText(math.floor(j.progress * 100) .. " %") end
+end
+
 function PT.DrawPlanner(body, w)
     local y = 0
     local f = page
@@ -1631,11 +1795,43 @@ function PT.DrawPlanner(body, w)
             PT.planTarget[key] = nxt
             PRO.Show()
         end })
-    y = Row(body, y, w, "Neu berechnen", "mit heutigen Preisen und Beständen", { tone = "accent",
-        hint = "Der Weg bleibt sonst derselbe, damit er sich nicht nach jedem Einkauf ändert.",
-        onClick = function() PT.planCache[key .. ":" .. target] = nil PT.planFresh = true PRO.Show() end })
-    local plan = PT.Plan(key, s.rank, target, cap, PT.planFresh)
-    PT.planFresh = nil
+    -- 1.0.13.0: wie im Crafter's Journal - erst Preise, dann auf Knopfdruck
+    -- rechnen, mit Ladebalken. Ein fertiger Weg bleibt bis "Neu berechnen".
+    local cacheKey = key .. ":" .. target
+    local function Start()
+        PT.StartPlan(key, s.rank, target, cap, function() PRO.Show() end)
+        PRO.Show()
+    end
+    local hours, ageText = PT.PriceAge()
+    local job = PT.JobRunning(cacheKey)
+    if job then
+        y = Head(body, y, w, "Berechne den besten Weg", math.floor(job.progress * 100) .. " %")
+        PT.barHead = headPool[used.head]
+        y = PT.DrawBar(body, y, w, job.progress)
+        return Note(body, y, w, "Alle Rezepte, die du kannst, lernen oder kaufen kannst, gegen jeden Punkt bis " .. target .. " – mit den Preisen von Händler und Auktionshaus und dem, was du schon hast.")
+    end
+    if not PT.planCache[cacheKey] then
+        y = Head(body, y, w, "Preise zuerst", hours and (hours < 24 and "aktuell" or "alt") or "fehlen")
+        y = Note(body, y, w, WeintCodex.ColorText("accent", "Für aktuelle Preise erst das Auktionshaus scannen:") .. " Am Auktionator den Knopf „Preise scannen“ (WeintCodex) drücken und warten, bis er fertig ist. Danach hier rechnen lassen. " .. ageText
+            .. (hours and hours >= 24 and " Die Preise sind älter als ein Tag – ein neuer Scan lohnt sich." or ""))
+        y = Row(body, y, w, "Besten Weg berechnen", PRO.ProfName(key) .. " " .. s.rank .. " → " .. target, { tone = "accent",
+            hint = "Rechnet den günstigsten Weg über alle Punkte – mit Ladebalken.", onClick = Start })
+        return Note(body, y - 4, w, "Ohne Scan rechnet der Planer mit Händlerpreisen und dem, was andere Spieler geteilt haben; unbekannte Preise zählen als teuer, nie als umsonst.")
+    end
+    if PT.job and PT.job.cacheKey == cacheKey and PT.job.err then
+        y = Note(body, y, w, "Die Rechnung ist abgebrochen: " .. PT.job.err)
+    end
+    y = Row(body, y, w, "Neu berechnen", ageText, { tone = "accent",
+        hint = "Der Weg bleibt sonst derselbe, damit er sich nicht nach jedem Einkauf ändert. Vorher am besten das Auktionshaus neu scannen.",
+        onClick = Start })
+    local plan = PT.Plan(key, s.rank, target, cap)
+    local secs, guessed = PT.PlanTime(plan)
+    local crafts = 0
+    for _, st in ipairs(plan.steps) do if st.kind == "craft" then crafts = crafts + st.crafts end end
+    y = Row(body, y, w, "Zeit fürs Herstellen", (guessed > 0 and "ca. " or "") .. PT.DurationText(secs) .. " · " .. crafts .. "× herstellen", {
+        hint = "Summe der Zauberzeiten aller Herstell-Schritte (sofortige zählen mit 1,5 s)."
+            .. (guessed > 0 and ("\nBei " .. guessed .. " Rezepten nennt das Spiel keine Zauberzeit – dort " .. PT.CAST_GUESS .. " s angenommen.") or "")
+            .. "\nOhne Wege zu Lehrer, Händler und Auktionshaus und ohne Sammeln." })
     local lines = PT.PlanLines(plan)
     y = Head(body, y, w, "Weg", #lines .. " Schritte")
     -- 6.141.0.0 (Beta-Test: "es muss irgendwo stehen, dass man das anklicken kann").
@@ -1729,17 +1925,34 @@ function PT.DrawGatherGuide(body, y, w, key, s)
             { item = g.tool, tone = (mine or 0) > 0 and "textMuted" or "warningBright" })
     end
     local fac = _G.UnitFactionGroup and Plain(_G.UnitFactionGroup("player"))
-    for _, st in ipairs(g.steps) do
-        local here = rank >= st[1] and rank < st[2]
-        local done = rank >= st[2]
+    -- 1.0.13.0 (Wunsch: "das bestmoegliche Land nennen"): je Bereich das
+    -- zuerst genannte Gebiet deiner Fraktion - so ordnet der Leitfaden.
+    local function Zones(st)
         local zones = {}
         for _, z in ipairs((fac == "Alliance" and st.A) or (fac == "Horde" and st.H) or {}) do zones[#zones + 1] = z end
         for _, z in ipairs(st.B or {}) do zones[#zones + 1] = z end
+        return zones
+    end
+    for _, st in ipairs(g.steps) do
+        if s and rank >= st[1] and rank < st[2] then
+            local z = Zones(st)[1]
+            if z then
+                y = Row(body, y, w, "Jetzt am besten: " .. z, rank .. " → " .. st[2], { tone = "accent",
+                    hint = "Das erste Gebiet des Leitfadens für deinen Bereich und deine Fraktion." })
+            end
+        end
+    end
+    for _, st in ipairs(g.steps) do
+        local here = rank >= st[1] and rank < st[2]
+        local done = rank >= st[2]
+        local zones = Zones(st)
         local items = {}
         for _, id in ipairs(st.items or {}) do items[#items + 1] = PRO.ItemName(id) end
         y = Head(body, y - 4, w, st[1] .. "–" .. st[2] .. (here and "  · du bist hier" or (done and "  · geschafft" or "")),
-            table.concat(zones, ", "))
-        local text = table.concat(items, ", ")
+            zones[1] or "")
+        local text = (zones[1] and (WeintCodex.ColorText("accent", "Am besten: " .. zones[1])
+            .. (#zones > 1 and (" · sonst " .. table.concat(zones, ", ", 2)) or "") .. "\n") or "")
+            .. table.concat(items, ", ")
         if st.mobs then text = text .. "\n" .. st.mobs end
         if st.note then text = text .. "\n" .. st.note end
         y = Note(body, y, w, text)

@@ -88,6 +88,7 @@ data/dungeons_classic.lua
 # Beute und Quests je Dungeon (6.5.0.0); braucht die Kennungen oben.
 data/dungeon_journal.lua
 data/dungeonkeys.lua
+data/weeklies.lua
 # Abgleich mit ForeverGuide (6.14.0.0), erzeugt: mischt sich in das Journal
 # darueber ein (J.MergeForeverGuide) - steht deshalb direkt danach.
 data/dungeon_journal_fg.lua

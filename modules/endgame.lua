@@ -3,9 +3,10 @@
 --------------------------------------------------
 -- Wunsch: "eine Rubrik Level 60 oder Endgame auf der linken Seite". Vorher
 -- geprueft: keines der verglichenen Addons hat einen Leitfaden fuer Stufe
--- 60 - darum KEIN Text "mach erst X, dann Y" (dafuer gibt es fuer Forever
--- keine Quelle). Die Seite fuehrt zusammen, was belegt ist, und der Stand
--- kommt vom Client:
+-- 60 - darum zuerst KEIN Text "mach erst X, dann Y". Seit 1.0.13.0 auf
+-- Wunsch doch ein "Fahrplan" (EG.Path): die in Classic uebliche Reihenfolge,
+-- als solche benannt. Die Seite fuehrt zusammen, was belegt ist, und der
+-- Stand kommt vom Client:
 --   Einstimmungen  - Ketten aus data/attunements.lua und der Questdaten-
 --                    bank (ui/attunements.lua: AT.Chain, AT.State), Stand
 --                    je Schritt vom Client, Questpfeil zum Geber.
@@ -28,7 +29,7 @@ local C = WeintCodex.Colors
 EG.HEAD = 84
 EG.ROW_H = 44
 EG.MIN_DUNGEON = 55       -- Dungeons, deren Bereich bis mindestens hierhin reicht
-EG.cat = "next"
+EG.cat = "path"
 EG.sel = nil              -- Schluessel der gewaehlten Zeile
 
 -- Dungeon-Set 1 (Tier 0) und 2 (Tier 0.5) je Klasse - Setnummern wie in
@@ -39,7 +40,9 @@ EG.T05 = { WARRIOR = 511, PALADIN = 516, HUNTER = 515, ROGUE = 512, PRIEST = 514
            SHAMAN = 519, MAGE = 517, WARLOCK = 518, DRUID = 513 }
 
 EG.CATS = {
+    { key = "path", label = "Fahrplan" },
     { key = "next", label = "Als Nächstes" },
+    { key = "week", label = "Wochenquests" },
     { key = "att",  label = "Einstimmungen" },
     { key = "t05",  label = "Tier 0.5 (Questreihe)" },
     { key = "tier", label = "Tier 0" },
@@ -388,6 +391,248 @@ function EG.Next()
     return out
 end
 
+--------------------------------------------------
+-- Fahrplan (1.0.13.0, Wunsch: "einen roten Faden, wie man das Endgame am
+-- besten bestreitet")
+--------------------------------------------------
+-- Die Reihenfolge ist die in Classic uebliche (Stufe 60, ausruesten in den
+-- Dungeons ab 55, Schluessel, Tier 0, Tier 0.5, Ruf, Einstimmungen) - fuer
+-- Forever gibt es keinen eigenen Leitfaden, das sagt die Seite auch. Der
+-- Stand jedes Schritts kommt vom Client; was er nicht sagt, bleibt "?".
+
+-- Beute-Instanz (data/loot.lua) -> Dungeon mit Schluessel (data/dungeonkeys.lua).
+EG.KEY_OF = {
+    Scholomance = "scholomance", UpperBlackrockSpire = "upper_blackrock_spire",
+    DireMaulWest = "dire_maul", DireMaulNorth = "dire_maul",
+    ScarletMonasteryArmory = "scarlet_monastery", ScarletMonasteryCathedral = "scarlet_monastery",
+}
+EG.PATH_KEYS = { "upper_blackrock_spire", "scholomance", "dire_maul" }
+
+-- Der noetige Schluessel einer Beute-Instanz: Eintrag, Dungeon-ID - oder nil.
+function EG.NeededKey(inst)
+    local dk = inst and EG.KEY_OF[inst.key]
+    local list = dk and WeintCodex.DungeonKeys and WeintCodex.DungeonKeys[dk]
+    for _, k in ipairs(list or {}) do if k.need then return k, dk end end
+    return nil
+end
+
+-- Stand eines Schluessels: owned (true/false/nil), Quests erledigt/gesamt/bekannt.
+function EG.KeyState(k)
+    local st = { owned = EG.Owned(k.item), done = 0, total = 0, known = true }
+    local side = Faction()
+    local ids = k.steps and ((side == "Alliance" and k.steps.A) or (side == "Horde" and k.steps.H) or k.steps.B or k.steps.A)
+    st.ids = ids
+    local ql = _G.C_QuestLog
+    for _, id in ipairs(ids or {}) do
+        st.total = st.total + 1
+        local d = ql and Ask(ql.IsQuestFlaggedCompleted, id)
+        if d == true then st.done = st.done + 1 elseif d == nil then st.known = false end
+        if d ~= true and not st.next then st.next = id end
+    end
+    return st
+end
+
+function EG.DungeonById(id)
+    local D = WeintCodex.DungeonData
+    for _, d in ipairs((D and D.All and D.All()) or {}) do if d.id == id then return d end end
+    return nil
+end
+
+-- Wie viele fehlende Tier-0-Teile liegen hinter diesem Schluessel?
+function EG.TierBehindKey(dk)
+    local t = EG.Tier()
+    local n = 0
+    for _, it in ipairs(t and t.items or {}) do
+        if it.owned ~= true then
+            local _, inst = EG.DropText(it.id)
+            local _, need = EG.NeededKey(inst)
+            if need == dk then n = n + 1 end
+        end
+    end
+    return n
+end
+
+-- true/false, oder nil wenn unbekannt (unknown ~= false).
+local function Tri(known, done)
+    if not known then return nil end
+    return done and true or false
+end
+
+function EG.Path()
+    local out = {}
+    local lvl = EG.Level()
+    local cur
+    local function Add(l)
+        l.key = "path:" .. (#out + 1)
+        l.name = (#out + 1) .. ". " .. l.name
+        if l.state == true then l.color = "success"
+        elseif l.state == nil then l.color = "textMuted"
+        elseif not cur then cur = l l.color = "accent" l.sub = "jetzt · " .. l.sub
+        else l.color = "textNormal" end
+        out[#out + 1] = l
+    end
+    Add({ name = "Stufe 60 erreichen", state = Tri(lvl ~= nil, lvl and lvl >= 60),
+        sub = lvl and (lvl >= 60 and "geschafft" or ("noch " .. (60 - lvl) .. " Stufen")) or "Stufe unbekannt",
+        why = "Die Dungeon-Sets und Einstimmungen setzen Stufe 58 bis 60 voraus. Quests der Dungeons ab 55 bringen viel Erfahrung und erste Ausrüstung." })
+    -- Ausruesten: offene Dungeonquests ab 55
+    local open, known = 0, true
+    for _, e in ipairs(EG.Dungeons()) do
+        open = open + (e.counts.open or 0) + (e.counts.active or 0) + (e.counts.ready or 0)
+        if not e.known then known = false end
+    end
+    Add({ name = "Ausrüsten: Dungeons ab Stufe 55", state = Tri(known, open == 0),
+        sub = known and (open == 0 and "alle Quests erledigt" or (open .. " Dungeonquests offen")) or "Stand der Quests unbekannt",
+        why = "Blackrocktiefen, Untere Schwarzfelsspitze, Stratholme, Scholomance und Düsterbruch: die Quests dort bringen gute Belohnungen, die Bosse die ersten Teile von Tier 0. Wer Schmuckstücke und Waffen von dort hat, ist bereit für den nächsten Schritt.",
+        go = { text = "Dungeons", fn = function() EG.cat, EG.sel = "dung", nil EG.Show() end } })
+    -- Schluessel vor den Dungeons, die Tier 0 und Einstimmungen brauchen
+    for _, dk in ipairs(EG.PATH_KEYS) do
+        for _, k in ipairs((WeintCodex.DungeonKeys or {})[dk] or {}) do
+            if k.need then
+                local ks = EG.KeyState(k)
+                local d = EG.DungeonById(dk)
+                local dname = d and EG.DungeonName(d) or dk
+                local behind = EG.TierBehindKey(dk)
+                local parts = {}
+                if ks.owned == true then parts[1] = "hast du"
+                else
+                    if ks.total > 0 then parts[#parts + 1] = (ks.known and ks.done or "?") .. " von " .. ks.total .. " Quests" end
+                    if behind > 0 then parts[#parts + 1] = "dahinter " .. behind .. " Teile von Tier 0" end
+                end
+                Add({ name = "Schlüssel für " .. dname .. ": " .. (ItemName(k.item) or ("Gegenstand " .. k.item)),
+                    state = ks.owned, item = k.item, keyEntry = k, keyState = ks,
+                    sub = #parts > 0 and table.concat(parts, " · ") or "ohne ihn kein Zutritt",
+                    why = k.text,
+                    go = { text = "Zum Dungeon", fn = function() EG.GoDungeon(dk) end } })
+            end
+        end
+    end
+    local t = EG.Tier()
+    if t then
+        Add({ name = "Tier 0 sammeln: " .. (t.name or "Dungeon-Set 1"), state = Tri(t.known, t.have == #t.items),
+            sub = (t.known and t.have or "?") .. " von " .. #t.items .. " Teilen",
+            why = "Dein Dungeon-Set 1. Die Teile fallen in den Dungeons ab 55 – unter „Tier 0“ jedes Teil mit Fundort und dem Schlüssel, den der Dungeon braucht.",
+            go = { text = "Tier 0", fn = function() EG.cat, EG.sel = "tier", nil EG.Show() end } })
+    end
+    local t5 = EG.Tier05()
+    if t5 then
+        Add({ name = "Tier 0.5: die Questreihe", state = Tri(t5.known, t5.done == t5.total),
+            sub = (t5.known and t5.done or "?") .. " von " .. t5.total .. " Schritten",
+            why = "Aus Tier 0 wird Dungeon-Set 2 – eine lange Questreihe ab Stufe 58 mit Tier 0 als Voraussetzung.",
+            go = { text = "Tier 0.5", fn = function() EG.cat, EG.sel = "t05", nil EG.Show() end } })
+    end
+    local wk = EG.Weeklies()
+    if #wk > 0 then
+        local open, unknown = 0, false
+        for _, e in ipairs(wk) do
+            if not e.active then open = open + 1 end
+            for _, q in ipairs(e.quests) do if q.state == nil then unknown = true end end
+        end
+        Add({ name = "Wochenquests jede Woche", state = Tri(not unknown and (lvl or 0) >= 60, open == 0),
+            sub = unknown and "Stand unbekannt" or (open == 0 and "diese Woche alle angenommen oder erledigt" or (open .. " von " .. #wk .. " diese Woche noch offen")),
+            why = "Neu in Forever: Wochenquests auf Stufe 60, sie führen in die Dungeons, in denen auch Tier 0 fällt. Jede Woche mitnehmen.",
+            go = { text = "Wochenquests", fn = function() EG.cat, EG.sel = "week", nil EG.Show() end } })
+    end
+    local fac = EG.Factions()
+    if #fac > 0 then
+        local reach = 0
+        for _, e in ipairs(fac) do reach = reach + (e.reach or 0) end
+        Add({ name = "Ruf aufbauen", state = false,
+            sub = reach .. " Belohnungen mit deinem Ruf erhältlich",
+            why = "Ruf nebenbei: was die Rüstmeister mit deinem Ruf schon verkaufen. Ruf hört nie ganz auf – dieser Schritt bleibt offen.",
+            go = { text = "Ruf", fn = function() EG.cat, EG.sel = "rep", nil EG.Show() end } })
+    end
+    local att = EG.Attunements()
+    if #att > 0 then
+        local done, unknown = 0, false
+        for _, e in ipairs(att) do
+            if e.st.state == "done" then done = done + 1 elseif e.st.state == "unknown" then unknown = true end
+        end
+        Add({ name = "Einstimmungen für die Schlachtzüge", state = Tri(not unknown, done == #att),
+            sub = (unknown and "?" or done) .. " von " .. #att .. " fertig",
+            why = "Die Ketten, die die Schlachtzüge öffnen. Viele führen durch dieselben Dungeons – nimm sie mit, wenn du dort bist.",
+            go = { text = "Einstimmungen", fn = function() EG.cat, EG.sel = "att", nil EG.Show() end } })
+    end
+    return out
+end
+
+--------------------------------------------------
+-- Wochenquests (1.0.13.0, data/weeklies.lua)
+--------------------------------------------------
+
+local function QField(rec, n)
+    local i = 0
+    for f in (rec .. "\t"):gmatch("([^\t]*)\t") do
+        i = i + 1
+        if i == n then return f end
+    end
+    return nil
+end
+
+-- Wer laesst den Gegenstand fallen? { npc, boss, dungeon } je Gegenstand.
+function EG.ItemBosses(item)
+    local Q, B = WeintCodex.QuestDBData, WeintCodex.BossNpcs
+    local rec = Q and Q.i and Q.i[item]
+    local out = {}
+    for npc in tostring(rec or ""):match("^([^\t]*)"):gmatch("%d+") do
+        local b = B and B[tonumber(npc)]
+        if b then out[#out + 1] = { npc = tonumber(npc), boss = b[3], dungeon = b[1] } end
+    end
+    return out
+end
+
+function EG.MapName(map)
+    local cm = _G.C_Map
+    local info = cm and Ask(cm.GetMapInfo, map)
+    return type(info) == "table" and Plain(info.name) or nil
+end
+
+-- Stand einer Quest diese Woche: "done", "log" oder "open"; nil = unbekannt.
+function EG.WeekState(id)
+    local ql = _G.C_QuestLog
+    if not ql then return nil end
+    local d = Ask(ql.IsQuestFlaggedCompleted, id)
+    if d == true then return "done" end
+    local li = Ask(ql.GetLogIndexForQuestID, id)
+    if type(li) == "number" and li > 0 then return "log" end
+    if d == false then return "open" end
+    return nil
+end
+
+-- { { entry, quests = { { id, name, state, targets = { {item, bosses} } } }, map, x, y, who, place } }
+function EG.Weeklies()
+    local out = {}
+    local AT, Q = WeintCodex.UIAttunements, WeintCodex.QuestDBData
+    for _, w in ipairs(WeintCodex.Weeklies or {}) do
+        local map, x, y, who
+        if AT and AT.GiverPlace then map, x, y, who = AT.GiverPlace(w.giver) end
+        local e = { entry = w, quests = {}, map = map, x = x, y = y, who = who,
+                    place = map and ((EG.MapName(map) or ("Karte " .. map)) .. string.format(" (%.1f, %.1f)", x * 100, y * 100)) or nil }
+        for _, id in ipairs(w.quests) do
+            local rec = Q and Q.q and Q.q[id]
+            local q = { id = id, name = EG.QuestTitle(id), state = EG.WeekState(id), targets = {} }
+            for item in tostring(rec and QField(rec, 12) or ""):gmatch("%d+") do
+                q.targets[#q.targets + 1] = { item = tonumber(item), bosses = EG.ItemBosses(tonumber(item)) }
+            end
+            if q.state == "done" or q.state == "log" then e.active = e.active or q end
+            e.quests[#e.quests + 1] = q
+        end
+        out[#out + 1] = e
+    end
+    return out
+end
+
+function EG.WeekTargetsText(q)
+    local parts = {}
+    for _, t in ipairs(q.targets) do
+        local b = t.bosses[1]
+        if b then
+            local d = EG.DungeonById(b.dungeon)
+            parts[#parts + 1] = b.boss .. " (" .. (d and EG.DungeonName(d) or b.dungeon) .. ")"
+        end
+    end
+    return table.concat(parts, ", ")
+end
+
 function EG.GoDungeon(id)
     local DP, nav = WeintCodex.DungeonPages, WeintCodex.Navigation
     if nav and nav.GoToTab then nav.GoToTab("dungeons") end
@@ -521,7 +766,9 @@ end
 -- Die Zeilen der gewaehlten Rubrik: { key, name, sub, color, go = { text, fn }, item }
 function EG.Lines(cat)
     local out = {}
-    if cat == "next" then
+    if cat == "path" then
+        return EG.Path()
+    elseif cat == "next" then
         return EG.Next()
     elseif cat == "t05" then
         local t5 = EG.Tier05()
@@ -533,6 +780,25 @@ function EG.Lines(cat)
                     .. (st.level and (" · Stufe " .. st.level) or "") .. (EG.T05_NOTES[st.ids[1]] and " · Hinweis rechts" or ""),
                 color = (st.state == true and "success") or (cur and "accent") or "textMuted", t05 = st,
                 go = (st.state ~= true and AT and AT.GiverPlace(st.giver)) and { text = "Pfeil zum Geber", fn = function() EG.GuideStep(st) end } or nil }
+        end
+        return out
+    elseif cat == "week" then
+        local lvl = EG.Level()
+        for wi, e in ipairs(EG.Weeklies()) do
+            for qi, q in ipairs(e.quests) do
+                local st = q.state
+                local tgt = EG.WeekTargetsText(q)
+                out[#out + 1] = { key = "week:" .. wi .. ":" .. qi, name = q.name,
+                    sub = ((st == "done" and "diese Woche erledigt") or (st == "log" and "im Questlog") or (st == "open" and "offen") or "Stand unbekannt")
+                        .. " · " .. (e.who or "?") .. (e.place and (", " .. e.place) or "")
+                        .. (tgt ~= "" and (" · " .. tgt) or ""),
+                    color = (st == "done" and "success") or (st == "log" and "accent") or (st == nil and "textMuted") or "textNormal",
+                    week = e, weekQuest = q, why = e.entry.note,
+                    go = (st ~= "done" and e.map) and { text = "Pfeil zum Geber", fn = function()
+                        local AT = WeintCodex.UIAttunements
+                        if AT then AT.Guide({ giver = e.entry.giver, name = q.name }) end
+                    end } or nil }
+            end
         end
         return out
     elseif cat == "att" then
@@ -553,9 +819,14 @@ function EG.Lines(cat)
             for _, it in ipairs(t.items) do
                 local color = (it.owned == true and "success") or (it.owned == nil and "textMuted") or "textNormal"
                 local _, inst = EG.DropText(it.id)
+                local nk = it.owned ~= true and EG.NeededKey(inst)
+                local keyNote = ""
+                if nk and EG.Owned(nk.item) ~= true then
+                    keyNote = " · erst Schlüssel: " .. (ItemName(nk.item) or ("Gegenstand " .. nk.item))
+                end
                 out[#out + 1] = { key = "item:" .. it.id, item = it.id, name = ItemName(it.id) or ("Gegenstand " .. it.id),
                     sub = (it.owned == true and "hast du" or it.owned == false and "fehlt" or "Stand unbekannt")
-                        .. " · " .. (it.drop or "Quelle unbekannt"),
+                        .. " · " .. (it.drop or "Quelle unbekannt") .. keyNote, needKey = nk or nil,
                     color = color, tierItem = it,
                     go = (it.owned ~= true and inst) and { text = "Zur Beute", fn = function()
                         local LB = LootBook()
@@ -607,6 +878,11 @@ local function SidebarItems()
         dung = { text = tostring(#EG.Dungeons()), color = "textMuted" },
         rep = { text = tostring(#EG.Factions()), color = "textMuted" },
         next = { text = tostring(#EG.Next()), color = "accent" },
+        path = (function()
+            local p, d = EG.Path(), 0
+            for _, l in ipairs(p) do if l.color == "success" then d = d + 1 end end
+            return { text = d .. "/" .. #p, color = (#p > 0 and d == #p) and "success" or "accent" }
+        end)(),
     }
     local t5 = EG.Tier05()
     if t5 then
@@ -680,6 +956,42 @@ function EG.Inspector(line)
             blocks[#blocks + 1] = { type = "list", title = "Eine davon – je nachdem, was Bodley dir gibt", items = items }
         end
         if EG.T05_NOTES[st.ids[1]] then blocks[#blocks + 1] = { type = "text", text = EG.T05_NOTES[st.ids[1]] } end
+    elseif line.weekQuest then
+        local e, q = line.week, line.weekQuest
+        blocks[#blocks + 1] = { type = "rows", rows = {
+            { label = "Geber", value = e.who or "unbekannt" },
+            { label = "Wo", value = e.place or "unbekannt" },
+            { label = "Stufe", value = "60" },
+        }}
+        if #q.targets > 0 then
+            local items = {}
+            for _, t in ipairs(q.targets) do
+                local b = t.bosses[1]
+                local d = b and EG.DungeonById(b.dungeon)
+                items[#items + 1] = { label = ItemName(t.item) or ("Gegenstand " .. t.item),
+                    value = b and (b.boss .. " · " .. (d and EG.DungeonName(d) or b.dungeon)) or "Quelle unbekannt" }
+            end
+            blocks[#blocks + 1] = { type = "list", title = "Wohin: je ein Gegenstand von", items = items }
+        end
+        blocks[#blocks + 1] = { type = "text", text = "Ob die Quest diese Woche erledigt ist, sagt das Spiel. Dass sie wöchentlich ist, wissen wir von Spielern." }
+    elseif line.keyState then
+        local ks = line.keyState
+        blocks[#blocks + 1] = { type = "rows", rows = {
+            { label = "Schlüssel", value = (ks.owned == true and "hast du") or (ks.owned == false and "fehlt") or "unbekannt" },
+            { label = "Quests", value = ks.total > 0 and ((ks.known and ks.done or "?") .. " von " .. ks.total) or "keine" },
+        }}
+        if ks.ids and #ks.ids > 0 then
+            local items = {}
+            local ql = _G.C_QuestLog
+            for i, id in ipairs(ks.ids) do
+                local d = ql and Ask(ql.IsQuestFlaggedCompleted, id)
+                items[#items + 1] = { label = i .. ". " .. EG.QuestTitle(id),
+                    value = (d == true and "erledigt") or (ks.next == id and "als Nächstes") or (d == nil and "?") or "",
+                    labelColor = d == true and "textMuted" or "textNormal",
+                    valueColor = d == true and "green" or (ks.next == id and "accent" or "textDim") }
+            end
+            blocks[#blocks + 1] = { type = "list", title = "Der Weg zum Schlüssel", items = items }
+        end
     elseif line.tierItem then
         local t = EG.Tier()
         blocks[#blocks + 1] = { type = "rows", rows = {
@@ -687,6 +999,10 @@ function EG.Inspector(line)
             { label = "Stand", value = line.tierItem.owned == true and "hast du" or line.tierItem.owned == false and "fehlt" or "unbekannt" },
             { label = "Fällt bei", value = line.tierItem.drop or "unbekannt" },
         }}
+        if line.needKey then
+            blocks[#blocks + 1] = { type = "text", text = "Der Dungeon braucht einen Schlüssel: " .. (ItemName(line.needKey.item) or ("Gegenstand " .. line.needKey.item))
+                .. (EG.Owned(line.needKey.item) == true and " – hast du." or " – fehlt dir. Den Weg dahin zeigt der „Fahrplan“.") }
+        end
     elseif line.entry and line.entry.quests then
         local items = {}
         for _, q in ipairs(line.entry.quests) do
@@ -739,6 +1055,10 @@ function EG.Show()
         goal = t5 and ("Die Questreihe zu Dungeon-Set 2 für deine Klasse – ab Stufe 58, mit Tier 0 als Voraussetzung. "
             .. (t5.known and t5.done or "?") .. " von " .. t5.total .. " Schritten.")
             or "Für deine Klasse und Fraktion kennt der Bestand keine Tier-0.5-Reihe."
+    elseif EG.cat == "week" then
+        goal = "Neue Wochenquests auf Stufe 60: wer sie vergibt, wo er steht und in welche Dungeons du dafür musst. Klick: Einzelheiten rechts."
+    elseif EG.cat == "path" then
+        goal = "Ein roter Faden durchs Endgame – Reihenfolge wie in Classic üblich, dein Stand aus dem Spiel. Der erste offene Schritt ist hervorgehoben."
     elseif EG.cat == "next" then
         goal = "Was du jetzt tun kannst – aus deinem Stand im Spiel, das Dringendste zuerst. " .. EG.Summary()
     elseif EG.cat == "dung" then

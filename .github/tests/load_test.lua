@@ -30732,6 +30732,51 @@ do
     end)
     _G.UnitClass, _G.C_Item, _G.UnitLevel = oClass, oCount, oLevel
     Check(ok, "Endgame: Tier 0 der Klasse, Dungeons ab 55, Einstimmungen, Seite" .. (ok and "" or (": " .. tostring(err))))
+
+-- 1.0.13.0: Planer auf Knopfdruck mit Ladebalken, Herstellzeit, Fahrplan.
+do
+    local ok, err = pcall(function()
+        local PT, EG = WeintCodex.ProfTools, WeintCodex.Endgame
+        PT.planCache = {}
+        local direct = PT.Plan("tailoring", 1, 60, nil, true)
+        PT.planCache = {}
+        local done = false
+        local job = PT.StartPlan("tailoring", 1, 60, nil, function() done = true end)
+        local guard = 0
+        while not job.done and guard < 100000 do PT.StepJob() guard = guard + 1 end
+        assert(job.done and done and not job.err, "Rechnung nicht fertig: " .. tostring(job.err))
+        assert(job.progress == 1 and PT.planCache["tailoring:60"], "kein Ergebnis im Zwischenspeicher")
+        local p = PT.Plan("tailoring", 1, 60)
+        assert(#p.steps == #direct.steps, "Weg mit Balken anders als direkt")
+        local sec, guessed = PT.PlanTime(p)
+        assert(type(sec) == "number" and sec > 0 and guessed >= 0, "keine Herstellzeit")
+        assert(PT.DurationText(30) == "30 s" and PT.DurationText(3700) == "1 Std. 2 Min.", "Dauer falsch: " .. PT.DurationText(3700))
+        local _, age = PT.PriceAge()
+        assert(type(age) == "string" and age ~= "", "kein Satz zum Alter der Preise")
+        local path = EG.Path()
+        assert(#path >= 4, "Fahrplan zu kurz")
+        local keys, cur = 0, 0
+        for _, l in ipairs(path) do
+            if l.keyEntry then keys = keys + 1 end
+            if l.sub:find("^jetzt") then cur = cur + 1 end
+            assert(l.color, "Schritt ohne Farbe")
+        end
+        assert(keys == 3, "Schluessel im Fahrplan: " .. keys)
+        assert(cur <= 1, "mehr als ein aktueller Schritt")
+        assert(EG.NeededKey({ key = "Scholomance" }).item == 13704, "Schluessel der Scholomance")
+        assert(EG.NeededKey({ key = "DireMaulEast" }) == nil, "Duesterbruch Ost braucht keinen")
+        local wk = EG.Weeklies()
+        assert(#wk == 2 and wk[1].who == "Pix Xizzix" and wk[1].map == 1434, "Wochenquests: Geber fehlt")
+        local q1 = wk[1].quests[1]
+        assert(#q1.targets == 3 and q1.targets[1].bosses[1] and q1.targets[1].bosses[1].dungeon == "upper_blackrock_spire", "Wochenquest: Boss/Dungeon fehlt")
+        assert(EG.WeekTargetsText(q1):find("Drakkisath", 1, true), "Ziele ohne Bossnamen")
+        assert(#EG.Lines("week") == 7, "Zeilen der Wochenquests: " .. #EG.Lines("week"))
+        EG.cat = "week" EG.Show()
+        EG.cat = "path" EG.Show()
+        EG.cat = "next"
+    end)
+    Check(ok, "Planer mit Ladebalken, Herstellzeit, Fahrplan mit Schluesseln" .. (ok and "" or (": " .. tostring(err))))
+end
 end
 
 -- 1.0.10.0: Stufe 60 - Feuerwerk (Bahnen als Formel, Teile wiederverwendet)

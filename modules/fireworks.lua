@@ -36,9 +36,10 @@ FW.DRAG = 1.6          -- Abbremsen der Funken (1/s)
 FW.SPEED = { 210, 360 } -- px/s beim Platzen
 FW.SPARK = 13          -- px, Groesse eines Funkens beim Platzen
 FW.TOAST_DELAY = 2.6   -- s: die Begruessung kommt, wenn die ersten Raketen verglueht sind
-FW.LAUNCH = { 0, 0.45, 0.9, 1.35, 1.8, 2.3 }
+-- 1.0.13.0 (Wunsch: "3-5 Sekunden laenger"): zweite Welle, gut 4 s mehr.
+FW.LAUNCH = { 0, 0.45, 0.9, 1.35, 1.8, 2.3, 2.9, 3.5, 4.0, 4.6, 5.2, 5.8, 6.5 }
 FW.COLORS = { "gold", "accent", "successBright", "infoBright", "textBright", "dangerBright" }
-FW.DURATION = 2.3 + FW.RISE + FW.LIFE + 0.2
+FW.DURATION = FW.LAUNCH[#FW.LAUNCH] + FW.RISE + FW.LIFE + 0.2
 
 local host
 local rockets = {}
