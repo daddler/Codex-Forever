@@ -121,6 +121,8 @@ data/recipe_sources.lua
 data/professions_nf.lua
 # Kisten fuer die Haendlergunst (1.0.12.0, erzeugt von .github/scripts/import_favorcrates.py); gelesen von modules/proftools.lua.
 data/favorcrates.lua
+# Verpassbare Dungeonquests (1.0.12.1, erzeugt von .github/scripts/import_questmissable.py); gelesen von modules/dungeonpages.lua.
+data/questmissable.lua
 data/professions_ofa.lua
 data/proftrainers_nf.lua
 # Klassenquests und Klassenlehrer (6.15.0.0, erzeugt); gelesen von modules/classquests.lua.
@@ -192,7 +194,6 @@ data/nav/nav1_11.lua
 data/nav/nav1_12.lua
 data/nav/nav1_13.lua
 data/nav/nav1_14.lua
-data/nav/nav1_15.lua
 data/nav/nav2991_1.lua
 # Gesperrte Kanten der Gelaendekarte (6.81.1.0, erzeugt von .github/scripts/scan_nav_edges.lua).
 data/nav_blocked.lua

@@ -5,7 +5,7 @@
 -- aendern; neu erzeugen.
 --
 -- Quelle (nur fuer Betreuer): SkillUp Forever 1.14.17, nur Daten.
--- Schwellen: wago.tools DB2, wow_classic_beta 1.60.1.71091, 2026-11-24.
+-- Schwellen: wago.tools DB2, wow_classic_beta 1.60.1.71139, 2026-11-26.
 -- Raenge: CMaNGOS classic-db (Lehrer, Buch, Quest) - Art `classic`.
 --
 -- P.SU_THRESH[Zauber] = "Lernen Gelb Gruen Grau" ersetzt die Zeile aus
@@ -144,6 +144,7 @@ P.SU_RAW = {
 1224629 238286 270 280 292 305 n - 238320 -|12811:1,12938:1,15408:12|Scarlet Huntsman's Legguards
 1224630 238287 260 270 287 305 n - 238321 -|12811:1,15408:10|Scarlet Huntsman's Boots
 1292925 273888 300 320 325 330 n - 273956 -|14341:8,15407:4,248825:24,274030:5|Grovekeeper Kilt
+1294289 274490 165 170 175 180 n - 274491 -|4304:12,8343:2|Centaur Hoofwarmers
 ]],
     ["tailoring"] = [[
 18456 14154 295 310 325 340 s - 14512 -|9210:8,12811:2,13926:2,14048:12,14341:2,14342:8,249431:10|Truefaith Vestments

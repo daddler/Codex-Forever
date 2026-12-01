@@ -15,6 +15,9 @@ local P = WeintCodex.ProfessionData
 P.OFA_SOURCE = { kind = "community", label = "Lernstufen und Farben: Forever-Client, im Spiel geprüft" }
 
 P.OFA_ADD = {
+    ["leatherworking"] = [[
+1294289 274490 165 170 175 180 s - 274491 -|4304:12,8343:2|Centaur Hoofwarmers
+]],
     ["tailoring"] = [[
 28207 22652 300 315 330 345 s - - -|22682:7,14048:8,7080:6,14227:8|Glacial Vest
 ]],
@@ -464,7 +467,6 @@ P.OFA_FIX = {
     [1263425] = "20 20 20 20",
     [1283400] = "90 95 95 95",
     [1291341] = "200 205 205 205",
-    [1294289] = "165 170 175 180",
 }
 
 P.OFA_REAG = {

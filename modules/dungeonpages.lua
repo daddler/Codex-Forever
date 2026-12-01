@@ -2066,6 +2066,13 @@ local function DrawQuestBody(inner, y, w, q)
         end
     end
 
+    -- 1.0.12.1: verpassbar (data/questmissable.lua).
+    local closers = (WeintCodex.QuestMissable or {})[q.id]
+    if closers and #closers > 0 then
+        local names = {}
+        for _, id in ipairs(closers) do names[#names + 1] = "„" .. QuestTitleById(id) .. "“" end
+        y = BodyText(inner, y, "Nicht mehr zu bekommen, sobald " .. table.concat(names, " oder ") .. " erledigt ist (von Spielern gesammelt).", w, { size = 11, color = "warningBright" })
+    end
     if q.startItem then
         y = ItemRow(inner, y - 2, w, q.startItem[1], q.startItem[2], nil, 1, "Beginnt mit:")
     end
@@ -2128,6 +2135,9 @@ local QUEST_STATE = {
     active = { text = "Im Questlog",   color = "blueBright" },
     open   = { text = "Fehlt noch",    color = "warningBright" },
     later  = { text = "Ab Stufe %d",   color = "textFaint" },
+    -- 1.0.12.1: geschlossen, weil eine andere Quest erledigt ist
+    -- (data/questmissable.lua) - "verpasst" nur, wenn der Client es sagt.
+    missed = { text = "Verpasst",      color = "textFaint" },
 }
 WeintCodex.DungeonPages.QUEST_STATE = QUEST_STATE
 
@@ -2166,6 +2176,12 @@ function WeintCodex.DungeonPages.QuestState(q)
         if okOn and type(on) == "boolean" then inLog = on end
     end
     if inLog == nil then return nil end
+    if not inLog then
+        for _, other in ipairs((WeintCodex.QuestMissable or {})[q.id] or {}) do
+            local okO, doneO = Ask(ql and ql.IsQuestFlaggedCompleted, other)
+            if okO and doneO == true then return "missed" end
+        end
+    end
     if inLog then
         local okC, complete = Ask(ql.IsComplete, q.id)
         if okC and complete == true then return "ready" end
@@ -2320,7 +2336,21 @@ local function DrawKeys(inner, y, w, dungeon)
         local head = (type(name) == "string" and name or ("Gegenstand " .. k.item))
             .. (k.need and " – nötig" or " – Abkürzung")
             .. ((type(have) == "number" and have > 0) and " · hast du" or "")
-        local fs, h = WeintCodex.Paragraph(inner, head .. "\n" .. k.text, { width = w, size = 11, color = "textMuted" })
+        local body = head .. "\n" .. k.text
+        -- 1.0.12.1: die Quests dahin, eigene Fraktion, mit Haken fuer Erledigtes.
+        local fac = PlayerFaction and PlayerFaction()
+        local ids = k.steps and ((fac == "alliance" and k.steps.A) or (fac == "horde" and k.steps.H) or k.steps.B or k.steps.A)
+        if ids and #ids > 0 then
+            local ql = _G.C_QuestLog
+            local parts = {}
+            for _, id in ipairs(ids) do
+                local okD, d = pcall(ql and ql.IsQuestFlaggedCompleted or function() return nil end, id)
+                d = okD and P(d) or nil
+                parts[#parts + 1] = "„" .. QuestTitleById(id) .. "“" .. (d == true and " (erledigt)" or "")
+            end
+            body = body .. "\nQuests: " .. table.concat(parts, " → ")
+        end
+        local fs, h = WeintCodex.Paragraph(inner, body, { width = w, size = 11, color = "textMuted" })
         fs:SetPoint("TOPLEFT", inner, "TOPLEFT", 0, y)
         y = y - h - 6
     end

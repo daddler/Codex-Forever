@@ -23,22 +23,46 @@ WeintCodex.DungeonPinGeo = {
 -- dem Lageplan gesucht, seine Mitte genommen. ROOM[Instanz][Boss] =
 -- { rechts, unten, ungefaehr } (Yards des Lageplans; ungefaehr = true: der
 -- Raum ist auf dem Lageplan nicht eindeutig, die Lage nur grob).
+-- 1.0.12.1: Alcaz, Dalaran und die Ausgrabungsstaette aus MapUtils 1.9.9
+-- (GPL-3.0, nur Daten): seine Bosspunkte auf eigenen Karten mit Grenzen in
+-- Weltkoordinaten (shared/InstanceMap/instance_pos_data.lua,
+-- shared/InstancePins/instance_map_pins.lua), umgerechnet wie D4:InstanceArtWorld.
+-- Gegenprobe: an Versunkener Stadt, Ruinen, Krol'dok und Hallen der Thane
+-- liegen sie 10-35 Yards neben den eingepassten Zeichnungen. Damit ersetzt
+-- (vorher von Hand, raumweise, teils ungefaehr).
 WeintCodex.DungeonPinRoom = {
     [2994] = {
-        overseer_wrex = { -2873, 8770 },          -- Achteck oben rechts
-        the_questioner = { -2970, 8795 },         -- Achteck links
-        tidemistress_cazass = { -2965, 8885 },    -- grosses Achteck unten links
-        katerina_the_cleaner = { -2965, 8885 },   -- dasselbe, zweite Ebene
-        blazeroar = { -2895, 8880 },              -- Achteck unten rechts
+        overseer_wrex = { -2875.8, 8886.4 },
+        the_questioner = { -2836.3, 8762.7 },
+        tidemistress_cazass = { -2970.0, 8796.5 },
+        katerina_the_cleaner = { -2971.3, 8807.9 },
+        blazeroar = { -2971.0, 8892.0 },
     },
     [2959] = {
-        shade_of_the_archmage = { -400, -455 },   -- Violette Zitadelle
-        fel_ancient = { -320, -250 },             -- Platz der Runenweber
-        arcane_anomaly = { -295, -30 },           -- Krasus' Landeplatz
-        mana_devourer = { -375, 55 },             -- Violette Festung
-        arcanic_enigma = { -300, -110, true },
-        unstable_sentinel = { -230, -300, true },
-        atrexis = { -320, -240, true },           -- Unterwelt, unter der Stadt
-        lyn_the_ignored = { -180, -420, true },   -- Unterwelt, Nordostende
+        shade_of_the_archmage = { -263.0, -453.7 },
+        fel_ancient = { -316.9, -229.2 },
+        arcane_anomaly = { -309.1, -27.0 },
+        mana_devourer = { -428.2, -104.7 },
+        arcanic_enigma = { -147.2, -253.7 },
+        unstable_sentinel = { -209.0, -318.0 },
+        atrexis = { -308.0, -281.1 },
+        lyn_the_ignored = { -95.1, -272.9 },
+    },
+    [2998] = {
+        saltspine = { 2100.3, 3784.2 },
+        relic_guardian = { 1878.9, 4023.3 },
+        shadetooth = { 1859.3, 3868.6 },
+        -- MapUtils kennt ihn nicht: OneForAll 6.6.0 (Data/DungeonMaps.lua, dort
+        -- selbst "approximate"), Leinwand-Yards minus 17066,67 = Lageplan.
+        highland_horror = { 1636.8, 3797.5, true },
+    },
+    -- OneForAll 6.6.0 (Data/DungeonMaps.lua, Karten aus Forever Simple World
+    -- Map; GPL-3.0, nur Daten): Leinwand-Yards minus 17066,67. Gegenprobe an
+    -- Alcaz: 12-15 Yards neben MapUtils.
+    [3001] = {
+        nanaya = { 1601.0, 5834.1 },
+        snowtalon = { 817.0, 5478.3 },
+        cinder = { 854.9, 5869.8 },
+        bolt = { 1243.0, 5830.0 },
     },
 }

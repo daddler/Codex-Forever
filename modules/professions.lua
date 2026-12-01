@@ -67,6 +67,9 @@ function PRO.Recipes(key)
     local ofaAdd = P and P.OFA_ADD and P.OFA_ADD[key]
     if ofaAdd then raw = (raw or "") .. "\n" .. ofaAdd end
     local out = {}
+    -- 1.0.12.1: dasselbe Rezept aus zwei Bestaenden (SkillUp und OneForAll
+    -- kannten "Centaur Hoofwarmers" beide) nur einmal - der erste gilt.
+    local seenSpell = {}
     for line in (raw or ""):gmatch("[^\n]+") do
         local head, reag, name = line:match("^([^|]*)|([^|]*)|(.*)$")
         if head then
@@ -112,7 +115,10 @@ function PRO.Recipes(key)
             for id, n in reag:gmatch("(%d+):(%d+)") do
                 r.reagents[#r.reagents + 1] = { tonumber(id), tonumber(n) }
             end
-            if r.spell then out[#out + 1] = r end
+            if r.spell and not seenSpell[r.spell] then
+                seenSpell[r.spell] = true
+                out[#out + 1] = r
+            end
         end
     end
     parsed[key] = out

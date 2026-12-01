@@ -63,10 +63,11 @@ end
 -- Entzaubern (Tabelle aus Classic)
 --------------------------------------------------
 -- Staub, Essenzen (gering/gross), Splitter je Stufenbereich bis max. Stufe.
+-- 1.0.12.1 gegen die Tabelle in OneForAll 6.6.0 (Data/Disenchant.lua, GPL-3.0,
+-- dort ebenfalls aus Classic) abgeglichen: bis Stufe 15 ein Bereich.
 -- { bis Stufe, Staub, min, max, geringe Essenz, grosse Essenz, Essenz min, max, Splitter }
 MM.DE_BANDS = {
-    { 10, 10940, 1, 2, 10938, nil, 1, 2, nil },
-    { 15, 10940, 2, 3, nil, 10939, 1, 2, nil },
+    { 15, 10940, 1, 2, 10938, nil, 1, 2, nil },
     { 20, 10940, 2, 3, nil, 10939, 1, 2, 10978 },
     { 25, 10940, 4, 6, 10998, nil, 1, 2, 10978 },
     { 30, 11083, 1, 2, nil, 11082, 1, 2, 11084 },
@@ -78,8 +79,8 @@ MM.DE_BANDS = {
     { 60, 16204, 1, 2, nil, 16203, 1, 2, 14344 },
     { 65, 16204, 2, 5, nil, 16203, 2, 3, 14344 },
 }
--- Gruen: Ruestung 75 % Staub / 20 % Essenz / 5 % Splitter, Waffe Staub und
--- Essenz getauscht. Blau: ein Splitter. Lila ab Stufe 56: ein Nexuskristall.
+-- Gruen: Ruestung 75 % Staub / 20 % Essenz / 5 % Splitter (ohne Splitter 80/20),
+-- Waffe Staub und Essenz getauscht. Blau: ein Splitter. Lila: siehe unten.
 MM.DE_NEXUS = 20725
 
 local function Band(level)
@@ -93,14 +94,22 @@ function MM.Disenchant(quality, level, classID)
     local b = Band(level)
     if quality == 2 and b then
         local weapon = classID == 2
-        local dustP, essP = weapon and 0.20 or 0.75, weapon and 0.75 or 0.20
+        local main = b[9] and 0.75 or 0.8
+        local dustP, essP = weapon and 0.20 or main, weapon and main or 0.20
         local out = { { b[2], dustP * (b[3] + b[4]) / 2 }, { b[5] or b[6], essP * (b[7] + b[8]) / 2 } }
         if b[9] then out[#out + 1] = { b[9], 0.05 } end
         return out
     elseif quality == 3 and b and b[9] then
         return { { b[9], 1 } }
-    elseif quality == 4 and level >= 56 then
-        return { { MM.DE_NEXUS, 1 } }
+    elseif quality == 4 and level >= 41 then
+        -- 1.0.12.1: wie die Tabelle in OneForAll 6.6.0 (Data/Disenchant.lua,
+        -- dort ebenfalls aus Classic): 41-55 zwei bis vier Splitter, 56-60
+        -- ein Nexuskristall, darueber einer bis zwei.
+        if level <= 45 then return { { 11177, 3 } }
+        elseif level <= 50 then return { { 11178, 3 } }
+        elseif level <= 55 then return { { 14344, 3 } }
+        elseif level <= 60 then return { { MM.DE_NEXUS, 1 } } end
+        return { { MM.DE_NEXUS, 1.5 } }
     end
     return nil
 end
