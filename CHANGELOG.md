@@ -9,6 +9,13 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.14.0] – 2026-12-01
+
+### Neu
+- Letzte Rubrik beim Öffnen (`WeintCodex.OpenLast`, `window.lastTab`), kleines Fenster (`WeintCodex.ToggleCompact`).
+- Planer: Lehrer/Händler je Schritt mit Ort und Questpfeil (`PT.TrainerFor`).
+- Wochenquests: je Woche eine Variante, Ziele, Undermine-Real; Mitlesen beim Geber und Teilen mit der Gilde (`modules/weeklyshare.lua`, Prefix `WCWK`).
+
 ## [1.0.13.1] – 2026-12-01
 
 ### Behoben

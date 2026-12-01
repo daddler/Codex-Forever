@@ -22,6 +22,16 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.14.0",
+        date    = "01.12.2026",
+        notes   = {
+            "|cff7C6CFFCodex öffnet, wo du aufgehört hast|r – die zuletzt offene Rubrik kommt beim nächsten Öffnen wieder.",
+            "|cff7C6CFFKleines Fenster|r – oben rechts „Kleiner“: alle Inhalte, nur kleiner, damit du nebenbei mehr vom Spiel siehst.",
+            "|cff7C6CFFDer Planer zeigt, wo Lehrer und Händler stehen|r – Klick auf den Schritt setzt den Questpfeil.",
+            "|cff7C6CFFWochenquests: welche diese Woche dran ist|r – Codex merkt es sich beim Geber und sagt es still der Gilde; dazu „Her mit dem Geld!“ und die Ziele jeder Variante.",
+        },
+    },
+    {
         version = "1.0.13.1",
         date    = "01.12.2026",
         notes   = {
