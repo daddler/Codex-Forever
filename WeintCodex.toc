@@ -277,6 +277,7 @@ modules/books.lua
 # Ruf-Belohnungen auf der Seite Entdecken (1.0.8.10).
 modules/reppage.lua
 # Endgame: Einstimmungen, Tier 0, Dungeons ab 55, Ruf (1.0.10.0).
+modules/weeklyshare.lua
 modules/endgame.lua
 # Stufe 60: Feuerwerk und Begruessung (1.0.10.0).
 modules/fireworks.lua

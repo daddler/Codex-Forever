@@ -30789,7 +30789,34 @@ do
         local q1 = wk[1].quests[1]
         assert(#q1.targets == 3 and q1.targets[1].bosses[1] and q1.targets[1].bosses[1].dungeon == "upper_blackrock_spire", "Wochenquest: Boss/Dungeon fehlt")
         assert(EG.WeekTargetsText(q1):find("Drakkisath", 1, true), "Ziele ohne Bossnamen")
-        assert(#EG.Lines("week") == 3, "eine Zeile je Geber und Reihe: " .. #EG.Lines("week"))
+        assert(#EG.Lines("week") == 4, "eine Zeile je Reihe plus Teilen: " .. #EG.Lines("week"))
+        -- Beim Geber mitlesen, mit der Gilde teilen (WCWK).
+        local WS = WeintCodex.WeeklyShare
+        local oldGuid, oldDT, oldGI, oldGuild = _G.UnitGUID, _G.C_DateAndTime, _G.C_GossipInfo, _G.IsInGuild
+        local sent = {}
+        local oldSend = WeintCodex.Comm.Send
+        WeintCodex.Comm.Send = function(p, t, ch) sent[#sent + 1] = { p, t, ch } return true end
+        _G.UnitGUID = function(u) return u == "npc" and "Creature-0-1-2-3-227853-0000" or nil end
+        _G.C_DateAndTime = { GetSecondsUntilWeeklyReset = function() return 3 * 86400 end }
+        _G.C_GossipInfo = { GetAvailableQuests = function() return { { questID = 96088 }, { questID = 83934 } } end,
+                            GetActiveQuests = function() return {} end }
+        _G.IsInGuild = function() return true end
+        assert(WS.ReadGossip("GOSSIP_SHOW") == 96088 and WS.Current(227853) == 96088, "Geber nicht mitgelesen")
+        assert(sent[1] and sent[1][1] == "WCWK" and sent[1][3] == "GUILD" and sent[1][2]:match("^227853|96088|%d+$"), "nicht geteilt")
+        local now = os.time()
+        WS.OnAddonMessage("WCWK", "267525|96914|" .. (now + 86400), "GUILD", "Anna-Realm")
+        local q, from = WS.Current(267525)
+        assert(q == 96914 and from == "Anna", "aus der Gilde nicht gemerkt")
+        WS.OnAddonMessage("WCWK", "267525|96075|" .. (now + 86400), "GUILD", "Bob-Realm")
+        assert(WS.Current(267525) == 96914, "fremde Quest zum Geber angenommen")
+        WS.OnAddonMessage("WCWK", "227853|96075|" .. (now + 86400), "GUILD", "Bob-Realm")
+        assert(WS.Current(227853) == 96088, "Gehoertes ueberschreibt Gesehenes")
+        WS.OnAddonMessage("WCWK", "267525|96913|" .. (now + 30 * 86400), "WHISPER", "Bob-Realm")
+        assert(WS.Current(267525) == 96914, "Fluestern angenommen")
+        assert(EG.Lines("week")[1].sub:find("diese Woche", 1, true), "aktuelle Quest nicht in der Zeile")
+        WeintCodex.Comm.Send = oldSend
+        _G.UnitGUID, _G.C_DateAndTime, _G.C_GossipInfo, _G.IsInGuild = oldGuid, oldDT, oldGI, oldGuild
+        WeintCodex.SavedData.weeklyNow = nil
         assert(#WeintCodex.UndermineRealBosses == 56, "Real-Bosse")
         assert(#EG.Inspector(EG.Lines("week")[1]) > 3, "Einzelheiten der Wochenquest fehlen")
         EG.cat = "week" EG.Show()

@@ -95,6 +95,12 @@ the error window, the error is marked (`errors[i].report = "pending"`, plus
 client version, class, level, zone) and the UI reloads; the Companion reads
 it from the file and posts it to the bot (`POST /companion/bug-report`,
 forum `BUG_CHANNEL_ID`). The addon itself still sends nothing.
+**Ninth exception since 1.0.14.0, on request („Bau beides“ – which weekly
+quest is offered this week, `modules/weeklyshare.lua`):** prefix `WCWK`,
+guild only, only giver NPC, quest ID and the end of the week (plus a bare `Q`
+to ask); read from the giver's gossip/quest window, validated against
+`data/weeklies.lua`, own sighting wins; switch `SavedData.weeklyShare`, on by
+default, toggled on the Endgame page.
 Nothing else leaves the client, nothing goes to the
 internet; any further outward message needs the same explicit request.
 

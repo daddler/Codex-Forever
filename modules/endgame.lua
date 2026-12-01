@@ -621,6 +621,12 @@ function EG.Weeklies()
             if q.state == nil then e.unknown = true end
             e.quests[#e.quests + 1] = q
         end
+        -- 1.0.14.0: welche Quest diese Woche dran ist (beim Geber gesehen oder aus der Gilde).
+        local WS = WeintCodex.WeeklyShare
+        if w.pick == "one" and WS then
+            local qid, from = WS.Current(w.giver)
+            for _, q in ipairs(e.quests) do if q.id == qid then e.current, e.currentFrom = q, from end end
+        end
         if w.cost then
             local ci = _G.C_Item
             local n = Ask((ci and ci.GetItemCount) or _G.GetItemCount, w.cost, true)
@@ -801,6 +807,7 @@ function EG.Lines(cat)
             local st, sub
             if a and a.state == "log" then st, sub = "log", "im Questlog: " .. a.name
             elseif a then st, sub = "done", "diese Woche erledigt: " .. a.name
+            elseif e.current then st, sub = "open", "diese Woche: " .. e.current.name .. (e.currentFrom and (" (laut " .. e.currentFrom .. ")") or "")
             elseif e.unknown then st, sub = nil, "Stand unbekannt"
             elseif w.pick == "one" then st, sub = "open", "diese Woche eine von " .. #e.quests .. " – welche, zeigt der Geber"
             else st, sub = "open", "offen" end
@@ -812,8 +819,17 @@ function EG.Lines(cat)
                 week = e, why = w.note,
                 go = (st ~= "done" and e.map) and { text = "Pfeil zum Geber", fn = function()
                     local AT = WeintCodex.UIAttunements
-                    if AT then AT.Guide({ giver = w.giver, name = w.title }) end
+                    if AT then AT.Guide({ giver = w.giver, name = (e.current and e.current.name) or w.title }) end
                 end } or nil }
+        end
+        local WS = WeintCodex.WeeklyShare
+        if WS then
+            local on = WS.Sharing()
+            out[#out + 1] = { key = "week:share", name = "Mit der Gilde teilen: " .. (on and "an" or "aus"),
+                sub = "Wer den Geber anspricht, sagt der Gilde still, welche Quest diese Woche dran ist",
+                color = on and "success" or "textMuted",
+                why = "Gesendet wird nur an die Gilde: Geber, Quest-Nummer und das Ende der Woche – sonst nichts. Wer Codex hat, sieht danach hier die richtige Quest, ohne selbst hinzugehen.",
+                go = { text = on and "Ausschalten" or "Einschalten", fn = function() WS.SetSharing(not on) EG.Show() end } }
         end
         return out
     elseif cat == "att" then
@@ -980,7 +996,8 @@ function EG.Inspector(line)
         }}
         for _, q in ipairs(e.quests) do
             local st = (q.state == "done" and "erledigt") or (q.state == "log" and "im Questlog") or (q.state == "open" and "offen") or "?"
-            local text = WeintCodex.ColorText(q == e.active and "accent" or "textBright", q.name) .. " – " .. st
+            if q == e.current and q.state ~= "done" and q.state ~= "log" then st = "diese Woche dran" end
+            local text = WeintCodex.ColorText((q == e.active or q == e.current) and "accent" or "textBright", q.name) .. " – " .. st
                 .. "\n" .. (q.goal or "Ziel noch von niemandem gesammelt.")
             blocks[#blocks + 1] = { type = "text", text = text }
             if #q.targets > 0 then
@@ -994,7 +1011,7 @@ function EG.Inspector(line)
                 blocks[#blocks + 1] = { type = "list", title = "Wohin", items = items }
             end
         end
-        blocks[#blocks + 1] = { type = "text", text = "Welche Quest diese Woche dran ist, zeigt der Geber; erledigt oder im Questlog sagt das Spiel. Von Spielern gesammelt." }
+        blocks[#blocks + 1] = { type = "text", text = "Welche Quest diese Woche dran ist, merkt sich Codex, sobald du oder jemand aus der Gilde den Geber anspricht – bis zum Wochenreset. Erledigt oder im Questlog sagt das Spiel." }
     elseif line.keyState then
         local ks = line.keyState
         blocks[#blocks + 1] = { type = "rows", rows = {
