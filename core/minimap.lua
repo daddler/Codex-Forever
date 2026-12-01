@@ -41,9 +41,8 @@ if not WeintCodex.MainFrame then
 
         else
 
-            if WeintCodex.ResetToHome then
-                WeintCodex.ResetToHome()
-                end
+            if WeintCodex.OpenLast then WeintCodex.OpenLast()
+            elseif WeintCodex.ResetToHome then WeintCodex.ResetToHome() end
 
                 WeintCodex.MainFrame:Show()
 

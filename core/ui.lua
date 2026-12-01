@@ -3014,10 +3014,22 @@ local function ApplySavedWindow()
         if w.width  then frame:SetWidth(w.width)   end
         if w.height then frame:SetHeight(w.height)  end
         local fit = WeintCodex.WindowFit(w.width or frame:GetWidth(), w.height or frame:GetHeight())
-        frame:SetScale((w.scale or 1) * fit)
+        frame:SetScale((w.scale or 1) * fit * (w.compact and WeintCodex.COMPACT_SCALE or 1))
     end
 end
 WeintCodex.ApplySavedWindow = ApplySavedWindow
+-- 1.0.14.0 (Wunsch: "grosses oder kleines Fenster, damit man nebenbei im
+-- Spiel noch was sieht - ohne weniger Informationen"): dasselbe Fenster,
+-- verkleinert. Ueber die Skalierung, nicht die Groesse - so bleibt jede
+-- Seite, wie sie gerechnet ist ("Nichts muss scrollen").
+WeintCodex.COMPACT_SCALE = 0.72
+function WeintCodex.ToggleCompact()
+    local w = WeintCodex.SavedData and WeintCodex.SavedData.window
+    if type(w) ~= "table" then return end
+    w.compact = not w.compact or nil
+    ApplySavedWindow()
+    if WeintCodex.UpdateCompactButton then WeintCodex.UpdateCompactButton() end
+end
 -- Nachrechnen, wenn sich die Skalierung des Spiels aendert (Einrichten
 -- der Oberflaeche, anderer Bildschirm) und beim Einloggen. Kein Haken am
 -- OnShow: der gehoert dem weichen Einblenden (SoftWindow).
@@ -3179,9 +3191,36 @@ helpSlot:SetSize(24, 24)
 helpSlot:SetPoint("RIGHT", closeBtn, "LEFT", -2, 0)
 WeintCodex.HelpSlot = helpSlot
 
+-- 1.0.14.0: grosses oder kleines Fenster (WeintCodex.ToggleCompact).
+local compactBtn = CreateFrame("Button", nil, titleBar)
+compactBtn:SetSize(58, 22)
+compactBtn:SetPoint("RIGHT", helpSlot, "LEFT", -4, 0)
+local compactBg = compactBtn:CreateTexture(nil, "BACKGROUND")
+compactBg:SetAllPoints(compactBtn)
+compactBg:SetColorTexture(1, 1, 1, 0.05)
+local compactTx = compactBtn:CreateFontString(nil, "OVERLAY")
+compactTx:SetFont(F.sans, 11, "")
+compactTx:SetPoint("CENTER", compactBtn, "CENTER", 0, 0)
+compactTx:SetTextColor(unpack(C.textMuted))
+function WeintCodex.UpdateCompactButton()
+    local w = WeintCodex.SavedData and WeintCodex.SavedData.window
+    compactTx:SetText((type(w) == "table" and w.compact) and "Größer" or "Kleiner")
+end
+WeintCodex.UpdateCompactButton()
+compactBtn:SetScript("OnClick", function() WeintCodex.ToggleCompact() end)
+compactBtn:SetScript("OnEnter", function(self)
+    compactTx:SetTextColor(unpack(C.textBright))
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+    GameTooltip:SetText("Fenstergröße")
+    GameTooltip:AddLine("Dasselbe Fenster mit allen Inhalten, nur kleiner – damit du nebenbei vom Spiel mehr siehst. Wird gemerkt.", 1, 1, 1, true)
+    GameTooltip:Show()
+end)
+compactBtn:SetScript("OnLeave", function() compactTx:SetTextColor(unpack(C.textMuted)) GameTooltip:Hide() end)
+WeintCodex.CompactButton = compactBtn
+
 local versionLbl = titleBar:CreateFontString(nil, "OVERLAY")
 versionLbl:SetFont(F.sans, 11, "")
-versionLbl:SetPoint("RIGHT", helpSlot, "LEFT", -6, 0)
+versionLbl:SetPoint("RIGHT", compactBtn, "LEFT", -8, 0)
 versionLbl:SetTextColor(unpack(C.textFaint))
 versionLbl:SetText(Spaced("V" .. (WeintCodex.Version or "5.0.0.0")))
 WeintCodex.VersionLabel = versionLbl

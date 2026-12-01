@@ -2481,6 +2481,10 @@ function WeintCodex.Navigation.CurrentTab()
 end
 
 function WeintCodex.Navigation.SwitchTo(tabId)
+    -- 1.0.14.0 (Wunsch: "beim zuletzt geoeffneten Fenster direkt wieder
+    -- reinkommen"): die Rubrik fuer das naechste Oeffnen merken.
+    local sw = WeintCodex.SavedData and WeintCodex.SavedData.window
+    if type(sw) == "table" and type(tabId) == "string" then sw.lastTab = tabId end
     WeintCodex.Navigation.ClearSidebar()
     WeintCodex.Navigation.ClearInspector()
     WeintCodex.Navigation.ClearTitleActions()
@@ -2735,6 +2739,25 @@ function WeintCodex.ResetToHome()
     activeTab = "uebersicht"
 
     WeintCodex.ShowHome()
+end
+
+-- 1.0.14.0: Oeffnen wie zuletzt verlassen. Im selben Spiel bleibt die Seite
+-- einfach stehen (inklusive Auswahl darin); nach dem Einloggen geht es zur
+-- zuletzt gewaehlten Rubrik, sonst zur Uebersicht.
+local restored = false
+function WeintCodex.OpenLast()
+    if restored and activeTab then return end
+    restored = true
+    local sw = WeintCodex.SavedData and WeintCodex.SavedData.window
+    local last = type(sw) == "table" and sw.lastTab or nil
+    if last and last ~= "uebersicht" and (tabButtons[last] or SUBTABS[last]) then
+        local host = tabButtons[last] or (SUBTABS[last] and tabButtons[SUBTABS[last].tab])
+        if host and not host._locked then
+            local ok = pcall(GoToTab, last)
+            if ok and activeTab then return end
+        end
+    end
+    WeintCodex.ResetToHome()
 end
 
 -- /wcui speicher: interne Tabellen dieser Datei (1.0.8.27).

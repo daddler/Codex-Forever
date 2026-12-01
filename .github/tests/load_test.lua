@@ -30733,6 +30733,22 @@ do
     _G.UnitClass, _G.C_Item, _G.UnitLevel = oClass, oCount, oLevel
     Check(ok, "Endgame: Tier 0 der Klasse, Dungeons ab 55, Einstimmungen, Seite" .. (ok and "" or (": " .. tostring(err))))
 
+-- 1.0.14.0: zuletzt offene Rubrik merken, kleines Fenster.
+do
+    local ok, err = pcall(function()
+        local w = WeintCodex.SavedData.window
+        WeintCodex.Navigation.GoToTab("endgame")
+        assert(w.lastTab == "endgame", "Rubrik nicht gemerkt: " .. tostring(w.lastTab))
+        WeintCodex.OpenLast()
+        WeintCodex.ToggleCompact()
+        assert(w.compact and WeintCodex.COMPACT_SCALE < 1, "kleines Fenster nicht gemerkt")
+        WeintCodex.ToggleCompact()
+        assert(not w.compact, "zurueck nicht gross")
+        WeintCodex.ResetToHome()
+    end)
+    Check(ok, "Fenster: letzte Rubrik, klein/gross" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.13.0: Planer auf Knopfdruck mit Ladebalken, Herstellzeit, Fahrplan.
 do
     local ok, err = pcall(function()

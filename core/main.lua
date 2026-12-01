@@ -254,9 +254,8 @@ local function SlashCodex(msg)
     if WeintCodex.MainFrame:IsShown() then
         WeintCodex.FadeHide(WeintCodex.MainFrame)
     else
-        if WeintCodex.ResetToHome then
-            WeintCodex.ResetToHome()
-        end
+        if WeintCodex.OpenLast then WeintCodex.OpenLast()
+        elseif WeintCodex.ResetToHome then WeintCodex.ResetToHome() end
         WeintCodex.MainFrame:Show()
     end
 end
@@ -406,6 +405,7 @@ local function OnEvent(self, event, addonName)
 
     if WeintCodex.ApplySavedWindow then
         WeintCodex.ApplySavedWindow()
+        if WeintCodex.UpdateCompactButton then WeintCodex.UpdateCompactButton() end
     end
 
     -- ESC-Verhalten und Fensterebene aus denselben SavedData (core/ui.lua).
