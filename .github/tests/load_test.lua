@@ -25943,6 +25943,20 @@ do
     Check(ok, "Berufe: Gewinn" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.0.12.2: Dein Weg endet an der Hoechststufe, die als Ziel markiert ist.
+do
+    local HM = WeintCodex.Home
+    local ok, err = pcall(function()
+        local lv = HM.Levels({ level = 59 }, 8)
+        assert(#lv == 2 and lv[1].current and lv[2].level == 60 and lv[2].final, "Stufe 59: " .. #lv .. " Spalten")
+        lv = HM.Levels({ level = 50 }, 8)
+        assert(#lv == 8 and not lv[8].final, "Stufe 50: acht Spalten ohne Ziel")
+        lv = HM.Levels({ level = 60 }, 8)
+        assert(#lv == 1 and lv[1].current, "Stufe 60: nur die eigene")
+    end)
+    Check(ok, "Übersicht: Weg endet an der Höchststufe" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.12.0: Kisten fuer die Haendlergunst, Marktsignale, Entzaubern.
 Section("Berufe: Kisten, Markt, Entzaubern")
 do

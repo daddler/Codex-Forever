@@ -1041,7 +1041,12 @@ local function BuildColumn(card, i)
     s.square = Square(s, 12, "textMuted", "ARTWORK", 1)
     s.diamond = Shape(s, "diamond", 15, "infoBright", "ARTWORK", 1)
     s.dot = Shape(s, "disc", 6, "borderStrong", "ARTWORK", 1)
-    for _, t in ipairs({ s.ring, s.gap, s.core, s.square, s.diamond, s.dot }) do
+    -- 1.0.12.2 (Wunsch: "das Endlevel visuell anders"): Hoechststufe als
+    -- Ziel - goldener Ring, dunkler Spalt, goldener Kern, etwas groesser.
+    s.goalRing = Shape(s, "disc", 24, "goldBright", "ARTWORK", 1)
+    s.goalGap = Shape(s, "disc", 18, "surface2", "ARTWORK", 2)
+    s.goalCore = Shape(s, "disc", 12, "goldBright", "ARTWORK", 3)
+    for _, t in ipairs({ s.ring, s.gap, s.core, s.square, s.diamond, s.dot, s.goalRing, s.goalGap, s.goalCore }) do
         t:SetPoint("CENTER", s, "TOP", 0, -34)
     end
     s.level = Label(s, 13, "textNormal", true)
@@ -1150,7 +1155,10 @@ function HM.PlaceColumns(f)
     local card = f.way.card
     local w = Plain(card:GetWidth())
     w = type(w) == "number" and w > 0 and w or HM.MAX_W
-    local cw = math.floor((w - 16) / HM.WEG_COLS)
+    -- 1.0.12.2: weniger Stufen bis zur Hoechststufe - ueber die ganze Breite
+    -- verteilt, die Linie endet am Ziel.
+    local n = math.max(1, math.min(HM.WEG_COLS, (f.colCount or 0) > 0 and f.colCount or HM.WEG_COLS))
+    local cw = math.floor((w - 16) / n)
     for i, s in ipairs(f.cols) do
         s:ClearAllPoints()
         s:SetPoint("TOPLEFT", card, "TOPLEFT", 8 + (i - 1) * cw, 0)
@@ -1159,7 +1167,7 @@ function HM.PlaceColumns(f)
     local half = math.floor(cw / 2)
     f.track:ClearAllPoints()
     f.track:SetPoint("TOPLEFT", card, "TOPLEFT", 8 + half, -33)
-    f.track:SetWidth(math.max(1, (HM.WEG_COLS - 1) * cw))
+    f.track:SetWidth(math.max(1, (n - 1) * cw))
     f.trackDone:ClearAllPoints()
     f.trackDone:SetPoint("TOPLEFT", card, "TOPLEFT", 8 + half, -33)
     f.trackDone:SetWidth(math.max(1, math.floor(cw * (f.wayPct or 0) + 0.5)))
@@ -1173,11 +1181,16 @@ function HM.Levels(ctx, n)
     if type(ctx.level) ~= "number" then return nil end
     local by = {}
     for _, m in ipairs(HM.Path(ctx, 99) or {}) do by[m.level] = m end
+    -- 1.0.12.2 (Spieler: "Level 60 ist Ende"): nie ueber die Hoechststufe
+    -- hinaus; sie selbst ist das Ziel (final).
+    local FW = WeintCodex.Fireworks
+    local top = (FW and FW.MaxLevel and FW.MaxLevel()) or 60
     local out = {}
     for i = 0, (n or HM.WEG_COLS) - 1 do
         local l = ctx.level + i
+        if l > top then break end
         local m = by[l]
-        out[#out + 1] = { level = l, current = (i == 0), spells = m and m.spells or 0,
+        out[#out + 1] = { level = l, current = (i == 0), final = (l == top and i > 0), spells = m and m.spells or 0,
                           ids = m and m.ids or {}, dungeons = m and m.dungeons or {} }
     end
     return out
@@ -1272,15 +1285,18 @@ local function FillColumn(s, m)
     if not m then s:Hide() return end
     s:Show()
     s.text2:SetText("")
-    local kind = m.current and "current" or (#m.dungeons > 0 and "dungeon") or (m.spells > 0 and "spells") or "none"
+    local kind = m.current and "current" or (m.final and "final") or (#m.dungeons > 0 and "dungeon") or (m.spells > 0 and "spells") or "none"
     s.kind = kind
+    s.goalRing:SetShown(kind == "final")
+    s.goalGap:SetShown(kind == "final")
+    s.goalCore:SetShown(kind == "final")
     s.ring:SetShown(kind == "current")
     s.gap:SetShown(kind == "current")
     s.core:SetShown(kind == "current")
     s.square:SetShown(kind == "spells")
     s.diamond:SetShown(kind == "dungeon")
     s.dot:SetShown(kind == "none")
-    s:EnableMouse(kind == "spells" or kind == "dungeon")
+    s:EnableMouse(kind == "spells" or kind == "dungeon" or (kind == "final" and (m.spells > 0 or #m.dungeons > 0)))
     if kind == "none" then
         s.level:SetText(tostring(m.level))
         SetColor(s.level, "textFaint")
@@ -1288,8 +1304,15 @@ local function FillColumn(s, m)
         return
     end
     s.level:SetText("Stufe " .. m.level)
-    SetColor(s.level, kind == "current" and "accent" or "textNormal")
-    if kind == "current" then
+    SetColor(s.level, kind == "current" and "accent" or (kind == "final" and "goldBright" or "textNormal"))
+    if kind == "final" then
+        s.text:SetText("Höchststufe")
+        SetColor(s.text, "goldBright")
+        local l1, l2 = nil, nil
+        if #m.dungeons > 0 then l1 = HM.ColumnText(m) end
+        if l1 then s.text2:SetText(l1.text) SetColor(s.text2, l1.color)
+        elseif m.spells > 0 then s.text2:SetText(Plural(m.spells, "ein neuer Zauber", "neue Zauber")) SetColor(s.text2, "textMuted") end
+    elseif kind == "current" then
         s.text:SetText("du bist hier")
         SetColor(s.text, "textMuted")
     elseif kind == "dungeon" then
@@ -1418,7 +1441,7 @@ function HM.Fill(f, ctx)
     local levels = HM.Levels(ctx, HM.WEG_COLS)
     local hasAny = false
     for _, m in ipairs(levels or {}) do
-        if not m.current and (m.spells > 0 or #m.dungeons > 0) then hasAny = true end
+        if not m.current and (m.spells > 0 or #m.dungeons > 0 or m.final) then hasAny = true end
     end
     if levels and hasAny then
         f.wayEmpty:Hide()
@@ -1429,7 +1452,10 @@ function HM.Fill(f, ctx)
         for _, s in ipairs(f.cols) do FillColumn(s, nil) end
         f.colCount = 0
         f.track:Hide()
-        f.wayEmpty:SetText(levels and "In den nächsten Stufen ist nichts Neues bekannt."
+        local atTop = levels and #levels == 1 and WeintCodex.Fireworks and WeintCodex.Fireworks.MaxLevel
+            and ctx.level >= WeintCodex.Fireworks.MaxLevel()
+        f.wayEmpty:SetText(atTop and "Höchststufe erreicht – weiter geht es unter Endgame."
+            or (levels and "In den nächsten Stufen ist nichts Neues bekannt.")
             or "Ohne deine Stufe lässt sich der Weg nicht zeigen.")
         f.wayEmpty:Show()
     end

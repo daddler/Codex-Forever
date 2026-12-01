@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.12.2",
+        date    = "01.12.2026",
+        notes   = {
+            "|cff7C6CFF„Dein Weg“ endet bei der Höchststufe|r – keine Stufen mehr über 60; die Höchststufe steht als goldenes Ziel da, die übrigen Stufen verteilen sich über die ganze Breite.",
+        },
+    },
+    {
         version = "1.0.12.1",
         date    = "01.12.2026",
         notes   = {

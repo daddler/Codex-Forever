@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.12.2] – 2026-12-01
+
+### Geändert
+- Übersicht „Dein Weg“: endet an der Höchststufe (`FW.MaxLevel`), Ziel in Gold, Spalten über die Breite verteilt.
+
 ## [1.0.12.1] – 2026-12-01
 
 ### Neu
