@@ -9,6 +9,17 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.12.1] – 2026-12-01
+
+### Neu
+- Lageplan: alle Bosse (MapUtils 1.9.9, OneForAll 6.6.0), Wege (`data/dungeonroutes.lua`), Questgeber/Seltene.
+- Verpassbare Dungeonquests (`data/questmissable.lua`), Questschritte zu Schlüsseln.
+- Planer: Sammelberufe (`data/gatherguide.lua`).
+- Weltkarte: Kraftorte der Skyborne (`data/skyborne.lua`).
+
+### Geändert
+- Daten aus Update_01_12 (Naowh 1.6.2, OneForAll 6.6.0, ShortestPath 1.51.4, SkillUp 1.15.8, AtlasLoot 1.5.6); Entzaubertabelle abgeglichen; doppelte Rezepte nur einmal.
+
 ## [1.0.12.0] – 2026-12-01
 
 ### Neu

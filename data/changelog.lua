@@ -22,6 +22,19 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.12.1",
+        date    = "01.12.2026",
+        notes   = {
+            "|cff7C6CFFAlle Bosse auf dem Lageplan|r – auch in der Ausgrabungsstätte und auf Shaper's Terrace; Alcaz und Dalaran stehen jetzt genau statt geschätzt.",
+            "|cff7C6CFFWege und Questgeber auf dem Lageplan|r – eine Linie von Boss zu Boss, goldene Punkte für Questgeber, rote für seltene Gegner. Abschaltbar unter den Feineinstellungen der Dungeonkarten.",
+            "|cff7C6CFFVerpassbare Dungeonquests|r – die Dungeonseite sagt, welche Quest sich schließt, sobald eine andere erledigt ist, und zeigt „Verpasst“.",
+            "|cff7C6CFFSchlüssel mit Questweg|r – bei Scholomance, Dalaran, Krol'dok und weiteren stehen die Quests auf dem Weg dorthin, mit „erledigt“.",
+            "|cff7C6CFFSammelberufe im Planer|r – Kräuterkunde, Bergbau und Kürschnerei: was du wo in welchem Bereich sammelst.",
+            "|cff7C6CFFKraftorte der Skyborne|r – Leylinien und Elementarkonvergenzen auf der Weltkarte, für Skyborne von selbst an.",
+            "|cff7C6CFFDaten auf neuem Stand|r – Beute, Dropchancen, Wegnetz, Reisen und Rezeptstufen aus den neuesten Sammlungen der Spieler.",
+        },
+    },
+    {
         version = "1.0.12.0",
         date    = "01.12.2026",
         notes   = {
