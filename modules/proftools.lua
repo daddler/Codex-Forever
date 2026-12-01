@@ -846,7 +846,7 @@ function PT.Plan(key, rank, target, cap, fresh)
         if (a.missing > 0) ~= (b.missing > 0) then return a.missing > 0 end
         return a.count > b.count
     end)
-    return { steps = steps, shop = list, total = total, unknown = unknown, gap = gap, stop = stop }
+    return { key = key, steps = steps, shop = list, total = total, unknown = unknown, gap = gap, stop = stop }
 end
 
 -- 1.0.13.0 (Wunsch: "wie im Crafter's Journal" - erst AH scannen, dann auf
@@ -1037,20 +1037,71 @@ end
 
 -- Der Weg als Zeilen fuer beide Ansichten: { left, right, tone, recipe, hint, crafts }.
 local LTONE = { orange = "skillOrange", yellow = "skillYellow", green = "skillGreen" }
+-- 1.0.13.2 (Wunsch: "einsehen koennen inkl. Questpfeil, wo der Lehrer fuer
+-- das Rezept steht"): der naechste Lehrer deiner Fraktion, der den Rang des
+-- Rezepts lehrt (Lehrling bis 74, Geselle bis 149, ...). Ohne Rang im
+-- Bestand zaehlt der Lehrer als moeglich, nachrangig. Lage aus dem Bestand.
+function PT.TrainerFor(key, r)
+    if not (key and r and PRO.Trainers) then return nil end
+    local need = math.min(4, math.floor((r.learn or 1) / PT.RANK_STEP) + 1)
+    local fac = _G.UnitFactionGroup and Plain(_G.UnitFactionGroup("player"))
+    if fac ~= "Alliance" and fac ~= "Horde" then fac = nil end
+    local maybe
+    for _, t in ipairs(PRO.Trainers(key, fac) or {}) do
+        if t.map and t.x and t.y then
+            if t.rank and t.rank >= need then return t end
+            if not t.rank and not maybe then maybe = t end
+        end
+    end
+    return maybe
+end
+
+function PT.PlaceText(map, x, y)
+    local cm = _G.C_Map
+    local name
+    if cm and cm.GetMapInfo then
+        local ok, info = pcall(cm.GetMapInfo, map)
+        name = ok and type(info) == "table" and Plain(info.name) or nil
+    end
+    return (type(name) == "string" and name or ("Karte " .. map)) .. string.format(" (%.1f, %.1f)", x, y)
+end
+
+function PT.GuideTo(map, x, y, title)
+    local QA = WeintCodex.UIQuestArrow
+    if not (map and QA and QA.SetCustom) then return false end
+    QA.SetCustom({ map = map, x = x / 100, y = y / 100, title = title })
+    print(WeintCodex.AC .. "[WeintCodex]|r Pfeil: " .. title)
+    return true
+end
+
 function PT.PlanLines(plan)
     local out = {}
     for _, st in ipairs(plan.steps) do
         if st.kind == "rank" then
-            out[#out + 1] = PT.RankLine(st)
+            local l = PT.RankLine(st)
+            if l.left:find("Lehrer", 1, true) then
+                local t = PT.TrainerFor(plan.key, { learn = st.cap })
+                if t then
+                    l.right = t.name .. " · " .. l.right
+                    l.hint = l.hint .. "\nBei " .. t.name .. ", " .. PT.PlaceText(t.map, t.x, t.y) .. ".\nKlick: Questpfeil zum Lehrer."
+                    l.go = function() PT.GuideTo(t.map, t.x, t.y, "Lehrer " .. t.name .. ": Rang " .. (st.name or "")) end
+                end
+            end
+            out[#out + 1] = l
         elseif st.kind == "learn" then
-            out[#out + 1] = { left = "→ Lehrer: " .. PRO.RecipeName(st.recipe) .. " lernen", right = "bei " .. st.at,
-                tone = "accent", recipe = st.recipe, hint = "Beim Berufslehrer lernen (falls du es noch nicht kannst)."
-                    .. ((st.fee and st.fee > 0) and ("\nGebühr: " .. PT.MoneyText(st.fee)) or "") }
+            local t = PT.TrainerFor(plan.key, st.recipe)
+            local place = t and PT.PlaceText(t.map, t.x, t.y)
+            out[#out + 1] = { left = "→ Lehrer: " .. PRO.RecipeName(st.recipe) .. " lernen", right = (t and (t.name .. " · ") or "") .. "bei " .. st.at,
+                tone = "accent", recipe = st.recipe, hint = (t and ("Bei " .. t.name .. ", " .. place .. (t.rank and "" or " (Rang dort unbekannt)") .. ".\nKlick: Questpfeil zum Lehrer.")
+                        or "Beim Berufslehrer lernen – welcher es lehrt, kennt der Bestand nicht.")
+                    .. ((st.fee and st.fee > 0) and ("\nGebühr: " .. PT.MoneyText(st.fee)) or ""),
+                go = t and function() PT.GuideTo(t.map, t.x, t.y, "Lehrer " .. t.name .. ": " .. PRO.RecipeName(st.recipe)) end or nil }
         elseif st.kind == "buy" then
             local v = PRO.Vendors(st.recipe)[1]
             out[#out + 1] = { left = "→ Händler: Rezept " .. PRO.RecipeName(st.recipe) .. " kaufen", right = "bei " .. st.at,
-                tone = "goldBright", recipe = st.recipe, hint = (v and ("Bei " .. v[1] .. ".") or "Händler unbekannt.")
-                    .. ((st.fee and st.fee < PT.UNKNOWN_PRICE * 4) and ("\nPreis: " .. PT.MoneyText(st.fee)) or "") }
+                tone = "goldBright", recipe = st.recipe, hint = (v and ("Bei " .. v[1] .. (v[2] and v[3] and (", " .. PT.PlaceText(v[2], v[3], v[4]) .. ".\nKlick: Questpfeil zum Händler.") or ".")) or "Händler unbekannt.")
+                    .. ((st.fee and st.fee < PT.UNKNOWN_PRICE * 4) and ("\nPreis: " .. PT.MoneyText(st.fee)) or ""),
+                go = (v and v[2] and v[3] and v[4]) and function() PT.GuideTo(v[2], v[3], v[4], "Rezept bei " .. v[1]) end or nil }
         else
             local pct = math.floor(st.minChance * 100 + 0.5)
             local sure = st.mean == st.crafts
@@ -1835,7 +1886,7 @@ function PT.DrawPlanner(body, w)
     local lines = PT.PlanLines(plan)
     y = Head(body, y, w, "Weg", #lines .. " Schritte")
     -- 6.141.0.0 (Beta-Test: "es muss irgendwo stehen, dass man das anklicken kann").
-    y = Note(body, y, w, WeintCodex.ColorText("accent", "Tipp:") .. " Klick auf einen Herstell-Schritt setzt das Rezept mit dieser Anzahl auf die Merkliste – die Materialien dafür stehen dann dort.")
+    y = Note(body, y, w, WeintCodex.ColorText("accent", "Tipp:") .. " Klick auf einen Herstell-Schritt setzt das Rezept mit dieser Anzahl auf die Merkliste – die Materialien dafür stehen dann dort. Klick auf einen Lehrer- oder Händler-Schritt setzt den Questpfeil dorthin.")
     local risky = false
     for _, l in ipairs(lines) do
         local right = l.right
@@ -1846,7 +1897,7 @@ function PT.DrawPlanner(body, w)
         end
         y = Row(body, y, w, l.left, right,
             { recipe = l.recipe, item = l.item, tone = l.tone, hint = l.hint .. (l.crafts and ("\nKlick: auf die Merkliste (" .. l.crafts .. "×)") or ""),
-              onClick = l.crafts and function() PT.AddWatch(l.recipe.spell, l.crafts) end or nil })
+              onClick = (l.crafts and function() PT.AddWatch(l.recipe.spell, l.crafts) end) or l.go or nil })
     end
     if risky then
         y = Note(body, y, w, "Grüne Schritte sind Glückssache: die Zahl reicht in 9 von 10 Fällen, mit Pech werden es mehr. Besser: ein neues Rezept beim Lehrer oder Händler suchen, das dort noch orange oder gelb ist.")
