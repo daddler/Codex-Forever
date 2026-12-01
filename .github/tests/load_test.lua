@@ -30785,11 +30785,13 @@ do
         assert(EG.NeededKey({ key = "Scholomance" }).item == 13704, "Schluessel der Scholomance")
         assert(EG.NeededKey({ key = "DireMaulEast" }) == nil, "Duesterbruch Ost braucht keinen")
         local wk = EG.Weeklies()
-        assert(#wk == 2 and wk[1].who == "Pix Xizzix" and wk[1].map == 1434, "Wochenquests: Geber fehlt")
+        assert(#wk == 3 and wk[1].who == "Pix Xizzix" and wk[1].map == 1434, "Wochenquests: Geber fehlt")
         local q1 = wk[1].quests[1]
         assert(#q1.targets == 3 and q1.targets[1].bosses[1] and q1.targets[1].bosses[1].dungeon == "upper_blackrock_spire", "Wochenquest: Boss/Dungeon fehlt")
         assert(EG.WeekTargetsText(q1):find("Drakkisath", 1, true), "Ziele ohne Bossnamen")
-        assert(#EG.Lines("week") == 7, "Zeilen der Wochenquests: " .. #EG.Lines("week"))
+        assert(#EG.Lines("week") == 3, "eine Zeile je Geber und Reihe: " .. #EG.Lines("week"))
+        assert(#WeintCodex.UndermineRealBosses == 56, "Real-Bosse")
+        assert(#EG.Inspector(EG.Lines("week")[1]) > 3, "Einzelheiten der Wochenquest fehlen")
         EG.cat = "week" EG.Show()
         EG.cat = "path" EG.Show()
         EG.cat = "next"

@@ -527,7 +527,7 @@ function EG.Path()
         local open, unknown = 0, false
         for _, e in ipairs(wk) do
             if not e.active then open = open + 1 end
-            for _, q in ipairs(e.quests) do if q.state == nil then unknown = true end end
+            if e.unknown then unknown = true end
         end
         Add({ name = "Wochenquests jede Woche", state = Tri(not unknown and (lvl or 0) >= 60, open == 0),
             sub = unknown and "Stand unbekannt" or (open == 0 and "diese Woche alle angenommen oder erledigt" or (open .. " von " .. #wk .. " diese Woche noch offen")),
@@ -609,14 +609,22 @@ function EG.Weeklies()
         if AT and AT.GiverPlace then map, x, y, who = AT.GiverPlace(w.giver) end
         local e = { entry = w, quests = {}, map = map, x = x, y = y, who = who,
                     place = map and ((EG.MapName(map) or ("Karte " .. map)) .. string.format(" (%.1f, %.1f)", x * 100, y * 100)) or nil }
-        for _, id in ipairs(w.quests) do
+        for _, qd in ipairs(w.quests) do
+            local id = qd.id
             local rec = Q and Q.q and Q.q[id]
-            local q = { id = id, name = EG.QuestTitle(id), state = EG.WeekState(id), targets = {} }
+            local q = { id = id, goal = qd.goal, name = EG.QuestTitle(id), state = EG.WeekState(id), targets = {} }
             for item in tostring(rec and QField(rec, 12) or ""):gmatch("%d+") do
                 q.targets[#q.targets + 1] = { item = tonumber(item), bosses = EG.ItemBosses(tonumber(item)) }
             end
-            if q.state == "done" or q.state == "log" then e.active = e.active or q end
+            if q.state == "log" then e.active = q end
+            if q.state == "done" and not e.active then e.active = q end
+            if q.state == nil then e.unknown = true end
             e.quests[#e.quests + 1] = q
+        end
+        if w.cost then
+            local ci = _G.C_Item
+            local n = Ask((ci and ci.GetItemCount) or _G.GetItemCount, w.cost, true)
+            e.have = type(n) == "number" and n or nil
         end
         out[#out + 1] = e
     end
@@ -788,21 +796,24 @@ function EG.Lines(cat)
         end
         return out
     elseif cat == "week" then
-        local lvl = EG.Level()
         for wi, e in ipairs(EG.Weeklies()) do
-            for qi, q in ipairs(e.quests) do
-                local st = q.state
-                out[#out + 1] = { key = "week:" .. wi .. ":" .. qi, name = q.name,
-                    sub = ((st == "done" and "diese Woche erledigt") or (st == "log" and "im Questlog") or (st == "open" and "offen") or "Stand unbekannt")
-                        .. " · " .. (e.who or "?") .. (e.place and (", " .. e.place) or "")
-                        .. (#q.targets > 0 and (" · " .. #q.targets .. " Bosse") or ""),
-                    color = (st == "done" and "success") or (st == "log" and "accent") or (st == nil and "textMuted") or "textNormal",
-                    week = e, weekQuest = q, why = e.entry.note,
-                    go = (st ~= "done" and e.map) and { text = "Pfeil zum Geber", fn = function()
-                        local AT = WeintCodex.UIAttunements
-                        if AT then AT.Guide({ giver = e.entry.giver, name = q.name }) end
-                    end } or nil }
+            local w, a = e.entry, e.active
+            local st, sub
+            if a and a.state == "log" then st, sub = "log", "im Questlog: " .. a.name
+            elseif a then st, sub = "done", "diese Woche erledigt: " .. a.name
+            elseif e.unknown then st, sub = nil, "Stand unbekannt"
+            elseif w.pick == "one" then st, sub = "open", "diese Woche eine von " .. #e.quests .. " – welche, zeigt der Geber"
+            else st, sub = "open", "offen" end
+            if w.cost then
+                sub = sub .. " · " .. (e.have and (e.have .. " Real in der Tasche") or "Real: ?")
             end
+            out[#out + 1] = { key = "week:" .. wi, name = w.title .. " – " .. (e.who or "?") .. (e.place and (", " .. e.place) or ""),
+                sub = sub, color = (st == "done" and "success") or (st == "log" and "accent") or (st == nil and "textMuted") or "textNormal",
+                week = e, why = w.note,
+                go = (st ~= "done" and e.map) and { text = "Pfeil zum Geber", fn = function()
+                    local AT = WeintCodex.UIAttunements
+                    if AT then AT.Guide({ giver = w.giver, name = w.title }) end
+                end } or nil }
         end
         return out
     elseif cat == "att" then
@@ -960,24 +971,30 @@ function EG.Inspector(line)
             blocks[#blocks + 1] = { type = "list", title = "Eine davon – je nachdem, was Bodley dir gibt", items = items }
         end
         if EG.T05_NOTES[st.ids[1]] then blocks[#blocks + 1] = { type = "text", text = EG.T05_NOTES[st.ids[1]] } end
-    elseif line.weekQuest then
-        local e, q = line.week, line.weekQuest
+    elseif line.week then
+        local e = line.week
         blocks[#blocks + 1] = { type = "rows", rows = {
             { label = "Geber", value = e.who or "unbekannt" },
             { label = "Wo", value = e.place or "unbekannt" },
             { label = "Stufe", value = "60" },
         }}
-        if #q.targets > 0 then
-            local items = {}
-            for _, t in ipairs(q.targets) do
-                local b = t.bosses[1]
-                local d = b and EG.DungeonById(b.dungeon)
-                items[#items + 1] = { label = b and b.boss or (ItemName(t.item) or ("Gegenstand " .. t.item)),
-                    value = b and (d and EG.DungeonName(d) or b.dungeon) or "?" }
+        for _, q in ipairs(e.quests) do
+            local st = (q.state == "done" and "erledigt") or (q.state == "log" and "im Questlog") or (q.state == "open" and "offen") or "?"
+            local text = WeintCodex.ColorText(q == e.active and "accent" or "textBright", q.name) .. " – " .. st
+                .. "\n" .. (q.goal or "Ziel noch von niemandem gesammelt.")
+            blocks[#blocks + 1] = { type = "text", text = text }
+            if #q.targets > 0 then
+                local items = {}
+                for _, t in ipairs(q.targets) do
+                    local b = t.bosses[1]
+                    local d = b and EG.DungeonById(b.dungeon)
+                    items[#items + 1] = { label = b and b.boss or (ItemName(t.item) or ("Gegenstand " .. t.item)),
+                        value = b and (d and EG.DungeonName(d) or b.dungeon) or "?" }
+                end
+                blocks[#blocks + 1] = { type = "list", title = "Wohin", items = items }
             end
-            blocks[#blocks + 1] = { type = "list", title = "Wohin: je ein Gegenstand von", items = items }
         end
-        blocks[#blocks + 1] = { type = "text", text = "Ob die Quest diese Woche erledigt ist, sagt das Spiel. Dass sie wöchentlich ist, wissen wir von Spielern." }
+        blocks[#blocks + 1] = { type = "text", text = "Welche Quest diese Woche dran ist, zeigt der Geber; erledigt oder im Questlog sagt das Spiel. Von Spielern gesammelt." }
     elseif line.keyState then
         local ks = line.keyState
         blocks[#blocks + 1] = { type = "rows", rows = {
