@@ -1625,6 +1625,7 @@ function R.BagBuffs(out, only)
     level = type(level) == "number" and level or 0
     local maxLevel = K.Plain(_G.GetMaxPlayerLevel and _G.GetMaxPlayerLevel())
     local leveling = type(maxLevel) == "number" and level < maxLevel
+    local atMax = type(maxLevel) == "number" and level >= maxLevel
     -- Keine Sorte vorschreiben (6.27.0.2, Beta-Test: "er moechte, dass ich
     -- die Suppe nehme - ich nehme aber das Fleisch"): die Erinnerung nennt,
     -- dass Buff-Essen da ist und wie viele Sorten, nicht welches.
@@ -1640,7 +1641,9 @@ function R.BagBuffs(out, only)
             id = okI and K.Plain(id)
             local e = type(id) == "number" and R.BagItemKind(id)
             if e and e.minLevel <= level then
-                if e.kind == "xp" or e.kind == "food" then
+                -- 1.0.13.0 (Wunsch): auf der Hoechststufe bringt Erfahrungsessen
+                -- nichts mehr - keine Erinnerung dafuer.
+                if (e.kind == "xp" and not atMax) or e.kind == "food" then
                     if not e._counted then
                         e._counted = true
                         foodKinds = foodKinds + 1
