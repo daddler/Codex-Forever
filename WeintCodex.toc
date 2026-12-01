@@ -119,6 +119,8 @@ data/professions.lua
 data/professions_su.lua
 data/recipe_sources.lua
 data/professions_nf.lua
+# Kisten fuer die Haendlergunst (1.0.12.0, erzeugt von .github/scripts/import_favorcrates.py); gelesen von modules/proftools.lua.
+data/favorcrates.lua
 data/professions_ofa.lua
 data/proftrainers_nf.lua
 # Klassenquests und Klassenlehrer (6.15.0.0, erzeugt); gelesen von modules/classquests.lua.
@@ -376,6 +378,8 @@ ui/hovermark.lua
 ui/rares.lua
 # Auktionspreise (6.17.0.0, Komfort): Scan am Auktionshaus, Preis im Tooltip.
 ui/auctionprices.lua
+# Marktsignale und Wert beim Entzaubern im Tooltip (1.0.12.0).
+ui/marketinfo.lua
 ui/shopping.lua
 ui/auctionsell.lua
 ui/fieldjournal.lua

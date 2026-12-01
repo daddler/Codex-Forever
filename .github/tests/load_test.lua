@@ -25931,6 +25931,58 @@ do
     Check(ok, "Berufe: Gewinn" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.0.12.0: Kisten fuer die Haendlergunst, Marktsignale, Entzaubern.
+Section("Berufe: Kisten, Markt, Entzaubern")
+do
+    local G = _G
+    local PT, MI, AP = WeintCodex.ProfTools, WeintCodex.UIMarketInfo, WeintCodex.UIAuctionPrices
+    local oUnit, oHave, oHist, oLook = PT.UnitCost, PT.Have, AP.History, AP.Lookup
+    local ok, err = pcall(function()
+        local d = WeintCodex.FavorCrates
+        Check(type(d) == "table" and #d >= 30 and d.CURRENCY == 3402, "Kisten: Bestand da")
+        for _, c in ipairs(d) do
+            Check(type(c[1]) == "number" and c[2] >= 1 and c[2] <= 4 and (c[3] == "g" or c[3] == "c") and c[4] > 0 and #c[6] >= 2,
+                "Kisten: Eintrag " .. tostring(c[1]) .. " wohlgeformt")
+        end
+        local crate = { 1, 1, "g", 10, "Test", { { 10, 20 }, { 11, 10 } } }
+        local prices = { [10] = 5, [11] = 30 }
+        local have = { [11] = 4 }
+        PT.UnitCost = function(id) return prices[id], "Auktion" end
+        PT.Have = function(id) return have[id] or 0, 0 end
+        local b = PT.CrateBest(crate, {})
+        -- 20 × 5 = 100 gegen (10 - 4) × 30 = 180
+        Check(b.cost == 100 and b.bundle[1] == 10, "Kisten: günstigste Füllung (" .. tostring(b.cost) .. ")")
+        have[11] = 10
+        b = PT.CrateBest(crate, {})
+        Check(b.cost == 0 and b.how == "vorrätig", "Kisten: Vorrat zählt als bezahlt")
+        have[11], prices[10], prices[11] = nil, nil, nil
+        b = PT.CrateBest(crate, {})
+        Check(b.cost == nil and b.missing:find("unbekannt", 1, true), "Kisten: ohne Preis unbekannt, nie 0")
+        PT.Show("kisten")
+        Check(PT.lastDraw and PT.lastDraw.key == "kisten" and PT.lastDraw.rows >= 30, "Kisten: Seite zeichnet alle Kisten")
+
+        local hist = {}
+        AP.History = function() return hist end
+        AP.Lookup = function() return nil end
+        Check(MI.Signal(1) == nil, "Markt: ohne Verlauf kein Wort")
+        hist = { { 100, 1000 }, { 103, 800 } }
+        Check((MI.Signal(1) or ""):find("fällt", 1, true), "Markt: Preis fällt")
+        hist = { { 100, 1000 }, { 101, 1000 }, { 102, 1000 } }
+        Check((MI.Signal(1) or ""):find("steht seit 3", 1, true), "Markt: Preis steht")
+        hist = { { 100, 1000 }, { 101, 1050 } }
+        Check(MI.Signal(1) == nil, "Markt: kleine Bewegung ohne Wort")
+
+        local m = MI.Disenchant(2, 30, 4)
+        Check(m and m[1][1] == 11083 and math.abs(m[1][2] - 1.125) < 1e-9, "Entzaubern: grüne Rüstung Stufe 30 (Seelenstaub)")
+        local wpn = MI.Disenchant(2, 30, 2)
+        Check(wpn and wpn[2][2] > wpn[1][2], "Entzaubern: Waffe mehr Essenz als Staub")
+        Check(MI.Disenchant(3, 40, 4)[1][1] == 11139, "Entzaubern: blau ein Splitter")
+        Check(MI.Disenchant(1, 30, 4) == nil and MI.Disenchant(2, 30, 15) == nil, "Entzaubern: grau oder kein Gegenstand der Ausrüstung - nichts")
+    end)
+    PT.UnitCost, PT.Have, AP.History, AP.Lookup = oUnit, oHave, oHist, oLook
+    Check(ok, "Berufe: Kisten, Markt, Entzaubern" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.6.0.0: Wer wuerfelt worauf - Muster aus den Texten des Spiels.
 Section("Wuerfe in der Gruppe")
 do

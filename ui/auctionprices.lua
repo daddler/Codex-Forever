@@ -404,7 +404,10 @@ local function OnItem(tt, data)
     if not id then return end
     local stack = Get("stack") and AP.StackCount(tt) or nil
     local lines = AP.TooltipLines(id, stack)
-    if not lines then return end
+    -- 1.0.12.0: Marktsignale und Entzaubern (ui/marketinfo.lua).
+    local MI = WeintCodex.UIMarketInfo
+    if MI and MI.Lines then lines = MI.Lines(id, lines or {}) end
+    if not lines or #lines == 0 then return end
     local m, b = C.textMuted, C.textBright
     for _, l in ipairs(lines) do
         local lm, lb = m, b

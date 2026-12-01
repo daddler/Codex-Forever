@@ -533,3 +533,32 @@ Auktionshaus). Fehlt eine dieser Zahlen, steht das Rezept unter „Ohne
 Preis“ mit dem Grund – nie ein geschätzter Gewinn. Die Einstellgebühr ist
 nicht eingerechnet. Die Werkzeugleiste bricht seit 1.4.0.0 um (`PT.FitBar`,
 Karten hängen am `f.BarHolder`).
+
+### Nach Crafter's Journal (1.0.12.0)
+
+Wunsch des Spielers; Crafter's Journal hat **keine Lizenz** – nur das
+Verhalten, kein Code, keine Daten daraus.
+
+- **Kisten** (Werkzeug „Kisten“, `PT.DrawCrates`, `PT.CrateBest`): Kisten für
+  die Händlergunst (Währung 3402). `data/favorcrates.lua` **erzeugt** von
+  `.github/scripts/import_favorcrates.py`: Füllungen aus Naowh Forever
+  (`NaowhForever_QoL/Loot/WaylaidCratesData.lua`, aus dem Client; Mengen gegen
+  den Zauber „Stock Crate“ der Kiste auf wago.tools geprüft), Gunst je Kiste
+  aus OneForAll (`Data/FavorCrates.lua`, GPL-3.0, von Spielern gemeldet →
+  `community`). Je Kiste die günstigste Füllung: Vorrat aller Charaktere
+  zählt als bezahlt, Rest über `PT.UnitCost` (Händler, Auktion, selbst
+  herstellen). Fehlt ein Preis: „unbekannt“.
+- **Gewinn**: `PT.Profit(r, usable)` rechnet Zwischenprodukte über
+  `PT.UnitCost` (kaufen oder herstellen), nimmt den Händler, wenn er mehr
+  zahlt, und schlägt eine Menge vor (`PT.BATCH_SHARE` des Angebots, höchstens
+  `PT.BATCH_MAX`; mit Marktsignal oder wenig Angebot `PT.BATCH_TEST`).
+- **Marktsignale** (`ui/marketinfo.lua`, `MM.Signal`): aus `AP.History` (ein
+  Preis je Tag, 7 Tage) und der Menge des letzten Scans – fällt/steigt
+  (±15 %), steht (3 Tage gleich), viel Angebot (≥ 200). Unter zwei Tagen
+  Verlauf: kein Wort. Zeile im Tooltip und im Gewinn-Hinweis.
+- **Entzaubern** (`MM.Disenchant`, `MM.DisenchantValue`): Durchschnittswert
+  nach der Tabelle aus **Classic** (aus dem Gedächtnis zusammengestellt,
+  ungefähr; Forever kann abweichen), nur mit allen Materialpreisen. Tooltip
+  „Entzaubern (Schnitt, aus Classic)“.
+- **Planer**: Einkaufsliste markiert, was du mit deinem Sammelberuf selbst
+  sammeln kannst (`PT.GatherInfo` über `data/zonegather.lua`).

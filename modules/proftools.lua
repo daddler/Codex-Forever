@@ -58,6 +58,9 @@ PT.TOOLS = {
     { key = "angeln",    label = "Angeln" },
     -- 1.4.0.0: was Herstellen nach dem Auktionshaus-Scan einbringt.
     { key = "gewinn",    label = "Gewinn" },
+    -- 1.0.12.0: Kisten fuer die Haendlergunst (Wunsch nach Crafter's Journal,
+    -- eigener Code; Daten data/favorcrates.lua).
+    { key = "kisten",    label = "Kisten" },
 }
 
 --------------------------------------------------
@@ -472,24 +475,63 @@ end
 PT.madeCache = madeCache
 
 -- { sale, cost, profit, roi, made, missing = Grund } fuer ein Rezept.
-function PT.Profit(r)
+-- 1.0.12.0 (nach Crafter's Journal, eigener Code): usable = gelernte
+-- Rezepte - Zwischenprodukte (Stoffballen, Barren) dann kaufen ODER selbst
+-- herstellen, was billiger ist. Dazu: Verkauf an den Haendler, wenn der mehr
+-- bringt, und wie viele man herstellen sollte, ohne den Markt zu fluten.
+PT.BATCH_SHARE = 0.25     -- hoechstens ein Viertel dessen, was im Angebot ist
+PT.BATCH_MAX = 20
+PT.BATCH_TEST = 3         -- wenig im Angebot oder Signal: erst ein paar probieren
+
+local function VendorSell(id)
+    local gi = (_G.C_Item and _G.C_Item.GetItemInfo) or _G.GetItemInfo
+    if not gi then return nil end
+    local ok, name, _, _, _, _, _, _, _, _, _, sell = pcall(gi, id)
+    sell = ok and Plain(sell) or nil
+    return type(sell) == "number" and sell > 0 and sell or nil
+end
+
+function PT.Profit(r, usable)
     local out = {}
     if not r.item then out.missing = "kein Erzeugnis" return out end
     local each = PT.Price(r.item)
-    if not each then out.missing = "Erzeugnis nie im Auktionshaus gesehen" return out end
+    local vend = VendorSell(r.item)
+    if not each and not vend then out.missing = "Erzeugnis nie im Auktionshaus gesehen" return out end
     local made = PT.Made(r)
     if not made then out.missing = "Stückzahl unbekannt" return out end
-    local cost = 0
+    local cost, crafted = 0, false
     for _, e in ipairs(r.reagents) do
-        local p = PT.BuyPrice(e[1])
+        local p, how
+        if usable then p, how = PT.UnitCost(e[1], usable) else p = PT.BuyPrice(e[1]) end
         if not p then out.missing = "Preis von " .. PRO.ItemName(e[1]) .. " unbekannt" return out end
+        if how == "herstellen" then crafted = true end
         cost = cost + p * e[2]
     end
     out.made = made
-    out.sale = math.floor(each * made * (1 - PT.AH_CUT))
+    local ah = each and math.floor(each * made * (1 - PT.AH_CUT)) or nil
+    local vs = vend and math.floor(vend * made) or nil
+    if vs and (not ah or vs >= ah) then out.sale, out.toVendor = vs, true else out.sale = ah end
     out.cost = math.floor(cost + 0.5)
+    out.crafted = crafted
     out.profit = out.sale - out.cost
     out.roi = out.cost > 0 and (out.profit / out.cost * 100) or nil
+    -- Wie viele: an den Haendler beliebig; sonst nach dem Angebot.
+    if out.profit > 0 then
+        if out.toVendor then
+            out.batch = nil
+        else
+            local AP = WeintCodex.UIAuctionPrices
+            local e = AP and AP.Lookup and AP.Lookup(r.item)
+            local qty = e and type(e.qty) == "number" and e.qty or nil
+            local MI = WeintCodex.UIMarketInfo
+            out.signal = MI and MI.Signal and MI.Signal(r.item) or nil
+            if qty and qty >= 8 and not out.signal then
+                out.batch = math.max(1, math.min(PT.BATCH_MAX, math.floor(qty * PT.BATCH_SHARE / made)))
+            else
+                out.batch = PT.BATCH_TEST
+            end
+        end
+    end
     return out
 end
 
@@ -1248,6 +1290,7 @@ local SUBS = {
     cooldowns = "Welche Rezepte gerade abklingen – für alle deine Charaktere.",
     angeln    = "Was du wo geangelt hast – je Gebiet, mit Würfen und Fängen.",
     gewinn    = "Was Herstellen einbringt: Auktionspreis abzüglich Gebühr minus Reagenzien.",
+    kisten    = "Kisten für die Händlergunst: die günstigste Füllung je Kiste.",
 }
 
 local function BuildPage()
@@ -1622,6 +1665,7 @@ function PT.DrawPlanner(body, w)
             for _, e in ipairs(plan.shop) do PT.AddWatchItem(e.id, e.count) end
             print(WeintCodex.AC .. "[WeintCodex]|r " .. #plan.shop .. " Gegenstände auf der Merkliste.")
         end })
+    local gskills = PRO.Skills()
     for _, e in ipairs(plan.shop) do
         local right
         if e.missing == 0 then right = "hast alles (" .. e.have .. ")"
@@ -1629,14 +1673,43 @@ function PT.DrawPlanner(body, w)
             right = (e.have > 0 and ("hast " .. e.have .. " · ") or "") .. "fehlen " .. e.missing .. "   "
                 .. (e.price and (Money(e.price * e.missing) .. (e.from and (" · " .. e.from) or "")) or "Preis unbekannt")
         end
+        -- 1.0.12.0: selbst sammeln statt kaufen, wenn du den Sammelberuf hast.
+        local gk, gzone = PT.GatherInfo(e.id)
+        local ghint
+        if gk and e.missing > 0 and gskills[gk] then
+            right = right .. " · selbst sammelbar"
+            ghint = "Kannst du selbst sammeln (" .. PRO.ProfName(gk) .. ")" .. (gzone and (", z. B. in " .. gzone) or "") .. "."
+        end
         y = Row(body, y, w, e.count .. "× " .. PRO.ItemName(e.id), right,
-            { item = e.id, onClick = function()
+            { item = e.id, hint = ghint, onClick = function()
                 PT.AddWatchItem(e.id, e.count)
                 print(WeintCodex.AC .. "[WeintCodex]|r " .. e.count .. "× " .. PRO.ItemName(e.id) .. " auf der Merkliste.")
             end })
     end
     y = Note(body, y - 6, w, "Gerechnet wird der günstigste Weg über alle Punkte: Rezepte, die du kannst, beim Lehrer lernst oder beim Händler kaufst – Gebühr und Rezeptpreis eingerechnet. Chance auf einen Punkt wie in Classic: orange immer, gelb meist, grün selten, grau nie. Material zum günstigeren Preis von Händler oder Auktionshaus, oder selbst hergestellt, wenn das billiger ist; was du schon hast (Taschen, Bank, Twinks), zählt als bezahlt. Die Anzahl reicht in 9 von 10 Fällen. „Preis unbekannt“ heißt: nie gesehen, nicht umsonst.")
     return y
+end
+
+-- Sammelberuf und ein Gebiet fuer einen Gegenstand (data/zonegather.lua):
+-- "herbalism"/"mining", Gebietsname - oder nil.
+local gatherIdx
+function PT.GatherInfo(id)
+    if not gatherIdx then
+        gatherIdx = {}
+        for map, t in pairs(WeintCodex.ZoneGather or {}) do
+            for _, it in ipairs(t.herbs or {}) do gatherIdx[it] = gatherIdx[it] or { "herbalism", map } end
+            for _, it in ipairs(t.ore or {}) do gatherIdx[it] = gatherIdx[it] or { "mining", map } end
+        end
+    end
+    local g = gatherIdx[id]
+    if not g then return nil end
+    local name
+    local cm = _G.C_Map
+    if cm and cm.GetMapInfo then
+        local ok, info = pcall(cm.GetMapInfo, g[2])
+        name = ok and type(info) == "table" and Plain(info.name) or nil
+    end
+    return g[1], type(name) == "string" and name or nil
 end
 
 function PT.DrawProfit(body, w)
@@ -1678,9 +1751,10 @@ function PT.DrawProfit(body, w)
     end
     local m = PRO.Memory()
     local good, unknown = {}, {}
+    local usable = PT.KnownUsable()
     for _, r in ipairs(PRO.Recipes(key)) do
         if r.item and #r.reagents > 0 and PRO.Learned(r, m) then
-            local pr = PT.Profit(r)
+            local pr = PT.Profit(r, usable)
             if pr.profit then good[#good + 1] = { r = r, p = pr } else unknown[#unknown + 1] = { r = r, p = pr } end
         end
     end
@@ -1697,9 +1771,21 @@ function PT.DrawProfit(body, w)
         local sign = pr.profit >= 0 and "+" or "−"
         local tone = pr.profit > 0 and "successBright" or (pr.profit < 0 and "dangerBright" or "textMuted")
         local roi = pr.roi and string.format("  %d %%", math.floor(pr.roi + 0.5)) or ""
-        y = Row(body, y, w, (pr.made ~= 1 and (pr.made .. "× ") or "") .. PRO.ItemName(e.r.item),
+        local hint = "Erlös " .. Money(pr.sale) .. (pr.toVendor and " (an den Händler – bringt mehr als das Auktionshaus)" or " (nach 5 % Gebühr)")
+            .. "\nKosten " .. Money(pr.cost) .. (pr.crafted and " (Zwischenprodukte selbst hergestellt, wo billiger)" or "")
+        if pr.profit > 0 then
+            if pr.toVendor then hint = hint .. "\nWie viele: so viele du willst – der Händler nimmt alles."
+            elseif pr.batch then
+                hint = hint .. "\nWie viele: etwa " .. pr.batch .. (pr.batch == PT.BATCH_TEST and " zum Ausprobieren" or "") .. " – mehr flutet den Markt."
+            end
+        end
+        if pr.signal then hint = hint .. "\nMarkt: " .. pr.signal end
+        local left = (pr.made ~= 1 and (pr.made .. "× ") or "") .. PRO.ItemName(e.r.item)
+        if pr.profit > 0 and pr.batch and not pr.toVendor then left = left .. "  · " .. pr.batch .. "×" end
+        if pr.toVendor then left = left .. "  · Händler" end
+        y = Row(body, y, w, left,
             WeintCodex.ColorText(tone, sign .. Money(math.abs(pr.profit))) .. roi,
-            { recipe = e.r, hint = "Erlös " .. Money(pr.sale) .. " (nach 5 % Gebühr)\nKosten " .. Money(pr.cost) })
+            { recipe = e.r, hint = hint })
     end
     if #unknown > 0 then
         y = y - 8
@@ -1708,7 +1794,114 @@ function PT.DrawProfit(body, w)
             y = Row(body, y, w, PRO.ItemName(e.r.item), e.p.missing, { recipe = e.r, tone = "textMuted" })
         end
     end
-    y = Note(body, y - 6, w, "Erlös: dein zuletzt gesehener Auktionspreis × Stückzahl, minus 5 % Gebühr; die Einstellgebühr ist nicht eingerechnet. Reagenzien zum günstigsten bekannten Preis – Händler oder Auktionshaus. Fehlt eine Zahl, steht kein Gewinn da.")
+    y = Note(body, y - 6, w, "Erlös: dein zuletzt gesehener Auktionspreis × Stückzahl, minus 5 % Gebühr – oder der Händler, wenn er mehr zahlt; die Einstellgebühr ist nicht eingerechnet. Reagenzien zum günstigsten bekannten Weg – Händler, Auktionshaus oder selbst hergestellt. „· 5×“: so viele etwa, ohne den Markt zu fluten. Fehlt eine Zahl, steht kein Gewinn da.")
+    return y
+end
+
+--------------------------------------------------
+-- Kisten fuer die Haendlergunst (1.0.12.0)
+--------------------------------------------------
+-- Jede Kiste wird mit EINER ihrer Fuellungen gefuellt (data/favorcrates.lua).
+-- Je Fuellung: was du schon hast (alle Charaktere) zaehlt als bezahlt, der
+-- Rest zum guenstigsten Weg wie im Planer - Haendler, Auktion oder selbst
+-- herstellen mit einem Rezept, das du kannst. Fehlt ein Preis, hat die
+-- Fuellung keine Kosten (unbekannt, nie 0).
+
+-- Alle gelernten Rezepte aller herstellenden Berufe (fuer "herstellen").
+function PT.KnownUsable()
+    local out = {}
+    local m = PRO.Memory()
+    for _, p in ipairs(P.PROFS) do
+        for _, r in ipairs(PRO.Recipes(p.key)) do
+            if r.item and #r.reagents > 0 and PRO.Learned(r, m) then
+                r._how = "known"
+                out[#out + 1] = r
+            end
+        end
+    end
+    return out
+end
+
+-- { cost, have, bundle = { item, count }, how, missing } - die guenstigste Fuellung.
+function PT.CrateBest(crate, usable)
+    local best, firstMissing
+    for _, b in ipairs(crate[6]) do
+        local id, count = b[1], b[2]
+        local mine, others = PT.Have(id)
+        local have = (mine or 0) + (others or 0)
+        local rest = math.max(0, count - have)
+        local unit, how = nil, nil
+        if rest > 0 then unit, how = PT.UnitCost(id, usable) end
+        if rest == 0 or unit then
+            local cost = math.floor(rest * (unit or 0) + 0.5)
+            if not best or cost < best.cost then
+                best = { cost = cost, have = math.min(have, count), bundle = b, how = rest == 0 and "vorrätig" or how }
+            end
+        elseif not firstMissing then
+            firstMissing = PRO.ItemName(id)
+        end
+    end
+    return best or { missing = firstMissing and ("Preis von " .. firstMissing .. " unbekannt") or "keine Füllung bekannt" }
+end
+
+function PT.FavorNow()
+    local ci = _G.C_CurrencyInfo
+    local d = WeintCodex.FavorCrates
+    if not (ci and ci.GetCurrencyInfo and d) then return nil end
+    local ok, info = pcall(ci.GetCurrencyInfo, d.CURRENCY)
+    local q = ok and type(info) == "table" and Plain(info.quantity) or nil
+    return type(q) == "number" and q or nil, ok and type(info) == "table" and Plain(info.name) or nil
+end
+
+PT.CRATE_TIERS = { "Lehrling", "Geselle", "Experte", "Fachmann" }
+
+function PT.DrawCrates(body, w)
+    local y = 0
+    page.Title:SetText("Kisten")
+    page.Action:Hide()
+    local d = WeintCodex.FavorCrates
+    if not d then return Note(body, y, w, "Keine Kisten bekannt.") end
+    local fav, favName = PT.FavorNow()
+    if fav then y = Note(body, y, w, (favName or "Händlergunst") .. ": " .. fav .. " – so viel hast du gerade.") end
+    local usable = PT.KnownUsable()
+    local rows = {}
+    for _, c in ipairs(d) do
+        local mine = PT.Have(c[1])
+        local b = PT.CrateBest(c, usable)
+        rows[#rows + 1] = { c = c, b = b, own = mine or 0, per = b.cost and (b.cost / math.max(1, c[4])) or nil }
+    end
+    -- Kisten im Gepaeck zuerst, dann die guenstigste Gunst; ohne Preis zuletzt.
+    table.sort(rows, function(a, b)
+        if (a.own > 0) ~= (b.own > 0) then return a.own > 0 end
+        if (a.per ~= nil) ~= (b.per ~= nil) then return a.per ~= nil end
+        if a.per and b.per and a.per ~= b.per then return a.per < b.per end
+        return a.c[1] < b.c[1]
+    end)
+    y = Head(body, y, w, "Günstigste Füllung", #rows .. " Kisten")
+    for _, e in ipairs(rows) do
+        local c, b = e.c, e.b
+        local name = PRO.ItemName(c[1])
+        local left = (e.own > 0 and (e.own .. "× im Gepäck · ") or "") .. name
+        local right, hint
+        if b.cost then
+            local bid, cnt = b.bundle[1], b.bundle[2]
+            right = Money(b.cost) .. " · " .. c[4] .. " Gunst"
+            hint = "Füllung: " .. cnt .. "× " .. PRO.ItemName(bid)
+                .. (b.have > 0 and ("\nDavon hast du schon " .. b.have .. " (alle Charaktere).") or "")
+                .. (b.how and b.how ~= "vorrätig" and ("\nRest: " .. b.how) or "")
+                .. "\nJe Gunst: " .. Money(math.floor(e.per + 0.5))
+                .. "\nStufe: " .. (PT.CRATE_TIERS[c[2]] or c[2]) .. " · " .. (c[3] == "c" and "hergestellt" or "gesammelt")
+            local alts = {}
+            for _, x in ipairs(c[6]) do if x ~= b.bundle then alts[#alts + 1] = x[2] .. "× " .. PRO.ItemName(x[1]) end end
+            if #alts > 0 then hint = hint .. "\nOder: " .. table.concat(alts, ", ") end
+        else
+            right = "unbekannt"
+            hint = b.missing
+        end
+        y = Row(body, y, w, left, right, { item = c[1], hint = hint, tone = b.cost and nil or "textMuted" })
+    end
+    y = Note(body, y - 6, w, "Eine Kiste wird mit einer ihrer Füllungen gefüllt. Was du schon hast, zählt als bezahlt; der Rest zum günstigsten Weg – Händler, Auktionshaus oder selbst herstellen. "
+        .. (d.SOURCE and d.SOURCE.label or "") .. ".")
     return y
 end
 
@@ -2201,6 +2394,7 @@ function PT.Draw(key)
     elseif key == "cooldowns" then y = PT.DrawCooldowns(f.Body, w)
     elseif key == "angeln" then y = PT.DrawFishing(f.Body, w)
     elseif key == "gewinn" then y = PT.DrawProfit(f.Body, w)
+    elseif key == "kisten" then y = PT.DrawCrates(f.Body, w)
     else y = PT.DrawGuild(f.Body, w) end
     f.Body:SetHeight(math.max(1, -(y or 0)))
     PT.lastDraw = { key = key, rows = used.row }
