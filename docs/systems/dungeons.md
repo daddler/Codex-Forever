@@ -1293,3 +1293,15 @@ Punkt hätte die Luft für den nächsten Bereich aufgebraucht. Siehe
   Quest Item Cleaner (All Rights Reserved), ForeverDungeonJournal (keine
   Lizenz), Crafter's Journal (keine Lizenz); Naowhs Auktionspreis-Feed
   (`NaowhForever_AuctionData`, All Rights Reserved) bewusst nicht.
+
+## Wege und NPCs auf dem Lageplan (1.0.12.2)
+
+`data/dungeonroutes.lua` (erzeugt von `.github/scripts/import_dungeonroutes.py`
+aus OneForAll 6.6.0): `DungeonRoutes[Instanz]` – Wege von „Forever Dungeon
+Routes“ (Checkov23, MIT), bei den neuen Dungeons `approx` (blasser);
+`DungeonMapNpcs[Instanz]` – Questgeber, Objekte mit Quests, seltene Gegner
+(CMaNGOS classic-db, GPL-3.0). Koordinaten Lageplan-Yards = OneForAll-Leinwand
+− 17066,67 (Gegenprobe Alcaz und Todesminen, 12–15 yd). Gezeichnet in
+`MM.DrawExtras` (`ui/dungeonmm.lua`) über `MM.WorldToPage`, also mit Zoom,
+Verschieben und gestapelter Ansicht; Schalter `dungeonRoutes`, `dungeonNpcs`
+(Feineinstellungen der Dungeonkarten, ab Werk an).

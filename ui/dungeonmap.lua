@@ -30,7 +30,7 @@ local KEY = "comfort"
 
 DM.PIC_W, DM.PIC_H = 1002, 668
 DM.HEAD = 30
-DM.DEFAULTS = { dungeonMaps = true, dungeonPinSize = 100, dungeonPos = true, mapMovable = false }
+DM.DEFAULTS = { dungeonMaps = true, dungeonPinSize = 100, dungeonPos = true, mapMovable = false, dungeonRoutes = true, dungeonNpcs = true }
 -- 1.0.10.6 (Wunsch: "sehen, wo man in der Dungeon gerade steht"): eigene
 -- Lage aus ui/dungeonpos.lua, nur bei offener Karte und ausserhalb des Kampfes.
 DM.POS_SIZE = 22
@@ -695,6 +695,11 @@ function DM.BuildRows(B)
             description = "Größe der Bosspunkte auf der Dungeonkarte. Rechtsklick auf einen Boss öffnet ihn im Codex." },
           { type = "toggle", label = "Eigene Lage auf der Dungeonkarte", key = "dungeonPos",
             description = "Zeigt in klassischen Instanzen, wo du stehst – solange die Karte offen ist, kein Kampf läuft und keine Quest verfolgt wird. Dafür verfolgt das Spiel kurz Flugmeister; eine Kartenmarke kommt beim Schließen zurück." })
+    -- 1.0.12.2: Wege und NPCs auf dem Lageplan (ui/dungeonmm.lua).
+    B:Row({ type = "toggle", label = "Wege auf dem Lageplan", key = "dungeonRoutes",
+            description = "Linien durch den Dungeon von Boss zu Boss, hell der Hauptweg, blass Nebenwege. Bei den neuen Dungeons nur ungefähr." },
+          { type = "toggle", label = "Questgeber und Seltene auf dem Lageplan", key = "dungeonNpcs",
+            description = "Goldene Punkte für Questgeber und Gegenstände, die Quests beginnen oder beenden, rote für seltene Gegner. Maus darauf: welche Quests." })
     if B.EndAdvanced then B:EndAdvanced() end
 end
 

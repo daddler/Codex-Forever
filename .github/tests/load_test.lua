@@ -24168,6 +24168,18 @@ do
         local _, f2 = MM.WorldToPage(-50, -100, 2)
         assert(f1 == f2, "flach: Ebenen versetzt")
         MM.SetStacked(true, DM.view)
+        -- 1.0.12.2: Wege und NPCs (Lageplan-Yards; Welt -50/-100 = rechts 100, unten 50).
+        local oR, oN = WeintCodex.DungeonRoutes, WeintCodex.DungeonMapNpcs
+        WeintCodex.DungeonRoutes = { [33] = { { 1, 100, 50, 105, 55, 110, 60 } } }
+        WeintCodex.DungeonMapNpcs = { [33] = { { 1, "Test", "q", 100, 50, 20, { 1 }, {} } } }
+        local oCL = MM.canvas.CreateLine
+        MM.canvas.CreateLine = function() return setmetatable({}, { __index = function() return function() end end }) end
+        MM.Layout(DM.view)
+        MM.canvas.CreateLine = oCL
+        assert((MM.extraLines or 0) == 2, "Weg nicht gezeichnet: " .. tostring(MM.extraLines))
+        assert(MM.npcPins[1] and MM.npcPins[1]:IsShown(), "NPC nicht gezeichnet")
+        WeintCodex.DungeonRoutes, WeintCodex.DungeonMapNpcs = oR, oN
+        MM.Layout(DM.view)
         -- Weiterblaettern: Ebene 1 der Bilder des Spiels, Lageplan weg.
         DM.ShowFloor(1)
         assert(DM.view.floor == 1 and not MM.canvas:IsShown(), "Lageplan bleibt beim Blaettern")

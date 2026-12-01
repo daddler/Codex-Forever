@@ -233,6 +233,7 @@ end
 function MM.Show(view, inst)
     local m = MM.Map(inst)
     if not m then return false end
+    MM.inst = inst
     MM.Canvas(view)
     if MM.cur ~= m then
         MM.cur, MM.level, MM.manual = m, 0, false
@@ -262,7 +263,122 @@ function MM.Show(view, inst)
     return true
 end
 
+--------------------------------------------------
+-- Wege und NPCs auf dem Lageplan (1.0.12.2)
+--------------------------------------------------
+-- Daten: data/dungeonroutes.lua (erzeugt; Wege von "Forever Dungeon Routes",
+-- MIT, NPCs aus CMaNGOS - beides ueber OneForAll). Lageplan-Yards (rechts,
+-- unten) -> Welt (x = -unten, y = -rechts) -> Seite ueber MM.WorldToPage,
+-- damit Zoom, Verschieben und gestapelte Ansicht stimmen. Ein Weg auf einer
+-- eingepassten Karte (approx) ist blasser.
+MM.ROUTE_W = 2
+MM.ROUTE_A = { 0.55, 0.3 }     -- Hauptweg, Nebenweg
+MM.NPC_SIZE = 12
+local lines, npcPins = {}, {}
+MM.lines, MM.npcPins = lines, npcPins
+
+local function Want(k)
+    return K.Get and K.Get("comfort", k) ~= false
+end
+
+local function NpcTip(self)
+    local gt = _G.GameTooltip
+    local n = self.npc
+    if not (gt and n) then return end
+    gt:SetOwner(self, "ANCHOR_RIGHT")
+    local t, nrm, m = C.textBright, C.textNormal, C.textMuted
+    local kind = n[3] == "r" and "Seltener Gegner" or (n[3] == "o" and "Gegenstand in der Welt" or "Questgeber")
+    gt:SetText(n[2], t[1], t[2], t[3])
+    gt:AddLine(kind .. ((n[6] or 0) > 0 and (" · Stufe " .. n[6]) or ""), nrm[1], nrm[2], nrm[3])
+    local ql = _G.C_QuestLog
+    local function Titles(ids)
+        local out = {}
+        for _, id in ipairs(ids or {}) do
+            local ok, title = pcall(ql and ql.GetTitleForQuestID or function() return nil end, id)
+            title = ok and K.Plain(title) or nil
+            out[#out + 1] = "„" .. (type(title) == "string" and title ~= "" and title or ("Quest " .. id)) .. "“"
+        end
+        return table.concat(out, ", ")
+    end
+    if #(n[7] or {}) > 0 then gt:AddLine("Beginnt: " .. Titles(n[7]), nrm[1], nrm[2], nrm[3], true) end
+    if #(n[8] or {}) > 0 then gt:AddLine("Beendet: " .. Titles(n[8]), nrm[1], nrm[2], nrm[3], true) end
+    gt:AddLine("Von Spielern gesammelt.", m[1], m[2], m[3], true)
+    gt:Show()
+end
+
+local function Page(sx, sy)
+    return MM.WorldToPage(-sy, -sx)
+end
+
+function MM.DrawExtras(view)
+    for _, l in ipairs(lines) do l:Hide() end
+    for _, p in ipairs(npcPins) do p:Hide() end
+    if not canvas then return end
+    local inst = MM.inst
+    local nl = 0
+    local routes = Want("dungeonRoutes") and WeintCodex.DungeonRoutes and WeintCodex.DungeonRoutes[inst]
+    if routes and canvas.CreateLine then
+        local col = C.textBright
+        local dim = routes.approx and 0.6 or 1
+        for _, r in ipairs(routes) do
+            local a = (MM.ROUTE_A[r[1]] or MM.ROUTE_A[2]) * dim
+            local px, py = Page(r[2], r[3])
+            for i = 4, #r - 1, 2 do
+                local qx, qy = Page(r[i], r[i + 1])
+                if px and qx then
+                    nl = nl + 1
+                    local l = lines[nl]
+                    if not l then
+                        l = canvas:CreateLine(nil, "OVERLAY")
+                        lines[nl] = l
+                    end
+                    if not l then nl = nl - 1 break end
+                    l:SetColorTexture(col[1], col[2], col[3], a)
+                    l:SetThickness(MM.ROUTE_W)
+                    l:SetStartPoint("TOPLEFT", canvas, px, py)
+                    l:SetEndPoint("TOPLEFT", canvas, qx, qy)
+                    l:Show()
+                end
+                px, py = qx, qy
+            end
+        end
+    end
+    local npcs = Want("dungeonNpcs") and WeintCodex.DungeonMapNpcs and WeintCodex.DungeonMapNpcs[inst]
+    for i, n in ipairs(npcs or {}) do
+        local p = npcPins[i]
+        if not p then
+            p = CreateFrame("Frame", nil, canvas)
+            p:SetSize(MM.NPC_SIZE, MM.NPC_SIZE)
+            p:EnableMouse(true)
+            p.rim = p:CreateTexture(nil, "OVERLAY", nil, 1)
+            p.rim:SetPoint("TOPLEFT", -1, 1)
+            p.rim:SetPoint("BOTTOMRIGHT", 1, -1)
+            p.rim:SetTexture(K.MEDIA .. "disc")
+            p.rim:SetVertexColor(0, 0, 0, 0.9)
+            p.dot = p:CreateTexture(nil, "OVERLAY", nil, 2)
+            p.dot:SetAllPoints(p)
+            p.dot:SetTexture(K.MEDIA .. "disc")
+            p:SetScript("OnEnter", NpcTip)
+            p:SetScript("OnLeave", function() if _G.GameTooltip then _G.GameTooltip:Hide() end end)
+            npcPins[i] = p
+        end
+        local x, y = Page(n[4], n[5])
+        if x then
+            local c = n[3] == "r" and C.dangerBright or C.goldBright
+            p.dot:SetVertexColor(c[1], c[2], c[3], 1)
+            p.npc = n
+            p:SetFrameLevel((K.Plain(canvas:GetFrameLevel()) or 1) + 6)
+            p:ClearAllPoints()
+            p:SetPoint("CENTER", canvas, "TOPLEFT", x, y)
+            p:Show()
+        end
+    end
+    MM.extraLines = nl
+end
+
 function MM.Hide()
+    for _, l in ipairs(lines) do l:Hide() end
+    for _, p in ipairs(npcPins) do p:Hide() end
     if canvas then canvas:Hide() end
     if MM.modeBtn then MM.modeBtn:Hide() end
     for _, b in ipairs(levelBtns) do b:Hide() end
@@ -397,6 +513,7 @@ function MM.Layout(view)
     for j = k + 1, #pool do pool[j]:Hide() end
     MM.count = k
     MM.Paint()
+    MM.DrawExtras(view)
 end
 
 -- Welt -> Punkt auf der Seite (links oben = 0, 0; y nach unten negativ).
