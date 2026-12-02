@@ -27,6 +27,7 @@ local defaults = {
     autoRepair     = false,
     repairGuild    = false,  -- 1.0.7.22: ab Werk aus (Wunsch)
     sellJunk       = false,
+    restock        = false,     -- 1.0.14.4: Vorraete beim Haendler auffuellen (Liste je Charakter)
     fastLoot       = false,
     deleteFill     = false,
     skipCinematics = false,
@@ -107,6 +108,114 @@ local function SellJunk()
         Say(count .. " graue Gegenstände verkauft"
             .. (total > 0 and (" für " .. Money(total)) or "") .. ".")
     end
+end
+
+--------------------------------------------------
+-- 1.0.14.4: Vorraete auffuellen (Wunsch nach Update_02_12, Verhalten wie
+-- „Restock“ in Naowh Forever, eigener Code). Je Charakter eine Liste
+-- { id, Menge }; beim Haendler wird bis zur Menge in den Taschen nachgekauft -
+-- nur fuer Gold (keine Waehrung, kein Tausch), nie mehr als das Gold reicht,
+-- nie mehr als QoL.RESTOCK_MAX Kaeufe je Gegenstand und Besuch.
+--------------------------------------------------
+
+QoL.RESTOCK_MAX = 20
+
+function QoL.RestockList()
+    local st = K.CharState and K.CharState()
+    if not st then return nil end
+    if type(st.restock) ~= "table" then st.restock = {} end
+    return st.restock
+end
+
+-- Gegenstand aus Link, Nummer oder Name (Name nur, wenn der Client ihn kennt).
+function QoL.ResolveItem(text)
+    text = tostring(text or ""):match("^%s*(.-)%s*$")
+    if text == "" then return nil end
+    local id = tonumber(text:match("item:(%d+)") or text:match("^(%d+)$"))
+    if not id and _G.C_Item and _G.C_Item.GetItemInfoInstant then
+        local ok, v = pcall(_G.C_Item.GetItemInfoInstant, text)
+        if ok then id = tonumber(K.Plain(v)) end
+    end
+    if not id and _G.GetItemInfoInstant then
+        local ok, v = pcall(_G.GetItemInfoInstant, text)
+        if ok then id = tonumber(K.Plain(v)) end
+    end
+    return id
+end
+
+function QoL.AddRestock(text, amount)
+    local list = QoL.RestockList()
+    if not list then return false, "Charakter noch nicht bekannt." end
+    local id = QoL.ResolveItem(text)
+    if not id then return false, "Gegenstand nicht gefunden – nimm die Nummer (der Name klappt nur, wenn der Gegenstand schon einmal geladen war)." end
+    local n = math.floor(tonumber(amount) or 0)
+    if n < 1 then return false, "Menge fehlt." end
+    for _, e in ipairs(list) do
+        if e[1] == id then e[2] = n return true end
+    end
+    list[#list + 1] = { id, n }
+    return true
+end
+
+function QoL.RemoveRestock(id)
+    local list = QoL.RestockList() or {}
+    for i = #list, 1, -1 do if list[i][1] == id then table.remove(list, i) end end
+end
+
+local function BagCount(id)
+    local f = (_G.C_Item and _G.C_Item.GetItemCount) or _G.GetItemCount
+    if not f then return nil end
+    local ok, n = pcall(f, id, false)
+    n = ok and K.Plain(n) or nil
+    return type(n) == "number" and n or nil
+end
+
+-- Kaeufe ausrechnen: { { index, Kaeufe, Stueck, Preis } }. Getrennt vom
+-- Kaufen, damit der Prueflauf es ohne Client sieht.
+function QoL.RestockPlan()
+    local list = QoL.RestockList()
+    if not (list and #list > 0 and _G.GetMerchantNumItems and _G.GetMerchantItemInfo) then return {} end
+    local where = {}
+    for i = 1, (K.Plain(_G.GetMerchantNumItems()) or 0) do
+        local id = _G.GetMerchantItemID and K.Plain(_G.GetMerchantItemID(i))
+        if not id and _G.GetMerchantItemLink then
+            local l = K.Plain(_G.GetMerchantItemLink(i))
+            id = type(l) == "string" and tonumber(l:match("item:(%d+)")) or nil
+        end
+        if type(id) == "number" then where[id] = i end
+    end
+    local money = _G.GetMoney and K.Plain(_G.GetMoney()) or 0
+    local plan = {}
+    for _, e in ipairs(list) do
+        local i = where[e[1]]
+        local have = BagCount(e[1])
+        if i and have and have < e[2] then
+            local _, _, price, lot, avail, purchasable, _, ext = _G.GetMerchantItemInfo(i)
+            price, lot, avail = K.Plain(price), K.Plain(lot), K.Plain(avail)
+            lot = (type(lot) == "number" and lot > 0) and lot or 1
+            if K.Plain(purchasable) ~= false and not K.Plain(ext) and type(price) == "number" and price > 0 then
+                local buys = math.min(math.ceil((e[2] - have) / lot), QoL.RESTOCK_MAX)
+                if type(avail) == "number" and avail >= 0 then buys = math.min(buys, avail) end
+                buys = math.min(buys, math.floor(money / price))
+                if buys > 0 then
+                    money = money - buys * price
+                    plan[#plan + 1] = { i, buys, buys * lot, buys * price, e[1] }
+                end
+            end
+        end
+    end
+    return plan
+end
+
+local function Restock()
+    local total, parts = 0, {}
+    for _, p in ipairs(QoL.RestockPlan()) do
+        for _ = 1, p[2] do _G.BuyMerchantItem(p[1]) end
+        total = total + p[4]
+        local name = _G.GetMerchantItemInfo and K.Plain(_G.GetMerchantItemInfo(p[1]))
+        parts[#parts + 1] = p[3] .. "× " .. (type(name) == "string" and name or ("#" .. p[5]))
+    end
+    if #parts > 0 then Say("Aufgefüllt: " .. table.concat(parts, ", ") .. " für " .. Money(total) .. ".") end
 end
 
 --------------------------------------------------
@@ -420,6 +529,7 @@ end
 local FEATURE_EVENTS = {
     autoRepair     = { "MERCHANT_SHOW" },
     sellJunk       = { "MERCHANT_SHOW" },
+    restock        = { "MERCHANT_SHOW" },
     fastLoot       = { "LOOT_READY" },
     deleteFill     = { "DELETE_ITEM_CONFIRM" },
     skipCinematics = { "CINEMATIC_START", "PLAY_MOVIE" },
@@ -434,6 +544,7 @@ local function OnEvent(_, event)
     if event == "MERCHANT_SHOW" then
         if On("sellJunk") then SellJunk() end
         if On("autoRepair") then Repair() end
+        if On("restock") then Restock() end
     elseif event == "LOOT_READY" then
         if On("fastLoot") then FastLoot() end
     elseif event == "DELETE_ITEM_CONFIRM" then
@@ -513,6 +624,31 @@ K.Register({
                     disabled = function() return not K.Get(KEY, "autoRepair") end })
             B:Row(Row2({ type = "toggle", label = "Graue Gegenstände verkaufen", key = "sellJunk",
                          description = "Nur Qualität „Schlecht“ (grau). Nichts, was einen Wert hat, den du übersehen könntest." }))
+            B:Section("Vorräte auffüllen", "Je Charakter: was du immer dabeihaben willst. Beim Händler, der es verkauft, wird bis zur Menge nachgekauft – nur für Gold.")
+            B:Row({ type = "toggle", label = "Vorräte auffüllen", key = "restock" }, { type = "empty" })
+            B:Row({ type = "input", label = "Gegenstand (Name oder Nummer)",
+                    get = function() return QoL.rsDraft or "" end, set = function(v) QoL.rsDraft = v end,
+                    disabled = function() return not K.Get(KEY, "restock") end },
+                  { type = "input", label = "Menge",
+                    get = function() return QoL.rsAmount or "" end, set = function(v) QoL.rsAmount = v end,
+                    disabled = function() return not K.Get(KEY, "restock") end })
+            B:Row({ type = "button", label = " ", text = "Hinzufügen",
+                    disabled = function() return not K.Get(KEY, "restock") end,
+                    onClick = function()
+                        local ok, why = QoL.AddRestock(QoL.rsDraft, QoL.rsAmount)
+                        if ok then QoL.rsDraft, QoL.rsAmount = "", "" if WeintCodex.UIOptions.Rebuild then WeintCodex.UIOptions.Rebuild() end
+                        elseif why then Say(why) end
+                    end }, { type = "empty" })
+            local list = QoL.RestockList() or {}
+            for i = 1, math.min(#list, 4) do
+                local e = list[i]
+                local nm = _G.GetItemInfo and K.Plain(_G.GetItemInfo(e[1]))
+                B:Row({ type = "button", label = e[2] .. "× " .. (type(nm) == "string" and nm or ("Gegenstand " .. e[1])),
+                        text = "Entfernen",
+                        onClick = function() QoL.RemoveRestock(e[1]) if WeintCodex.UIOptions.Rebuild then WeintCodex.UIOptions.Rebuild() end end },
+                      { type = "empty" })
+            end
+            if #list > 4 then B:Note("Und " .. (#list - 4) .. " weitere – entferne einen, um sie zu sehen.") end
             B:Section("Beute und Taschen")
             B:Row({ type = "toggle", label = "Schneller plündern", key = "fastLoot",
                     description = "Nimmt alles sofort, wenn automatisches Plündern an ist." },

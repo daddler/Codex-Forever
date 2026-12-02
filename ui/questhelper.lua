@@ -54,6 +54,7 @@ QH.DEFAULTS = {
     qhEvents    = true,  -- Feste: Quests laufender Feste zeigen
     qhEventsAll = false, -- auch Feste, die gerade nicht laufen
     qhBooks     = true,  -- 6.57.0.0: Buecher der Bibliothek, die noch fehlen
+    qhTooltip   = true,  -- 1.0.14.4: Quests im Tooltip von Gegnern und NPCs
 }
 QH.FILTERS = {
     { key = "qhAvail",   text = "Neue Quests" },
@@ -1754,8 +1755,106 @@ local function Build(B)
     B:Row({ type = "toggle", label = "Ziele aller Quests", key = "qhAllTargets",
             description = "Statt nur der gewählten Quest die Ziele jeder offenen Quest im Questlog – wird schnell voll.",
             disabled = function() return not (K.Get(KEY, "qhOn") and K.Get(KEY, "qhTargets")) end },
-          { type = "empty" })
+          { type = "toggle", label = "Quests im Tooltip", key = "qhTooltip",
+            description = "Am Gegner oder NPC: für welche deiner Quests er Ziel ist, was du bei ihm abgibst und was er dir anbietet.",
+            disabled = function() return not K.Get(KEY, "qhOn") end })
 end
+
+--------------------------------------------------
+-- 1.0.14.4 (Wunsch nach Update_02_12, wie Questie): Quests im Tooltip
+-- eines Gegners oder NPCs - fuer welche deiner Quests er Ziel ist (selbst
+-- oder weil er die Beute fallen laesst), welche du bei ihm abgibst und
+-- welche er dir anbietet. Nur Quests im Log und, beim Anbieten, was
+-- QH.Offer fuer annehmbar haelt. Objekte haben keinen Tooltip mit Nummer.
+--------------------------------------------------
+
+-- Ziel, das zum Gegner passt: die Zeile, die seinen Namen oder den der
+-- Beute nennt; sonst keine.
+local function ObjectiveFor(id, words)
+    local ql = _G.C_QuestLog
+    if not (ql and ql.GetQuestObjectives) then return nil end
+    local ok, objs = pcall(ql.GetQuestObjectives, id)
+    if not ok or type(objs) ~= "table" then return nil end
+    for _, o in ipairs(objs) do
+        local t = type(o) == "table" and K.Plain(o.text) or nil
+        if type(t) == "string" then
+            for _, w in ipairs(words) do
+                if w ~= "" and t:find(w, 1, true) then return t, K.Plain(o.finished) == true end
+            end
+        end
+    end
+    return nil
+end
+
+function QH.TooltipLines(npc)
+    local out = {}
+    if type(npc) ~= "number" then return out end
+    local d = Data()
+    local nrec = d.n[npc]
+    local npcName = type(nrec) == "string" and nrec:match("^([^\t]*)") or ""
+    for id in pairs(log) do
+        local q = QH.Quest(id)
+        if q then
+            local done = logDone[id] and true or false
+            if Has(q[8] or NONE, npc) then
+                out[#out + 1] = { (done and "Abgeben: " or "Abgabe: ") .. (q[1] or ""), done and "gold" or "textMuted" }
+            elseif not done then
+                local words, hit = { npcName }, Has(q[10] or NONE, npc)
+                for _, item in ipairs(q[12] or NONE) do
+                    local src = QH.Item(d.i[item])
+                    if src and Has(src[1] or NONE, npc) then
+                        hit = true
+                        local nm = _G.GetItemInfo and K.Plain(_G.GetItemInfo(item))
+                        if type(nm) == "string" then words[#words + 1] = nm end
+                    end
+                end
+                if hit then
+                    local obj, fin = ObjectiveFor(id, words)
+                    if not fin then
+                        out[#out + 1] = { q[1] or "", "accent" }
+                        if obj then out[#out + 1] = { "  " .. obj, "textNormal" } end
+                    end
+                end
+            end
+        end
+    end
+    local me = QH.Me()
+    for _, id in ipairs(QH.QuestsOfGiver(npc) or NONE) do
+        local q = QH.Quest(id)
+        local offer = q and QH.Offer(id, q, me)
+        if offer then out[#out + 1] = { "Neue Quest: " .. (q[1] or ""), offer == "low" and "textMuted" or "gold" } end
+    end
+    return out
+end
+
+local function OnUnitTip(tt)
+    if not (QH.Active() and Get("qhTooltip")) then return end
+    if tt ~= _G.GameTooltip then return end
+    if not tt.GetUnit then return end
+    local _, unit = tt:GetUnit()
+    unit = K.Plain(unit)
+    if type(unit) ~= "string" then return end
+    local npc = DialogNpc(unit)
+    if not npc then return end
+    local lines = QH.TooltipLines(npc)
+    for _, l in ipairs(lines) do
+        local c = C[l[2]] or C.textMuted
+        tt:AddLine(l[1], c[1], c[2], c[3])
+    end
+end
+QH.OnUnitTip = OnUnitTip
+
+function QH.HookTooltip()
+    if QH._tipHooked then return end
+    QH._tipHooked = true
+    local tdp, e = _G.TooltipDataProcessor, _G.Enum and _G.Enum.TooltipDataType
+    if tdp and tdp.AddTooltipPostCall and e and e.Unit then
+        pcall(tdp.AddTooltipPostCall, e.Unit, K.Measured("Questhilfe: Tooltip", OnUnitTip))
+    elseif _G.GameTooltip and _G.GameTooltip.HookScript then
+        _G.GameTooltip:HookScript("OnTooltipSetUnit", function(self) OnUnitTip(self) end)
+    end
+end
+QH.HookTooltip()
 
 local mod = K.Module(KEY)
 if mod then

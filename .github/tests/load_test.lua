@@ -31053,6 +31053,46 @@ do
     Check(ok, "Questhilfe: Fraktion des Gebers, Gespraech zaehlt; Rezepte gegen Haendlergunst" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.0.14.4: Vorraete auffuellen, Quests im Tooltip.
+do
+    local QoL, QH = WeintCodex.UIComfort, WeintCodex.UIQuestHelper
+    local d = WeintCodex.QuestDBData
+    local saved = {}
+    for _, k in ipairs({ "GetMerchantNumItems", "GetMerchantItemID", "GetMerchantItemInfo", "GetMoney", "GetItemCount", "C_Item", "C_QuestLog" }) do saved[k] = _G[k] end
+    local ok, err = pcall(function()
+        local list = QoL.RestockList()
+        assert(list, "keine Liste je Charakter")
+        for i = #list, 1, -1 do list[i] = nil end
+        assert(QoL.AddRestock("2512", 200) and QoL.AddRestock("item:159::", "10"), "Hinzufuegen klappt nicht")
+        assert(not QoL.AddRestock("", 5) and not QoL.AddRestock("159", 0), "leere Eingabe angenommen")
+        assert(#list == 2, "doppelt oder fehlt: " .. #list)
+        _G.C_Item = nil
+        _G.GetItemCount = function(id) return id == 2512 and 50 or 10 end
+        _G.GetMerchantNumItems = function() return 2 end
+        _G.GetMerchantItemID = function(i) return ({ 2512, 159 })[i] end
+        -- Pfeile: 200 je Kauf fuer 10 Kupfer, Wasser: 5 je Kauf.
+        _G.GetMerchantItemInfo = function(i) if i == 1 then return "Pfeil", 0, 10, 200, -1, true, true, nil end return "Wasser", 0, 25, 5, -1, true, true, nil end
+        _G.GetMoney = function() return 1000 end
+        local plan = QoL.RestockPlan()
+        assert(#plan == 1 and plan[1][1] == 1 and plan[1][2] == 1 and plan[1][3] == 200, "Plan falsch (Wasser ist voll, Pfeile ein Kauf)")
+        _G.GetMoney = function() return 5 end
+        assert(#QoL.RestockPlan() == 0, "kauft ohne Gold")
+        _G.GetMoney = function() return 1000 end
+        _G.GetMerchantItemInfo = function(i) return "x", 0, 10, 200, -1, true, true, true end
+        assert(#QoL.RestockPlan() == 0, "kauft gegen Waehrung")
+        QoL.RemoveRestock(2512) QoL.RemoveRestock(159)
+        assert(#list == 0, "Entfernen klappt nicht")
+        -- Tooltip: ein Geber mit annehmbarer Quest nennt sie, ohne Fehler.
+        local npc
+        for id in pairs(d.q) do local q = QH.Quest(id) if q[6][1] then npc = q[6][1] break end end
+        local lines = QH.TooltipLines(npc)
+        assert(type(lines) == "table", "keine Zeilen")
+        assert(#QH.TooltipLines(nil) == 0, "Zeilen ohne NPC")
+    end)
+    for _, k in ipairs({ "GetMerchantNumItems", "GetMerchantItemID", "GetMerchantItemInfo", "GetMoney", "GetItemCount", "C_Item", "C_QuestLog" }) do _G[k] = saved[k] end
+    Check(ok, "Vorraete auffuellen (nur Gold, nur was fehlt) und Quests im Tooltip" .. (ok and "" or (": " .. tostring(err))))
+end
+
 if failures == 0 then
     print("BESTANDEN")
     os.exit(0)
