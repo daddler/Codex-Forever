@@ -683,6 +683,7 @@ function WeintCodex.Navigation.SetCompact(on)
     compactMenuOpen = false
     WeintCodex.Navigation.PlaceSubNav()
     if subNavColumn and subNavColumn:IsShown() and on then subNavColumn:Hide() end
+    if WeintCodex.Access and WeintCodex.Access.UpdateBadge then pcall(WeintCodex.Access.UpdateBadge) end
 end
 
 -- Die offene Rubrik neu zeichnen (nach dem Wechsel kompakt/gross).

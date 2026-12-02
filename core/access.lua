@@ -704,7 +704,10 @@ function WeintCodex.Access.UpdateBadge()
 
     local col = C[colorName] or C.textDim
     badgeLabel:SetTextColor(col[1], col[2], col[3])
-    badgeLabel:SetText(WeintCodex.Upper(WeintCodex.Access.TierLabel()))
+    -- 1.0.14.2: in der schmalen Symbolleiste nur der erste Buchstabe.
+    local tier = WeintCodex.Upper(WeintCodex.Access.TierLabel())
+    if WeintCodex.IsCompact and WeintCodex.IsCompact() then tier = WeintCodex.Utf8Sub(tier, 1, 1) end
+    badgeLabel:SetText(tier)
 
     badge:Show()
 

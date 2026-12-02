@@ -377,6 +377,8 @@ local function BuildPage()
         { color = "textMuted", size = 12 })
     twinkHint:SetPoint("TOPLEFT",  twinkCard, "TOPLEFT",  20, -42)
     twinkHint:SetPoint("TOPRIGHT", twinkCard, "TOPRIGHT", -20, -42)
+    if twinkHint.SetJustifyV then twinkHint:SetJustifyV("TOP") end
+    f.TwinkHint = twinkHint
 
     f.TwinkScroll, f.TwinkBody =
         WeintCodex.CreateScrollArea(twinkCard, 20, -82, 300, 260, true)
@@ -570,10 +572,31 @@ function WeintCodex.Charakter.Show()
     -- Die Bildlauffelder an die tatsaechliche Kartenhoehe anpassen: die
     -- Karten haengen an zwei Kanten und sind deshalb erst nach dem
     -- Layout so hoch, wie sie hier gebraucht werden.
+    -- 1.0.14.2 (Bild im kompakten Codex: Hinweis lief in die Liste, Spalten
+    -- zu breit): Breiten aus dem Inhaltsbereich, Hinweis geschaetzt.
+    local M = WeintCodex.Metrics
+    local cw = cp:GetWidth()
+    cw = (type(cw) == "number" and cw > 0) and cw or 900
+    local avail = cw - 2 * M.PAD_X
+    local gearW = math.min(460, math.floor((avail - M.GAP) * 0.62))
+    f.GearCard:SetWidth(gearW)
+    f.GearScroll:SetWidth(gearW - 40)
+    f.GearBody:SetWidth(gearW - 50)
+    local twinkW = avail - M.GAP - gearW
+    local hintText = "Nur die eingeschalteten meldet WeintCodex an den Bot – er braucht sie für die Kalender-Einladung."
+    local lines = WeintCodex.EstimateLines(hintText, math.max(8, math.floor((twinkW - 40) / (12 * 0.58))))
+    local hintH = lines * 16
+    f.TwinkHint:SetHeight(hintH)
+    local top = 42 + hintH + 12
+    f.TwinkScroll:ClearAllPoints()
+    f.TwinkScroll:SetPoint("TOPLEFT", f.TwinkCard, "TOPLEFT", 20, -top)
+    f.TwinkScroll:SetWidth(math.max(120, twinkW - 40))
+    f.TwinkBody:SetWidth(math.max(110, twinkW - 50))
+
     local gearH = (f.GearCard:GetHeight() or 360) - 70
     if gearH > 60 then f.GearScroll:SetHeight(gearH) end
 
-    local twinkH = (f.TwinkCard:GetHeight() or 320) - 104
+    local twinkH = (f.TwinkCard:GetHeight() or 320) - top - 22
     if twinkH > 60 then f.TwinkScroll:SetHeight(twinkH) end
 
     DrawSlots(f.GearBody, snapshot)

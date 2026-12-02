@@ -551,6 +551,8 @@ local function CreateRaidFrame()
     scrollChild:SetWidth(760)
     scrollChild:SetHeight(1)
     scroll:SetScrollChild(scrollChild)
+    -- 1.0.14.2: so breit wie das Bildlauffeld (kompaktes Codex ist schmaler).
+    scroll:SetScript("OnSizeChanged", function(_, w) if type(w) == "number" and w > 300 then scrollChild:SetWidth(w) end end)
     f.ScrollChild = scrollChild
 
     raidFrame = f
@@ -630,7 +632,7 @@ local function RefreshRaidDisplay(raidData)
         noData:SetPoint("TOPLEFT", sc, "TOPLEFT", ROW_PAD, -20)
         noData:SetTextColor(C.textDim[1], C.textDim[2], C.textDim[3])
         noData:SetJustifyH("LEFT")
-        noData:SetWidth(700)
+        noData:SetPoint("RIGHT", sc, "RIGHT", -ROW_PAD, 0)
         noData:SetText(WeintCodex.ColorText("textFaint",
             "Keine Raidanmeldungen vorhanden. Importiere Daten über den ") ..
             WeintCodex.ColorText("purple", "Import") ..
