@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.14.7] – 2026-12-02
+
+### Behoben
+- Erinnerungen: ein Ersatzbuff (Feuerschild für Dornen), der vor dem Kampf anlag, gilt im Kampf weiter (`R.alsoSeen`) – der Client gibt fremde Auren im Kampf nicht heraus.
+
 ## [1.0.14.6] – 2026-12-02
 
 ### Behoben

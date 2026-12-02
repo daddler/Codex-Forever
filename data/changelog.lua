@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.14.7",
+        date    = "02.12.2026",
+        notes   = {
+            "|cff7C6CFFDornen und Feuerschild auch im Kampf|r – hat dir der Wichtel eines Hexers vor dem Kampf Feuerschild gegeben, steht „Dornen fehlt“ nicht mehr den ganzen Kampf im Bild.",
+        },
+    },
+    {
         version = "1.0.14.6",
         date    = "02.12.2026",
         notes   = {
