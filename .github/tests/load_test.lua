@@ -30733,6 +30733,23 @@ do
     _G.UnitClass, _G.C_Item, _G.UnitLevel = oClass, oCount, oLevel
     Check(ok, "Endgame: Tier 0 der Klasse, Dungeons ab 55, Einstimmungen, Seite" .. (ok and "" or (": " .. tostring(err))))
 
+-- 1.0.14.1: Rote Tasche (Strandbot) unter Entdecken.
+do
+    local ok, err = pcall(function()
+        local SB, BP = WeintCodex.SleepingBag, WeintCodex.BooksPage
+        SB.Use("redbag")
+        local st = SB.Steps()
+        assert(#st == 4 and st[1].done == 84135 and st[4].map == 1428, "Schritte der roten Tasche")
+        BP.cat = "redbag"
+        WeintCodex.Navigation.GoToTab("buecher")
+        BP.Show()
+        SB.Use("sleepingbag")
+        assert(#SB.Steps() > 4, "Schlafsack verloren")
+        BP.cat = "all"
+    end)
+    Check(ok, "Entdecken: rote Tasche ab Strandbot" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.14.0: zuletzt offene Rubrik merken, kleines Fenster.
 do
     local ok, err = pcall(function()

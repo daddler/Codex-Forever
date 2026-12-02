@@ -19,7 +19,13 @@ local function Plain(v)
     return v
 end
 
-local function Data() return WeintCodex.SleepingBagData end
+-- 1.0.14.1: dieselbe Ansicht fuer mehrere Questreihen (Schlafsack, rote
+-- Tasche). SB.line waehlt die Reihe; ohne Wahl der Schlafsack.
+SB.LINES = { sleepingbag = "SleepingBagData", redbag = "RedBagData" }
+SB.line = "sleepingbag"
+local function Data() return WeintCodex[SB.LINES[SB.line] or "SleepingBagData"] end
+SB.Data = Data
+function SB.Use(line) if SB.LINES[line] then SB.line = line end return Data() end
 
 local function Side()
     if not _G.UnitFactionGroup then return nil end
@@ -94,7 +100,8 @@ function SB.Guide(step)
     end
     local QA = WeintCodex.UIQuestArrow
     if not (step and QA and QA.SetCustom) then return false end
-    QA.SetCustom({ map = step.map, x = step.x / 100, y = step.y / 100, title = "Schlafsack: " .. SB.Name(step),
+    local d = Data()
+    QA.SetCustom({ map = step.map, x = step.x / 100, y = step.y / 100, title = ((d and d.guidePrefix) or "Schlafsack") .. ": " .. SB.Name(step),
         done = function() return SB.StepDone(step) == true end })
     return true
 end

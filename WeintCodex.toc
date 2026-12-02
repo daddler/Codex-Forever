@@ -151,6 +151,7 @@ data/rares.lua
 data/books.lua
 # Gemuetlicher Schlafsack (1.4.0.0); gelesen von modules/sleepingbag.lua.
 data/sleepingbag.lua
+data/redbag.lua
 # Haendlerpreise fuer Handwerkswaren (1.4.0.0), fuer den Gewinn je Rezept.
 data/vendorprices.lua
 # Kartenteile zum Aufdecken der Weltkarte (6.20.0.0, erzeugt); gelesen von ui/mapreveal.lua.

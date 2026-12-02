@@ -374,12 +374,26 @@ local function SidebarItems(list)
     -- 1.4.0.0: der Gemuetliche Schlafsack, eine versteckte Questreihe.
     local SB = WeintCodex.SleepingBag
     if SB and WeintCodex.SleepingBagData then
+        local keepLine = SB.line
+        SB.Use("sleepingbag")
         local p = SB.Progress()
+        SB.Use(keepLine)
         items[#items + 1] = { isGroup = true, label = "Questreihen" }
         items[#items + 1] = { label = "Gemütlicher Schlafsack",
             status = { text = p and (p.done .. "/" .. p.total) or "?", color = (p and not p.current) and "success" or "textMuted" },
             onClick = function() BP.cat = "sleepingbag" BP.Show() end }
         order[#order + 1] = { key = "sleepingbag", label = "Gemütlicher Schlafsack" }
+        -- 1.0.14.1: die rote Tasche (Strandbot in Tanaris).
+        if WeintCodex.RedBagData then
+            local keep = SB.line
+            SB.Use("redbag")
+            local pr = SB.Progress()
+            SB.Use(keep)
+            items[#items + 1] = { label = WeintCodex.RedBagData.short,
+                status = { text = pr and (pr.done .. "/" .. pr.total) or "?", color = (pr and not pr.current) and "success" or "textMuted" },
+                onClick = function() BP.cat = "redbag" BP.Show() end }
+            order[#order + 1] = { key = "redbag", label = WeintCodex.RedBagData.short }
+        end
     end
     -- 1.0.8.10: Ruf-Belohnungen beim Ruestmeister (modules/reppage.lua).
     if BP.ShowRep and WeintCodex.RepRewardsData then
@@ -517,10 +531,12 @@ function BP.Show()
         BP.ShowRep(f)
         return
     end
-    local bag = BP.cat == "sleepingbag"
-    f.Head.Title:SetText(bag and "Gemütlicher Schlafsack" or "Bücher der Bibliothek")
+    local bag = BP.cat == "sleepingbag" or BP.cat == "redbag"
+    local SBm = WeintCodex.SleepingBag
+    local bd = bag and SBm and SBm.Use(BP.cat)
+    f.Head.Title:SetText(bag and ((bd and bd.title) or "Gemütlicher Schlafsack") or "Bücher der Bibliothek")
     if f.Head.Sub then
-        f.Head.Sub:SetText(bag and "Eine versteckte Questreihe: jeder Schritt mit Karte und Questpfeil, der Stand kommt aus dem Spiel."
+        f.Head.Sub:SetText(bag and ((bd and bd.sub) or "Eine versteckte Questreihe: jeder Schritt mit Karte und Questpfeil, der Stand kommt aus dem Spiel.")
             or "Wo sie liegen, was zu deiner Stufe passt – und wie weit es bis zur nächsten Belohnung ist.")
     end
     if bag then
@@ -576,11 +592,11 @@ end
 
 local function BagInspector(step, i, state)
     local SB, lb = WeintCodex.SleepingBag, LB()
-    local d = WeintCodex.SleepingBagData
+    local d = SB.Data()
     if not step then
         return {
-            { type = "header", text = "Gemütlicher Schlafsack" },
-            { type = "card", lines = {
+            { type = "header", text = d.title or "Gemütlicher Schlafsack" },
+            { type = "card", lines = d.intro or {
                 "Eine versteckte Questreihe quer durch",
                 "Azeroth: an jedem Ort etwas anklicken,",
                 "am Ende liegt der Schlafsack in der",
@@ -628,13 +644,14 @@ end
 
 function BP.ShowBag(f)
     local SB, lb = WeintCodex.SleepingBag, LB()
-    local d = WeintCodex.SleepingBagData
+    local d = SB.Data()
     local nav = WeintCodex.Navigation
     local steps = SB.Steps()
     local p = SB.Progress()
     local list = {}
     for i, st in ipairs(steps) do list[#list + 1] = { step = st, index = i } end
     if d.optional then list[#list + 1] = { step = d.optional, index = #steps + 1, optional = true } end
+    for k, ex in ipairs(d.extras or {}) do list[#list + 1] = { step = ex, index = #steps + 1 + k, optional = true } end
 
     local function State(e)
         local v = SB.StepDone(e.step)
@@ -652,7 +669,7 @@ function BP.ShowBag(f)
         f.Goal:SetText("Das Spiel nennt nicht, welche Schritte erledigt sind.")
         f.Fill:Hide()
     else
-        f.Count:SetText(p.current and ("Schritt " .. p.current .. " von " .. p.total) or "Schlafsack erhalten")
+        f.Count:SetText(p.current and ("Schritt " .. p.current .. " von " .. p.total) or (d.doneText or "Schlafsack erhalten"))
         local lvl = SB.LevelOk()
         f.Goal:SetText(p.current and (lvl == false and ("Ab Stufe " .. d.level .. " – noch zu früh.") or (p.done .. " von " .. p.total .. " erledigt"))
             or "Alle Schritte erledigt.")
