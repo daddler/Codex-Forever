@@ -212,6 +212,7 @@ QH.ABOVE = 10
 function QH.Offer(id, q, me)
     if not (me.level and (me.race or me.faction) and me.class) then return nil end
     if log[id] then return nil end
+    if QH.NotOffered(id) then return nil end
     if (q[3] or 0) > me.level then return nil end
     -- 1.0.7.25 (Spieler, Stufe 44: "Your Reward has Arrived!" als neue
     -- Quest beim Gastwirt, nicht annehmbar): Stufe 0 heisst im Bestand
@@ -631,6 +632,129 @@ function QH.MapIndex()
 end
 
 local NONE = {}
+-- 1.0.14.4 (Spieler: Quests, die erst eine Folgequest freischaltet): was
+-- der Geber im Gespraech NICHT anbietet, ist fuer diesen Charakter nicht
+-- annehmbar - wie Questie bei Tagesquests (ValidateAvailableQuestsFromGossipShow),
+-- hier fuer alle. Der Client hat das letzte Wort; die Datenbank kennt nicht
+-- jede Voraussetzung. Nur aus dem Gespraechsfenster mit Quest-IDs, nur fuer
+-- den erkannten NPC. Zurueck kommt alles beim Stufenaufstieg, die eines
+-- Gebers, sobald bei ihm eine Quest abgegeben wird, und jede, die er wieder
+-- anbietet. Gespeichert je Charakter (Stufe dabei).
+local notOffered      -- [Quest] = NPC
+local function NOStore()
+    if notOffered then return notOffered end
+    local st = K.CharState and K.CharState()
+    local lvl = _G.UnitLevel and K.Plain(_G.UnitLevel("player"))
+    if st then
+        if type(st.qhNotOffered) ~= "table" or st.qhNotOffered.level ~= lvl then
+            st.qhNotOffered = { level = lvl, q = {} }
+        end
+        notOffered = st.qhNotOffered.q
+    else
+        notOffered = {}
+    end
+    return notOffered
+end
+function QH.NotOffered(id)
+    return NOStore()[id] ~= nil
+end
+function QH.ForgetNotOffered(npc)
+    local t = NOStore()
+    local any = false
+    for q, n in pairs(t) do
+        if npc == nil or n == npc then t[q] = nil any = true end
+    end
+    if npc == nil then
+        local st = K.CharState and K.CharState()
+        if st then st.qhNotOffered = nil end
+        notOffered = nil
+    end
+    return any
+end
+
+local function DialogNpc(unit)
+    local g = _G.UnitGUID and _G.UnitGUID(unit)
+    g = K.Plain(g)
+    if type(g) ~= "string" then return nil end
+    local kind, id = g:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)")
+    if kind ~= "Creature" then return nil end
+    return tonumber(id)
+end
+QH.DialogNpc = DialogNpc
+
+-- Liest das Gespraech: angebotene und laufende Quests mit Nummer. nil, wenn
+-- der Client keine vollstaendige Liste mit Nummern gibt.
+function QH.ReadGossip()
+    local gi = _G.C_GossipInfo
+    if not (gi and gi.GetAvailableQuests and gi.GetActiveQuests) then return nil end
+    local seen = {}
+    for _, fn in ipairs({ gi.GetAvailableQuests, gi.GetActiveQuests }) do
+        local ok, list = pcall(fn)
+        if not ok or type(list) ~= "table" then return nil end
+        for _, e in ipairs(list) do
+            local id = type(e) == "table" and K.Plain(e.questID) or nil
+            if type(id) ~= "number" or id <= 0 then return nil end
+            seen[id] = true
+        end
+    end
+    return seen
+end
+
+local giversOf     -- [NPC] = { Quest, ... } (lazy)
+function QH.QuestsOfGiver(npc)
+    if not giversOf then
+        giversOf = {}
+        local d = Data()
+        for id, raw in pairs(d.q) do
+            local f6 = type(raw) == "string" and raw:match("^[^\t]*\t[^\t]*\t[^\t]*\t[^\t]*\t[^\t]*\t([^\t]*)") or nil
+            for v in (f6 or ""):gmatch("%d+") do
+                local n = tonumber(v)
+                giversOf[n] = giversOf[n] or {}
+                table.insert(giversOf[n], id)
+            end
+        end
+    end
+    return giversOf[npc]
+end
+
+function QH.LearnFromGossip()
+    local npc = DialogNpc("npc")
+    if not npc then return 0 end
+    local offered = QH.ReadGossip()
+    if not offered then return 0 end
+    local t, changed = NOStore(), 0
+    for id in pairs(offered) do
+        if t[id] then t[id] = nil changed = changed + 1 end
+    end
+    local me = QH.Me()
+    for _, id in ipairs(QH.QuestsOfGiver(npc) or NONE) do
+        if not offered[id] and not t[id] then
+            local offer = QH.Offer(id, QH.Quest(id), me)
+            if offer then t[id] = npc changed = changed + 1 end
+        end
+    end
+    if changed > 0 then QH.Forget() end
+    return changed
+end
+
+-- 1.0.14.4 (Spieler: „immer noch Quests auf der Karte, die nicht annehmbar
+-- sind“; wie Questie, AvailableQuests._AddStarter): ein Geber, der nur der
+-- anderen Fraktion freundlich ist, bietet dir nichts an - auch wenn die Quest
+-- selbst kein Volk vorschreibt. Fraktion unbekannt: kein Filter.
+local onlyFaction
+function QH.FriendlyGiver(npc, me)
+    if not me.faction then return true end
+    if not onlyFaction then
+        onlyFaction = {}
+        local nf = Data().nf or {}
+        for _, side in ipairs({ "A", "H" }) do
+            for v in (nf[side] or ""):gmatch("%d+") do onlyFaction[tonumber(v)] = side end
+        end
+    end
+    local side = onlyFaction[npc]
+    return side == nil or side == (me.faction == "Alliance" and "A" or "H")
+end
+
 function QH.ForMap(mapID)
     if type(mapID) ~= "number" then return {} end
     local cached = forMap[mapID]
@@ -649,7 +773,9 @@ function QH.ForMap(mapID)
             local offer = QH.Offer(id, q, me)
             if offer == "avail" or (offer == "low" and wantL) then
                 for _, npc in ipairs(q[6]) do
-                    QH.Places(d.n[npc], mapID, function(x, y) Add(out, seen, "avail", npc, false, id, x, y, offer == "low") end)
+                    if QH.FriendlyGiver(npc, me) then
+                        QH.Places(d.n[npc], mapID, function(x, y) Add(out, seen, "avail", npc, false, id, x, y, offer == "low") end)
+                    end
                 end
                 for _, ob in ipairs(q[7]) do
                     QH.Places(d.o[ob], mapID, function(x, y) Add(out, seen, "avail", ob, true, id, x, y, offer == "low") end)
@@ -1452,7 +1578,7 @@ QH.Refresh = function() return Refresh(true) end   -- von aussen: immer neu
 QH.RefreshIfChanged = Refresh
 
 local REFRESH = { "QUESTLINE_UPDATE", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "PLAYER_LEVEL_UP",
-                  "SUPER_TRACKING_CHANGED" }
+                  "SUPER_TRACKING_CHANGED", "GOSSIP_SHOW" }
 local pending = false
 local ev = CreateFrame("Frame")
 ev:SetScript("OnEvent", WeintCodex.Measured("questhelper", function(_, event, name)
@@ -1464,6 +1590,16 @@ ev:SetScript("OnEvent", WeintCodex.Measured("questhelper", function(_, event, na
     if event == "CALENDAR_UPDATE_EVENT_LIST" then
         if QH.ReadCalendar().changed then QH.Forget() end
         return
+    end
+    if event == "GOSSIP_SHOW" then
+        QH.LearnFromGossip()
+        return
+    end
+    if event == "PLAYER_LEVEL_UP" then QH.ForgetNotOffered() end
+    if event == "QUEST_TURNED_IN" and type(name) == "number" then
+        local q = QH.Quest(name)
+        for _, n in ipairs(q and q[8] or NONE) do QH.ForgetNotOffered(n) end
+        for _, n in ipairs(q and q[6] or NONE) do QH.ForgetNotOffered(n) end
     end
     if event == "PLAYER_LOGIN" then
         -- Der Kalender liefert erst nach einer Anfrage (CALENDAR_UPDATE_EVENT_LIST).

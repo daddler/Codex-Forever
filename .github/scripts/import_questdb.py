@@ -219,7 +219,7 @@ def main():
     for it in items.values():
         need_npc.update(ids(it.get(2))[:ITEM_SOURCES])
         need_obj.update(ids(it.get(3))[:ITEM_SOURCES])
-    nids, npcs = st.entity("Npc-", [7], need_npc)
+    nids, npcs = st.entity("Npc-", [7, 13], need_npc)
     oids, objs = st.entity("Object-", [4], need_obj)
     nde, ode = st.german("Npc", nids), st.german("Object", oids)
 
@@ -329,6 +329,17 @@ def main():
         return n
     nn = places(npcs, nde, 7, "n")
     no = places(objs, ode, 4, "o")
+    # 1.0.14.4 (wie Questie, AvailableQuests._AddStarter): ein Questgeber,
+    # der nur einer Fraktion freundlich ist, gilt fuer die andere nicht.
+    # nf.A = Geber nur der Allianz freundlich, nf.H = nur der Horde.
+    fa = {"A": [], "H": []}
+    for i in sorted(npcs):
+        if i in givers:
+            f = text(npcs[i].get(13)) if npcs[i].get(13) else ""
+            if f in fa:
+                fa[f].append(i)
+    lines.append('    nf = { A = "%s", H = "%s" },' % (csv(fa["A"]), csv(fa["H"])))
+    print("Geber nur einer Fraktion: Allianz %d, Horde %d" % (len(fa["A"]), len(fa["H"])))
     lines.append("    i = {")
     for i in sorted(items):
         it = items[i]

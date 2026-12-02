@@ -1471,7 +1471,7 @@ local SUBS = {
     cooldowns = "Welche Rezepte gerade abklingen – für alle deine Charaktere.",
     angeln    = "Was du wo geangelt hast – je Gebiet, mit Würfen und Fängen.",
     gewinn    = "Was Herstellen einbringt: Auktionspreis abzüglich Gebühr minus Reagenzien.",
-    kisten    = "Kisten für die Händlergunst: die günstigste Füllung je Kiste.",
+    kisten    = "Kisten für die Händlergunst: die günstigste Füllung je Kiste und die Rezepte, die du dir mit Gunst kaufen kannst.",
 }
 
 local function BuildPage()
@@ -2209,6 +2209,53 @@ function PT.DrawCrates(body, w)
     end
     y = Note(body, y - 6, w, "Eine Kiste wird mit einer ihrer Füllungen gefüllt. Was du schon hast, zählt als bezahlt; der Rest zum günstigsten Weg – Händler, Auktionshaus oder selbst herstellen. "
         .. (d.SOURCE and d.SOURCE.label or "") .. ".")
+    return PT.DrawFavorRecipes(body, y + 8, w, fav)
+end
+
+-- 1.0.14.4 (Wunsch: „Rezepte für die Händlerdevisen“): was die Gunst kaufen
+-- kann, je eigenem herstellenden Beruf - noch nicht gelernt, nach Kosten.
+-- Gelernt: nur was der Speicher sicher weiss (PRO.Learned true); unbekannt
+-- bleibt in der Liste, nie als „gelernt“ geraten.
+function PT.FavorRecipeList(key, m)
+    local out = {}
+    for _, r in ipairs(PRO.Recipes(key)) do
+        if r.favor and PRO.Learned(r, m) ~= true then out[#out + 1] = r end
+    end
+    table.sort(out, function(a, b)
+        if a.favor ~= b.favor then return a.favor < b.favor end
+        if (a.learn or 0) ~= (b.learn or 0) then return (a.learn or 0) < (b.learn or 0) end
+        return a.spell < b.spell
+    end)
+    return out
+end
+
+function PT.DrawFavorRecipes(body, y, w, fav)
+    local skills, order = Skills()
+    local m = PRO.Memory()
+    local any = false
+    for _, key in ipairs(order) do
+        local list = PT.FavorRecipeList(key, m)
+        if #list > 0 then
+            any = true
+            local sk = skills[key]
+            local rank = sk and type(sk.rank) == "number" and sk.rank or nil
+            y = Head(body, y, w, "Gegen Gunst · " .. PRO.ProfName(key), #list .. " Rezepte")
+            for _, r in ipairs(list) do
+                local tooLow = rank and r.learn and rank < r.learn
+                local poor = fav and fav < r.favor
+                local right = r.favor .. " Gunst" .. (r.learn and (" · ab " .. r.learn) or "")
+                local hint = "Für " .. r.favor .. " Händlergunst beim Händler."
+                    .. (tooLow and ("\nBraucht Fertigkeit " .. r.learn .. " (du hast " .. rank .. ").") or "")
+                    .. (poor and ("\nDir fehlen noch " .. (r.favor - fav) .. " Gunst.") or "")
+                    .. (PRO.Learned(r, m) == nil and "\nOb du es schon kannst, weiß WeintCodex erst nach einem Blick ins Berufsfenster." or "")
+                y = Row(body, y, w, PRO.RecipeName(r), right, { recipe = r, hint = hint,
+                    tone = (tooLow or poor) and "textMuted" or nil })
+            end
+        end
+    end
+    if not any and #order > 0 then
+        y = Note(body, y, w, "Für deine Berufe kennt WeintCodex kein Rezept gegen Händlergunst, das du noch nicht hast.")
+    end
     return y
 end
 

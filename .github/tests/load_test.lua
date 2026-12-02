@@ -31003,6 +31003,56 @@ do
     Check(ok, "Stufe 60: Feuerwerk, Begruessung einmal je Charakter, Knopf zur Rubrik" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.0.14.4: Questgeber der anderen Fraktion, Gespraech als letztes Wort,
+-- Rezepte gegen Haendlergunst.
+do
+    local QH, PT = WeintCodex.UIQuestHelper, WeintCodex.ProfTools
+    local d = WeintCodex.QuestDBData
+    local ok, err = pcall(function()
+        local a = tonumber(d.nf.A:match("%d+"))
+        local h = tonumber(d.nf.H:match("%d+"))
+        assert(a and h, "keine Geber einer Fraktion im Bestand")
+        assert(QH.FriendlyGiver(a, { faction = "Alliance" }) and not QH.FriendlyGiver(a, { faction = "Horde" }),
+            "Allianz-Geber fuer die Horde")
+        assert(QH.FriendlyGiver(h, { faction = "Horde" }) and not QH.FriendlyGiver(h, { faction = "Alliance" }),
+            "Horde-Geber fuer die Allianz")
+        assert(QH.FriendlyGiver(a, {}), "Fraktion unbekannt filtert")
+        -- Gespraech: Geber 197 (Marshal McBride) bietet nichts an -> seine annehmbaren Quests fallen weg.
+        local oG, oGI, oL = _G.UnitGUID, _G.C_GossipInfo, _G.UnitLevel
+        local npc
+        for id in pairs(d.q) do
+            local q = QH.Quest(id)
+            if q[6][1] and QH.QuestsOfGiver(q[6][1]) then npc = q[6][1] break end
+        end
+        assert(npc, "kein Geber gefunden")
+        local quest = QH.QuestsOfGiver(npc)[1]
+        QH.ForgetNotOffered()
+        _G.UnitGUID = function() return "Creature-0-1-2-3-4-" .. npc .. "-0000" end
+        _G.C_GossipInfo = { GetAvailableQuests = function() return {} end, GetActiveQuests = function() return {} end }
+        QH.LearnFromGossip()
+        local hidden = QH.NotOffered(quest)
+        -- Bietet er sie an, kommt sie zurueck.
+        _G.C_GossipInfo.GetAvailableQuests = function() return { { questID = quest } } end
+        QH.LearnFromGossip()
+        assert(not QH.NotOffered(quest), "angebotene Quest bleibt versteckt")
+        -- Ohne Nummern im Gespraech: nichts lernen.
+        _G.C_GossipInfo.GetAvailableQuests = function() return { { title = "x" } } end
+        assert(QH.LearnFromGossip() == 0, "Gespraech ohne Nummern versteckt Quests")
+        QH.ForgetNotOffered()
+        _G.UnitGUID, _G.C_GossipInfo, _G.UnitLevel = oG, oGI, oL
+        assert(hidden ~= nil, "Pruefung lief nicht")
+        -- Haendlergunst: Kosten aus OneForAll, Liste je Beruf nach Kosten.
+        local P = WeintCodex.ProfessionData
+        assert(P.OFA_FAVOR and P.OFA_FAVOR[1250794] == 45, "Gunstkosten fehlen")
+        local list = PT.FavorRecipeList("alchemy", { known = {}, scanned = {} })
+        assert(#list >= 29, "zu wenige Gunst-Rezepte: " .. #list)
+        for i = 2, #list do assert(list[i - 1].favor <= list[i].favor, "nicht nach Kosten sortiert") end
+        local m = { known = { [list[1].spell] = true }, scanned = {} }
+        assert(#PT.FavorRecipeList("alchemy", m) == #list - 1, "gelerntes Rezept bleibt in der Liste")
+    end)
+    Check(ok, "Questhilfe: Fraktion des Gebers, Gespraech zaehlt; Rezepte gegen Haendlergunst" .. (ok and "" or (": " .. tostring(err))))
+end
+
 if failures == 0 then
     print("BESTANDEN")
     os.exit(0)

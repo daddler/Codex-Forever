@@ -41,9 +41,23 @@ def main():
     nodes = {int(k): tuple(float(v) for v in (x, y, z)) + (int(f),)
              for k, x, y, z, f in re.findall(r"\[(\d+)\] = \{(" + NUM + r"), (" + NUM + r"), (" + NUM + r"), (\d+)\}",
                                              block(pos, "nodes"))}
-    fallback = [int(v) for v in re.findall(r"\d+", re.search(r"IP\.fallback = \{([^}]*)\}", pos).group(1))]
-    anchors = {int(k): [int(v) for v in re.findall(r"\d+", body)]
-               for k, body in re.findall(r"\[(\d+)\] = \{([^}]*)\}", block(pos, "anchors"))}
+    # MapUtils 1.9.14 waehlt die Flugpunkte nach Geometrie und hat keine
+    # Listen mehr (IP.fallback/IP.anchors). Dann bleiben unsere bisherigen.
+    m = re.search(r"IP\.fallback = \{([^}]*)\}", pos)
+    if m and re.search(r"IP\.anchors = \{", pos):
+        fallback = [int(v) for v in re.findall(r"\d+", m.group(1))]
+        anchors = {int(k): [int(v) for v in re.findall(r"\d+", body)]
+                   for k, body in re.findall(r"\[(\d+)\] = \{([^}]*)\}", block(pos, "anchors"))}
+    else:
+        old = open(OUT, encoding="utf-8").read()
+        fallback = [int(v) for v in re.findall(r"\d+", re.search(r"FALLBACK = \{([^}]*)\}", old).group(1))]
+        ab = re.search(r"ANCHORS = \{\n(.*?)\n    \},", old, re.S).group(1)
+        anchors = {int(k): [int(v) for v in re.findall(r"\d+", body)]
+                   for k, body in re.findall(r"\[(\d+)\] = \{([^}]*)\}", ab)}
+        oldnodes = {int(k): (float(x), float(y), float(z), int(f)) for k, x, y, z, f in
+                    re.findall(r"\[(\d+)\] = \{ (" + NUM + r"), (" + NUM + r"), (" + NUM + r"), (\d+) \}", old)}
+        for k, v in oldnodes.items():
+            nodes.setdefault(k, v)
     art = {k: (int(inst),) + tuple(float(v) for v in rest)
            for k, inst, *rest in re.findall(r'\["(\w+)"\] = \{(\d+), (' + NUM + r"), (" + NUM + r"), (" + NUM
                                             + r"), (" + NUM + r")\}", block(pos, "art"))}

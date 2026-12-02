@@ -110,6 +110,9 @@ function PRO.Recipes(key)
                     r.yellow, r.green, r.grey = tonumber(y), tonumber(g), tonumber(gr)
                 end
             end
+            -- 1.0.14.4: Kosten in Haendlergunst (OneForAll, data/professions_ofa.lua).
+            local ofav = r.spell and P.OFA_FAVOR and P.OFA_FAVOR[r.spell]
+            if ofav then r.favor = ofav; r.trainer = false end
             local oreag = r.spell and P.OFA_REAG and P.OFA_REAG[r.spell]
             if oreag then reag = oreag end
             for id, n in reag:gmatch("(%d+):(%d+)") do

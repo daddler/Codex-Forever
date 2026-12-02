@@ -2286,6 +2286,7 @@ J.NF_OTHERS = {
             { 22319, "Tome of Divine Right", nil, 3, chance = 20 },
             { 22325, "Belt of the Trickster", "Leder", 3, chance = 18 },
             { 22398, "Idol of Rejuvenation", nil, 3, chance = 17 },
+            { 249519, nil, nil, nil },
         } },
         { name = "Gegner unterwegs", items = {
             { 16683, nil, nil, nil, chance = 3 },
@@ -2392,6 +2393,7 @@ J.NF_OTHERS = {
             { 8225, nil, nil, nil },
             { 8226, nil, nil, nil },
             { 10332, "Scarlet Boots", "Füße, Schwere Rüstung", 2 },
+            { 255730, nil, nil, nil },
         } },
         { name = "Scorn", items = {
             { 23169, nil, nil, nil, chance = 38 },

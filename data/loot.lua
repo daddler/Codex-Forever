@@ -9,7 +9,7 @@
 --   Art `classic` fuer Classic-Inhalte, `community` fuer neue Inhalte
 --   von Forever (Instanzen und Gegenstaende ab Nummer 100000).
 -- Namen, Symbole und Qualitaet der Gegenstaende liefert der Client.
--- 61 Bereiche, 606 Bosse/Gruppen, 4737 Eintraege, 3656 Gegenstaende.
+-- 61 Bereiche, 606 Bosse/Gruppen, 4746 Eintraege, 3665 Gegenstaende.
 -- FORMAT:
 --   i[n] = Schluessel, Rubrik (d Dungeon, r Schlachtzug, f Ruf, p PvP, s Sets),
 --          Art, Gebiet/Fraktion (Nummer oder 0), Name, Stufen  (Tabulator)
@@ -351,7 +351,7 @@ WeintCodex.LootData = {
             "Isalien	16097	22304:19,22472:20,22401:14,22345:12,22315:11,22314:21",
         },
         [22] = {
-            "Tendris Wucherborke	11489	18393:24,18390:25,18352:24,18353:24",
+            "Tendris Wucherborke	11489	18393:24,18390:25,18352:24,18353:24,273120",
             "Illyanna Rabeneiche	11488	18383:24,18386:22,18349:24,18347:24",
             "Magister Kalendris	11487	18374:20,18397:19,18371:8.7,18350:25,18351:23,22309:0.4",
             "Tsu'zee	11467	18387:30,18346:29,18345:33",
@@ -563,13 +563,13 @@ WeintCodex.LootData = {
             "Venomridge		280015,280017,280016",
             "Thunderhoof		280018,280020,280019",
             "Direhorn Matriarch		280045,280022,280021",
-            "Cinder		280029",
+            "Cinder		280029,280028",
             "Bolt		280031,280032",
             "Snowtalon		280026",
             "Vitrix		280031,280027",
             "Izha'Rel and Tor'Rel		280014,280013,280012",
-            "Nanaya		280023,280025,273128,280024",
-            "Trash		287037,287044,287045",
+            "Nanaya		280023,280025,273128,280024,273116",
+            "Trash		287037,287044,287045,287038,287039,287040,287041,287043,287046",
         },
         [40] = {
             "Ehrfürchtig		18182,22523",

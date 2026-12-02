@@ -11,6 +11,7 @@
 --   data/professions_ofa.lua  P.OFA_ADD[Beruf]  Rezepte, die der Bestand nicht kennt (Zeilen wie P.RAW)
 --                             P.OFA_FIX[Zauber] "Lernen Gelb Gruen Grau" - nur wo OneForAll anders sagt
 --                             P.OFA_REAG[Zauber] "Nummer:Anzahl,..." - nur wo anders
+--                             P.OFA_FAVOR[Zauber] Kosten in Haendlergunst (1.0.14.4)
 --   data/zonegather.lua       WeintCodex.ZoneGather[Karte] = { herbs = {...}, ore = {...}, fish = {...} }
 --                             aus dem Feldbuch (data/fieldjournal.lua) und den Fundorten
 --                             in OneForAll (Data/ReagentSources.lua, o/oz und f).
@@ -100,6 +101,49 @@ for _, ofaName in ipairs(profNames) do
         end
     end
 end
+-- 1.0.14.4: Rezepte gegen Haendlergunst (OneForAll ProfessionData.lua -
+-- Nummern aus LibProfessionDB, MIT - und die Kosten aus ExtraData.lua).
+-- P.OFA_FAVOR[Zauber] = Gunst; fehlt ein Rezept ganz, kommt es nach OFA_ADD
+-- (Farben unbekannt "-", nie 0).
+local favor = {}
+do
+    local FF = {}
+    assert(loadfile(OFA .. "/ProfessionData.lua"))("OneForAll", FF)
+    assert(loadfile(OFA .. "/ExtraData.lua"))("OneForAll", FF)
+    local known = {}
+    for _, k in pairs(MAP) do
+        local raw = (P.RAW[k] or "") .. "\n" .. ((P.SU_RAW or {})[k] or "") .. "\n" .. ((P.NF_ADD or {})[k] or "")
+        for line in raw:gmatch("[^\n]+") do
+            local sp = tonumber(line:match("^(%d+)"))
+            if sp then known[sp] = true end
+        end
+        for _, l in ipairs(add[k] or {}) do known[tonumber(l:match("^(%d+)"))] = true end
+    end
+    stats.favor, stats.favorAdd, stats.favorMiss = 0, 0, 0
+    for _, m in ipairs(FF.MERCHANT_RECIPES) do
+        local d = FF.PROFESSION_DATA[m.profession] and FF.PROFESSION_DATA[m.profession][m.name]
+        local key = MAP[m.profession]
+        if d and d.spellID and key then
+            favor[#favor + 1] = { d.spellID, m.cost }
+            stats.favor = stats.favor + 1
+            if not known[d.spellID] then
+                local rg = {}
+                for id, n in pairs(d.reagents or {}) do rg[#rg + 1] = { id, n } end
+                table.sort(rg, function(a, b) return a[1] < b[1] end)
+                add[key] = add[key] or {}
+                add[key][#add[key] + 1] = string.format("%d %d %d - - - n - %d %d|%s|%s", d.spellID, d.craftedItemID,
+                    d.requiredSkill or m.skill, d.recipeItemID or 0, m.cost, ReagStr(rg), m.name)
+                known[d.spellID] = true
+                stats.favorAdd = stats.favorAdd + 1
+            end
+        else
+            stats.favorMiss = stats.favorMiss + 1
+            print("Gunst ohne Nummer: " .. m.profession .. " / " .. m.name)
+        end
+    end
+    table.sort(favor, function(a, b) return a[1] < b[1] end)
+    print(string.format("Haendlergunst: %d Rezepte mit Kosten, %d neu, %d ohne Nummer", stats.favor, stats.favorAdd, stats.favorMiss))
+end
 table.sort(fix, function(a, b) return a[1] < b[1] end)
 table.sort(reag, function(a, b) return a[1] < b[1] end)
 
@@ -130,6 +174,10 @@ W("}")
 W("")
 W("P.OFA_FIX = {")
 for _, e in ipairs(fix) do W(string.format("    [%d] = %q,", e[1], e[2])) end
+W("}")
+W("")
+W("P.OFA_FAVOR = {")
+for _, e in ipairs(favor) do W(string.format("    [%d] = %d,", e[1], e[2])) end
 W("}")
 W("")
 W("P.OFA_REAG = {")
