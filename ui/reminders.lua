@@ -600,6 +600,7 @@ function R.Also(rule)
     return nil
 end
 
+R.alsoSeen = setmetatable({}, { __mode = "k" })
 function R.PlayerAura(rule)
     -- 1.0.10.5: auch eine einzelne (selbst angelegte) Regel kennt ihren Ersatz.
     if type(rule.any) ~= "table" and not rule.plain and rule.spell ~= nil and R.Also(rule) then
@@ -610,18 +611,39 @@ function R.PlayerAura(rule)
         local result = false
         local also = R.Also(rule)
         local list = rule.any
+        local fight = R.Fighting and R.Fighting()
         if also then
             list = {}
             for _, t in ipairs(rule.any) do list[#list + 1] = t end
             for _, t in ipairs(also.ids) do list[#list + 1] = t end
             for _, n in ipairs(also.names) do
-                if AuraByName(n) then return AuraByName(n) end
+                local a = AuraByName(n)
+                if a then if not fight then R.alsoSeen[also] = true end return a end
+            end
+            for _, t in ipairs(also.ids) do
+                local a = R.PlayerAura({ spell = t, plain = true })
+                if a then if not fight then R.alsoSeen[also] = true end return a end
             end
         end
         for _, t in ipairs(list) do
             local a = R.PlayerAura({ spell = t, plain = true })
-            if a then return a end
+            if a then
+                if also and not fight then R.alsoSeen[also] = nil end
+                return a
+            end
             if a == nil and R.Resolve(t) and R.Resolve(t).name then result = nil end
+        end
+        -- 1.0.14.7 (Meldung: Druidentank mit Hexer-Wichtel - „Dornen fehlt“
+        -- steht im Kampf die ganze Zeit): im Kampf gibt der Client die Aura,
+        -- die ein ANDERER (der Wichtel) gewirkt hat, nicht heraus - die
+        -- Abfrage sagt "nichts da". Lag der Ersatz vor dem Kampf an, gilt er
+        -- bis zum Ende des Kampfes weiter: "weiss nicht" statt "fehlt".
+        if also and result == false then
+            if fight then
+                if R.alsoSeen[also] then return nil end
+            else
+                R.alsoSeen[also] = nil
+            end
         end
         return result
     end

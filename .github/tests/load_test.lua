@@ -31128,6 +31128,33 @@ do
     Check(ok, "Einstimmungen: im Questlog Pfeil zur Quest" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.0.14.7: Feuerschild des Wichtels gilt im Kampf weiter fuer Dornen.
+do
+    local R = WeintCodex.UIReminders
+    local oUA, oF = _G.C_UnitAuras, R.Fighting
+    local ok, err = pcall(function()
+        local shield = true
+        _G.C_UnitAuras = {
+            GetPlayerAuraBySpellID = function() return nil end,
+            GetAuraDataBySpellName = function(_, n) if shield and n == "Feuerschild" then return { name = n } end return nil end,
+        }
+        R.Fighting = function() return false end
+        local rule = { kind = "buff", any = { "467" } }
+        assert(R.PlayerAura(rule), "Feuerschild ausserhalb des Kampfes nicht erkannt")
+        -- Im Kampf gibt der Client die fremde Aura nicht heraus.
+        shield = false
+        R.Fighting = function() return true end
+        assert(R.PlayerAura(rule) == nil, "im Kampf: Dornen fehlt trotz Feuerschild vorher")
+        -- Ohne Feuerschild vor dem Kampf bleibt es "fehlt".
+        R.Fighting = function() return false end
+        assert(R.PlayerAura(rule) == false, "ausserhalb des Kampfes ohne Schild nicht fehlt")
+        R.Fighting = function() return true end
+        assert(R.PlayerAura(rule) == false, "im Kampf ohne Schild vorher nicht fehlt")
+    end)
+    _G.C_UnitAuras, R.Fighting = oUA, oF
+    Check(ok, "Erinnerungen: Feuerschild des Wichtels zaehlt im Kampf fuer Dornen" .. (ok and "" or (": " .. tostring(err))))
+end
+
 if failures == 0 then
     print("BESTANDEN")
     os.exit(0)
