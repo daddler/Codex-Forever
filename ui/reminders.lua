@@ -324,13 +324,14 @@ function R.UnlockLevel(rule, class)
     local function MinLevel(list)
         local best
         for _, t in ipairs(list or {}) do
-            local n = T and T.SpellLevel and T.SpellLevel(class, tonumber(t))
+            local id = tonumber(t) or R.TrainerIdByName(t, class)
+            local n = id and T and T.SpellLevel and T.SpellLevel(class, id)
             if type(n) == "number" and (not best or n < best) then best = n end
         end
         return best
     end
     local need
-    if rule.learned and rule.kind == "buff" then
+    if rule.kind == "buff" and (rule.learned or R.AllTooLow(rule, class)) then
         need = MinLevel(rule.any or { rule.spell })
     elseif R.CLASS_KINDS[rule.kind] and not rule.oil then
         local kn = R.KIND_NEEDS[class] and R.KIND_NEEDS[class][rule.kind]
@@ -340,8 +341,59 @@ function R.UnlockLevel(rule, class)
     return nil
 end
 
+-- 1.0.14.8 (Beta-Test: "Inneres Feuer fehlt" auf Stufe 8, gelehrt ab
+-- 12): die Stufe gilt fuer jede Buff-Regel, nicht nur fuer Vorschlaege
+-- mit `learned` - auch eigene und aeltere Regeln. Nur wenn der
+-- Lehrerbestand der eigenen Klasse ALLE genannten Zauber erst spaeter
+-- lehrt; unbekannte Zauber oder fremde Buffs bleiben unberuehrt.
+-- Name -> Nummer ueber den Lehrerbestand der Klasse (der Client loest
+-- Namen nur fuer bekannte Zauber auf - genau die fehlen hier). Fester
+-- Speicher je Klasse, einmal gebaut; Namen, die noch nicht geladen sind,
+-- bleiben unbekannt (kein Eintrag, naechster Blick fragt wieder).
+local nameIds = {}
+function R.TrainerIdByName(name, class)
+    class = class or PlayerClass()
+    local T = WeintCodex.TrainerData
+    local c = T and T.CLASSES and class and T.CLASSES[class]
+    local cs = _G.C_Spell
+    if type(name) ~= "string" or not c or not (cs and cs.GetSpellName) then return nil end
+    local map = nameIds[class]
+    if not map then map = {} nameIds[class] = map end
+    local hit = map[name]
+    if hit ~= nil then return hit or nil end
+    -- niedrigster Rang je Name (alle Raenge heissen gleich)
+    local lv, missing = {}, false
+    for level, list in pairs(c.spells) do
+        for _, sp in ipairs(list) do
+            local ok, n = pcall(cs.GetSpellName, sp.id)
+            n = ok and K.Plain(n) or nil
+            if type(n) == "string" and n ~= "" then
+                if not lv[n] or level < lv[n] then lv[n] = level map[n] = sp.id end
+            else
+                missing = true
+            end
+        end
+    end
+    -- kein Lehrerzauber dieses Namens: merken, aber nur wenn alle Namen da waren
+    if not map[name] and not missing then map[name] = false end
+    return map[name] or nil
+end
+
+function R.AllTooLow(rule, class)
+    if rule.kind ~= "buff" then return false end
+    if rule.class == R.ALL then return false end
+    local any = 0
+    for _, t in ipairs(rule.any or { rule.spell }) do
+        local id = tonumber(t) or R.TrainerIdByName(t, class)
+        if not (id and R.TooLow(id, class)) then return false end
+        any = any + 1
+    end
+    return any > 0
+end
+
 function R.Applies(rule, class)
     if rule.learned and R.Learned(rule) == false then return false end
+    if R.AllTooLow(rule, class) then return false end
     if R.CLASS_KINDS[rule.kind] and not R.KindReady(rule, class) then return false end
     if rule.role then
         local PB = WeintCodex.UIPaladinBuffs

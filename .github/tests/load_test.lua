@@ -5595,6 +5595,20 @@ do
         assert(R.Applies(poison, "ROGUE") == true, "Gift ab 20 nicht erinnert")
         WeintCodex.Trainer.Known = function() return false end
         assert(R.Applies({ kind = "pet", class = "HUNTER" }, "HUNTER") == false, "Begleiter ohne Zaehmen erinnert")
+        -- 1.0.14.8: auch eigene Regeln mit Namen (Inneres Feuer ab 12).
+        WeintCodex.Trainer.Known = function() return true end
+        local oCS = _G.C_Spell
+        _G.C_Spell = setmetatable({ GetSpellName = function(id) return id == 588 and "Inneres Feuer" or ("Zauber " .. id) end },
+            { __index = oCS })
+        lvl = 8
+        local fire = { kind = "buff", spell = "Inneres Feuer", class = "PRIEST" }
+        assert(R.Applies(fire, "PRIEST") == false, "Inneres Feuer auf Stufe 8 erinnert")
+        assert(R.UnlockLevel(fire, "PRIEST") == 12, "Inneres Feuer: Stufe zum Freischalten falsch")
+        assert(R.Applies({ kind = "buff", spell = "588", class = "PRIEST" }, "PRIEST") == false, "Nummer auf Stufe 8 erinnert")
+        assert(R.Applies({ kind = "buff", spell = "Inneres Feuer", class = R.ALL }, "PRIEST") == true, "Regel fuer alle gesperrt")
+        lvl = 12
+        assert(R.Applies(fire, "PRIEST") == true, "Inneres Feuer ab 12 nicht erinnert")
+        _G.C_Spell = oCS
     end)
     _G.UnitLevel, WeintCodex.Trainer.Known, _G.C_SpellBook, _G.IsPlayerSpell = oL, oK, oSB, oIPS
     Check(ok, "Erinnerungen: Stufe und Voraussetzungen je Klasse" .. (ok and "" or (": " .. tostring(err))))
