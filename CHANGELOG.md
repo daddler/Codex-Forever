@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.14.5] – 2026-12-02
+
+### Behoben
+- Einheitenrahmen: Zauberereignisse des Spielers erreichen den Zauberbalken auch bei ausgeblendetem Spielerrahmen (seit 1.0.8.18 verworfen).
+
 ## [1.0.14.4] – 2026-12-02
 
 ### Neu

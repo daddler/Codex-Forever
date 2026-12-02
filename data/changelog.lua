@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.14.5",
+        date    = "02.12.2026",
+        notes   = {
+            "|cff7C6CFFZauberbalken bleibt in der Gruppe|r – ist dein Spielerrahmen ausgeblendet (z. B. „In Gruppe ausblenden“), zeigt der Zauberbalken trotzdem jeden Zauber.",
+        },
+    },
+    {
         version = "1.0.14.4",
         date    = "02.12.2026",
         notes   = {
