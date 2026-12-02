@@ -18937,6 +18937,23 @@ do
         log[quests[3].id] = 2
         stub.FireEvent("QUEST_ACCEPTED", quests[3].id)
         assert(byId[quests[3].id].fs:GetText() == "Im Questlog", "nach dem Annehmen nicht umgefaerbt")
+        -- 1.0.14.2: teilbar / nicht teilbar / in der Gruppe teilen.
+        local pushed, oldGroup, oldPush = 0, _G.IsInGroup, _G.QuestLogPushQuest
+        _G.C_QuestLog.IsPushableQuest = function(id) return id == quests[2].id end
+        _G.QuestLogPushQuest = function() pushed = pushed + 1 end
+        _G.IsInGroup = function() return false end
+        DP.RepaintQuests()
+        assert(byId[quests[2].id].fs:GetText() == "Im Questlog · teilbar", "teilbar fehlt: " .. tostring(byId[quests[2].id].fs:GetText()))
+        assert(byId[quests[3].id].fs:GetText() == "Im Questlog · nicht teilbar", "nicht teilbar fehlt")
+        assert(not DP.ShareQuest(quests[2].id) and pushed == 0, "ohne Gruppe geteilt")
+        _G.IsInGroup = function() return true end
+        DP.RepaintQuests()
+        assert(byId[quests[2].id].fs:GetText() == "Im Questlog · teilen" and byId[quests[2].id].share:IsShown(), "Teilen-Klick fehlt")
+        byId[quests[2].id].share:Click()
+        assert(pushed == 1, "nicht geteilt")
+        assert(not DP.ShareQuest(quests[3].id) and pushed == 1, "nicht teilbare geteilt")
+        _G.IsInGroup, _G.QuestLogPushQuest = oldGroup, oldPush
+        _G.C_QuestLog.IsPushableQuest = nil
         -- Kein Client, kein Status - und keine Summe.
         _G.C_QuestLog = nil
         DP.Select("ragefire_chasm", nil)

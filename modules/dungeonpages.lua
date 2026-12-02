@@ -2028,7 +2028,8 @@ local function DrawQuestBody(inner, y, w, q)
         font = WeintCodex.Fonts.sansSemi })
     mark:SetPoint("TOPRIGHT", inner, "TOPRIGHT", 0, y)
     inner._questMark = mark
-    y = BodyText(inner, y, table.concat(tags, " · "), w, { size = 10, color = "textFaint" }) - 2
+    -- 1.0.14.2: rechts steht jetzt auch "teilbar" - die Merkmale lassen Platz.
+    y = BodyText(inner, y, table.concat(tags, " · "), math.max(80, w - 170), { size = 10, color = "textFaint" }) - 2
 
     -- Ziel nur, wo das Journal eines geschrieben hat (Quests aus dem
     -- Abgleich tragen keins - abgeschrieben wird nicht).
@@ -2198,6 +2199,32 @@ function WeintCodex.DungeonPages.QuestState(q)
     return "open"
 end
 
+-- 1.0.14.2 (Wunsch: "eine Erkennung, ob ich die Quests auch teilen kann"):
+-- fuer Quests im Questlog fragt das Kompendium den Client, ob sie sich
+-- teilen lassen (C_QuestLog.IsPushableQuest). true/false, nil = unbekannt
+-- (dann steht nichts da). Teilen selbst nur auf Klick, nur in einer Gruppe.
+function WeintCodex.DungeonPages.QuestShareable(id)
+    local ql = _G.C_QuestLog
+    local ok, v = Ask(ql and ql.IsPushableQuest, id)
+    if ok and type(v) == "boolean" then return v end
+    return nil
+end
+
+local function InGroup()
+    local ok, v = Ask(_G.IsInGroup)
+    return ok and v == true
+end
+WeintCodex.DungeonPages.InGroup = InGroup
+
+function WeintCodex.DungeonPages.ShareQuest(id)
+    local ql = _G.C_QuestLog
+    if not (InGroup() and WeintCodex.DungeonPages.QuestShareable(id) == true) then return false end
+    if ql and ql.SetSelectedQuest then pcall(ql.SetSelectedQuest, id) end
+    local push = _G.QuestLogPushQuest
+    if type(push) ~= "function" then return false end
+    return (pcall(push))
+end
+
 local questMarks = {}      -- { fs, stripe, q } je gezeichnete Kachel
 local questSummary         -- { fs, quests } der gezeigten Liste
 WeintCodex.DungeonPages.questMarks = questMarks
@@ -2212,7 +2239,17 @@ local function PaintQuestMark(m)
         return
     end
     local col = C[def.color] or C.textMuted
-    m.fs:SetText(state == "later" and string.format(def.text, m.q.requires) or def.text)
+    local text = state == "later" and string.format(def.text, m.q.requires) or def.text
+    local share
+    if state == "active" or state == "ready" then
+        share = WeintCodex.DungeonPages.QuestShareable(m.q.id)
+        if share == true then text = text .. (InGroup() and " · teilen" or " · teilbar")
+        elseif share == false then text = text .. " · nicht teilbar" end
+    end
+    if m.share then
+        if share == true and InGroup() then m.share:Show() else m.share:Hide() end
+    end
+    m.fs:SetText(text)
     m.fs:SetTextColor(col[1], col[2], col[3], 1)
     if m.stripe then
         m.stripe:SetColorTexture(col[1], col[2], col[3], state == "later" and 0.35 or 0.9)
@@ -2265,7 +2302,7 @@ end
 
 local questEvents = CreateFrame("Frame")
 WeintCodex.DungeonPages.questEvents = questEvents
-for _, ev in ipairs({ "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "PLAYER_LEVEL_UP" }) do
+for _, ev in ipairs({ "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "PLAYER_LEVEL_UP", "GROUP_ROSTER_UPDATE" }) do
     pcall(questEvents.RegisterEvent, questEvents, ev)
 end
 questEvents:SetScript("OnEvent", WeintCodex.Measured("Dungeonseiten", function()
@@ -2300,7 +2337,21 @@ local function DrawQuest(inner, y, w, q)
     stripe:SetPoint("BOTTOMLEFT", tile, "BOTTOMLEFT", 0, 0)
     stripe:SetWidth(3)
     stripe:Hide()
-    local m = { fs = body._questMark, stripe = stripe, q = q }
+    -- Ein Klick auf den Status teilt die Quest (nur teilbar und in einer Gruppe).
+    local share = CreateFrame("Button", nil, tile)
+    share:SetAllPoints(body._questMark)
+    share:SetScript("OnClick", function() WeintCodex.DungeonPages.ShareQuest(q.id) end)
+    share:SetScript("OnEnter", function(self)
+        local gt = _G.GameTooltip
+        if not gt then return end
+        gt:SetOwner(self, "ANCHOR_LEFT")
+        gt:SetText("Quest teilen")
+        gt:AddLine("Klick: die Quest an deine Gruppe weitergeben. Wer sie annehmen kann, sagt das Spiel jedem selbst.", 1, 1, 1, true)
+        gt:Show()
+    end)
+    share:SetScript("OnLeave", function() if _G.GameTooltip then _G.GameTooltip:Hide() end end)
+    share:Hide()
+    local m = { fs = body._questMark, stripe = stripe, q = q, share = share }
     questMarks[#questMarks + 1] = m
     PaintQuestMark(m)
     WeintCodex.DungeonPages.questTiles = (WeintCodex.DungeonPages.questTiles or 0) + 1
