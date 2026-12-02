@@ -31111,6 +31111,23 @@ do
     Check(ok, "Zauberbalken bei ausgeblendetem Spielerrahmen" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.0.14.6: Schritt im Questlog -> Pfeil folgt der Quest, nicht dem Geber.
+do
+    local AT, QA = WeintCodex.UIAttunements, WeintCodex.UIQuestArrow
+    local oQL, oPick = _G.C_QuestLog, QA.Pick
+    local ok, err = pcall(function()
+        local picked
+        QA.Pick = function(id) picked = id end
+        _G.C_QuestLog = setmetatable({ GetLogIndexForQuestID = function(id) return id == 5466 and 3 or nil end }, { __index = oQL })
+        assert(AT.GuideText({ id = 5466 }) == "Pfeil zur Quest", "Text im Log falsch")
+        assert(AT.Guide({ id = 5466, giver = 1 }) and picked == 5466, "Pfeil folgt nicht der Quest")
+        assert(AT.GuideText({ id = 1, ids = { 2, 5466 } }) == "Pfeil zur Quest", "eine von mehreren nicht erkannt")
+        assert(AT.GuideText({ id = 1 }) == "Pfeil zum Geber", "ohne Log nicht zum Geber")
+    end)
+    _G.C_QuestLog, QA.Pick = oQL, oPick
+    Check(ok, "Einstimmungen: im Questlog Pfeil zur Quest" .. (ok and "" or (": " .. tostring(err))))
+end
+
 if failures == 0 then
     print("BESTANDEN")
     os.exit(0)

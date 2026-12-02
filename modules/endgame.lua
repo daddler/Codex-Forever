@@ -193,7 +193,7 @@ end
 function EG.GuideStep(step)
     local AT = WeintCodex.UIAttunements
     if not (AT and step) then return false end
-    return AT.Guide({ giver = step.giver, name = step.name })
+    return AT.Guide({ giver = step.giver, name = step.name, id = step.id, ids = step.ids })
 end
 
 --------------------------------------------------
@@ -355,7 +355,7 @@ function EG.Next()
                 Add({ name = (st.done > 0 and "Weiter: " or "Beginnen: ") .. e.att.name,
                     sub = "Schritt " .. (st.done + 1) .. " von " .. st.total .. ": " .. nx.name .. (inLog and " – im Questlog" or ""),
                     color = "accent", entry = e, why = "Die Einstimmung öffnet " .. e.att.name .. ". Rechts die ganze Kette.",
-                    go = (AT and AT.GiverPlace(nx.giver)) and { text = "Pfeil zum Geber", fn = function() AT.Guide(nx) end } or nil })
+                    go = (AT and AT.CanGuide(nx)) and { text = AT.GuideText(nx), fn = function() AT.Guide(nx) end } or nil })
             end
         end
         -- 3. Tier 0.5 nach den Einstimmungen im Questlog
@@ -365,7 +365,7 @@ function EG.Next()
                 local nx = t5.next
                 Add({ name = "Tier 0.5: Schritt " .. t5.index .. " von " .. t5.total, sub = nx.name,
                     color = "accent", why = "Die Questreihe zu Dungeon-Set 2 deiner Klasse. Alle Schritte unter „Tier 0.5“.",
-                    go = (AT and AT.GiverPlace(nx.giver)) and { text = "Pfeil zum Geber", fn = function() EG.GuideStep(nx) end } or nil })
+                    go = (AT and AT.CanGuide(nx)) and { text = AT.GuideText(nx), fn = function() EG.GuideStep(nx) end } or nil })
             end
         end
     end
@@ -798,7 +798,7 @@ function EG.Lines(cat)
                 sub = ((st.state == true and "erledigt") or (st.state == nil and "Stand unbekannt") or (cur and "als Nächstes") or "offen")
                     .. (st.level and (" · Stufe " .. st.level) or "") .. (EG.T05_NOTES[st.ids[1]] and " · Hinweis rechts" or ""),
                 color = (st.state == true and "success") or (cur and "accent") or "textMuted", t05 = st,
-                go = (st.state ~= true and AT and AT.GiverPlace(st.giver)) and { text = "Pfeil zum Geber", fn = function() EG.GuideStep(st) end } or nil }
+                go = (st.state ~= true and AT and AT.CanGuide(st)) and { text = AT.GuideText(st), fn = function() EG.GuideStep(st) end } or nil }
         end
         return out
     elseif cat == "week" then
@@ -817,9 +817,11 @@ function EG.Lines(cat)
             out[#out + 1] = { key = "week:" .. wi, name = w.title .. " – " .. (e.who or "?") .. (e.place and (", " .. e.place) or ""),
                 sub = sub, color = (st == "done" and "success") or (st == "log" and "accent") or (st == nil and "textMuted") or "textNormal",
                 week = e, why = w.note,
-                go = (st ~= "done" and e.map) and { text = "Pfeil zum Geber", fn = function()
+                go = (st ~= "done" and e.map) and { text = (st == "log") and "Pfeil zur Quest" or "Pfeil zum Geber", fn = function()
                     local AT = WeintCodex.UIAttunements
-                    if AT then AT.Guide({ giver = w.giver, name = (e.current and e.current.name) or w.title }) end
+                    local ids = {}
+                    for _, q in ipairs(e.quests or {}) do ids[#ids + 1] = q.id end
+                    if AT then AT.Guide({ giver = w.giver, name = (e.current and e.current.name) or w.title, ids = ids }) end
                 end } or nil }
         end
         local WS = WeintCodex.WeeklyShare
@@ -841,8 +843,8 @@ function EG.Lines(cat)
             local nxt = st.next
             out[#out + 1] = { key = "att:" .. e.att.id, name = e.att.name, sub = EG.AttLine(e), color = color,
                 entry = e,
-                go = (nxt and st.state ~= "done" and AT and AT.GiverPlace(nxt.giver)) and
-                    { text = "Pfeil zum Geber", fn = function() AT.Guide(nxt) end } or nil }
+                go = (nxt and st.state ~= "done" and AT and AT.CanGuide(nxt)) and
+                    { text = AT.GuideText(nxt), fn = function() AT.Guide(nxt) end } or nil }
         end
     elseif cat == "tier" then
         local t = EG.Tier()

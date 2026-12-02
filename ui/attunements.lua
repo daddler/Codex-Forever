@@ -96,8 +96,26 @@ function AT.GiverPlace(npc)
     return tonumber(map), tonumber(x), tonumber(y), rec:match("^([^\t]*)")
 end
 
+-- 1.0.14.6 (Spieler: „Ich kann immer den Questgeber anvisieren, aber nicht
+-- den naechsten Punkt“): steht der Schritt im Questlog, folgt der Pfeil der
+-- Quest selbst - zu ihren Zielen und zur Abgabe -, nicht mehr dem Geber.
+function AT.LogQuest(step)
+    if not step then return nil end
+    if step.id and InLog(step.id) then return step.id end
+    for _, id in ipairs(step.ids or {}) do if InLog(id) then return id end end
+    return nil
+end
+function AT.GuideText(step)
+    return AT.LogQuest(step) and "Pfeil zur Quest" or "Pfeil zum Geber"
+end
+function AT.CanGuide(step)
+    return step and (AT.LogQuest(step) or AT.GiverPlace(step.giver)) and true or false
+end
+
 function AT.Guide(step)
     local QA = WeintCodex.UIQuestArrow
+    local q = AT.LogQuest(step)
+    if q and QA and QA.Pick then QA.Pick(q) return true end
     local map, x, y, who = AT.GiverPlace(step and step.giver)
     if not (map and QA and QA.SetCustom) then return false end
     QA.SetCustom({ map = map, x = x, y = y, title = (who or "Questgeber") .. ": " .. step.name })
