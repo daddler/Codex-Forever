@@ -45,6 +45,7 @@ local C  = WeintCodex.Colors
 RT.WALK_SPEED  = 7     -- ohne Antwort vom Client
 RT.FLY_SPEED   = 32    -- ungemessene Strecke (wie der Bestand selbst)
 RT.FLY_EXTRA   = 5     -- Aufsteigen beim Flugmeister (s)
+RT.REBOARD     = 120   -- nach einer Landung laufen und neu aufsteigen (s, Zuschlag)
 RT.LOADING     = 5     -- Ladebildschirm nach Teleport/Portal (s)
 RT.MIN_GAIN    = 30    -- s: so viel schneller muss ein Umweg sein
 RT.HEARTH_SAVE = 120   -- s: so viel muss der Ruhestein sparen
@@ -599,7 +600,13 @@ function RT.Solve(pc, pN, pW, gc, gN, gW)
                 if Walkable(a, b) and (b.kind ~= "taxi" or (known[b.id] and Usable(b.faction, mine)))
                    and (b.kind ~= "dock" or Usable(b.faction, mine)) then
                     local y = RT.WalkYards(a, b)
-                    if y and Relax(v, best + y / speed, "walk") then prev[v] = u end
+                    -- 1.0.14.3 (Bericht: "erst zu A fliegen, nach der Ankunft
+                    -- nach B fliegen statt direkt nach B"): nach einer Landung
+                    -- zum naechsten Flugmeister laufen und wieder aufsteigen
+                    -- kostet einen Zuschlag - ein durchgehender Flug gewinnt,
+                    -- solange der Umweg nicht deutlich laenger ist.
+                    local extra = (how[u] == "flight" and b.kind == "taxi") and RT.REBOARD or 0
+                    if y and Relax(v, best + y / speed + extra, "walk") then prev[v] = u end
                 end
             end
         end

@@ -4622,6 +4622,19 @@ do
         game = 11
         stub.FireEvent("SUPER_TRACKING_CHANGED")
         assert(QA.manual == 11, "eigene Wahl uebergangen")
+        -- 1.0.14.3: Gebietswechsel - das Spiel waehlt eine Quest in der Naehe
+        -- oder loescht die Verfolgung; die eigene Wahl bleibt.
+        now = now + 10
+        game = 13
+        stub.FireEvent("ZONE_CHANGED_NEW_AREA")
+        stub.FireEvent("SUPER_TRACKING_CHANGED")
+        assert(QA.manual == 11, "Gebietswechsel hat die eigene Wahl ersetzt: " .. tostring(QA.manual))
+        now = now + 10
+        game = nil
+        stub.FireEvent("ZONE_CHANGED")
+        stub.FireEvent("SUPER_TRACKING_CHANGED")
+        assert(QA.manual == 11, "Gebietswechsel hat die eigene Wahl geloescht")
+        game = 11
         QA.Update(true)
         assert(QA.texts.dist:GetText() == "60 m", "Pfeil zeigt nicht auf die eigene Wahl")
         -- Abgegeben: zurueck zum Planen.
@@ -30749,6 +30762,42 @@ do
     end)
     _G.UnitClass, _G.C_Item, _G.UnitLevel = oClass, oCount, oLevel
     Check(ok, "Endgame: Tier 0 der Klasse, Dungeons ab 55, Einstimmungen, Seite" .. (ok and "" or (": " .. tostring(err))))
+
+-- 1.0.14.3: Fluege - durchgehend statt "landen, laufen, neu aufsteigen".
+do
+    local RT = WeintCodex.UIRoute
+    local saved = { WeintCodex.TravelData, RT.Store, RT.Teleports, _G.UnitFactionGroup, _G.GetUnitSpeed }
+    local ok, err = pcall(function()
+        _G.UnitFactionGroup = function() return "Alliance" end
+        _G.GetUnitSpeed = function() return 0, 7 end
+        local store = { taxi = { [1] = true, [2] = true, [3] = true, [4] = true }, names = {}, times = {} }
+        RT.Store = function() return store end
+        RT.Teleports = function() return {} end
+        -- 1 -> 2 (Flug), 2 und 3 nebeneinander (200 Einheiten), 3 -> 4 kurz;
+        -- durchgehend 2 -> 4 nur 60 s laenger.
+        WeintCodex.TravelData = {
+            taxi = { [1] = { 0, 0, 0, 1, "A" }, [2] = { 0, -6000, 0, 1, "B" }, [3] = { 0, -6000, 200, 1, "C" },
+                     [4] = { 0, -9000, 200, 1, "Ziel" } },
+            flights = { 1, 2, 100, 2, 4, 160, 3, 4, 60 },
+            docks = {}, routes = {}, portals = {}, teleports = {}, landmasses = {},
+        }
+        RT.Build(true)
+        RT.timesDirty = true
+        local r = RT.Solve(0, 10, 0, 0, -9000, 210)
+        local groups, prevF = 0, false
+        for _, l in ipairs(r.legs) do
+            local f = l.mode == "flight"
+            if f and not prevF then groups = groups + 1 end
+            prevF = f
+        end
+        assert(groups == 1, "Flug unterbrochen fuer einen kleinen Vorteil")
+        assert(RT.Next(r).leg == "Flug nach Ziel", "Pfeil nennt nicht das Ziel: " .. tostring(RT.Next(r).leg))
+    end)
+    WeintCodex.TravelData, RT.Store, RT.Teleports, _G.UnitFactionGroup, _G.GetUnitSpeed = saved[1], saved[2], saved[3], saved[4], saved[5]
+    RT.Build(true)
+    RT.timesDirty = true
+    Check(ok, "Routen: durchgehender Flug statt landen und neu aufsteigen" .. (ok and "" or (": " .. tostring(err))))
+end
 
 -- 1.0.14.1: Rote Tasche (Strandbot) unter Entdecken.
 do

@@ -516,6 +516,15 @@ end
 -- Grenze: die Luftlinie. Wege um Berge oder Wasser kennt ein Addon nicht.
 QA.KEEP_SHARE, QA.KEEP_MIN = 0.7, 40
 QA.PLAN_EVERY, QA.AUTO_WINDOW = 5, 2
+
+-- Steht die Quest im Questlog? true/false (ohne Antwort: false).
+function QA.InLog(id)
+    local ql = _G.C_QuestLog
+    if not (ql and ql.GetLogIndexForQuestID and id) then return false end
+    local ok, i = pcall(ql.GetLogIndexForQuestID, id)
+    i = ok and K.Plain(i) or nil
+    return type(i) == "number" and i > 0
+end
 QA.skipped = {}          -- [questID] = bis wann ("/wcui pfeil weiter")
 QA.plan = { list = {} }  -- letzter Lauf, fuer /wcui pfeil
 
@@ -2193,8 +2202,13 @@ local autoAt = -math.huge   -- wann das Spiel zuletzt selbst gewaehlt haben kann
 local REPLAN = { QUEST_LOG_UPDATE = true, QUEST_POI_UPDATE = true, QUEST_ACCEPTED = true,
                  QUEST_TURNED_IN = true, QUEST_REMOVED = true, ZONE_CHANGED = true,
                  ZONE_CHANGED_NEW_AREA = true, PLAYER_ENTERING_WORLD = true, SUPER_TRACKING_CHANGED = true }
+-- 1.0.14.3 (Bericht: "Quest getrackt, Land gewechselt - der Tracker nimmt
+-- eine Quest in der Naehe"): auch ein Gebietswechsel laesst das Spiel selbst
+-- waehlen. Was es dann verfolgt, ist KEINE Wahl des Spielers.
 local AUTO = { QUEST_ACCEPTED = true, QUEST_TURNED_IN = true, QUEST_REMOVED = true,
-               PLAYER_ENTERING_WORLD = true }
+               PLAYER_ENTERING_WORLD = true, ZONE_CHANGED = true, ZONE_CHANGED_NEW_AREA = true,
+               ZONE_CHANGED_INDOORS = true }
+QA.AUTO = AUTO
 
 local function OnSmartEvent(event, questID, game)
     local now = _G.GetTime and K.Plain(_G.GetTime()) or 0
@@ -2205,8 +2219,17 @@ local function OnSmartEvent(event, questID, game)
     end
     if event == "SUPER_TRACKING_CHANGED" then
         if not game then
-            QA.manual = nil
-        elseif game ~= QA.Chosen then
+            -- Vom Spiel geloescht beim Gebietswechsel: die eigene Wahl bleibt.
+            local clearedAt = now
+            Later(function()
+                local st = _G.C_SuperTrack
+                local still = st and st.GetSuperTrackedQuestID and st.GetSuperTrackedQuestID()
+                if (still == nil or still == 0) and math.abs(autoAt - clearedAt) > QA.AUTO_WINDOW then
+                    QA.manual = nil
+                    Refresh()
+                end
+            end)
+        elseif game ~= QA.Chosen and game ~= QA.manual then
             -- Erst kurz danach entscheiden: das Spiel meldet die neue
             -- Verfolgung womoeglich VOR dem Annehmen, das sie ausgeloest hat.
             local changedAt = now
@@ -2262,6 +2285,26 @@ local function OnEvent(_, event, questID)
     if game == 0 then game = nil end
     if QA.Smart() then return OnSmartEvent(event, questID, game) end
     QA.manual = nil
+    -- 1.0.14.3: auch ohne Planung - wechselt das SPIEL die Verfolgung beim
+    -- Gebietswechsel, bleibt der Pfeil bei der Quest, die der Spieler
+    -- zuletzt selbst gewaehlt hat (solange sie im Questlog steht).
+    local now = _G.GetTime and K.Plain(_G.GetTime()) or 0
+    if AUTO[event] then QA.gameAutoAt = now end
+    if event == "SUPER_TRACKING_CHANGED" and not QA.PinBusy() then
+        -- Erst kurz danach entscheiden: der Gebietswechsel kann nach der
+        -- neuen Verfolgung gemeldet werden.
+        local keep, changedAt = QA.playerPick, now
+        Later(function()
+            local auto = math.abs((QA.gameAutoAt or -math.huge) - changedAt) <= QA.AUTO_WINDOW
+            if auto and keep and keep ~= game and QA.InLog(keep) then
+                QA.Chosen = keep
+            elseif game then
+                QA.playerPick = game
+            end
+            Refresh()
+        end)
+    end
+    if (event == "QUEST_TURNED_IN" or event == "QUEST_REMOVED") and questID == QA.playerPick then QA.playerPick = nil end
     -- Waehlt der Spieler selbst eine Quest, gilt seine Wahl. Loescht das
     -- Spiel die Verfolgung (abgegeben), bleibt die des Pfeils.
     if event == "SUPER_TRACKING_CHANGED" and game then QA.Chosen = nil end
