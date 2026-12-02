@@ -1888,6 +1888,7 @@ end
 --------------------------------------------------
 
 local events = CreateFrame("Frame")
+UF.events = events
 
 -- NICHT nur, wenn der Rahmen schon zu sehen ist: beim Zielwechsel zeigt
 -- der Client den Rahmen (UnitWatch) erst NACH PLAYER_TARGET_CHANGED. Bis
@@ -1975,6 +1976,17 @@ local function OnEvent(_, event, unit, ...)
     end
 
     local f = unit and frames[unit]
+    -- 1.0.14.5 (Spieler: „Zauberbalken verschwand während des Spiels“, alle
+    -- Schalter an): der Zauberbalken des Spielers haengt am UIParent und
+    -- bleibt, wenn der Rahmen ausgeblendet ist (In Gruppe ausblenden) -
+    -- seine Ereignisse kamen dann aber nie an. Jetzt gehen sie durch.
+    if f and unit == "player" and f._cast and CAST[event] and not f:IsShown() then
+        local kind = CAST[event]
+        if Opt("player_cast") then
+            if kind == "update" then f._cast:Update() else f._cast:Stop(kind == "failed") end
+        end
+        return
+    end
     if not f or not f:IsShown() then
         -- Kombopunkte gehoeren dem Ziel, melden sich aber am Spieler.
         if unit == "player" and POWER[event] and frames.target then

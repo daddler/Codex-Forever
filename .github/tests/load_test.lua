@@ -31093,6 +31093,24 @@ do
     Check(ok, "Vorraete auffuellen (nur Gold, nur was fehlt) und Quests im Tooltip" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.0.14.5: Zauberbalken des Spielers laeuft weiter, wenn der Rahmen ausgeblendet ist.
+do
+    local UF = WeintCodex.UIUnitFrames
+    local ok, err = pcall(function()
+        local f = UF.frames and UF.frames.player or (UF.Frame and UF.Frame("player"))
+        assert(f and f._cast, "kein Spielerrahmen im Test")
+        local calls = 0
+        local orig = f._cast.Update
+        f._cast.Update = function() calls = calls + 1 end
+        f:Hide()
+        UF.events:GetScript("OnEvent")(UF.events, "UNIT_SPELLCAST_START", "player")
+        f._cast.Update = orig
+        f:Show()
+        assert(calls == 1, "Zauberereignis kam bei ausgeblendetem Rahmen nicht an")
+    end)
+    Check(ok, "Zauberbalken bei ausgeblendetem Spielerrahmen" .. (ok and "" or (": " .. tostring(err))))
+end
+
 if failures == 0 then
     print("BESTANDEN")
     os.exit(0)
