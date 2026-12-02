@@ -424,6 +424,28 @@ end
 -- Haufen (Paare aus Kosten und Wert, ohne Tabellen je Eintrag)
 --------------------------------------------------
 
+-- 1.0.14.3: Sperrlinien (data/nav_walls.lua). Kreuzt die Strecke a-b eine
+-- Linie des Kontinents? Ohne Tabelle oder Text je Aufruf.
+local function Cross(ax, ay, bx, by, cx, cy, dx, dy)
+    local d1 = (dx - cx) * (ay - cy) - (dy - cy) * (ax - cx)
+    local d2 = (dx - cx) * (by - cy) - (dy - cy) * (bx - cx)
+    if (d1 > 0 and d2 > 0) or (d1 < 0 and d2 < 0) then return false end
+    local d3 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
+    local d4 = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax)
+    if (d3 > 0 and d4 > 0) or (d3 < 0 and d4 < 0) then return false end
+    return not (d1 == 0 and d2 == 0)
+end
+function NV.CrossesWall(c, aN, aW, bN, bW)
+    local walls = WeintCodex.NavWalls and WeintCodex.NavWalls[c]
+    if not walls then return false end
+    for i = 1, #walls do
+        local wl = walls[i]
+        if Cross(aN, aW, bN, bW, wl[1], wl[2], wl[3], wl[4]) then return true end
+    end
+    return false
+end
+local CrossesWall = NV.CrossesWall
+
 local function HeapNew() return { n = 0, key = {}, val = {} } end
 local function HeapClear(h) h.n = 0 end
 local function HeapPush(h, key, val)
@@ -1242,7 +1264,8 @@ function NV.Search(c, sN, sW, gN, gW)
             local s, pos = cl.s, cl.edge[iu]
             local hzU = ClusterHostile(st, cl)
             local un0, uw0
-            if hzU then un0, uw0 = NV.NodePos(st, u) end
+            local walls = WeintCodex.NavWalls and WeintCodex.NavWalls[c]
+            if hzU or walls then un0, uw0 = NV.NodePos(st, u) end
             hzU = hzU and un0 ~= nil
             -- 6.81.1.0 (Ironforge: Kante vom Boden auf den Berg, 194 hoch bei
             -- Kosten 8 - die Route lief ueber den Berg statt durchs Tor):
@@ -1255,10 +1278,12 @@ function NV.Search(c, sN, sW, gN, gW)
                 local iv = Num(s, pos + 1, 2)
                 local v = kt * 4096 + iv
                 local nd = gu + Num(s, pos + 3, 2)
+                local n, w = NV.NodePos(st, v)
                 if blocked and kt == ku and blocked[u * 4096 + iv] then
                     -- gesperrt
+                elseif walls and n and un0 and CrossesWall(c, un0, uw0, n, w) then
+                    -- 1.0.14.3: ueber eine Sperrlinie
                 else
-                  local n, w = NV.NodePos(st, v)
                   -- 1.0.10.7: Kante in einen feindlichen Ort (Ziel oder Mitte
                   -- der Kante darin) kostet bis zu NV.HOSTILE-mal so viel.
                   if n and hzU then
@@ -1293,11 +1318,12 @@ function NV.Search(c, sN, sW, gN, gW)
         local direct = { sN, sW }
         if NV.Bridge(st, ks, cs0, kg, cg0, direct, limit / size) then
             direct[#direct + 1], direct[#direct + 2] = gN, gW
-            local len = 0
+            local len, crossed = 0, false
             for i = 3, #direct - 1, 2 do
                 len = len + sqrt((direct[i] - direct[i - 2]) ^ 2 + (direct[i + 1] - direct[i - 1]) ^ 2)
+                if not crossed and CrossesWall(c, direct[i - 2], direct[i - 1], direct[i], direct[i + 1]) then crossed = true end
             end
-            if len < best then
+            if len < best and not crossed then
                 NV.stats.direct = (NV.stats.direct or 0) + 1
                 return direct, len
             end

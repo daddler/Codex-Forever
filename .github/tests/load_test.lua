@@ -30799,6 +30799,27 @@ do
     Check(ok, "Routen: durchgehender Flug statt landen und neu aufsteigen" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.0.14.3: Sperrlinie am Schwarzfels; Dungeonquests zum Eingang.
+do
+    local ok, err = pcall(function()
+        local NV, QA = WeintCodex.UINav, WeintCodex.UIQuestArrow
+        -- Sengende Schlucht (Sueden) -> Norden der Brennenden Steppe ueber den Kamm: gesperrt.
+        assert(NV.CrossesWall(0, -7390, -1550, -7530, -1550), "Kamm ostwaerts nicht gesperrt")
+        assert(NV.CrossesWall(0, -7390, -2200, -7530, -2200), "Kamm im Osten nicht gesperrt")
+        -- Durch den Schwarzfels (Luecke) und innerhalb eines Gebiets: frei.
+        assert(not NV.CrossesWall(0, -7368, -1099, -7447, -1327), "Weg durch den Schwarzfels gesperrt")
+        assert(not NV.CrossesWall(0, -6800, -1000, -7300, -1500), "Weg in der Schlucht gesperrt")
+        assert(not NV.CrossesWall(1, -7390, -1550, -7530, -1550), "anderer Kontinent gesperrt")
+        -- Dungeonquest: die Quest kennt ihren Dungeon.
+        local J = WeintCodex.DungeonJournal
+        local q = J.Quests("blackrock_depths")[1]
+        assert(q and QA.DungeonOfQuest(q.id) == "blackrock_depths", "Quest der Blackrocktiefen nicht erkannt")
+        assert(#J.Entrances("blackrock_depths") > 0, "kein Eingang der Blackrocktiefen")
+        assert(QA.DungeonOfQuest(1) == nil, "Quest ohne Dungeon als Dungeonquest erkannt")
+    end)
+    Check(ok, "Gelaende: Sperrlinie am Schwarzfels, Dungeonquest zum Eingang" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.14.1: Rote Tasche (Strandbot) unter Entdecken.
 do
     local ok, err = pcall(function()

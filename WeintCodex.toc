@@ -205,6 +205,7 @@ data/nav/nav1_14.lua
 data/nav/nav2991_1.lua
 # Gesperrte Kanten der Gelaendekarte (6.81.1.0, erzeugt von .github/scripts/scan_nav_edges.lua).
 data/nav_blocked.lua
+data/nav_walls.lua
 # Questhilfe: Quests, Geber, Ziele (6.30.0.0, erzeugt); gelesen von ui/questhelper.lua.
 data/questdb.lua
 data/questspots_nf.lua

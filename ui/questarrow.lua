@@ -305,7 +305,58 @@ local function OnMap(ql, mapID, onMap)
     return ql.GetQuestsOnMap(mapID)
 end
 
+-- 1.0.14.3 (Wunsch: "Dungeonquests im Blackrock genau in den Berg statt
+-- drum herum"): eine offene Dungeonquest liegt IM Dungeon - die Karte des
+-- Spiels zeigt sie an der Oberflaeche, und der Weg dorthin fuehrt um den
+-- Berg oder darueber. Der Pfeil geht stattdessen zum naechsten Eingang
+-- (J.ENTRANCES; beim Schwarzfels die Kette in der Sengenden Schlucht). Nicht
+-- in der Instanz selbst, nicht fuer erfuellte Quests (abgegeben wird oft
+-- draussen), nicht fuer Wegpunkte des Spiels.
+local questDungeon
+function QA.DungeonOfQuest(questID)
+    local J = WeintCodex.DungeonJournal
+    if not (J and J.DATA and questID) then return nil end
+    if not questDungeon then
+        questDungeon = {}
+        for did, d in pairs(J.DATA) do
+            for _, q in ipairs(d.quests or {}) do
+                if q.id and not questDungeon[q.id] then questDungeon[q.id] = did end
+            end
+        end
+    end
+    return questDungeon[questID]
+end
+
+function QA.DungeonEntrance(questID, mapID, x, y)
+    local did = QA.DungeonOfQuest(questID)
+    local J = WeintCodex.DungeonJournal
+    if not (did and J and J.Entrances) then return nil end
+    if QA.InInstance and QA.InInstance() then return nil end
+    local ql = _G.C_QuestLog
+    if ql and ql.IsComplete and K.Bool(ql.IsComplete(questID), false) then return nil end
+    local tc, tN, tW = ToWorld(mapID, x, y)
+    local best, bestD
+    for _, e in ipairs(J.Entrances(did)) do
+        local ec, eN, eW = ToWorld(e.map, e.x, e.y)
+        if ec and tc and ec == tc then
+            local d = (eN - tN) ^ 2 + (eW - tW) ^ 2
+            if not bestD or d < bestD then best, bestD = e, d end
+        end
+    end
+    if not best then return nil end
+    return best.map, best.x, best.y
+end
+
 local function QuestLocation(questID, playerMap, onMap, final)
+    local m, qx, qy, wp = QA.RawQuestLocation(questID, playerMap, onMap, final)
+    if m and not wp then
+        local em, ex, ey = QA.DungeonEntrance(questID, m, qx, qy)
+        if em then return em, ex, ey, false end
+    end
+    return m, qx, qy, wp
+end
+
+function QA.RawQuestLocation(questID, playerMap, onMap, final)
     local ql = _G.C_QuestLog
     if not ql then return nil end
 
