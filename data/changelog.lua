@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.14.6",
+        date    = "02.12.2026",
+        notes   = {
+            "|cff7C6CFFPfeil zur Quest im Endgame|r – steht ein Schritt einer Einstimmung, von Tier 0.5 oder eine Wochenquest schon im Questlog, führt der Knopf zu ihren Zielen und zur Abgabe statt zum Geber.",
+        },
+    },
+    {
         version = "1.0.14.5",
         date    = "02.12.2026",
         notes   = {
