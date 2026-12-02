@@ -238,6 +238,8 @@ do
         if tabDef.group then
             local lbl = WeintCodex.Eyebrow(rail, tabDef.group, { color = "textFaint", size = 10 })
             lbl:SetPoint("TOPLEFT", rail, "TOPLEFT", NAV_PAD + 11, y - NAV_GROUP_TOP + 4)
+            WeintCodex.Navigation._groupLabels = WeintCodex.Navigation._groupLabels or {}
+            table.insert(WeintCodex.Navigation._groupLabels, lbl)
             y = y - NAV_GROUP_TOP - NAV_GROUP_H
         end
 
@@ -316,6 +318,13 @@ do
             end
             GameTooltip:Hide()
         end)
+        -- 1.0.14.1: in der Symbolleiste steht der Name im Tooltip.
+        btn:HookScript("OnEnter", function(self)
+            if not (WeintCodex.IsCompact and WeintCodex.IsCompact()) or self._locked then return end
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(tabDef.label)
+            GameTooltip:Show()
+        end)
         btn:SetScript("OnClick", function(self)
             if activeTab == tabDef.id then return end
             for _, b in ipairs(tabButtons) do SetTabActive(b, false) end
@@ -371,6 +380,7 @@ do
 
     local state = WeintCodex.Eyebrow(foot, "", { color = "successBright", size = 9 })
     state:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -2)
+    WeintCodex.Navigation._footText = { name, state }
 
     function WeintCodex.Navigation.RefreshAccount()
         local who = UnitName("player") or "?"
@@ -400,7 +410,7 @@ function WeintCodex.Navigation.SetTabCount(tabId, value, tone)
     local col = C[tone or "textFaint"] or C.textFaint
     btn._count:SetTextColor(col[1], col[2], col[3])
     btn._count:SetText(WeintCodex.Spaced(tostring(value)))
-    btn._count:Show()
+    btn._count:SetShown(not (WeintCodex.IsCompact and WeintCodex.IsCompact()))
 end
 
 -- Zeigt/versteckt den Benachrichtigungspunkt eines Tabs anhand echten Zustands
@@ -541,6 +551,10 @@ end
 -- setzt den Inhaltsbereich darauf, damit er den schlimmsten Fall
 -- misst und nicht die Vorgabe der Attrappe.
 function WeintCodex.Navigation.ContentBudgetWidth()
+    -- 1.0.14.1: kompakt ohne Spalten - nur die Symbolleiste.
+    if WeintCodex.IsCompact and WeintCodex.IsCompact() then
+        return (WeintCodex.COMPACT_MIN_W or 680) - (WeintCodex.Metrics.COMPACT_NAV_W or 56)
+    end
     local limits = WeintCodex.WindowLimits or {}
     return (limits.minW or 1180) - (WeintCodex.Metrics.NAV_W or 232) - SUBNAV_COL_W
 end
@@ -604,8 +618,80 @@ local function EnsureSubNavColumn()
     div:SetPoint("BOTTOMRIGHT", col, "BOTTOMRIGHT", 0, 0)
     div:SetWidth(1)
     div:SetColorTexture(C.border[1], C.border[2], C.border[3], 1.0)
+    -- 1.0.14.1: im kompakten Codex liegt die Spalte als Menue ueber dem Inhalt.
+    local bg = col:CreateTexture(nil, "BACKGROUND", nil, -8)
+    bg:SetAllPoints(col)
+    bg:SetColorTexture(C.bgPanel[1], C.bgPanel[2], C.bgPanel[3], 1.0)
+    bg:Hide()
+    col._compactBg = bg
     subNavColumn = col
+    WeintCodex.Navigation.PlaceSubNav()
     return col
+end
+
+local compactMenuOpen = false
+local function IsCompact() return WeintCodex.IsCompact and WeintCodex.IsCompact() end
+
+function WeintCodex.Navigation.PlaceSubNav()
+    local col = subNavColumn
+    if not col then return end
+    local host = WeintCodex.ContentHost
+    col:ClearAllPoints()
+    if IsCompact() then
+        local top = WeintCodex.Metrics.COMPACT_BAR_H or 38
+        col:SetPoint("TOPLEFT",    host, "TOPLEFT",    0, -top)
+        col:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 0, 0)
+        col:SetFrameLevel(host:GetFrameLevel() + 130)
+        col._compactBg:Show()
+    else
+        col:SetPoint("TOPLEFT",    host, "TOPLEFT",    0, 0)
+        col:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 0, 0)
+        col:SetFrameLevel(host:GetFrameLevel() + 1)
+        col._compactBg:Hide()
+    end
+end
+
+function WeintCodex.Navigation.HasSubNav() return #sidebarItems > 0 or #sidebarGroups > 1 end
+function WeintCodex.Navigation.CompactMenuOpen() return compactMenuOpen end
+function WeintCodex.Navigation.CompactMenuFrame() return subNavColumn end
+function WeintCodex.Navigation.SetCompactMenu(open)
+    compactMenuOpen = open and true or false
+    if subNavColumn and IsCompact() then
+        if compactMenuOpen and WeintCodex.Navigation.HasSubNav() then subNavColumn:Show() else subNavColumn:Hide() end
+    end
+    if compactMenuOpen and WeintCodex.SetCompactDetailOpen then WeintCodex.SetCompactDetailOpen(false) end
+    if WeintCodex.UpdateCompactBar then WeintCodex.UpdateCompactBar() end
+end
+function WeintCodex.Navigation.ToggleCompactMenu()
+    WeintCodex.Navigation.SetCompactMenu(not compactMenuOpen)
+end
+
+-- Navigationsspalte als Symbolleiste (und zurueck).
+function WeintCodex.Navigation.SetCompact(on)
+    for _, btn in ipairs(tabButtons) do
+        btn._label:SetShown(not on)
+        if on then btn._count:Hide() end
+        btn._icon:ClearAllPoints()
+        if on then btn._icon:SetPoint("CENTER", btn, "CENTER", 0, 0)
+        else btn._icon:SetPoint("LEFT", btn, "LEFT", 11, 0) end
+        btn._dot:ClearAllPoints()
+        if on then btn._dot:SetPoint("TOPRIGHT", btn, "TOPRIGHT", 1, -3)
+        else btn._dot:SetPoint("RIGHT", btn, "RIGHT", -10, 0) end
+    end
+    for _, l in ipairs(WeintCodex.Navigation._groupLabels or {}) do l:SetShown(not on) end
+    for _, t in ipairs(WeintCodex.Navigation._footText or {}) do t:SetShown(not on) end
+    compactMenuOpen = false
+    WeintCodex.Navigation.PlaceSubNav()
+    if subNavColumn and subNavColumn:IsShown() and on then subNavColumn:Hide() end
+end
+
+-- Die offene Rubrik neu zeichnen (nach dem Wechsel kompakt/gross).
+function WeintCodex.Navigation.Redraw()
+    local sw = WeintCodex.SavedData and WeintCodex.SavedData.window
+    local tab = (type(sw) == "table" and sw.lastTab) or activeTab
+    if tab and WeintCodex.MainFrame and WeintCodex.MainFrame:IsShown() then
+        pcall(WeintCodex.Navigation.SwitchTo, tab)
+    end
 end
 
 function WeintCodex.Navigation.ClearSidebar()
@@ -618,6 +704,7 @@ function WeintCodex.Navigation.ClearSidebar()
     subNavUsed = 0
     WeintCodex.SetSubNavWidth(0)
     WeintCodex.SetSubNavTop(0)
+    if WeintCodex.UpdateCompactBar then WeintCodex.UpdateCompactBar() end
 end
 
 -- Entscheidet die Darstellungsform. Sobald ein Eintrag mehr ist als eine
@@ -671,7 +758,7 @@ end
 
 local function BuildColumn(sectionTitle, items)
     local col = EnsureSubNavColumn()
-    col:Show()
+    if IsCompact() then col:SetShown(compactMenuOpen) else col:Show() end
     WeintCodex.SetSubNavWidth(SUBNAV_COL_W)
 
     local pad = 16
@@ -989,6 +1076,8 @@ local function BuildColumn(sectionTitle, items)
             btn:SetScript("OnClick", function(self)
                 for _, s in ipairs(sidebarItems) do s:SetActive(false) end
                 self:SetActive(true)
+                -- Kompakt: das Menue schliesst nach der Wahl.
+                if IsCompact() then WeintCodex.Navigation.SetCompactMenu(false) end
                 if itemDef.onClick then itemDef.onClick() end
             end)
 
@@ -1006,7 +1095,7 @@ end
 function WeintCodex.Navigation.BuildSidebar(sectionTitle, items)
     WeintCodex.Navigation.ClearSidebar()
     items = items or {}
-    if NeedsColumn(items) then
+    if NeedsColumn(items) or (IsCompact() and #items > 0) then
         BuildColumn(sectionTitle, items)
     else
         BuildStrip(items)
@@ -2485,6 +2574,7 @@ function WeintCodex.Navigation.SwitchTo(tabId)
     -- reinkommen"): die Rubrik fuer das naechste Oeffnen merken.
     local sw = WeintCodex.SavedData and WeintCodex.SavedData.window
     if type(sw) == "table" and type(tabId) == "string" then sw.lastTab = tabId end
+    compactMenuOpen = false
     WeintCodex.Navigation.ClearSidebar()
     WeintCodex.Navigation.ClearInspector()
     WeintCodex.Navigation.ClearTitleActions()

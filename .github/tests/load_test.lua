@@ -30740,10 +30740,33 @@ do
         WeintCodex.Navigation.GoToTab("endgame")
         assert(w.lastTab == "endgame", "Rubrik nicht gemerkt: " .. tostring(w.lastTab))
         WeintCodex.OpenLast()
+        -- 1.0.14.1: kompaktes Codex - Symbolleiste, Menue, Details als Ueberlagerung.
+        WeintCodex.MainFrame:Show()
         WeintCodex.ToggleCompact()
-        assert(w.compact and WeintCodex.COMPACT_SCALE < 1, "kleines Fenster nicht gemerkt")
+        assert(w.compact and WeintCodex.IsCompact(), "kompakt nicht an")
+        assert(WeintCodex.NavColumn:GetWidth() == WeintCodex.Metrics.COMPACT_NAV_W, "keine Symbolleiste")
+        assert(WeintCodex.MainFrame:GetWidth() == WeintCodex.COMPACT_W, "Fenster nicht schmal")
+        local nav = WeintCodex.Navigation
+        for _, t in ipairs(nav.Tabs()) do
+            local okT, e = pcall(nav.GoToTab, t.id)
+            assert(okT, "kompakt: " .. tostring(t.id) .. ": " .. tostring(e))
+        end
+        nav.GoToTab("endgame")
+        assert(nav.HasSubNav(), "Endgame ohne Menue")
+        assert(not nav.CompactMenuFrame():IsShown(), "Menue offen ohne Klick")
+        nav.ToggleCompactMenu()
+        assert(nav.CompactMenuFrame():IsShown(), "Menue geht nicht auf")
+        nav.SidebarButtons()[2]:Click()
+        assert(not nav.CompactMenuFrame():IsShown(), "Menue bleibt nach der Wahl offen")
+        assert(not WeintCodex.Inspector:IsShown(), "Details ohne Klick offen")
+        if WeintCodex.DetailAvailable() then
+            WeintCodex.SetCompactDetailOpen(true)
+            assert(WeintCodex.Inspector:IsShown(), "Details gehen nicht auf")
+        end
         WeintCodex.ToggleCompact()
-        assert(not w.compact, "zurueck nicht gross")
+        assert(not w.compact and not WeintCodex.IsCompact(), "zurueck nicht gross")
+        assert(WeintCodex.NavColumn:GetWidth() == WeintCodex.Metrics.NAV_W, "Spalte nicht zurueck")
+        WeintCodex.MainFrame:Hide()
         WeintCodex.ResetToHome()
     end)
     Check(ok, "Fenster: letzte Rubrik, klein/gross" .. (ok and "" or (": " .. tostring(err))))

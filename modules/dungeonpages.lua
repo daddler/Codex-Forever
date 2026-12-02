@@ -271,9 +271,13 @@ end
 -- SetDetailShown) - diese Funktion muss dieselbe Schmaelerung schon
 -- VOR dem Zeichnen kennen, sonst rechnet die Seite mit mehr Platz,
 -- als tatsaechlich da ist, sobald der Bereich offen ist.
+-- 1.0.14.1: im kompakten Codex liegt der Detailbereich UEBER dem Inhalt -
+-- er nimmt ihm keine Breite.
+local function Narrows() return inspectorShown and not (WeintCodex.IsCompact and WeintCodex.IsCompact()) end
+
 local function MinContentWidth()
     local w = WeintCodex.Navigation.ContentBudgetWidth()
-    if inspectorShown then
+    if Narrows() then
         w = w - (M.DETAIL_W + M.DETAIL_GAP + M.PAD_X)
     end
     return w
@@ -308,7 +312,7 @@ end
 -- einmal dessen 372 px, dann ist die Zahl von vorhin.
 local function LayoutWidth()
     local w = ContentWidth()
-    if inspectorShown then
+    if Narrows() then
         local host = WeintCodex.ContentHost
         local hw   = host and host:GetWidth()
         if type(hw) == "number" and hw - w < M.DETAIL_W then
@@ -3030,7 +3034,7 @@ local function DrawDungeon(f, dungeon)
     DrawDungeonAt(f, dungeon, true)
 
     local wideCols = gridCols
-    if inspectorShown and gridLongest > 0 then
+    if Narrows() and gridLongest > 0 then
         local full = ContentWidth() + (M.DETAIL_W + M.DETAIL_GAP + M.PAD_X)
         wideCols = GridLayout(full - 2 * PAD_X, gridLongest)
     end

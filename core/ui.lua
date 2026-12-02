@@ -3011,24 +3011,34 @@ end
 local function ApplySavedWindow()
     if WeintCodex.SavedData and WeintCodex.SavedData.window then
         local w = WeintCodex.SavedData.window
-        if w.width  then frame:SetWidth(w.width)   end
-        if w.height then frame:SetHeight(w.height)  end
-        local fit = WeintCodex.WindowFit(w.width or frame:GetWidth(), w.height or frame:GetHeight())
-        frame:SetScale((w.scale or 1) * fit * (w.compact and WeintCodex.COMPACT_SCALE or 1))
+        -- 1.0.14.1: im kompakten Codex eigene Groesse (cw/ch).
+        local cw, ch = w.width, w.height
+        if w.compact then cw, ch = w.cw or WeintCodex.COMPACT_W, math.max(w.ch or 0, WeintCodex.COMPACT_H) end
+        if WeintCodex.ApplyCompactLayout then WeintCodex.ApplyCompactLayout(w.compact and true or false) end
+        if cw then frame:SetWidth(cw) end
+        if ch then frame:SetHeight(ch) end
+        local fit = WeintCodex.WindowFit(cw or frame:GetWidth(), ch or frame:GetHeight())
+        frame:SetScale((w.scale or 1) * fit)
     end
 end
 WeintCodex.ApplySavedWindow = ApplySavedWindow
--- 1.0.14.0 (Wunsch: "grosses oder kleines Fenster, damit man nebenbei im
--- Spiel noch was sieht - ohne weniger Informationen"): dasselbe Fenster,
--- verkleinert. Ueber die Skalierung, nicht die Groesse - so bleibt jede
--- Seite, wie sie gerechnet ist ("Nichts muss scrollen").
-WeintCodex.COMPACT_SCALE = 0.72
+-- 1.0.14.1 (Wunsch: "ein komplett minimalistischeres Codex, anders neu
+-- aufgebaut, was weniger Platz nimmt"): Symbolleiste statt Navigations-
+-- spalte, Unterpunkte als aufklappbares Menue, Details als Ueberlagerung.
+-- Alle Rubriken, alle Inhalte - nur anders angeordnet. Die Hoehe bleibt
+-- beim Minimum plus Leiste, damit nichts scrollen muss.
+-- Hoehe 820: die Leiste oben (38) kommt zum kleinsten Fenster (780) dazu,
+-- damit jede Seite dieselbe Hoehe behaelt wie gross.
+WeintCodex.COMPACT_W, WeintCodex.COMPACT_H = 760, 820
+WeintCodex.COMPACT_MIN_W, WeintCodex.COMPACT_MAX_W = 680, 1000
 function WeintCodex.ToggleCompact()
     local w = WeintCodex.SavedData and WeintCodex.SavedData.window
     if type(w) ~= "table" then return end
     w.compact = not w.compact or nil
     ApplySavedWindow()
     if WeintCodex.UpdateCompactButton then WeintCodex.UpdateCompactButton() end
+    local nav = WeintCodex.Navigation
+    if nav and nav.Redraw then nav.Redraw() end
 end
 -- Nachrechnen, wenn sich die Skalierung des Spiels aendert (Einrichten
 -- der Oberflaeche, anderer Bildschirm) und beim Einloggen. Kein Haken am
@@ -3193,7 +3203,7 @@ WeintCodex.HelpSlot = helpSlot
 
 -- 1.0.14.0: grosses oder kleines Fenster (WeintCodex.ToggleCompact).
 local compactBtn = CreateFrame("Button", nil, titleBar)
-compactBtn:SetSize(58, 22)
+compactBtn:SetSize(64, 22)
 compactBtn:SetPoint("RIGHT", helpSlot, "LEFT", -4, 0)
 local compactBg = compactBtn:CreateTexture(nil, "BACKGROUND")
 compactBg:SetAllPoints(compactBtn)
@@ -3204,15 +3214,15 @@ compactTx:SetPoint("CENTER", compactBtn, "CENTER", 0, 0)
 compactTx:SetTextColor(unpack(C.textMuted))
 function WeintCodex.UpdateCompactButton()
     local w = WeintCodex.SavedData and WeintCodex.SavedData.window
-    compactTx:SetText((type(w) == "table" and w.compact) and "Größer" or "Kleiner")
+    compactTx:SetText((type(w) == "table" and w.compact) and "Groß" or "Kompakt")
 end
 WeintCodex.UpdateCompactButton()
 compactBtn:SetScript("OnClick", function() WeintCodex.ToggleCompact() end)
 compactBtn:SetScript("OnEnter", function(self)
     compactTx:SetTextColor(unpack(C.textBright))
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
-    GameTooltip:SetText("Fenstergröße")
-    GameTooltip:AddLine("Dasselbe Fenster mit allen Inhalten, nur kleiner – damit du nebenbei vom Spiel mehr siehst. Wird gemerkt.", 1, 1, 1, true)
+    GameTooltip:SetText("Kompakt oder groß")
+    GameTooltip:AddLine("Kompakt: halb so breit, Symbolleiste links, Unterpunkte im Menü oben, Details zum Aufklappen – alle Inhalte bleiben. Wird gemerkt.", 1, 1, 1, true)
     GameTooltip:Show()
 end)
 compactBtn:SetScript("OnLeave", function() compactTx:SetTextColor(unpack(C.textMuted)) GameTooltip:Hide() end)
@@ -3333,6 +3343,18 @@ inspector:SetWidth(DETAIL_W)
 inspector:SetPoint("TOPRIGHT",    contentHost, "TOPRIGHT",    -WeintCodex.Metrics.PAD_X, -WeintCodex.Metrics.PAD_Y)
 inspector:SetPoint("BOTTOMRIGHT", contentHost, "BOTTOMRIGHT", -WeintCodex.Metrics.PAD_X,  WeintCodex.Metrics.PAD_Y)
 inspector:Hide()
+-- Kompakt liegt der Detailbereich ueber dem Inhalt: eigener Grund und Rand.
+local inspectorBg = inspector:CreateTexture(nil, "BACKGROUND", nil, -8)
+inspectorBg:SetPoint("TOPLEFT", inspector, "TOPLEFT", -10, 6)
+inspectorBg:SetPoint("BOTTOMRIGHT", inspector, "BOTTOMRIGHT", 4, -4)
+inspectorBg:SetColorTexture(C.bgPanel[1], C.bgPanel[2], C.bgPanel[3], 1)
+inspectorBg:Hide()
+local inspectorEdge = inspector:CreateTexture(nil, "BACKGROUND", nil, -7)
+inspectorEdge:SetPoint("TOPLEFT", inspectorBg, "TOPLEFT", 0, 0)
+inspectorEdge:SetPoint("BOTTOMLEFT", inspectorBg, "BOTTOMLEFT", 0, 0)
+inspectorEdge:SetWidth(1)
+inspectorEdge:SetColorTexture(C.borderStrong[1], C.borderStrong[2], C.borderStrong[3], 1)
+inspectorEdge:Hide()
 
 --------------------------------------------------
 -- Innenabstaende des Inhaltsbereichs
@@ -3349,8 +3371,20 @@ inspector:Hide()
 local detailShown, subNavW, subNavTop = false, 0, 0
 local detailW = DETAIL_W
 
+local compact, compactDetailOpen = false, false
+local COMPACT_BAR_H, COMPACT_NAV_W = 38, 56
+WeintCodex.Metrics.COMPACT_BAR_H, WeintCodex.Metrics.COMPACT_NAV_W = COMPACT_BAR_H, COMPACT_NAV_W
+function WeintCodex.IsCompact() return compact end
+
 local function UpdateContentInsets()
     contentPanel:ClearAllPoints()
+    if compact then
+        -- Kompakt: Unternavigation und Details liegen UEBER dem Inhalt
+        -- (eigene Ebene), der Inhalt behaelt die ganze Breite.
+        contentPanel:SetPoint("TOPLEFT", contentHost, "TOPLEFT", 0, -COMPACT_BAR_H)
+        contentPanel:SetPoint("BOTTOMRIGHT", contentHost, "BOTTOMRIGHT", 0, 0)
+        return
+    end
     contentPanel:SetPoint("TOPLEFT", contentHost, "TOPLEFT", subNavW, -subNavTop)
     contentPanel:SetPoint("BOTTOMRIGHT", contentHost, "BOTTOMRIGHT",
         detailShown and -(detailW + DETAIL_GAP + WeintCodex.Metrics.PAD_X) or 0, 0)
@@ -3368,11 +3402,43 @@ function WeintCodex.SetDetailWidth(w)
 end
 function WeintCodex.DetailWidth() return detailW end
 
+local lastContentClick = -10
+local function Clock() return (GetTime and GetTime()) or 0 end
+local function PlaceInspector()
+    inspector:ClearAllPoints()
+    if compact then
+        inspector:SetPoint("TOPRIGHT",    contentHost, "TOPRIGHT",    -8, -(COMPACT_BAR_H + 6))
+        inspector:SetPoint("BOTTOMRIGHT", contentHost, "BOTTOMRIGHT", -8,  8)
+    else
+        inspector:SetPoint("TOPRIGHT",    contentHost, "TOPRIGHT",    -WeintCodex.Metrics.PAD_X, -WeintCodex.Metrics.PAD_Y)
+        inspector:SetPoint("BOTTOMRIGHT", contentHost, "BOTTOMRIGHT", -WeintCodex.Metrics.PAD_X,  WeintCodex.Metrics.PAD_Y)
+    end
+end
+
+local function ShowInspectorNow()
+    local on = detailShown and (not compact or compactDetailOpen)
+    if on then inspector:Show() else inspector:Hide() end
+    if WeintCodex.UpdateCompactBar then WeintCodex.UpdateCompactBar() end
+end
+
 function WeintCodex.SetDetailShown(shown)
     detailShown = shown and true or false
-    if detailShown then inspector:Show() else inspector:Hide() end
+    -- Kompakt: Details klappen nur auf, wenn sie gerade durch einen Klick
+    -- in den Inhalt entstanden sind (eine Zeile gewaehlt) - sonst ueber
+    -- den Knopf "Details" in der Leiste.
+    if compact then
+        compactDetailOpen = detailShown and (Clock() - lastContentClick) < 0.6
+    end
+    ShowInspectorNow()
     UpdateContentInsets()
 end
+function WeintCodex.DetailAvailable() return detailShown end
+function WeintCodex.SetCompactDetailOpen(on)
+    compactDetailOpen = on and true or false
+    ShowInspectorNow()
+end
+function WeintCodex.CompactDetailOpen() return compact and compactDetailOpen and detailShown end
+function WeintCodex.NoteContentClick() lastContentClick = Clock() end
 
 -- Breite einer Unternavigationsspalte links im Inhalt (0 = keine).
 function WeintCodex.SetSubNavWidth(w)
@@ -3391,6 +3457,152 @@ UpdateContentInsets()
 WeintCodex.ContentHost  = contentHost
 WeintCodex.ContentPanel = contentPanel
 WeintCodex.Inspector    = inspector
+
+--------------------------------------------------
+-- Kompaktes Codex (1.0.14.1)
+--------------------------------------------------
+-- Leiste oben im Inhalt: links das Menue der Unterpunkte (Rubrik und
+-- gewaehlter Punkt), rechts "Details". Die Navigationsspalte wird zur
+-- Symbolleiste (core/navigation.lua, Navigation.SetCompact).
+
+local cbar = CreateFrame("Frame", nil, contentHost)
+cbar:SetHeight(COMPACT_BAR_H)
+cbar:SetPoint("TOPLEFT", contentHost, "TOPLEFT", 0, 0)
+cbar:SetPoint("TOPRIGHT", contentHost, "TOPRIGHT", 0, 0)
+SetSolidBg(cbar, C.bgPanel[1], C.bgPanel[2], C.bgPanel[3], 1.0)
+local cbarLine = cbar:CreateTexture(nil, "OVERLAY")
+cbarLine:SetHeight(1)
+cbarLine:SetPoint("BOTTOMLEFT", cbar, "BOTTOMLEFT", 0, 0)
+cbarLine:SetPoint("BOTTOMRIGHT", cbar, "BOTTOMRIGHT", 0, 0)
+cbarLine:SetColorTexture(unpack(C.border))
+cbar:Hide()
+
+local function BarButton(text)
+    local b = CreateFrame("Button", nil, cbar)
+    b:SetHeight(26)
+    local bg = b:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints(b)
+    bg:SetColorTexture(C.surface3[1], C.surface3[2], C.surface3[3], 1)
+    b._bg = bg
+    local t = b:CreateFontString(nil, "OVERLAY")
+    t:SetFont(F.sansMedium or F.sans, 12, "")
+    t:SetPoint("LEFT", b, "LEFT", 10, 0)
+    t:SetPoint("RIGHT", b, "RIGHT", -10, 0)
+    t:SetJustifyH("LEFT")
+    t:SetWordWrap(false)
+    t:SetTextColor(unpack(C.textNormal))
+    t:SetText(text)
+    b._text = t
+    b:SetScript("OnEnter", function(self) self._text:SetTextColor(unpack(C.textBright)) end)
+    b:SetScript("OnLeave", function(self) self._text:SetTextColor(unpack(C.textNormal)) end)
+    return b
+end
+
+local detailBtn = BarButton("Details")
+detailBtn:SetWidth(96)
+detailBtn:SetPoint("RIGHT", cbar, "RIGHT", -10, 0)
+detailBtn._text:SetJustifyH("CENTER")
+detailBtn:SetScript("OnClick", function()
+    local nav = WeintCodex.Navigation
+    if nav and nav.CompactMenuOpen and nav.CompactMenuOpen() then nav.SetCompactMenu(false) end
+    WeintCodex.SetCompactDetailOpen(not compactDetailOpen)
+end)
+
+local menuBtn = BarButton("")
+menuBtn:SetPoint("LEFT", cbar, "LEFT", 10, 0)
+menuBtn:SetPoint("RIGHT", detailBtn, "LEFT", -10, 0)
+menuBtn:SetScript("OnClick", function()
+    local nav = WeintCodex.Navigation
+    if nav and nav.ToggleCompactMenu then nav.ToggleCompactMenu() end
+end)
+WeintCodex.CompactBar, WeintCodex.CompactMenuButton, WeintCodex.CompactDetailButton = cbar, menuBtn, detailBtn
+
+local crumbText = ""
+function WeintCodex.UpdateCompactBar()
+    if not compact then return end
+    local nav = WeintCodex.Navigation
+    local hasMenu = nav and nav.HasSubNav and nav.HasSubNav()
+    local open = nav and nav.CompactMenuOpen and nav.CompactMenuOpen()
+    menuBtn._text:SetText((hasMenu and (open and "v  " or ">  ") or "") .. (crumbText ~= "" and crumbText or "WeintCodex"))
+    if hasMenu then menuBtn:Enable() menuBtn._bg:Show() else menuBtn:Disable() menuBtn._bg:Hide() end
+    if detailShown then
+        detailBtn:Show()
+        detailBtn._text:SetText(compactDetailOpen and "Details zu" or "Details")
+    else
+        detailBtn:Hide()
+    end
+end
+
+-- Die Brotkrume liefert der Leiste ihren Text (Rubrik · Unterpunkt).
+local baseCrumb = WeintCodex.SetBreadcrumb
+function WeintCodex.SetBreadcrumb(...)
+    baseCrumb(...)
+    local parts = {}
+    for i = 1, select("#", ...) do
+        local v = select(i, ...)
+        if type(v) == "string" and v ~= "" then parts[#parts + 1] = v end
+    end
+    crumbText = table.concat(parts, "  ·  ")
+    WeintCodex.UpdateCompactBar()
+end
+
+-- Klicks in den Inhalt merken (Details klappen dann auf, siehe oben).
+do
+    local ok = pcall(frame.RegisterEvent, frame, "GLOBAL_MOUSE_DOWN")
+    if ok then
+        frame:HookScript("OnEvent", function(_, event)
+            if event ~= "GLOBAL_MOUSE_DOWN" or not compact then return end
+            if MouseIsOver and MouseIsOver(contentPanel) then
+                local nav = WeintCodex.Navigation
+                local menu = nav and nav.CompactMenuFrame and nav.CompactMenuFrame()
+                if not (menu and menu:IsShown() and MouseIsOver(menu)) and not (inspector:IsShown() and MouseIsOver(inspector)) then
+                    lastContentClick = Clock()
+                end
+            end
+        end)
+    end
+end
+
+function WeintCodex.ApplyCompactLayout(on)
+    if on == compact and WeintCodex._compactApplied then return end
+    WeintCodex._compactApplied = true
+    compact = on
+    navColumn:SetWidth(on and COMPACT_NAV_W or NAV_W)
+    if on then cbar:Show() else cbar:Hide() end
+    if on then inspectorBg:Show() inspectorEdge:Show() else inspectorBg:Hide() inspectorEdge:Hide() end
+    inspector:SetFrameLevel(contentHost:GetFrameLevel() + (on and 120 or 2))
+    cbar:SetFrameLevel(contentHost:GetFrameLevel() + 110)
+    PlaceInspector()
+    -- Titelzeile: ohne Brotkrume und Fassung (steht in der Leiste bzw. im Changelog),
+    -- Suche schmaler und links, damit sie nie unter die Knoepfe einer Seite rutscht.
+    breadcrumb:SetShown(not on)
+    wordDiv:SetShown(not on)
+    versionLbl:SetShown(not on)
+    searchBox:ClearAllPoints()
+    titleActions:ClearAllPoints()
+    if on then
+        titleActions:SetPoint("RIGHT", WeintCodex.CompactButton, "LEFT", -8, 0)
+    else
+        titleActions:SetPoint("RIGHT", versionLbl, "LEFT", -12, 0)
+    end
+    if on then
+        searchBox:SetSize(140, 26)
+        searchBox:SetPoint("LEFT", wordmark, "RIGHT", 18, 0)
+    else
+        searchBox:SetSize(260, 26)
+        searchBox:SetPoint("CENTER", titleBar, "CENTER", 0, 0)
+    end
+    if frame.SetResizeBounds then
+        if on then frame:SetResizeBounds(WeintCodex.COMPACT_MIN_W, WeintCodex.COMPACT_H, WeintCodex.COMPACT_MAX_W, FRAME_MAX_H)
+        else frame:SetResizeBounds(FRAME_MIN_W, FRAME_MIN_H, FRAME_MAX_W, FRAME_MAX_H) end
+    end
+    compactDetailOpen = false
+    ShowInspectorNow()
+    UpdateContentInsets()
+    local nav = WeintCodex.Navigation
+    if nav and nav.SetCompact then nav.SetCompact(on) end
+    WeintCodex.UpdateCompactBar()
+end
 
 --------------------------------------------------
 -- Groessengriff
@@ -3423,8 +3635,12 @@ resizeBtn:SetScript("OnMouseDown", function() frame:StartSizing("BOTTOMRIGHT") e
 resizeBtn:SetScript("OnMouseUp", function()
     frame:StopMovingOrSizing()
     if WeintCodex.SavedData and WeintCodex.SavedData.window then
-        WeintCodex.SavedData.window.width  = math.floor(frame:GetWidth())
-        WeintCodex.SavedData.window.height = math.floor(frame:GetHeight())
+        local w = WeintCodex.SavedData.window
+        if compact then
+            w.cw, w.ch = math.floor(frame:GetWidth()), math.floor(frame:GetHeight())
+        else
+            w.width, w.height = math.floor(frame:GetWidth()), math.floor(frame:GetHeight())
+        end
     end
 end)
 
