@@ -9,6 +9,14 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.14.2] – 2026-12-02
+
+### Neu
+- Dungeonkompendium: teilbar/nicht teilbar (`C_QuestLog.IsPushableQuest`), Teilen per Klick in der Gruppe (`DungeonPages.ShareQuest`).
+
+### Behoben
+- Kompakt: Charakterseite (Breiten, Hinweis über der Liste), Import (an den Rand gebunden), Raidplanung (Listenbreite), Rangabzeichen.
+
 ## [1.0.14.1] – 2026-12-02
 
 ### Neu

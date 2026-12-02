@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.14.2",
+        date    = "02.12.2026",
+        notes   = {
+            "|cff7C6CFFQuests teilen im Dungeonkompendium|r – bei Quests im Questlog steht, ob sie teilbar sind; in einer Gruppe teilt ein Klick auf den Status.",
+            "|cff7C6CFFKompaktes Codex ohne Überlauf|r – Charakterseite, Import und Raidplanung passen sich der schmalen Breite an.",
+        },
+    },
+    {
         version = "1.0.14.1",
         date    = "02.12.2026",
         notes   = {
