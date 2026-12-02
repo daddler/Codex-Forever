@@ -9,6 +9,19 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.14.4] – 2026-12-02
+
+### Neu
+- Berufe: Rezepte gegen Händlergunst auf der Seite „Kisten“ (`PT.DrawFavorRecipes`), Kosten aus OneForAll (`P.OFA_FAVOR`).
+- Komfort: Vorräte beim Händler auffüllen (`restock`, Liste je Charakter, nur Gold).
+- Questhilfe: Quests im Tooltip von Gegnern und NPCs (`qhTooltip`).
+
+### Behoben
+- Questhilfe: Geber, die nur der anderen Fraktion freundlich sind, zählen nicht (`nf` in `data/questdb.lua`); was ein Geber im Gespräch nicht anbietet, bleibt bis zum Stufenaufstieg aus (`QH.LearnFromGossip`).
+
+### Daten
+- Update_02_12: Naowh 1.7.0, OneForAll 6.7.1, QuestieDB 1.1.9, ShortestPath 1.51.5, MapUtils 1.9.14.
+
 ## [1.0.14.3] – 2026-12-02
 
 ### Behoben

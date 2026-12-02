@@ -22,6 +22,17 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.14.4",
+        date    = "02.12.2026",
+        notes   = {
+            "|cff7C6CFFRezepte gegen Händlergunst|r – auf der Seite „Kisten“ im Berufe-Werkzeug je Beruf, was du dir mit Gunst noch kaufen kannst, nach Preis.",
+            "|cff7C6CFFWeniger falsche „!“ auf Karte und Minikarte|r – Geber der anderen Fraktion fallen weg, und was ein Geber im Gespräch nicht anbietet, verschwindet bis zum nächsten Stufenaufstieg.",
+            "|cff7C6CFFQuests im Tooltip|r – am Gegner oder NPC: für welche Quest er Ziel ist, was du bei ihm abgibst und was er dir anbietet.",
+            "|cff7C6CFFVorräte auffüllen|r – unter Komfort → Automatik festlegen, was du immer dabeihaben willst; der Händler füllt es für Gold auf.",
+            "|cff7C6CFFNeue Daten|r – Beute, Questdatenbank und Wege auf dem neuesten Stand.",
+        },
+    },
+    {
         version = "1.0.14.3",
         date    = "02.12.2026",
         notes   = {
