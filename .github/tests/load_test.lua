@@ -30962,7 +30962,47 @@ do
         assert(#EG.Inspector(EG.Lines("week")[1]) > 3, "Einzelheiten der Wochenquest fehlen")
         EG.cat = "week" EG.Show()
         EG.cat = "path" EG.Show()
-        EG.cat = "next"
+        -- 1.0.15.0: roter Faden - Lauf, Woche, Meilensteine.
+        assert(EG.LootDungeonId("BlackrockDepths") == "blackrock_depths" and EG.LootDungeonId("Stratholme") == "stratholme"
+            and EG.LootDungeonId("DireMaulWest") == "dire_maul" and EG.LootDungeonId("UpperBlackrockSpire") == "upper_blackrock_spire",
+            "Beute-Instanz ohne Dungeon")
+        local ids = {}
+        for _, e in ipairs(EG.Dungeons()) do ids[e.dungeon.id] = true end
+        assert(ids.stratholme and ids.scholomance and ids.blackrock_depths and ids.dire_maul, "klassische Dungeons ab 55 fehlen")
+        local oLv, oCI = _G.UnitLevel, _G.C_Item
+        _G.UnitLevel = function() return 60 end
+        _G.UnitClass = function() return "Magier", "MAGE" end
+        _G.C_Item = { GetItemCount = function() return 0 end }
+        local runs = EG.Runs()
+        assert(#runs > 0, "kein Lauf vorgeschlagen")
+        local tierRuns = 0
+        for i, r in ipairs(runs) do
+            assert(r.score > 0 and #r.parts > 0, "Lauf ohne Grund")
+            if i > 1 then assert(runs[i - 1].score >= r.score, "Laeufe nicht sortiert") end
+            tierRuns = tierRuns + #r.tier
+        end
+        assert(tierRuns >= 6, "Tier-0-Teile keinem Lauf zugeordnet: " .. tierRuns)
+        local plan, heads = EG.Plan(), {}
+        for _, l in ipairs(plan) do if l.header then heads[#heads + 1] = l.name end end
+        assert(#heads == 3 and heads[1] == "Jetzt" and heads[2]:find("^Diese Woche") and heads[3] == "Meilensteine",
+            "Bloecke des Fahrplans: " .. table.concat(heads, "/"))
+        assert(plan[2].run and plan[2].name:find("^Nächster Lauf"), "erste Zeile nicht der Lauf")
+        assert(#EG.Inspector(plan[2]) >= 2, "Lauf ohne Einzelheiten")
+        for _, l in ipairs(EG.Path()) do
+            assert(not (l.ongoing and l.sub:find("^jetzt")), "nebenbei als jetzt markiert: " .. l.name)
+        end
+        assert(EG.Duration(3 * 86400 + 4 * 3600) == "3 T 4 Std" and EG.Duration(90) == "1 Min", "Dauer falsch")
+        _G.UnitLevel = function() return 57 end
+        heads = {}
+        for _, l in ipairs(EG.Plan()) do if l.header then heads[#heads + 1] = l.name end end
+        assert(#heads == 2, "Woche vor Stufe 60 gezeigt")
+        _G.C_Item = { GetItemCount = function(id) return id == 16686 and 1 or 0 end }
+        _G.UnitLevel = function() return 60 end
+        local got = table.concat(EG.Achieved(), "|")
+        assert(got:find("Tier 0 1/8", 1, true), "Geschafftes ohne Tier 0: " .. got)
+        EG.Show()
+        _G.UnitLevel, _G.C_Item = oLv, oCI
+        EG.cat = "path"
     end)
     Check(ok, "Planer mit Ladebalken, Herstellzeit, Fahrplan mit Schluesseln" .. (ok and "" or (": " .. tostring(err))))
 end
@@ -31008,7 +31048,7 @@ do
         st.greeted = {}
         assert(not FW.OnLogin(), "Begruessung unter Stufe 60")
         -- Der Knopf oeffnet die Rubrik auf "Als Naechstes".
-        assert(FW.OpenEndgame() and WeintCodex.Navigation.CurrentTab() == "endgame" and WeintCodex.Endgame.cat == "next",
+        assert(FW.OpenEndgame() and WeintCodex.Navigation.CurrentTab() == "endgame" and WeintCodex.Endgame.cat == "path",
             "Knopf oeffnet nicht Endgame")
         FW.HideToast()
     end)

@@ -231,7 +231,7 @@ local function Toast()
     return f
 end
 
-FW.TOAST_TEXT = "Willkommen im Endgame. Was jetzt geht – Einstimmungen, Tier 0 und 0.5, die Dungeons ab 55 und dein Ruf – steht im Codex unter „Endgame“, mit dem nächsten Schritt ganz oben."
+FW.TOAST_TEXT = "Willkommen im Endgame. Der Fahrplan unter „Endgame“ zeigt, was du schon geschafft hast, den nächsten sinnvollen Dungeonlauf, deine Wochenquests und die Meilensteine danach."
 FW.TOAST_SECONDS = 60
 
 function FW.ShowToast()
@@ -252,7 +252,7 @@ function FW.OpenEndgame()
     local main, nav = WeintCodex.MainFrame, WeintCodex.Navigation
     if not (main and nav and nav.GoToTab) then return false end
     local EG = WeintCodex.Endgame
-    if EG then EG.cat, EG.sel = "next", nil end
+    if EG then EG.cat, EG.sel = "path", nil end
     main:Show()
     nav.GoToTab("endgame")
     return true
