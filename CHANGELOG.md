@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.14.8] – 2026-12-02
+
+### Behoben
+- Erinnerungen: die Stufe des Lehrers gilt für jede Buff-Regel der eigenen Klasse, auch für eigene mit Namen (`R.AllTooLow`, `R.TrainerIdByName`) – Inneres Feuer wurde auf Stufe 8 angemahnt.
+
 ## [1.0.14.7] – 2026-12-02
 
 ### Behoben

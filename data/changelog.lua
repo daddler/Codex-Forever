@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.14.8",
+        date    = "02.12.2026",
+        notes   = {
+            "|cff7C6CFFErinnerungen erst ab der richtigen Stufe|r – auch selbst angelegte Buffs wie Inneres Feuer melden sich erst, wenn der Lehrer sie lehrt; bis dahin steht in der Liste „ab Stufe 12“.",
+        },
+    },
+    {
         version = "1.0.14.7",
         date    = "02.12.2026",
         notes   = {
