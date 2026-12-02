@@ -9,6 +9,16 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.14.3] – 2026-12-02
+
+### Behoben
+- Routen: Zuschlag fürs Neu-Aufsteigen nach einer Landung (`RT.REBOARD`).
+- Questpfeil: Gebietswechsel zählt als Wahl des Spiels (`AUTO`), eigene Wahl bleibt; ohne Planung `QA.playerPick`.
+- Gelände: Sperrlinien (`data/nav_walls.lua`, `NV.CrossesWall`), erste am Kamm Sengende Schlucht/Brennende Steppe.
+
+### Neu
+- Questpfeil: offene Dungeonquests zum Eingang (`QA.DungeonEntrance`).
+
 ## [1.0.14.2] – 2026-12-02
 
 ### Neu

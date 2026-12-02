@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.14.3",
+        date    = "02.12.2026",
+        notes   = {
+            "|cff7C6CFFFlüge ohne unnötige Zwischenlandung|r – der Pfeil nennt den durchgehenden Flug, statt erst zu A und dann nach B zu schicken.",
+            "|cff7C6CFFDeine Quest-Wahl bleibt beim Gebietswechsel|r – was das Spiel dabei selbst verfolgt, ersetzt deine Wahl nicht mehr.",
+            "|cff7C6CFFDurch den Schwarzfels statt über die Berge|r – kein Weg mehr über den Kamm in die Brennende Steppe; Dungeonquests führen zum Eingang.",
+        },
+    },
+    {
         version = "1.0.14.2",
         date    = "02.12.2026",
         notes   = {
