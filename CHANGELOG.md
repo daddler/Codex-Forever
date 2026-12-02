@@ -9,6 +9,12 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.14.1] – 2026-12-02
+
+### Neu
+- Kompaktes Codex (`WeintCodex.ApplyCompactLayout`, `Navigation.SetCompact`): Symbolleiste, Menü der Unterpunkte, Details als Überlagerung; eigene Fenstergröße.
+- Entdecken: rote Tasche ab Strandbot (`data/redbag.lua`, `SleepingBag.Use`).
+
 ## [1.0.14.0] – 2026-12-01
 
 ### Neu

@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.14.1",
+        date    = "02.12.2026",
+        notes   = {
+            "|cff7C6CFFKompaktes Codex|r – oben rechts „Kompakt“: halb so breit, Symbolleiste links, Unterpunkte im Menü oben, Details zum Aufklappen; alle Inhalte bleiben.",
+            "|cff7C6CFFRote Tasche unter Entdecken|r – die Questreihe ab dem Strandbot in Tanaris bis zur Tasche mit 16 Plätzen, jeder Schritt mit Karte und Questpfeil.",
+        },
+    },
+    {
         version = "1.0.14.0",
         date    = "01.12.2026",
         notes   = {
