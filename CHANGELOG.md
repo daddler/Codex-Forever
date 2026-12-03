@@ -9,6 +9,12 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.16.4] – 2026-12-03
+
+### Behoben
+- Auren: im Modus „Automatisch“ fällt Codex nicht mehr selbst auf „Selbst lesen“ zurück (im Kampf geheim, Felder leer). Das Urteil der Selbstprüfung wird nur vermerkt (`/wcui auren`); umschalten nur von Hand.
+- Erinnerungen: Erfahrungsessen auf Stufe 60 – Höchststufe über `R.MaxLevel()`, nie über 60 (der Client nennt offenbar eine höhere).
+
 ## [1.0.16.3] – 2026-12-03
 
 ### Behoben

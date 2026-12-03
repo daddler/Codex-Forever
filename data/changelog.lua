@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.16.4",
+        date    = "03.12.2026",
+        notes   = {
+            "|cff7C6CFFHoTs und Debuffs an den Gruppenrahmen auch im Kampf|r – sie verschwinden nicht mehr, sobald der Kampf beginnt.",
+            "|cff7C6CFFKeine Erinnerung an Erfahrungsessen auf Stufe 60|r – auf der Höchststufe wird nur noch normales Buff-Essen genannt.",
+        },
+    },
+    {
         version = "1.0.16.3",
         date    = "03.12.2026",
         notes   = {

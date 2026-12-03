@@ -93,7 +93,7 @@ function A.StatusText()
             .. (stats.probeError and (" (" .. stats.probeError .. ")") or "")
     end
     if stats.legacy > 0 then parts[#parts + 1] = string.format("%d über den alten Weg", stats.legacy) end
-    if stats.autoFallback then parts[#parts + 1] = "Container zeigte nichts – liest selbst" end
+    if stats.autoFallback then parts[#parts + 1] = "Container zeigte einmal nichts – bleibt trotzdem (im Kampf nur er)" end
     if stats.verified then parts[#parts + 1] = "Container zeigt Symbole" end
     for step, err in pairs(stats.errors) do parts[#parts + 1] = step .. ": " .. err end
     return table.concat(parts, " · ")
@@ -597,11 +597,8 @@ function Obj:SpellCheck()
         if type(shown) ~= "number" then return end
         self.spellChecked = true
         if shown > 0 then stats.spellsOk = true return end
-        self.legacy = true
+        -- 1.0.16.4: nur vermerken, nicht umschalten (siehe AutoCheck).
         stats.spellFallback = (stats.spellFallback or 0) + 1
-        local unit = self.unit
-        self:Build()
-        self:SetUnit(unit)
     end)
 end
 
@@ -643,12 +640,15 @@ function Obj:AutoCheck()
             stats.verified = true
             return
         end
+        -- 1.0.16.4 (Heiler: "im Kampf wieder keine HoTs/Debuffs, ausserhalb
+        -- schon"): der Rueckfall auf "selbst lesen" hat sich zum vierten Mal
+        -- falsch ausgeloest - und selbst lesen ist im Kampf immer leer. Im
+        -- Modus "Automatisch" bleibt der Container jetzt stehen; das Urteil
+        -- wird nur noch vermerkt (/wcui auren), umschalten geht von Hand.
         verdict = "broken"
-        engineBroken = true
         stats.autoFallback = true
-        K.Report("auren", "Der Container des Spiels zeigt keine Symbole, obwohl das Spiel "
-            .. n .. " Auren nennt – WeintCodex liest sie ab jetzt selbst.")
-        for obj in pairs(objects) do obj:Build() end
+        K.Report("auren", "Der Container des Spiels zeigte keine Symbole, obwohl das Spiel "
+            .. n .. " Auren nennt. Bleiben Felder leer: Namensplaketten → Auren → Weg „Selbst lesen“ (im Kampf leer).")
     end)
 end
 

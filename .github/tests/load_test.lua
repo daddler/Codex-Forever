@@ -6582,9 +6582,9 @@ do
         A._ResetVerdict()
         o:Refresh()
         _G.C_Timer.After = oldAfter
-        assert(not o.engine and A.stats.autoFallback and #o.buttons == 3,
-            "Container ohne Symbole: kein Rueckfall auf den alten Weg")
-        assert(A.StatusText():find("liest selbst", 1, true), "Rueckfall nicht im Zustand: " .. A.StatusText())
+        -- 1.0.16.4: vermerkt, aber kein Rueckfall mehr (selbst lesen = im Kampf leer).
+        assert(o.engine and A.stats.autoFallback, "Container ohne Symbole: Rueckfall statt Vermerk")
+        assert(A.StatusText():find("bleibt trotzdem", 1, true), "Vermerk nicht im Zustand: " .. A.StatusText())
         A._ResetVerdict()
         A.SetMode("legacy") A.SetMode("auto")
         -- 1.0.7.31: ein HoT-Feld (Zauberliste) zeigt mit Absicht nichts
@@ -6619,7 +6619,7 @@ do
         _G.C_Timer.After = function(_, fn) fn() end
         o:Refresh()
         _G.C_Timer.After = oldAfter
-        assert(A.stats.autoFallback and not o.engine, "Rueckfall fuer gewoehnliche Felder fehlt")
+        assert(A.stats.autoFallback and o.engine, "gewoehnliches Feld faellt auf selbst lesen zurueck")
         local h2 = A.Create(UIParent, { filter = "HELPFUL|PLAYER", max = 1, size = 14, spacing = 1, spells = { [774] = true } })
         h.frame:Show()
         h:Build()
