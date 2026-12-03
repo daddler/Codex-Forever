@@ -632,6 +632,7 @@ local function PaintSlot(s, bag, slot)
     local cc = _G.C_Container
     if type(cdFrame) == "table" and info and cc and cc.GetContainerItemCooldown and _G.CooldownFrame_Set then
         local start, duration, enable = cc.GetContainerItemCooldown(bag, slot)
+        start = BG.FixCooldownStart(start, duration)
         _G.CooldownFrame_Set(cdFrame, start, duration, enable)
     elseif type(cdFrame) == "table" and cdFrame.Clear then
         cdFrame:Clear()
@@ -1110,6 +1111,22 @@ function BG.LayoutCategories(list, size, sp, cols)
     return math.max(size, y + rowH - BG.CAT_GAP)
 end
 
+-- Lange Abklingzeiten (Salzstreuer: 3 Tage) liefert der Client nach einem
+-- Neustart mit einem Start "in der Zukunft": der Zeitgeber in Millisekunden
+-- ist ueber 2^32 umgelaufen. Der Rahmen zeigt dann die volle Dauer statt
+-- der Restzeit (gemeldet: "3d" bei 1 Tag 6 Std. im Tooltip). Zurueckrechnen
+-- um genau einen Umlauf, sonst nichts.
+BG.WRAP = 4294967.296
+function BG.FixCooldownStart(start, duration)
+    if type(start) ~= "number" or type(duration) ~= "number" then return start end
+    local now = _G.GetTime and _G.GetTime()
+    if type(now) == "number" and start > now and duration > 0 then
+        local fixed = start - BG.WRAP
+        if fixed + duration > now then return fixed end
+    end
+    return start
+end
+
 -- Nur die Abklingzeiten der sichtbaren Plaetze, ohne Neuaufbau.
 function BG.RefreshCooldowns()
     if not win or not win:IsShown() then return end
@@ -1122,6 +1139,7 @@ function BG.RefreshCooldowns()
             local cdFrame = btn.Cooldown or _G[(btn:GetName() or "") .. "Cooldown"]
             if type(cdFrame) == "table" then
                 local start, duration, enable = cc.GetContainerItemCooldown(s.holder:GetID(), btn:GetID())
+                start = BG.FixCooldownStart(start, duration)
                 _G.CooldownFrame_Set(cdFrame, start, duration, enable)
             end
         end

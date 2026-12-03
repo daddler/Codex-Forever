@@ -12796,6 +12796,22 @@ do
     Check(ok, "Haendler: Warnung bei verkauftem Questgegenstand, Zurueckkaufen" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.0.16.3: lange Abklingzeit mit Start "in der Zukunft" (Umlauf 2^32 ms).
+do
+    local BG = WeintCodex.UIBags
+    local oT = _G.GetTime
+    local ok, err = pcall(function()
+        _G.GetTime = function() return 1000 end
+        local d = 259200
+        local st = BG.FixCooldownStart(1000 - 151200 + BG.WRAP, d)
+        assert(math.abs((st + d - 1000) - 108000) < 0.01, "Restzeit falsch")
+        assert(BG.FixCooldownStart(900, 60) == 900, "normaler Start veraendert")
+        assert(BG.FixCooldownStart(0, 0) == 0, "kein Cooldown veraendert")
+    end)
+    _G.GetTime = oT
+    Check(ok, "Taschen: lange Abklingzeit nach Neustart zurueckgerechnet" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.5.0: Spezialtaschen (Taschenart ~= 0) auch nach Kategorien als Block.
 do
     local BG = WeintCodex.UIBags
