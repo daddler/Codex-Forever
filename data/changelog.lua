@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.16.0",
+        date    = "03.12.2026",
+        notes   = {
+            "|cff7C6CFFReichen meine DoTs? – jetzt als Haken oder Kreuz|r neben dem Balken der Namensplakette: Haken, wenn deine laufenden DoTs das Ziel töten, sonst Kreuz. Nur du siehst es, nichts wird markiert. Funktioniert auch im Kampf, obwohl das Spiel das Leben der Gegner dort verbirgt.",
+            "|cff7C6CFFSchlangenbiss, Verderbnis und Co. werden erkannt|r – viele DoTs wurden bisher gar nicht gezählt.",
+            "|cff7C6CFFDie Sterbezeit ist entfernt|r – das Spiel gibt das Leben der Gegner im Kampf nicht heraus, sie konnte nie etwas zeigen.",
+        },
+    },
+    {
         version = "1.0.15.0",
         date    = "03.12.2026",
         notes   = {

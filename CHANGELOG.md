@@ -9,6 +9,17 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.16.0] – 2026-12-03
+
+### Geändert
+- Plaketten: „Reichen meine DoTs?“ als Haken/Kreuz über eine Leiste mit geheimem Maximum (`ui/timetodie.lua`, `TD.Ensure`, `TD.wins`); Beschreibungen vorgelesen (`TD.Preload`).
+
+### Entfernt
+- Sterbezeit (`ttd`): Leben von Gegnern ist im Kampf geheim (gemessen auf Priester und Jäger).
+
+### Behoben
+- `TD.ParseDot` kennt „N Sek. lang X Punkt(e) …schaden“ und „über N Sek.“ – Schlangenbiss wurde nicht erkannt.
+
 ## [1.0.15.0] – 2026-12-03
 
 ### Neu
