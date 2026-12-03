@@ -711,13 +711,13 @@ Check("Bosskämpfe", function(add)
     if CM and CM.StatusLine then add(CM.stats.throttled > 0 and SC.BAD or SC.OK, CM.StatusLine()) end
 end)
 
--- Sterbezeit an der Plakette (1.8.0.0, ui/timetodie.lua)
-Check("Sterbezeit", function(add)
+-- Reichen meine DoTs? (1.8.0.0, seit 1.0.16.0 Haken/Kreuz, ui/timetodie.lua)
+Check("DoTs", function(add)
     local TD = WeintCodex.UITimeToDie
-    if not TD then add(SC.OPEN, "Sterbezeit nicht geladen.") return end
+    if not TD then add(SC.OPEN, "Reichen meine DoTs nicht geladen.") return end
     local s = TD.stats
-    -- Nur geheimes Leben gesehen: dann rechnet hier nichts.
-    add((s.secret > 0 and s.samples == 0) and SC.BAD or SC.OK, TD.Report())
+    -- Leiste mit geheimem Maximum abgelehnt: dann zeigt nichts.
+    add((s.failed > 0 and s.shown == 0) and SC.BAD or (s.dots > 0 and SC.OK or SC.OPEN), TD.Report())
 end)
 
 -- Buffs im WeintCodex-Stil (6.37.0.0)

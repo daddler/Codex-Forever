@@ -183,9 +183,8 @@ local defaults = {
     -- "mittig, rechts, links - Stand jetzt nur links").
     auraAlign = "left",        -- left | center | right
     pvpMark = true,            -- 6.52.4.0: "PvP" unter Spielern mit PvP-Markierung
-    -- 1.8.0.0: Sterbezeit rechts neben dem Balken und "reichen die DoTs?"
-    -- (ui/timetodie.lua). Ab Werk aus - nur mit offenen Lebenspunkten.
-    ttd = false,
+    -- 1.8.0.0: "reichen die DoTs?" rechts neben dem Balken (ui/timetodie.lua),
+    -- seit 1.0.16.0 als Haken/Kreuz; die Sterbezeit (`ttd`) ist raus.
     ttdDots = false,
     ttdTargetOnly = true,
 
@@ -930,7 +929,8 @@ local function Build(parent)
     p.aggro:SetJustifyH("RIGHT")
     p.aggro:SetWordWrap(false)
     p.aggro:Hide()
-    -- Sterbezeit (1.8.0.0), rechts neben dem Balken.
+    -- Platz fuer Haken/Kreuz der DoTs (1.8.0.0, ui/timetodie.lua) - der
+    -- Text bleibt leer und gibt nur den Anker.
     p.ttd = K.NewText(textHost, 10)
     p.ttd:SetPoint("LEFT", health, "RIGHT", 4, 0)
     p.ttd:SetJustifyH("LEFT")
@@ -1088,6 +1088,8 @@ local function Layout(p)
         else
             p.ttd:SetPoint("LEFT", p, "RIGHT", math.floor(S.height * 1.35 + 0.5) + 4 + (S.eliteFrame and NP.ELITE_EDGE or 0), 0)
         end
+        local TD = WeintCodex.UITimeToDie
+        if TD and TD.Size then TD.Size(p, math.max(10, S.textSize + 4)) end
     end
     -- 6.29.21.0 (Spielerbericht: "der Questfortschritt ueberschreibt die
     -- Beschriftung"): bis dahin unten rechts an der oberen linken Ecke - die
@@ -2705,15 +2707,16 @@ function NP.RefreshPreview()
     if S.questProgress then p.quest:SetText("3/8") p.quest:Show() else p.quest:Hide() end
     NP.PreviewAuras(p)
     NP.PreviewSides(p)
-    -- 1.10.21.0: Sterbezeit im Beispiel, damit man sieht, wo und wie sie steht.
-    if p.ttd then
-        if S.ttd or S.ttdDots then
-            local TD = WeintCodex.UITimeToDie
-            p.ttd:SetText((TD and TD.Format) and TD.Format(36) or "36 s")
-            if S.ttdDots then p.ttd:SetTextColor(0.3, 0.85, 0.4, 1) else p.ttd:SetTextColor(1, 1, 1, 1) end
-            p.ttd:Show()
+    -- 1.10.21.0: das Urteil der DoTs im Beispiel (seit 1.0.16.0 der Haken).
+    local TD = WeintCodex.UITimeToDie
+    if p.ttd and TD and TD.Ensure then
+        local w = TD.Ensure(p)
+        if S.ttdDots then
+            w.bar:SetMinMaxValues(0, 1)
+            w.bar:SetValue(1)
+            w:Show()
         else
-            p.ttd:Hide()
+            w:Hide()
         end
     end
 end
@@ -3193,14 +3196,11 @@ K.Register({
                     get = NP.NamePlace, set = NP.SetNamePlace,
                     description = "Stellt die Textplätze unten passend ein; dort lässt sich alles weiter einzeln belegen." },
                   { type = "empty" })
-            B:Section("Sterbezeit", "Rechnet nur, solange das Spiel die Lebenspunkte offen nennt – sonst bleibt der Platz leer.")
-            B:Row({ type = "toggle", label = "Sterbezeit anzeigen", key = "ttd",
-                    description = "Rechts neben dem Balken: in wie vielen Sekunden der Gegner stirbt – aus dem Schaden, den alle in den letzten Sekunden auf ihm gemacht haben." },
-                  { type = "toggle", label = "Reichen meine DoTs?", key = "ttdDots",
-                    description = "Grün „DoTs reichen“: deine laufenden Schadenszauber töten ihn, auch wenn du nichts mehr tust – spart Mana. Rot: noch nicht. Geschätzt aus dem Schaden in der Zauberbeschreibung, ohne Kritische." })
-            B:Row({ type = "toggle", label = "Nur am Ziel", key = "ttdTargetOnly",
-                    disabled = function() return not (K.Get(KEY, "ttd") or K.Get(KEY, "ttdDots")) end },
-                  { type = "empty" })
+            B:Section("Reichen meine DoTs?", "Nur für dich sichtbar, nichts wird markiert oder gesendet. Haken: deine laufenden DoTs töten das Ziel, auch wenn du nichts mehr tust. Kreuz: noch nicht. Geschätzt aus der Zauberbeschreibung, ohne Kritische und Talente.")
+            B:Row({ type = "toggle", label = "Haken oder Kreuz anzeigen", key = "ttdDots",
+                    description = "Rechts neben dem Balken, sobald einer deiner DoTs auf dem Gegner läuft. Das Spiel vergleicht selbst – das Leben von Gegnern bleibt im Kampf geheim." },
+                  { type = "toggle", label = "Nur am Ziel", key = "ttdTargetOnly",
+                    disabled = function() return not K.Get(KEY, "ttdDots") end })
             B:Advanced()
             B:Section("Textplätze")
             B:Row({ type = "dropdown", label = "Oben", key = "textTop", items = SLOT_ITEMS },

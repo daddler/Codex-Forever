@@ -26239,8 +26239,6 @@ do
             BM.Tick(true) BM.Tick(true)
             for i = 1, BM.EMPH_ROWS + 3 do BM.Stop("voll" .. i) end
         end
-        -- 1.10.19.0: Sterbezeit mit unsinniger Restzeit zeigt nichts (Fehler im Spiel).
-        assert(WeintCodex.UITimeToDie == nil or WeintCodex.UITimeToDie.Format(856244680130548) == "", "Sterbezeit-Ueberlauf")
         -- Kampf und Bestzeit.
         local sd = WeintCodex.SavedData
         sd.bossTimes = nil
@@ -27369,61 +27367,66 @@ do
     Check(ok, "Bosskämpfe: laut von 5 herunterzählen – wichtig/alle/aus, jede Zahl einmal" .. (ok and "" or (": " .. tostring(err))))
 end
 
--- Sterbezeit an der Plakette (1.8.0.0, ui/timetodie.lua)
+-- Reichen meine DoTs? (1.8.0.0; seit 1.0.16.0 Haken/Kreuz ueber eine
+-- Leiste mit geheimem Maximum, Sterbezeit raus)
 do
     local TD = WeintCodex.UITimeToDie
     local K = WeintCodex.UIKit
     local oTime, oHp, oGuid, oSecret, oAtk, oSpell =
         _G.GetTime, _G.UnitHealth, _G.UnitGUID, _G.issecretvalue, _G.UnitCanAttack, _G.C_Spell
     local ok, err = pcall(function()
-        Check(TD ~= nil, "Sterbezeit: geladen")
+        Check(TD ~= nil and TD.Rate == nil and TD.Format == nil, "DoTs: geladen, Sterbezeit raus")
         local t, d = TD.ParseDot("Ein Wort der Dunkelheit, das im Verlauf von 18 Sek. 1.230 Schattenschaden verursacht.")
-        Check(t == 1230 and d == 18, "Sterbezeit: DoT aus deutscher Beschreibung")
+        Check(t == 1230 and d == 18, "DoTs: 'im Verlauf von' davor")
         t, d = TD.ParseDot("Verursacht 9 bis 12 Arkanschaden und im Verlauf von 9 Sek. weitere 12 Arkanschaden.")
-        Check(t == 12 and d == 9, "Sterbezeit: Direktschaden davor wird nicht gezaehlt")
+        Check(t == 12 and d == 9, "DoTs: Direktschaden davor wird nicht gezaehlt")
+        t, d = TD.ParseDot("Sticht das Ziel und verursacht 15 Sek. lang 140 Punkt(e) Naturschaden.")
+        Check(t == 140 and d == 15, "DoTs: 'N Sek. lang X Punkt(e)' (Schlangenbiss)")
+        t, d = TD.ParseDot("Verursacht 75 Schattenschaden im Verlauf von 3 Sek.")
+        Check(t == 75 and d == 3, "DoTs: Betrag vor der Dauer")
+        t, d = TD.ParseDot("Fügt ihm 11 Feuerschaden sowie im Verlauf von 15 Sek. insgesamt 20 zusätzlichen Feuerschaden zu.")
+        Check(t == 20 and d == 15, "DoTs: Feuerbrand nimmt den DoT-Teil")
         t, d = TD.ParseDot("Corrupts the target, causing 66 Shadow damage over 18 sec.")
-        Check(t == 66 and d == 18, "Sterbezeit: DoT aus englischer Beschreibung")
-        Check(TD.ParseDot("Verursacht 50 Feuerschaden.") == nil, "Sterbezeit: ohne Dauer kein DoT")
-        Check(TD.Format(14.4) == "14 s" and TD.Format(83) == "1:23", "Sterbezeit: Format sekundengenau")
+        Check(t == 66 and d == 18, "DoTs: englische Beschreibung")
+        Check(TD.ParseDot("Verursacht 50 Feuerschaden.") == nil, "DoTs: ohne Dauer kein DoT")
         TD.Reset()
-        local now, hp = 100, 1000
+        local now, hp = 100, 600
         _G.GetTime = function() return now end
         _G.UnitHealth = function() return hp end
         _G.UnitGUID = function() return "Creature-1" end
-        local text
-        local p = { unit = "nameplate1", _isTarget = true, ttd = {
-            SetFormattedText = function(_, f, a, b, c) text = string.format(f, a, b, c) end,
-            Show = function(self) self.on = true end, Hide = function(self) self.on = false end,
-            IsShown = function(self) return self.on end } }
-        local S = { ttd = true, ttdDots = true, ttdTargetOnly = true }
-        for i = 0, 4 do now = 100 + i hp = 1000 - i * 100 TD.Update(p, S) end
-        -- 100 Schaden je Sekunde, 600 Leben: 6 s.
-        Check(p.ttd.on and text == "6 s", "Sterbezeit: 100/s bei 600 Leben = 6 s (" .. tostring(text) .. ")")
-        p._isTarget = false
-        TD.Update(p, S, false)
-        Check(not p.ttd.on, "Sterbezeit: nur am Ziel")
-        p._isTarget = true
-        -- DoT: 18 s, 1800 Schaden auf das Ziel, Leben 600 -> reicht.
         _G.UnitCanAttack = function() return true end
-        _G.C_Spell = setmetatable({ GetSpellDescription = function() return "im Verlauf von 18 Sek. 1800 Schattenschaden" end }, { __index = oSpell })
-        Check(TD.DotRemaining("Creature-1", now) == nil, "Sterbezeit: ohne DoT kein Urteil")
+        local p = CreateFrame("Frame")
+        p.unit, p._isTarget = "nameplate1", true
+        p.ttd = K.NewText(p, 10)
+        local S = { ttdDots = true, ttdTargetOnly = true }
+        TD.Update(p, S)
+        Check(not (TD.wins[p] and TD.wins[p]:IsShown()), "DoTs: ohne DoT kein Symbol")
+        _G.C_Spell = setmetatable({ GetSpellDescription = function() return "verursacht 18 Sek. lang 1800 Punkt(e) Schattenschaden" end }, { __index = oSpell })
         TD.OnCast(589)
-        TD.Update(p, S, false)
-        Check(text and text:find("DoTs reichen|r", 1, true) ~= nil, "Sterbezeit: DoT mit 1800 Rest bei 600 Leben reicht")
-        hp = 5000
-        TD.Update(p, S, false)
-        Check(text and text:find("reichen nicht", 1, true) ~= nil, "Sterbezeit: DoT reicht bei 5000 Leben nicht")
-        now = now + 30
-        Check(TD.DotRemaining("Creature-1", now) == nil, "Sterbezeit: abgelaufener DoT zaehlt nicht")
+        TD.Update(p, S)
+        local w = TD.wins[p]
+        Check(w and w:IsShown(), "DoTs: Symbol mit laufendem DoT")
+        local _, mx = w.bar:GetMinMaxValues()
+        Check(mx == 600 and w.bar:GetValue() == 1800, "DoTs: Leiste Maximum = Leben, Wert = Restschaden")
+        -- Geheimes Leben: die Leiste bekommt es trotzdem, Lua rechnet nicht.
         _G.issecretvalue = function(v) return v == hp end
         TD.Update(p, S)
-        Check(not p.ttd.on, "Sterbezeit: geheimes Leben -> keine Zahl")
-        Check(TD.stats.secret > 0, "Sterbezeit: geheim gezaehlt")
-        Check(K.Get("nameplates", "ttd") == false and K.Get("nameplates", "ttdDots") == false, "Sterbezeit: ab Werk aus")
+        Check(w:IsShown(), "DoTs: geheimes Leben -> Symbol bleibt (das Spiel vergleicht)")
+        _G.issecretvalue = oSecret
+        p._isTarget = false
+        TD.Update(p, S)
+        Check(not w:IsShown(), "DoTs: nur am Ziel")
+        p._isTarget = true
+        now = now + 30
+        Check(TD.DotRemaining("Creature-1", now) == nil, "DoTs: abgelaufener DoT zaehlt nicht")
+        TD.Update(p, S)
+        Check(not w:IsShown(), "DoTs: abgelaufen -> kein Symbol")
+        Check(K.Get("nameplates", "ttdDots") == false, "DoTs: ab Werk aus")
+        Check(TD.Report():find("DoTs gewirkt", 1, true) ~= nil, "DoTs: Bericht")
     end)
     _G.GetTime, _G.UnitHealth, _G.UnitGUID, _G.issecretvalue, _G.UnitCanAttack, _G.C_Spell =
         oTime, oHp, oGuid, oSecret, oAtk, oSpell
-    Check(ok, "Sterbezeit" .. (ok and "" or (": " .. tostring(err))))
+    Check(ok, "Reichen meine DoTs" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- Sicherung der Einstellungen (1.0.5.21): kaputte Hauptdatei -> zurueck.

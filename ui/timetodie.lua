@@ -1,32 +1,34 @@
 --------------------------------------------------
--- WeintCodex :: Oberflaeche - Sterbezeit an der Plakette
+-- WeintCodex :: Oberflaeche - Reichen meine DoTs? (Haken/Kreuz an der Plakette)
 --------------------------------------------------
--- Wunsch des Besitzers (1.8.0.0): "wann das Ziel sekundengenau stirbt,
--- mit dem Schaden berechnet, der auf dem Ziel gemacht wurde" - und "Does
--- it die": reichen die eigenen DoTs, wenn man nichts mehr tut?
+-- Wunsch des Besitzers (1.8.0.0): "Does it die" - toeten die eigenen
+-- DoTs das Ziel, wenn man nichts mehr tut?
 --
--- STERBEZEIT. Je Gegner (GUID) die letzten Lebensstaende mit Zeit, ueber
--- hoechstens TD.WINDOW Sekunden; die Steigung (kleinste Quadrate) ist der
--- Schaden je Sekunde ALLER, die draufhauen - Leben / Schaden je Sekunde
--- ist die Zeit. Zwischen zwei Treffern zaehlt die Anzeige weiter herunter.
+-- 1.0.16.0: Die STERBEZEIT ist raus (Besitzer: "Sterbezeit kannst du
+-- rausnehmen"). Gemessen auf Priester und Jaeger: das Leben von Gegnern
+-- ist im Kampf geheim ("0 Lebensstaende, 30 geheim") - Lua darf damit
+-- nicht rechnen, eine Zeit ueber den Verlauf geht nicht.
 --
--- STERBEN DIE DOTS? Ohne Kampflog (Addons haben keins) und ohne Auren im
--- Kampf (geheim) rechnet WeintCodex mit dem, was es sieht: das eigene
--- Wirken (UNIT_SPELLCAST_SUCCEEDED) auf das angreifbare Ziel und die
--- Beschreibung des Zaubers aus dem Client ("… im Verlauf von 18 Sek. 66
--- Schattenschaden" / "… 66 Shadow damage over 18 sec"). Restschaden =
--- Gesamtschaden x Restzeit / Dauer, je laufendem DoT. Kein Bestand von
--- Hand: was die Beschreibung nicht so nennt, zaehlt nicht. Kanalisierte
--- Zauber (Gedankenschinden) enden mit dem Kanal und zaehlen nie.
+-- DAS URTEIL OHNE RECHNEN (Verhalten wie DoesItDie, MIT, eigener Code):
+-- eine Statusleiste darf ein geheimes Maximum bekommen. Maximum = Leben
+-- des Ziels (geheim), Wert = Restschaden der eigenen DoTs (offen). Nur
+-- bei Wert >= Leben reicht die Fuellung bis ans rechte Ende. Am Ende der
+-- Fuellung haengt ein Haken mit eigenem Grund; ein Fenster so gross wie
+-- ein Symbol zeigt nur das rechte Ende der sehr langen Leiste. Darunter
+-- liegt das Kreuz: reicht es, deckt der Haken das Kreuz zu - sonst steht
+-- das Kreuz. Lua erfaehrt das Urteil nie, nur der Spieler sieht es.
+-- Keine Markierung am Gegner (Besitzer: "als Gruppenfuehrer ... fatal"),
+-- nichts gesendet, nur auf dem eigenen Bildschirm.
 --
--- WAS NICHT GERATEN WIRD.
---   * Ist das Leben geheim (12.x im Kampf), gibt es keine Zahl - die
---     Plakette schweigt, /wcui pruefen zaehlt es (TD.stats.secret).
---   * Unter TD.MIN_SPAN Sekunden Messung oder ohne sinkendes Leben:
---     keine Zeit (unbekannt ist nicht "nie").
---   * Die Beschreibung nennt den Schaden ohne Kritische und ohne
---     Wirkung von Talenten: das Urteil ist eine Schaetzung, und so steht
---     es auch im Tooltip der Einstellung.
+-- DER RESTSCHADEN. Ohne Kampflog: das eigene Wirken
+-- (UNIT_SPELLCAST_SUCCEEDED) und die Beschreibung des Zaubers.
+-- 1.0.16.0 (Bericht: "0 DoTs gewirkt" mit Schlangenbiss): der Leser kannte
+-- nur "im Verlauf von 18 Sek. 66 ...schaden"; deutsch steht oft
+-- "15 Sek. lang 40 Punkt(e) Naturschaden" - jetzt beide Stellungen, auch
+-- "ueber N Sek.". Beschreibungen werden ausserhalb des Kampfes aus dem
+-- Zauberbuch vorgelesen (im Kampf koennen sie geheim sein).
+-- Restschaden = Gesamtschaden x Restzeit / Dauer. Ohne Kritische und
+-- ohne Talente: eine Schaetzung, so steht es in der Einstellung.
 --------------------------------------------------
 
 WeintCodex = WeintCodex or {}
@@ -35,15 +37,12 @@ WeintCodex.UITimeToDie = {}
 local TD = WeintCodex.UITimeToDie
 local K = WeintCodex.UIKit
 
-TD.WINDOW   = 12     -- Sekunden Verlauf je Gegner
-TD.MIN_SPAN = 2      -- so lange messen, bevor eine Zeit steht
-TD.SLOTS    = 24     -- Lebensstaende je Gegner (Ring, einmal angelegt)
-TD.MAX_UNITS = 40    -- so viele Gegner merkt es sich hoechstens
-TD.stats = { secret = 0, samples = 0, dots = 0, unknownSpell = 0 }
+TD.BAR_LEN = 2000    -- Leiste = so viele Symbolbreiten (ab 99,95 % schiebt sich der Haken herein)
+TD.ICON    = 14      -- Symbolgroesse in Bildpunkten (skaliert mit der Schrift)
+TD.CHECK   = "Interface\\RaidFrame\\ReadyCheck-Ready"
+TD.CROSS   = "Interface\\RaidFrame\\ReadyCheck-NotReady"
+TD.stats = { dots = 0, unknownSpell = 0, read = 0, shown = 0, failed = 0 }
 
--- guid -> { t = {}, h = {}, n = 0, head = 0, seen = Zeit }
-local hist = {}
-local histCount = 0
 -- guid -> { [spellId] = Ablauf }
 local dots = {}
 -- spellId -> { total, dur } | false (kein DoT laut Beschreibung)
@@ -53,63 +52,7 @@ local channeled = {}
 local function Now() return K.Plain(_G.GetTime and _G.GetTime()) or 0 end
 
 --------------------------------------------------
--- Verlauf
---------------------------------------------------
-
-local function Forget()
-    local oldG, oldT
-    for g, r in pairs(hist) do
-        if not oldT or r.seen < oldT then oldG, oldT = g, r.seen end
-    end
-    if oldG then hist[oldG] = nil histCount = histCount - 1 end
-end
-
-local function Record(guid, hp, now)
-    local r = hist[guid]
-    if not r then
-        if histCount >= TD.MAX_UNITS then Forget() end
-        r = { t = {}, h = {}, n = 0, head = 0, seen = now }
-        hist[guid] = r
-        histCount = histCount + 1
-    end
-    -- Leben gestiegen (Heilung, Ruecksetzen): der alte Verlauf luegt.
-    if r.n > 0 and hp > r.h[r.head] then r.n = 0 end
-    -- Gleicher Zeitpunkt: nur den Wert ersetzen.
-    if r.n > 0 and r.t[r.head] == now then
-        r.h[r.head] = hp
-    else
-        r.head = r.head % TD.SLOTS + 1
-        r.t[r.head], r.h[r.head] = now, hp
-        if r.n < TD.SLOTS then r.n = r.n + 1 end
-    end
-    r.seen = now
-    TD.stats.samples = TD.stats.samples + 1
-    return r
-end
-
--- Schaden je Sekunde ueber das Fenster (kleinste Quadrate), oder nil.
-function TD.Rate(r, now)
-    if not r or r.n < 2 then return nil end
-    local n, st, sh, stt, sth = 0, 0, 0, 0, 0
-    local first
-    for i = 0, r.n - 1 do
-        local idx = (r.head - 1 - i) % TD.SLOTS + 1
-        local t = r.t[idx]
-        if now - t > TD.WINDOW then break end
-        local x = t - now
-        n, st, sh, stt, sth = n + 1, st + x, sh + r.h[idx], stt + x * x, sth + x * r.h[idx]
-        first = t
-    end
-    if n < 2 or not first or now - first < TD.MIN_SPAN then return nil end
-    local den = n * stt - st * st
-    if den <= 0 then return nil end
-    local slope = (n * sth - st * sh) / den
-    if slope >= 0 then return nil end
-    return -slope
-end
-
---------------------------------------------------
--- Eigene DoTs
+-- Beschreibung lesen
 --------------------------------------------------
 
 local function Num(s)
@@ -118,55 +61,116 @@ local function Num(s)
     return tonumber((s:gsub("[%.,]", "")))
 end
 
--- Liest Gesamtschaden und Dauer aus der Beschreibung des Clients.
+-- Liest Gesamtschaden und Dauer aus der Beschreibung des Clients. Der
+-- letzte passende Satzteil gewinnt (Feuerbrand: erst Direkt-, dann DoT-Schaden).
+TD.DE_BEFORE = {   -- Dauer vor dem Betrag
+    "[Ii]m Verlauf von (%d+) Sek%a*%.?",
+    "(%d+) Sek%a*%.? lang",
+    "[Üü]ber (%d+) Sek%a*%.?",
+}
+TD.DE_AFTER = {    -- Betrag vor der Dauer
+    "(%d[%d%.]*)%s+[^%d\n]-[Ss]chaden%s+im Verlauf von (%d+) Sek",
+    "(%d[%d%.]*)%s+[^%d\n]-[Ss]chaden%s+über (%d+) Sek",
+}
 function TD.ParseDot(desc)
     if type(desc) ~= "string" or desc == "" then return nil end
-    -- de: "im Verlauf von 18 Sek. 66 Schattenschaden" / "… weitere 12 Arkanschaden"
-    local s, e, dur = desc:find("[Ii]m Verlauf von (%d+) Sek")
-    if dur then
-        local amount = desc:match("^%D-(%d[%d%.]*)%s+%S-[Ss]chaden", e + 1)
-        if amount then return Num(amount), tonumber(dur) end
+    local bestAt, total, dur
+    for _, pat in ipairs(TD.DE_AFTER) do
+        for at, amount, secs in desc:gmatch("()" .. pat) do
+            if not bestAt or at > bestAt then bestAt, total, dur = at, Num(amount), tonumber(secs) end
+        end
+    end
+    for _, pat in ipairs(TD.DE_BEFORE) do
+        for at, secs, e in desc:gmatch("()" .. pat .. "()") do
+            -- Der Betrag direkt danach: "… 40 Punkt(e) Schattenschaden", "… weitere 12 Arkanschaden",
+            -- "… lang bluten und fügt damit 15 Punkt(e) Schaden zu" - nur bis zum Satzende.
+            local rest = desc:sub(e)
+            local cut = rest:find("%.%s") or rest:find("%.$")
+            if cut then rest = rest:sub(1, cut) end
+            local amount = rest:match("(%d[%d%.]*)%s+[^%d]-[Ss]chaden")
+            if amount and (not bestAt or at > bestAt) then bestAt, total, dur = at, Num(amount), tonumber(secs) end
+        end
     end
     -- en: "66 Shadow damage over 18 sec"
-    local amount, dur2 = desc:match("(%d[%d,]*)%s+%a*%s*damage over (%d+) sec")
-    if amount then return Num(amount), tonumber(dur2) end
+    for at, amount, secs in desc:gmatch("()(%d[%d,]*)%s+[%a ]-damage over (%d+) sec") do
+        if not bestAt or at > bestAt then bestAt, total, dur = at, Num(amount), tonumber(secs) end
+    end
+    if total and dur and total > 0 and dur > 0 then return total, dur end
     return nil
 end
 
 local function DotOf(id)
     local c = spellCache[id]
     if c ~= nil then return c end
-    local desc = _G.C_Spell and _G.C_Spell.GetSpellDescription and _G.C_Spell.GetSpellDescription(id)
-    desc = K.Plain(desc)
-    -- Noch nicht geladen: nicht als "kein DoT" merken.
+    local cs = _G.C_Spell
+    if not (cs and cs.GetSpellDescription) then return false end
+    local ok, desc = pcall(cs.GetSpellDescription, id)
+    desc = ok and K.Plain(desc) or nil
+    -- Noch nicht geladen oder geheim: nicht als "kein DoT" merken.
     if type(desc) ~= "string" or desc == "" then return false end
     local total, dur = TD.ParseDot(desc)
-    if total and dur and total > 0 and dur > 0 then
-        c = { total = total, dur = dur }
-    else
-        c = false
-    end
+    c = (total and dur) and { total = total, dur = dur } or false
     spellCache[id] = c
+    TD.stats.read = TD.stats.read + 1
     return c
+end
+TD.DotOf = DotOf
+
+-- Ausserhalb des Kampfes alle Zauber des Zauberbuchs einmal lesen.
+function TD.Preload()
+    if K.Bool(_G.InCombatLockdown and _G.InCombatLockdown(), true) then return 0 end
+    local sb, bank = _G.C_SpellBook, _G.Enum and _G.Enum.SpellBookSpellBank and _G.Enum.SpellBookSpellBank.Player
+    if not (sb and sb.GetNumSpellBookSkillLines and sb.GetSpellBookSkillLineInfo and sb.GetSpellBookItemInfo) then return 0 end
+    local n = 0
+    local okN, lines = pcall(sb.GetNumSpellBookSkillLines)
+    for li = 1, (okN and K.Plain(lines) or 0) do
+        local okL, info = pcall(sb.GetSpellBookSkillLineInfo, li)
+        local off = okL and type(info) == "table" and K.Plain(info.itemIndexOffset)
+        local cnt = okL and type(info) == "table" and K.Plain(info.numSpellBookItems)
+        if type(off) == "number" and type(cnt) == "number" then
+            for idx = off + 1, off + cnt do
+                local okI, it = pcall(sb.GetSpellBookItemInfo, idx, bank)
+                local id = okI and type(it) == "table" and K.Plain(it.spellID)
+                if type(id) == "number" and spellCache[id] == nil then DotOf(id) n = n + 1 end
+            end
+        end
+    end
+    return n
+end
+
+--------------------------------------------------
+-- Eigene DoTs
+--------------------------------------------------
+
+-- Schluessel des Ziels: GUID, in Instanzen notfalls "target" (GUID geheim).
+local function TargetKey()
+    local g = _G.UnitGUID and _G.UnitGUID("target")
+    if type(g) == "string" and not K.IsSecret(g) then return g end
+    if K.Bool(_G.UnitExists and _G.UnitExists("target"), true) then return "target" end
+    return nil
 end
 
 function TD.OnCast(id)
     id = K.Plain(id)
     if type(id) ~= "number" or channeled[id] then return end
     local d = DotOf(id)
-    if not d then return end
-    if not K.Bool(_G.UnitCanAttack and _G.UnitCanAttack("player", "target"), false) then return end
-    local guid = K.Plain(_G.UnitGUID and _G.UnitGUID("target"))
-    if type(guid) ~= "string" then return end
-    local list = dots[guid]
-    if not list then list = {} dots[guid] = list end
+    if not d then
+        if spellCache[id] == nil then TD.stats.unknownSpell = TD.stats.unknownSpell + 1 end
+        return
+    end
+    -- Nur ein klares "nein" haelt auf; geheim zaehlt als ja.
+    if not K.Bool(_G.UnitCanAttack and _G.UnitCanAttack("player", "target"), true) then return end
+    local key = TargetKey()
+    if not key then return end
+    local list = dots[key]
+    if not list then list = {} dots[key] = list end
     list[id] = Now() + d.dur
     TD.stats.dots = TD.stats.dots + 1
 end
 
--- Restschaden der eigenen DoTs auf `guid`, oder nil ohne laufenden DoT.
-function TD.DotRemaining(guid, now)
-    local list = dots[guid]
+-- Restschaden der eigenen DoTs auf `key`, oder nil ohne laufenden DoT.
+function TD.DotRemaining(key, now)
+    local list = key and dots[key]
     if not list then return nil end
     local sum, any = 0, false
     for id, expires in pairs(list) do
@@ -179,111 +183,121 @@ function TD.DotRemaining(guid, now)
             sum = sum + d.total * math.min(left, d.dur) / d.dur
         end
     end
-    if not any then dots[guid] = nil return nil end
+    if not any then dots[key] = nil return nil end
     return sum
 end
 
 --------------------------------------------------
--- Anzeige
+-- Haken / Kreuz
 --------------------------------------------------
 
-local function Hex(c)
-    return string.format("%02x%02x%02x", math.floor(c[1] * 255 + 0.5),
-        math.floor(c[2] * 255 + 0.5), math.floor(c[3] * 255 + 0.5))
+local shown = {}   -- p -> true, solange ein Symbol steht (Takt zieht nach)
+local wins = {}    -- p -> Fenster mit Haken/Kreuz (Plaketten werden wiederverwendet)
+TD.wins = wins
+
+-- Einmal je Plakette angelegt, neben dem Platz der frueheren Sterbezeit.
+function TD.Ensure(p)
+    if wins[p] then return wins[p] end
+    local w = CreateFrame("Frame", nil, p)
+    w:SetSize(TD.ICON, TD.ICON)
+    w:SetPoint("LEFT", p.ttd, "LEFT", 0, 0)
+    if w.SetClipsChildren then w:SetClipsChildren(true) end
+    w.cross = w:CreateTexture(nil, "ARTWORK")
+    w.cross:SetTexture(TD.CROSS)
+    w.cross:SetAllPoints(w)
+    local bar = CreateFrame("StatusBar", nil, w)
+    bar:SetSize(TD.ICON * TD.BAR_LEN, TD.ICON)
+    bar:SetPoint("RIGHT", w, "RIGHT", 0, 0)
+    bar:SetStatusBarTexture("Interface\\AddOns\\WeintCodex\\media\\ui\\bar")
+    bar:SetStatusBarColor(0, 0, 0, 0)
+    local fill = bar:GetStatusBarTexture()
+    local bg = WeintCodex.Colors.bgDark
+    w.cover = bar:CreateTexture(nil, "OVERLAY", nil, 1)
+    w.cover:SetColorTexture(bg[1], bg[2], bg[3], 1)
+    w.cover:SetSize(TD.ICON, TD.ICON)
+    if fill then w.cover:SetPoint("RIGHT", fill, "RIGHT", 0, 0) end
+    w.check = bar:CreateTexture(nil, "OVERLAY", nil, 2)
+    w.check:SetTexture(TD.CHECK)
+    w.check:SetAllPoints(w.cover)
+    w.bar = bar
+    w:Hide()
+    wins[p] = w
+    return w
 end
 
-TD.MAX_SECS = 3600
-function TD.Format(sec)
-    -- 1.10.19.0 (Fehler im Spiel: "integer overflow ... 14270744668842"):
-    -- unsinnige Restzeit (kaum Schaden gemessen) zeigt nichts.
-    if type(sec) ~= "number" or sec ~= sec or sec < 0 or sec >= TD.MAX_SECS then return "" end
-    sec = math.floor(sec + 0.5)
-    if sec >= 60 then return string.format("%d:%02d", math.floor(sec / 60), sec % 60) end
-    return string.format("%d s", sec)
+function TD.Size(p, size)
+    local w = wins[p]
+    if not w or type(size) ~= "number" then return end
+    w:SetSize(size, size)
+    w.bar:SetSize(size * TD.BAR_LEN, size)
+    w.cover:SetSize(size, size)
 end
-
-local shown = {}   -- p -> true, solange der Text steht (Takt zaehlt herunter)
 
 local function Hide(p)
+    if wins[p] then wins[p]:Hide() end
     if p.ttd then p.ttd:Hide() end
     shown[p] = nil
 end
 
-local function Draw(p, S, now)
-    local fs = p.ttd
-    local timeText, verdict = "", ""
-    if p._ttdEnd then
-        timeText = TD.Format(math.max(0, p._ttdEnd - now))
-    end
-    if S.ttdDots and p._ttdGuid and p._ttdHp then
-        local rest = TD.DotRemaining(p._ttdGuid, now)
-        if rest then
-            local C = WeintCodex.Colors
-            if rest >= p._ttdHp then
-                verdict = "|cff" .. Hex(C.green) .. "DoTs reichen|r"
-            else
-                verdict = "|cff" .. Hex(C.red) .. "DoTs reichen nicht|r"
-            end
-        end
-    end
-    if timeText == "" and verdict == "" then Hide(p) return end
-    fs:SetFormattedText("%s%s%s", timeText, (timeText ~= "" and verdict ~= "") and "  " or "", verdict)
-    fs:Show()
+-- Leiste setzen: Maximum geheim erlaubt, Wert offen. false bei Fehler.
+local function Draw(p, now)
+    local key = p._dotKey
+    local rest = key and TD.DotRemaining(key, now)
+    if not rest then Hide(p) return end
+    local w = TD.Ensure(p)
+    local hp = _G.UnitHealth and _G.UnitHealth(p.unit)
+    local ok = pcall(w.bar.SetMinMaxValues, w.bar, 0, hp)
+    ok = ok and pcall(w.bar.SetValue, w.bar, rest)
+    if not ok then TD.stats.failed = TD.stats.failed + 1 Hide(p) return end
+    if not w:IsShown() then TD.stats.shown = TD.stats.shown + 1 end
+    w:Show()
     shown[p] = true
 end
 
 -- Aus ui/nameplates.lua: bei jedem UNIT_HEALTH und Zielwechsel.
-function TD.Update(p, S, sample)
+function TD.Update(p, S)
     if not p.ttd then return end
-    if not (S.ttd or S.ttdDots) or p._friendly or not p.unit
+    if not S.ttdDots or p._friendly or not p.unit
         or (S.ttdTargetOnly and p._isTarget ~= true) then
         Hide(p) return
     end
-    local unit = p.unit
-    local guid = K.Plain(_G.UnitGUID and _G.UnitGUID(unit))
-    local hp = K.Plain(_G.UnitHealth and _G.UnitHealth(unit))
-    if type(guid) ~= "string" or type(hp) ~= "number" then
-        -- Unbekannt, nicht 0: die Plakette schweigt.
-        if type(hp) ~= "number" then TD.stats.secret = TD.stats.secret + 1 end
-        p._ttdEnd, p._ttdGuid, p._ttdHp = nil, nil, nil
-        Hide(p) return
+    local g = _G.UnitGUID and _G.UnitGUID(p.unit)
+    if type(g) == "string" and not K.IsSecret(g) then
+        p._dotKey = g
+    elseif p._isTarget == true then
+        p._dotKey = "target"
+    else
+        p._dotKey = nil
     end
-    local now = Now()
-    local r = hist[guid]
-    if sample ~= false then r = Record(guid, hp, now) end
-    p._ttdGuid, p._ttdHp = guid, hp
-    p._ttdEnd = nil
-    if S.ttd and hp > 0 then
-        local rate = TD.Rate(r, now)
-        if rate then p._ttdEnd = now + hp / rate end
-    end
-    Draw(p, S, now)
+    Draw(p, Now())
 end
 
--- Takt: einmal je Sekunde die stehenden Texte herunterzaehlen.
+-- Takt: der Restschaden sinkt, die Leiste zieht nach.
 function TD.Tick()
-    local NP = WeintCodex.UINameplates
-    local S = NP and NP.Settings and NP.Settings()
-    if not S then return end
     local now = Now()
     for p in pairs(shown) do
-        if p.unit and p.ttd and p.ttd:IsShown() then Draw(p, S, now) else shown[p] = nil end
+        if p.unit and wins[p] and wins[p]:IsShown() then Draw(p, now) else shown[p] = nil end
     end
 end
 
 function TD.Reset()
-    wipe(hist) wipe(dots) wipe(shown)
-    histCount = 0
+    wipe(dots) wipe(shown)
 end
 
 local frame = CreateFrame("Frame")
 local function Listen(name) pcall(frame.RegisterEvent, frame, name) end
-frame:SetScript("OnEvent", WeintCodex.Measured("Zeit bis Tod", function(_, event, unit, _, spellId)
+frame:SetScript("OnEvent", WeintCodex.Measured("Reichen meine DoTs", function(_, event, unit, _, spellId)
     if event == "PLAYER_REGEN_ENABLED" then
-        -- Nach dem Kampf: Verlauf und abgelaufene DoTs weg.
-        wipe(hist) histCount = 0
         local now = Now()
         for g in pairs(dots) do TD.DotRemaining(g, now) end
+        dots.target = nil
+        TD.Preload()
+        return
+    elseif event == "PLAYER_ENTERING_WORLD" or event == "SPELLS_CHANGED" then
+        TD.Preload()
+        return
+    elseif event == "PLAYER_TARGET_CHANGED" then
+        dots.target = nil   -- ohne GUID gehoert "target" nur zum alten Ziel
         return
     end
     if unit ~= "player" then return end
@@ -297,17 +311,22 @@ end))
 Listen("UNIT_SPELLCAST_SUCCEEDED")
 Listen("UNIT_SPELLCAST_CHANNEL_START")
 Listen("PLAYER_REGEN_ENABLED")
+Listen("PLAYER_ENTERING_WORLD")
+Listen("SPELLS_CHANGED")
+Listen("PLAYER_TARGET_CHANGED")
 
 if _G.C_Timer and _G.C_Timer.NewTicker then
-    TD.ticker = _G.C_Timer.NewTicker(1, TD.Tick)
+    TD.ticker = _G.C_Timer.NewTicker(0.5, TD.Tick)
 end
 
 -- Fuer /wcui pruefen.
 function TD.Report()
     local s = TD.stats
-    return string.format("Sterbezeit: %d Lebensstände, %d geheim (keine Zeit), %d DoTs gewirkt",
-        s.samples, s.secret, s.dots)
+    local known = 0
+    for _, c in pairs(spellCache) do if c then known = known + 1 end end
+    return string.format("Reichen meine DoTs: %d DoTs gewirkt · %d Zauber gelesen, davon %d DoTs · Symbol gezeigt %d× · Fehler %d",
+        s.dots, s.read, known, s.shown, s.failed)
 end
 
 -- /wcui speicher: interne Tabellen dieser Datei (1.0.8.27).
-WeintCodex.Hold("ui/timetodie.lua", function() return { hist = hist, dots = dots, spellCache = spellCache, channeled = channeled, shown = shown } end)
+WeintCodex.Hold("ui/timetodie.lua", function() return { dots = dots, spellCache = spellCache, channeled = channeled, shown = shown, wins = wins } end)

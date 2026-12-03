@@ -2627,23 +2627,29 @@ lebt es von den Ereignissen des Spiels; genau die nutzt WeintCodex.
   (`BM.Demo`) spielt Pull → Fähigkeit mit Vorwarnung → Warnung → Sieg mit
   den eingestellten Tönen (Hauptschalter gilt, „Wo“ nicht), sendet nichts.
 
-## Sterbezeit und „Reichen meine DoTs?“ *(1.8.0.0, `ui/timetodie.lua`)*
+## „Reichen meine DoTs?“ *(1.8.0.0, seit 1.0.16.0 Haken/Kreuz, `ui/timetodie.lua`)*
 
-Optional (Plaketten → Texte → Sterbezeit, ab Werk aus), Text rechts neben
-dem Balken, ab Werk nur am Ziel. `NP.UpdateHealth`/`UpdateTarget` rufen
-`TD.Update(p, S[, false])`; ein Takt (1 s) zählt stehende Texte herunter.
+Optional (Plaketten → Texte → „Reichen meine DoTs?“, ab Werk aus), Symbol
+rechts neben dem Balken, ab Werk nur am Ziel, **nur auf dem eigenen
+Bildschirm** – keine Zielmarkierung (Besitzer: als Gruppenführer fatal),
+nichts gesendet.
 
-- **Zeit:** Ring je GUID (24 Plätze, höchstens 40 Gegner, einmal angelegt –
-  keine Tabelle je Ereignis), Fenster 12 s, Steigung per kleinster Quadrate =
-  Schaden aller je Sekunde; Leben / Schaden = Sekunden. Steigt das Leben,
-  beginnt der Verlauf neu. Unter 2 s Messung: keine Zahl.
-- **DoTs:** Wirken des Spielers + Beschreibung des Clients (`TD.ParseDot`,
-  de/en). Kein Zauberbestand von Hand; Kanäle (`UNIT_SPELLCAST_CHANNEL_START`)
-  zählen nie. Das Ziel ist das Ziel beim Wirken.
-- **Geheim:** Rechnet nur mit `K.Plain(UnitHealth)`. Geheimes Leben → kein
-  Text (unbekannt ≠ 0), `TD.stats.secret`, Zeile „Sterbezeit“ in `/wcui prüfen`.
-  Ob Forever das Leben fremder Plaketten im Kampf offen nennt, ist **nicht
-  gemessen** – zeigt die Prüfung nur Geheimes, kann die Funktion dort nichts.
+- **Sterbezeit entfernt (1.0.16.0):** gemessen auf Priester und Jäger
+  („0 Lebensstände, 30 geheim“) – das Leben von Gegnern ist im Kampf geheim,
+  eine Zeit über den Verlauf geht nicht. Besitzer: „kannst du rausnehmen“.
+- **Urteil ohne Rechnen** (Verhalten wie DoesItDie, MIT, eigener Code): eine
+  `StatusBar` nimmt das geheime Leben als Maximum, den offenen Restschaden als
+  Wert. Am rechten Ende der Füllung hängt der Haken auf eigenem Grund; ein
+  Fenster in Symbolgröße mit `SetClipsChildren` zeigt nur das Ende der
+  `TD.BAR_LEN`-fach langen Leiste. Darunter das Kreuz. Reicht der Schaden,
+  deckt der Haken das Kreuz – Lua erfährt das Urteil nie.
+- **Restschaden:** Wirken des Spielers + Beschreibung (`TD.ParseDot`: de
+  „im Verlauf von N Sek.“, „N Sek. lang X Punkt(e) …schaden“, „über N Sek.“,
+  Betrag vor oder nach der Dauer, letzter Satzteil gewinnt; en „X … damage over
+  N sec“). Beschreibungen werden außerhalb des Kampfes aus dem Zauberbuch
+  vorgelesen (`TD.Preload`). Kanäle zählen nie. Ist die GUID geheim
+  (Instanz), gilt der DoT nur fürs aktuelle Ziel. Ohne Kritische und Talente.
+- `/wcui prüfen`, Zeile „DoTs“: gewirkt, gelesen, gezeigt, Fehler der Leiste.
 
 ## Namensplaketten 3.0: Bewegung *(6.8.1.0, `ui/nameplates.lua`)*
 
