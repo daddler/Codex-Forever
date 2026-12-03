@@ -401,7 +401,7 @@ function DM.PlacePlayer()
     -- Warum kein Punkt: eine Zeile unten links, nur wenn es einen Grund gibt.
     local why
     if not started then
-        if DPm.QuestTracked() then why = "Eigene Lage: nicht, solange eine Quest verfolgt wird"
+        if DPm.QuestTracked() then why = "Eine Quest wird verfolgt – Verfolgung aus, um deine Lage zu sehen"
         elseif K.InCombat() then why = "Eigene Lage: nicht im Kampf"
         elseif not DPm.Available() then why = "Eigene Lage: das Spiel nennt hier keine Entfernungen" end
     end
@@ -410,6 +410,13 @@ function DM.PlacePlayer()
         view.posNote:Show()
     else
         view.posNote:Hide()
+    end
+    -- 1.0.16.7 (Wunsch: "per Klick auf einen Button, damit die Verfolgung
+    -- aus ist"): nur auf Klick, nie im Kampf. Ausgeschaltet wird ueber
+    -- ClearAllSuperTracked (wie beim Zurueckgeben der Messung) - eine
+    -- Quest wird nie gesetzt (Regel 6.6.0.1).
+    if view.untrack then
+        view.untrack:SetShown((not started) and DPm.QuestTracked() and not K.InCombat() and true or false)
     end
     local px, py
     if onPlan then
@@ -519,6 +526,16 @@ local function Button(parent, text, onClick)
     return b
 end
 
+function DM.Untrack()
+    if K.InCombat() then return false end
+    local st = _G.C_SuperTrack
+    if not (st and st.ClearAllSuperTracked) then return false end
+    local DPm = WeintCodex.UIDungeonPos
+    if DPm and DPm.Quiet then DPm.Quiet(st.ClearAllSuperTracked) else pcall(st.ClearAllSuperTracked) end
+    if DM.PlacePlayer then pcall(DM.PlacePlayer) end
+    return true
+end
+
 local function Build(wm)
     local host = type(wm.ScrollContainer) == "table" and wm.ScrollContainer or wm
     local f = CreateFrame("Frame", "WeintCodexDungeonMap", host)
@@ -544,6 +561,10 @@ local function Build(wm)
     local mt0 = C.textMuted or C.textNormal
     f.posNote:SetTextColor(mt0[1], mt0[2], mt0[3])
     f.posNote:Hide()
+    f.untrack = Button(f, "Verfolgung aus", function() DM.Untrack() end)
+    f.untrack:SetSize(110, 20)
+    f.untrack:SetPoint("BOTTOMLEFT", f.posNote, "TOPLEFT", 0, 4)
+    f.untrack:Hide()
 
     f.credit = K.NewText(f, 10)
     f.credit:SetPoint("BOTTOM", f, "BOTTOM", 0, 4)

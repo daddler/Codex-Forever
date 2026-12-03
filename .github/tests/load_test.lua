@@ -12796,6 +12796,22 @@ do
     Check(ok, "Haendler: Warnung bei verkauftem Questgegenstand, Zurueckkaufen" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.0.16.7: Questverfolgung auf Klick aus (Dungeonkarte), nie im Kampf.
+do
+    local DM = WeintCodex.UIDungeonMap
+    local oST, oIC = _G.C_SuperTrack, _G.InCombatLockdown
+    local ok, err = pcall(function()
+        local cleared = 0
+        _G.C_SuperTrack = { ClearAllSuperTracked = function() cleared = cleared + 1 end }
+        _G.InCombatLockdown = function() return true end
+        assert(DM.Untrack() == false and cleared == 0, "im Kampf ausgeschaltet")
+        _G.InCombatLockdown = function() return false end
+        assert(DM.Untrack() == true and cleared == 1, "Verfolgung nicht aus")
+    end)
+    _G.C_SuperTrack, _G.InCombatLockdown = oST, oIC
+    Check(ok, "Dungeonkarte: Verfolgung aus per Knopf" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.16.6: PvP-Markierung am Spieler-/Zielrahmen.
 do
     local UF = WeintCodex.UIUnitFrames
@@ -24288,8 +24304,9 @@ do
         assert(MM.level == 2, "gewaehlte Ebene ueberschrieben")
         local px, py = MM.WorldToPage(-50, -100)
         assert(px and py and px > 0 and py < 0, "Lage nicht auf der Seite")
-        -- Gestapelt (ab Werk): Ebene 2 liegt hoeher auf der Seite als Ebene 1.
-        assert(MM.stacked, "ab Werk nicht gestapelt")
+        -- 1.0.16.7: ab Werk flach; gestapelt liegt Ebene 2 hoeher als Ebene 1.
+        assert(not MM.stacked, "ab Werk nicht flach")
+        MM.SetStacked(true, DM.view)
         local _, y1 = MM.WorldToPage(-50, -100, 1)
         local _, y2 = MM.WorldToPage(-50, -100, 2)
         assert(y2 > y1, "Ebene 2 nicht ueber Ebene 1: " .. y1 .. " / " .. y2)
@@ -24297,7 +24314,7 @@ do
         local _, f1 = MM.WorldToPage(-50, -100, 1)
         local _, f2 = MM.WorldToPage(-50, -100, 2)
         assert(f1 == f2, "flach: Ebenen versetzt")
-        MM.SetStacked(true, DM.view)
+        MM.SetStacked(false, DM.view)
         -- 1.0.12.2: Wege und NPCs (Lageplan-Yards; Welt -50/-100 = rechts 100, unten 50).
         local oR, oN = WeintCodex.DungeonRoutes, WeintCodex.DungeonMapNpcs
         WeintCodex.DungeonRoutes = { [33] = { { 1, 100, 50, 105, 55, 110, 60 } } }

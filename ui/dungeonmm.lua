@@ -39,7 +39,9 @@ MM.LEVEL_BTN = 26
 MM.ANGLE = math.rad(30)
 MM.TILT = 0.55
 MM.SPREAD = 0.42        -- Abstand der Ebenen: Anteil der gestauchten Hoehe, verteilt
-MM.stacked = true
+-- 1.0.16.7 (Wunsch: "in einem Dungeon direkt die flache Karte als erstes
+-- statt verschoben"): ab Werk flach; "Gestapelt" auf Knopfdruck.
+MM.stacked = false
 
 local function Data() return WeintCodex.DungeonMinimap end
 
