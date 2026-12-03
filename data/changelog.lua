@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.16.6",
+        date    = "03.12.2026",
+        notes   = {
+            "|cff7C6CFFPvP-Markierung am eigenen Rahmen|r – ein rotes „PvP“ über deinem Lebensbalken, mit der Restzeit, solange die Markierung ausläuft; dasselbe für Spieler im Ziel.",
+        },
+    },
+    {
         version = "1.0.16.5",
         date    = "03.12.2026",
         notes   = {

@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.16.6] – 2026-12-03
+
+### Neu
+- Einheitenrahmen: „PvP“/„FFA“ über dem Lebensbalken von Spieler, Ziel und Fokus (nur Spieler), am eigenen Rahmen mit Restzeit der Markierung (`UF.PvPText`, `Frame:UpdatePvP`, `PLAYER_FLAGS_CHANGED`).
+
 ## [1.0.16.5] – 2026-12-03
 
 ### Neu
