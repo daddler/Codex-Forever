@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.16.1] – 2026-12-03
+
+### Behoben
+- Questhilfe: Quest im Tooltip doppelt, wenn das Spiel sie schon nennt (`QH.TipTexts`).
+
 ## [1.0.16.0] – 2026-12-03
 
 ### Geändert

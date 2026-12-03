@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.16.1",
+        date    = "03.12.2026",
+        notes   = {
+            "|cff7C6CFFQuests nicht mehr doppelt im Tooltip|r – nennt das Spiel Quest und Ziel eines Gegners schon selbst, lässt Codex seine Zeilen dazu weg.",
+        },
+    },
+    {
         version = "1.0.16.0",
         date    = "03.12.2026",
         notes   = {
