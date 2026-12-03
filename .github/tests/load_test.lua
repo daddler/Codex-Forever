@@ -12796,6 +12796,38 @@ do
     Check(ok, "Haendler: Warnung bei verkauftem Questgegenstand, Zurueckkaufen" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.0.16.5: Seelenstein-Erinnerung fuer Hexenmeister in der Gruppe.
+do
+    local R = WeintCodex.UIReminders or WeintCodex.Reminders
+    local saved = { _G.UnitClass, _G.IsInGroup, _G.IsInRaid, _G.UnitExists, _G.C_UnitAuras, _G.GetItemCount, _G.C_Item, _G.GetItemCooldown, _G.C_Container, _G.InCombatLockdown }
+    local ok, err = pcall(function()
+        local aura = nil
+        _G.UnitClass = function() return "Hexenmeister", "WARLOCK" end
+        _G.IsInGroup = function() return true end
+        _G.IsInRaid = function() return false end
+        _G.InCombatLockdown = function() return false end
+        _G.UnitExists = function(u) return u == "player" or u == "party1" end
+        _G.C_UnitAuras = { GetAuraDataByIndex = function(u, i)
+            if u == "party1" and i == 1 and aura then return { spellId = aura, name = "x" } end
+        end }
+        _G.C_Item = nil
+        _G.GetItemCount = function(id) return id == 16893 and 1 or 0 end
+        _G.C_Container = { GetItemCooldown = function() return 0, 0, 1 end }
+        local hit = R.SoulstoneHit()
+        assert(hit and hit.text:find("Seelenstein", 1, true), "keine Erinnerung ohne Stein in der Gruppe")
+        aura = 20764
+        assert(not R.SoulstoneHit(), "Erinnerung, obwohl einer den Stein traegt")
+        aura = nil
+        _G.GetItemCount = function() return 0 end
+        assert(not R.SoulstoneHit(), "Erinnerung ohne Stein in der Tasche")
+        _G.GetItemCount = function(id) return id == 16893 and 1 or 0 end
+        _G.UnitClass = function() return "Priester", "PRIEST" end
+        assert(not R.SoulstoneHit(), "Erinnerung fuer andere Klasse")
+    end)
+    _G.UnitClass, _G.IsInGroup, _G.IsInRaid, _G.UnitExists, _G.C_UnitAuras, _G.GetItemCount, _G.C_Item, _G.GetItemCooldown, _G.C_Container, _G.InCombatLockdown = unpack(saved, 1, 10)
+    Check(ok, "Erinnerungen: Seelenstein fuer Hexenmeister in der Gruppe" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.16.4: Hoechststufe fuers Erfahrungsessen nie ueber 60.
 do
     local R = WeintCodex.UIReminders or WeintCodex.Reminders

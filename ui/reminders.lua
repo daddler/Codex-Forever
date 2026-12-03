@@ -79,7 +79,8 @@ local defaults = {
     -- vergeben kann"):
     talentPoints  = true,
     trackRemind   = true,    -- Kraeuter-/Mineraliensuche aus (1.0.5.69)
-    groupBuffs    = true,    -- dein Gruppenbuff fehlt einem Mitspieler (1.0.5.69)
+    groupBuffs    = true,
+    soulstone     = true,    -- 1.0.16.5: Hexenmeister in Gruppe, kein Seelenstein vergeben    -- dein Gruppenbuff fehlt einem Mitspieler (1.0.5.69)
     -- 1.0.4.1 (Wunsch: "Buff-Erinnerungen erst, wenn man einen Gegner ins
     -- Visier nimmt"): Buffs und Essen nur mit angreifbarem Ziel.
     buffsOnTarget = false,
@@ -1941,6 +1942,77 @@ function R.FoodAllowed(fighting)
     return true
 end
 
+-- 1.0.16.5 (Wunsch: "Sobald Hexenmeister in einer Gruppe sind und einen
+-- Seelenstein vergeben koennen, muss ein Reminder kommen"): fuer dich als
+-- Hexenmeister, in der Gruppe, ausserhalb des Kampfes - ein Seelenstein
+-- liegt in der Tasche, seine Abklingzeit ist um, und niemand in der Gruppe
+-- traegt "Seelenstein-Auferstehung". Unlesbare Auren (geheim) = kein
+-- Urteil, keine Erinnerung. Gegenstaende und Auren aus Classic.
+R.SOULSTONE_ITEMS = { 16896, 16895, 16893, 16892, 5232 }   -- stärkster zuerst
+R.SOULSTONE_AURAS = { [20707] = true, [20762] = true, [20763] = true, [20764] = true, [20765] = true }
+R.SOULSTONE_WORDS = { "seelenstein", "soulstone" }
+local SS_PARTY = { "player", "party1", "party2", "party3", "party4" }
+local SS_RAID = {}
+for i = 1, 40 do SS_RAID[i] = "raid" .. i end
+
+-- true = traegt den Stein, false = sicher nicht, nil = nicht lesbar.
+function R.UnitHasSoulstone(u)
+    local cu = _G.C_UnitAuras
+    if not (cu and cu.GetAuraDataByIndex) then return nil end
+    local res = false
+    local ok = pcall(function()
+        for i = 1, 40 do
+            local a = cu.GetAuraDataByIndex(u, i, "HELPFUL")
+            if type(a) == "nil" then return end
+            local sid, name = K.Plain(a.spellId), K.Plain(a.name)
+            if type(sid) ~= "number" and type(name) ~= "string" then res = nil return end
+            if type(sid) == "number" and R.SOULSTONE_AURAS[sid] then res = true return end
+            if type(name) == "string" then
+                local l = name:lower()
+                for _, w in ipairs(R.SOULSTONE_WORDS) do
+                    if l:find(w, 1, true) then res = true return end
+                end
+            end
+        end
+    end)
+    if not ok then return nil end
+    return res
+end
+
+function R.SoulstoneInBags()
+    local count = (_G.C_Item and _G.C_Item.GetItemCount) or _G.GetItemCount
+    if type(count) ~= "function" then return nil end
+    for _, id in ipairs(R.SOULSTONE_ITEMS) do
+        local ok, n = pcall(count, id)
+        n = ok and K.Plain(n)
+        if type(n) == "number" and n > 0 then return id end
+    end
+    return nil
+end
+
+function R.SoulstoneHit()
+    if not Opt("soulstone") or R.Fighting() or not InGroup() then return nil end
+    if PlayerClass() ~= "WARLOCK" then return nil end
+    local id = R.SoulstoneInBags()
+    if not id then return nil end
+    local f = (_G.C_Container and _G.C_Container.GetItemCooldown) or _G.GetItemCooldown
+    if type(f) == "function" then
+        local ok, st, du = pcall(f, id)
+        st, du = ok and K.Plain(st), ok and K.Plain(du)
+        if type(st) == "number" and type(du) == "number" and du > 1.5 then return nil end   -- liegt schon / laeuft ab
+    end
+    local units = K.Bool(_G.IsInRaid and _G.IsInRaid(), false) and SS_RAID or SS_PARTY
+    for _, u in ipairs(units) do
+        if K.Bool(_G.UnitExists and _G.UnitExists(u), false) then
+            local has = R.UnitHasSoulstone(u)
+            if has == nil then return nil end   -- nicht lesbar: kein Urteil
+            if has then return nil end
+        end
+    end
+    return { text = "Kein Seelenstein vergeben – Heiler anvisieren, anklicken", icon = ItemIcon(id),
+             pick = { items = { id } } }
+end
+
 -- Alle Erinnerungen, die jetzt gelten: die allgemeinen und das Essen.
 function R.Active()
     local out = R.ActiveGeneral()
@@ -1951,6 +2023,8 @@ function R.Active()
     if not R.Fighting() then
         local t = R.TalentHit()
         if t then out[#out + 1] = t end
+        local ss = R.SoulstoneHit()
+        if ss then out[#out + 1] = ss end
         -- 1.0.5.69: Suche aus und Gruppenbuffs - eigene Schalter, nicht an
         -- ruhigen Orten, nicht beim Angeln.
         if not R.Quiet() then
@@ -2697,7 +2771,9 @@ K.Register({
                   { type = "toggle", label = "Kräuter- oder Mineraliensuche aus", key = "trackRemind",
                     description = "Erinnert, wenn du Kräuter- oder Mineraliensuche kannst und keine läuft – etwa nach dem Tod." })
             B:Row({ type = "toggle", label = "Dein Gruppenbuff fehlt jemandem", key = "groupBuffs",
-                    description = "Nennt, wem in der Gruppe dein Buff fehlt – Mal der Wildnis, Arkane Intelligenz, Seelenstärke. Gelesen außerhalb des Kampfes; wer tot, offline oder außer Sicht ist, zählt nicht." }, nil)
+                    description = "Nennt, wem in der Gruppe dein Buff fehlt – Mal der Wildnis, Arkane Intelligenz, Seelenstärke. Gelesen außerhalb des Kampfes; wer tot, offline oder außer Sicht ist, zählt nicht." },
+                  { type = "toggle", label = "Seelenstein nicht vergeben", key = "soulstone",
+                    description = "Als Hexenmeister in einer Gruppe: Liegt ein Seelenstein in der Tasche, ist er bereit und trägt ihn niemand, kommt eine Erinnerung. Anklicken benutzt ihn auf dein Ziel." })
             B:Row({ type = "toggle", label = "Talentpunkte zu vergeben", key = "talentPoints",
                     description = "Nach dem Stufenaufstieg, sobald du aus dem Kampf bist – überall, auch wenn die übrigen Erinnerungen aus sind. Klick blendet sie aus." },
                   { type = "toggle", label = "Buffs erst mit Gegner im Ziel", key = "buffsOnTarget",
