@@ -9,6 +9,14 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.15.0] – 2026-12-03
+
+### Neu
+- Endgame-Fahrplan als roter Faden: „Schon geschafft“ (`EG.Achieved`), Block „Jetzt“ mit dem nächsten Dungeonlauf (`EG.Runs`, `EG.RunLine`), „Diese Woche“ mit Wochenneustart (`EG.WeekReset`), „Meilensteine“ (`EG.Path`, Nebenbei-Schritte `ongoing`). „Als Nächstes“ ist im Fahrplan aufgegangen; die Begrüßung auf Stufe 60 öffnet den Fahrplan.
+
+### Behoben
+- Endgame: „Dungeons ab Stufe 55“ las nur die Forever-Dungeons – jetzt auch die klassischen (`D.AllInstances`).
+
 ## [1.0.14.8] – 2026-12-02
 
 ### Behoben

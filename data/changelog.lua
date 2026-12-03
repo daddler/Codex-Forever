@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.15.0",
+        date    = "03.12.2026",
+        notes   = {
+            "|cff7C6CFFEin roter Faden für Stufe 60|r – der Fahrplan unter Endgame zeigt oben, was du schon geschafft hast, auch vor Stufe 60, dann den nächsten Dungeonlauf, der am meisten auf einmal erledigt: Wochenziel, fehlende Teile von Tier 0, Quests und ob dir ein Schlüssel fehlt.",
+            "|cff7C6CFFDiese Woche|r – deine Wochenquests mit Stand und der Zeit bis zum Neustart, direkt im Fahrplan; darunter die Meilensteine. Was nebenbei läuft, wie Ruf, hält den Faden nicht mehr an.",
+            "|cff7C6CFFAlle Dungeons ab Stufe 55|r – Blackrocktiefen, Schwarzfelsspitze, Stratholme, Scholomance und Düsterbruch fehlten in der Liste unter Endgame.",
+        },
+    },
+    {
         version = "1.0.14.8",
         date    = "02.12.2026",
         notes   = {
