@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.16.3] – 2026-12-03
+
+### Behoben
+- Taschen: Abklingzeiten über Tage (Salzstreuer) zeigten nach einem Neustart die volle Dauer – Start „in der Zukunft“ (Umlauf 2^32 ms) wird zurückgerechnet (`BG.FixCooldownStart`).
+
 ## [1.0.16.2] – 2026-12-03
 
 ### Daten

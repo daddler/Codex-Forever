@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.16.3",
+        date    = "03.12.2026",
+        notes   = {
+            "|cff7C6CFFLange Abklingzeiten in den Taschen stimmen wieder|r – etwa der Salzstreuer zeigt nach einem Neustart die Restzeit statt der vollen drei Tage.",
+        },
+    },
+    {
         version = "1.0.16.2",
         date    = "03.12.2026",
         notes   = {
