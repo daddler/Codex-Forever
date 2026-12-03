@@ -12796,6 +12796,22 @@ do
     Check(ok, "Haendler: Warnung bei verkauftem Questgegenstand, Zurueckkaufen" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.0.16.4: Hoechststufe fuers Erfahrungsessen nie ueber 60.
+do
+    local R = WeintCodex.UIReminders or WeintCodex.Reminders
+    local o1, o2 = _G.GetMaxPlayerLevel, _G.GetMaxLevelForPlayerExpansion
+    local ok, err = pcall(function()
+        assert(R and R.MaxLevel, "R.MaxLevel fehlt")
+        _G.GetMaxPlayerLevel = function() return 90 end
+        _G.GetMaxLevelForPlayerExpansion = nil
+        assert(R.MaxLevel() == 60, "90 vom Client uebernommen")
+        _G.GetMaxPlayerLevel = function() return nil end
+        assert(R.MaxLevel() == 60, "ohne Antwort nicht 60")
+    end)
+    _G.GetMaxPlayerLevel, _G.GetMaxLevelForPlayerExpansion = o1, o2
+    Check(ok, "Erinnerungen: Erfahrungsessen endet auf Stufe 60" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.16.3: lange Abklingzeit mit Start "in der Zukunft" (Umlauf 2^32 ms).
 do
     local BG = WeintCodex.UIBags

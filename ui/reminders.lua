@@ -1219,6 +1219,24 @@ R.FED_WORDS = { "wohlgenährt", "well fed", "%f[%a]satt%f[%A]", "gesättigt", "g
 -- mindestens 10 Sek. lang esst, erhaltet Ihr ... fuer 15 Min." - Essen,
 -- das waehrend des Essens einen Buff mit Dauer gibt, zaehlt deshalb auch.
 R.EAT_TIP_WORDS = { "%f[%a]esst%f[%A]", "zu essen", "beim essen", "spent eating", "while eating", "eating for" }
+-- Hoechststufe fuer das Erfahrungsessen (1.0.16.4, Spieler: "Erinnerung
+-- fuer Chars mit Level 60 immer noch vorhanden"). Der 12.x-Client nennt
+-- ueber GetMaxPlayerLevel offenbar nicht die Stufe von Forever, sondern
+-- eine hoehere - auf 60 galt man so weiter als "beim Leveln". Es zaehlt
+-- die kleinste genannte Stufe, hoechstens 60 (Forever, wie FW.MAX_LEVEL).
+R.MAX_LEVEL = 60
+function R.MaxLevel()
+    local best = R.MAX_LEVEL
+    for _, f in ipairs({ _G.GetMaxLevelForPlayerExpansion, _G.GetMaxPlayerLevel }) do
+        if type(f) == "function" then
+            local ok, v = pcall(f)
+            v = ok and K.Plain(v)
+            if type(v) == "number" and v > 0 and v < best then best = v end
+        end
+    end
+    return best
+end
+
 R.XP_WORDS = { "erfahrung", "experience" }
 R.EATING_WORDS = { "essen", "food", "trinken", "drink" }
 
@@ -1697,9 +1715,9 @@ function R.BagBuffs(out, only)
     if AnyName(names, R.EATING_WORDS) then return out end   -- isst gerade
     local level = K.Plain(_G.UnitLevel and _G.UnitLevel("player"))
     level = type(level) == "number" and level or 0
-    local maxLevel = K.Plain(_G.GetMaxPlayerLevel and _G.GetMaxPlayerLevel())
-    local leveling = type(maxLevel) == "number" and level < maxLevel
-    local atMax = type(maxLevel) == "number" and level >= maxLevel
+    local maxLevel = R.MaxLevel()
+    local leveling = level < maxLevel
+    local atMax = level >= maxLevel
     -- Keine Sorte vorschreiben (6.27.0.2, Beta-Test: "er moechte, dass ich
     -- die Suppe nehme - ich nehme aber das Fleisch"): die Erinnerung nennt,
     -- dass Buff-Essen da ist und wie viele Sorten, nicht welches.
