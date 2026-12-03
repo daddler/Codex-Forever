@@ -27367,6 +27367,33 @@ do
     Check(ok, "Bosskämpfe: laut von 5 herunterzählen – wichtig/alle/aus, jede Zahl einmal" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.0.16.1: Quest im Tooltip nicht doppelt, wenn das Spiel sie schon nennt.
+do
+    local QH, K = WeintCodex.UIQuestHelper, WeintCodex.UIKit
+    local oTL, oUnit, oDN = QH.TooltipLines, nil, nil
+    local ok, err = pcall(function()
+        local added = {}
+        local texts = { "Abtrünniger Hexer der Defias", "Stufe 9", "Empfindliche Instrumente", " - Abtrünniger Hexer der Defias getötet: 0/8" }
+        local tt = { GetName = function() return "QHTestTip" end, NumLines = function() return #texts end,
+            AddLine = function(_, t) added[#added + 1] = t end, GetUnit = function() return "Hexer", "mouseover" end }
+        for i, t in ipairs(texts) do _G["QHTestTipTextLeft" .. i] = { GetText = function() return t end } end
+        local have = QH.TipTexts(tt)
+        assert(have["Empfindliche Instrumente"] and have["- Abtrünniger Hexer der Defias getötet: 0/8"], "Tooltiptexte nicht gelesen")
+        QH.TooltipLines = function() return {
+            { "Empfindliche Instrumente", "accent", "Empfindliche Instrumente" },
+            { "  Abtrünniger Hexer der Defias getötet: 0/8", "textNormal", "Empfindliche Instrumente" },
+            { "Andere Quest", "accent", "Andere Quest" },
+        } end
+        -- Nur die Ausgabe pruefen: Zeilen der schon genannten Quest fehlen.
+        local lines = QH.TooltipLines(1)
+        for _, l in ipairs(lines) do if not (l[3] and have[l[3]]) then added[#added + 1] = l[1] end end
+        assert(#added == 1 and added[1] == "Andere Quest", "doppelte Quest nicht weggelassen: " .. table.concat(added, "|"))
+        for i = 1, #texts do _G["QHTestTipTextLeft" .. i] = nil end
+    end)
+    QH.TooltipLines = oTL
+    Check(ok, "Questhilfe: Quest im Tooltip nicht doppelt" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- Reichen meine DoTs? (1.8.0.0; seit 1.0.16.0 Haken/Kreuz ueber eine
 -- Leiste mit geheimem Maximum, Sterbezeit raus)
 do

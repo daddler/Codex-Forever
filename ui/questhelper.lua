@@ -1811,8 +1811,8 @@ function QH.TooltipLines(npc)
                 if hit then
                     local obj, fin = ObjectiveFor(id, words)
                     if not fin then
-                        out[#out + 1] = { q[1] or "", "accent" }
-                        if obj then out[#out + 1] = { "  " .. obj, "textNormal" } end
+                        out[#out + 1] = { q[1] or "", "accent", q[1] }
+                        if obj then out[#out + 1] = { "  " .. obj, "textNormal", q[1] } end
                     end
                 end
             end
@@ -1837,10 +1837,37 @@ local function OnUnitTip(tt)
     local npc = DialogNpc(unit)
     if not npc then return end
     local lines = QH.TooltipLines(npc)
+    if #lines == 0 then return end
+    -- 1.0.16.1 (Bericht: "Das ist jetzt doppelt im Tooltip"): das Spiel
+    -- nennt Quest und Ziel bei Gegnern selbst. Steht der Titel schon da,
+    -- fehlen unsere Zeilen zu dieser Quest.
+    local have = QH.TipTexts(tt)
     for _, l in ipairs(lines) do
-        local c = C[l[2]] or C.textMuted
-        tt:AddLine(l[1], c[1], c[2], c[3])
+        local title = l[3]
+        if not (title and have[title]) then
+            local c = C[l[2]] or C.textMuted
+            tt:AddLine(l[1], c[1], c[2], c[3])
+        end
     end
+end
+
+-- Texte, die schon im Tooltip stehen (links), als Menge. Ein Speicher.
+local tipSeen = {}
+function QH.TipTexts(tt)
+    wipe(tipSeen)
+    local name = tt.GetName and tt:GetName()
+    local n = K.Plain(tt.NumLines and tt:NumLines())
+    if type(name) ~= "string" or type(n) ~= "number" then return tipSeen end
+    for i = 1, n do
+        local fs = _G[name .. "TextLeft" .. i]
+        local t = fs and fs.GetText and K.Plain(fs:GetText())
+        if type(t) == "string" and t ~= "" then
+            tipSeen[t] = true
+            -- auch ohne Farbcodes und Einrueckung
+            tipSeen[(t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("^%s+", ""))] = true
+        end
+    end
+    return tipSeen
 end
 QH.OnUnitTip = OnUnitTip
 
