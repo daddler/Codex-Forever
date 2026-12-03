@@ -8881,6 +8881,10 @@ do
         -- 1.0.5.2: dazu die Rezepte aus data/professions_su.lua.
         if P.SU_RAW and P.SU_RAW.tailoring then lines = lines + select(2, P.SU_RAW.tailoring:gsub("\n", "")) end
         -- 1.0.8.0: und aus data/professions_ofa.lua.
+        -- 1.0.16.8: und was nur Naowh (mit Crafter's Journal) kennt.
+        if P.NF_ADD and P.NF_ADD.tailoring then
+            for l in P.NF_ADD.tailoring:gmatch("[^\n]+") do lines = lines + 1 end
+        end
         if P.OFA_ADD and P.OFA_ADD.tailoring then
             for l in P.OFA_ADD.tailoring:gmatch("[^\n]+") do lines = lines + 1 end
         end
@@ -12794,6 +12798,38 @@ do
     end)
     _G.C_QuestLog, _G.GetNumBuybackItems, _G.GetBuybackItemLink, _G.BuybackItem = o[1], o[2], o[3], o[4]
     Check(ok, "Haendler: Warnung bei verkauftem Questgegenstand, Zurueckkaufen" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.0.16.8: Haendler eines Rezepts vollstaendig (Naowh nennt hoechstens
+-- sechs), derselbe NPC nur einmal; Lernstufe, in der Naowh und Crafter's
+-- Journal uebereinstimmen; Suchfeld der Berufe verliert den Fokus nicht.
+do
+    local PRO = WeintCodex.Professions
+    local oUF = _G.UnitFactionGroup
+    local ok, err = pcall(function()
+        _G.UnitFactionGroup = function() return nil end
+        local fish, ribs
+        for _, r in ipairs(PRO.Recipes("cooking")) do
+            if r.spell == 7751 then fish = r end
+            if r.spell == 1250150 then ribs = r end
+        end
+        assert(fish and ribs, "Rezepte fehlen")
+        local v, seen = PRO.Vendors(fish), {}
+        assert(#v >= 9, "Glaenzender Kleinfisch: nur " .. #v .. " Haendler")
+        for _, x in ipairs(v) do
+            local k = x.npc or x[1]
+            assert(not seen[k], "doppelt: " .. tostring(x[1]))
+            seen[k] = true
+        end
+        assert(ribs.learn == 180, "Raptorrippchen ab " .. tostring(ribs.learn))
+        local found = false
+        for _, r in ipairs(PRO.Recipes("cooking")) do if r.spell == 1225763 then found = true end end
+        assert(found, "Grosses Hummerbankett fehlt")
+        local src = io.open((arg and arg[1] or ".") .. "/modules/professions.lua"):read("*a")
+        assert(src:find("if child ~= page then child:Hide() end", 1, true), "Berufe-Seite versteckt sich selbst")
+    end)
+    _G.UnitFactionGroup = oUF
+    Check(ok, "Berufe: Haendler vollstaendig, Lernstufe aus zwei Quellen, Suchfeld behaelt Fokus" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.0.16.7: Questverfolgung auf Klick aus (Dungeonkarte), nie im Kampf.

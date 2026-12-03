@@ -98,10 +98,28 @@ def sources(r):
     return "\n".join(rows)
 
 
+def green(cj):
+    """Gruen aus Crafter's Journal (t = orange, gelb, gruen, grau), sonst "-"."""
+    t = (cj or {}).get("t")
+    if isinstance(t, dict) and t.get("3"):
+        return num(t["3"])
+    return "-"
+
+
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) not in (2, 3):
         raise SystemExit(__doc__)
     folder = sys.argv[1]
+    # 1.0.16.8: zweite Stimme aus "Crafter's Journal" (nur Datendateien).
+    # Sagen beide dieselbe Lernstufe und der Bestand eine andere, gilt ihre;
+    # Rezepte ohne bekannte Herkunft kommen dazu, wenn beide sie kennen.
+    cjr = {}
+    ofa_text = open(os.path.join(ROOT, "data", "professions_ofa.lua"), encoding="utf-8").read()
+    if len(sys.argv) == 3:
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import import_recipesources as RS  # noqa: E402
+        cjr = {sp: r for sp, (_, r) in RS.cj_data(sys.argv[2])["spells"].items()}
+        cjr.update(RS.cj_basic(sys.argv[2]))
     raw = subprocess.run(["lua5.1", os.path.join(ROOT, ".github", "scripts", "nf_prof_dump.lua"),
                           os.path.join(folder, "Data")], check=True, capture_output=True, text=True).stdout
     d = json.loads(raw)
@@ -124,8 +142,14 @@ def main():
                 stats["sources"] += 1
             h = have.get(s)
             source = r.get("source")
+            cj = cjr.get(s)
+            by_cj = False
+            if h is None and cj and not cj.get("gone") and not re.search(r"^%d " % s, ofa_text, re.M) and r.get("item") and source in (None, "unknown"):
+                source = "trainer" if not cj.get("scroll") else "unknown"
+                r = dict(r, name=r.get("name") or cj.get("name"), skill=r.get("skill") or cj.get("train"))
+                by_cj = True
             if h is None:
-                if source in (None, "unknown") or not r.get("item"):
+                if (source in (None, "unknown") and not by_cj) or not r.get("item"):
                     stats["skipped_unknown"] += 1
                     continue
                 # Ohne Namen kein Eintrag (Professions 1.6.0 nennt fuer neue
@@ -143,18 +167,29 @@ def main():
                     rr = [rr[k] for k in sorted((k for k in rr if k.isdigit()), key=int)]
                 for i in range(0, len(rr) - 1, 2):
                     parts.append("%d:%d" % (rr[i], rr[i + 1]))
-                head = " ".join([str(s), num(r["item"]), num(r.get("skill")) or "-", num(r.get("yellow")) or "-", "-",
-                                 num(r.get("grey")) or "-", "x", "t" if source == "trainer" else "-",
+                head = " ".join([str(s), num(r["item"]), num(r.get("skill")) or "-", num(r.get("yellow")) or "-", green(cj),
+                                 num(r.get("grey")) or "-", "n", "t" if source == "trainer" else "-",
                                  num(r.get("recipe")) or "-", "-"])
                 add.setdefault(key, []).append(head + "|" + ",".join(parts) + "|" + r["name"])
-                stats["added"] += 1
+                stats["added_cj" if by_cj else "added"] = stats.get("added_cj" if by_cj else "added", 0) + 1
                 continue
+            if cj and cj.get("train") is not None and r.get("skill") == cj.get("train") and h[1] is not None \
+                    and h[1] != r["skill"]:
+                # Naowh und Crafter's Journal sagen dieselbe Lernstufe
+                f_l = r["skill"]
+            else:
+                f_l = None
             f = {}
             if h[2] and source in ("vendor", "drop", "quest") and text:
                 f["t"] = 0
                 stats["not_trainer"] += 1
             if not h[2] and source == "trainer":
                 f["t"] = 1
+            if not h[2] and source in (None, "unknown") and cj and not cj.get("scroll"):
+                f["t"] = 1   # Crafter's Journal: beim Lehrer oder von Anfang an
+            if f_l is not None:
+                f["lf"] = f_l
+                stats["learn_both"] = stats.get("learn_both", 0) + 1
             if h[1] is None and r.get("skill") is not None:
                 f["l"] = r["skill"]
                 stats["learn"] += 1
@@ -182,7 +217,8 @@ def main():
         "-- Gelesen von modules/professions.lua (Client vor diesem Abgleich vor Classic).",
         "--",
         "-- NF_ADD[Beruf]   Rezepte, die der Bestand nicht kennt (Zeilen wie P.RAW)",
-        "-- NF_FIX[Zauber]  { t = 0/1 Lehrer ja/nein, l = Lernstufe }",
+        "-- NF_FIX[Zauber]  { t = 0/1 Lehrer ja/nein, l = Lernstufe, lf = Lernstufe, in der",
+        "--                 Naowh und Crafter's Journal uebereinstimmen (gilt vor dem Bestand) }",
         "-- NF_SRC[Zauber]  Herkunft, je Zeile: v Haendler (npc, Name, Fraktion, Karte, x, y, Preis),",
         "--                 s Haendler ohne Lage (Name, Fraktion, Preis), d Gegner (Name, npc,",
         "--                 Stufe von, bis, Chance %), b Boss, w Weltbeute (Zahl der Gegner),",

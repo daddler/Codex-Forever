@@ -97,6 +97,10 @@ function PRO.Recipes(key)
             if nf then
                 if nf.t == 0 then r.trainer = false elseif nf.t == 1 then r.trainer = true end
                 if r.learn == nil and nf.l then r.learn = nf.l end
+                -- 1.0.16.8: Naowh und Crafter's Journal nennen dieselbe
+                -- Lernstufe, der Bestand eine andere (Wütende Raptorrippchen
+                -- 180 statt 275) - dann gilt ihre.
+                if nf.lf then r.learn = nf.lf end
             end
             -- 1.0.8.0 (Abgleich mit OneForAll, Forever-Client taeglich
             -- geprueft): Lernstufe und Farben, wo sie anders sind - vor allem
@@ -880,13 +884,27 @@ function PRO.Vendors(r)
         for _, v in ipairs(nf.vendors) do
             if not mine or not v[5] or v[5] == mine then out[#out + 1] = v end
         end
-        if #out > 0 then return out end
     end
     if not (r and r.recipeItem) then return out end
-    -- 1.0.5.50: zuerst die Haendler aus der Datenbank fuer Forever
-    -- (data/recipe_sources.lua), erst ohne sie die aus Classic.
+    -- 1.0.5.50: dann die Haendler aus der Datenbank fuer Forever
+    -- (data/recipe_sources.lua), erst ohne beide die aus Classic.
+    -- 1.0.16.8 (Bericht: Fischrezepte ohne alle Haendler): Naowh nennt
+    -- hoechstens sechs Haendler je Rezept - die Liste wird ergaenzt, nicht
+    -- ersetzt; derselbe Name nur einmal.
     local src = PRO.ItemSources(r.recipeItem)
-    if src and #src.vendors > 0 then return src.vendors end
+    if src and #src.vendors > 0 then
+        local seen = {}
+        for _, v in ipairs(out) do seen[v.npc or v[1]] = v end
+        for _, v in ipairs(src.vendors) do
+            local had = seen[v.npc or v[1]]
+            if had then
+                had[1] = v[1]   -- deutscher Name aus der Datenbank, Preis von Naowh
+            else
+                seen[v.npc or v[1]] = v; out[#out + 1] = v
+            end
+        end
+    end
+    if #out > 0 then return out end
     if not P.VENDORS then return out end
     local mine = _G.UnitFactionGroup and _G.UnitFactionGroup("player")
     if type(mine) ~= "string" then mine = nil end
@@ -919,12 +937,15 @@ local function Npc(id)
     local raw = RS and RS.n and RS.n[id]
     if type(raw) ~= "string" then return nil end
     local name, map, x, y, fac = raw:match("^([^\t]*)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t?([^\t]*)")
-    return { PRO.NPC_DE[id] or name, tonumber(map), tonumber(x), tonumber(y), FAC[fac] }, fac
+    return { PRO.NPC_DE[id] or name, tonumber(map), tonumber(x), tonumber(y), FAC[fac], npc = id }, fac
 end
 function PRO.ItemSources(item)
     if srcCache[item] ~= nil then return srcCache[item] or nil end
     local RS = WeintCodex.RecipeSources
     local raw = RS and RS.r and RS.r[item]
+    -- 1.0.16.8: lehrt in Forever ein anderer Gegenstand dasselbe Rezept
+    -- (Disteltee: 18160 statt 7678), gilt dessen Herkunft.
+    if type(raw) ~= "string" and RS and RS.alt and RS.alt[item] then raw = RS.r and RS.r[RS.alt[item]] end
     if type(raw) ~= "string" then srcCache[item] = false return nil end
     local f = {}
     for part in (raw .. "\t"):gmatch("([^\t]*)\t") do f[#f + 1] = part end
@@ -971,12 +992,27 @@ function PRO.OtherSources(item, spell)
         elseif #nf.bosses > 0 then
             parts[#parts + 1] = "Beute von " .. table.concat(nf.bosses, ", ")
         elseif nf.world then
-            parts[#parts + 1] = "Weltbeute" .. (type(nf.world) == "number" and nf.world > 1 and (" (" .. nf.world .. " Gegner)") or "")
+            -- 1.0.16.8: kennt die Datenbank fuer Forever die Gegner (Leckere
+            -- Raptorhäppchen: zwei Raptorarten), stehen sie da statt „Weltbeute“.
+            local qs = item and PRO.ItemSources(item)
+            if qs and #qs.drops > 0 then
+                local names = {}
+                for _, d in ipairs(qs.drops) do names[#names + 1] = d[1] end
+                parts[#parts + 1] = "Beute von " .. table.concat(names, ", ")
+            else
+                parts[#parts + 1] = "Weltbeute" .. (type(nf.world) == "number" and nf.world > 1 and (" (" .. nf.world .. " Gegner)") or "")
+            end
         end
         if nf.chests then parts[#parts + 1] = "auch aus Truhen" end
         if nf.rep then parts[#parts + 1] = "Ruf: " .. nf.rep end
         for _, sl in ipairs(nf.sellers) do
             parts[#parts + 1] = "begrenzt bei " .. sl.name .. (sl.price and (" (" .. PRO.Money(sl.price) .. ")") or "")
+        end
+        -- 1.0.16.8: Quests, die nur die Datenbank fuer Forever kennt
+        -- (Eintopf aus Meeresfruechten: „A Taste of the Sea“).
+        local qs = #nf.quests == 0 and item and PRO.ItemSources(item)
+        if qs and #qs.quests > 0 then
+            parts[#parts + 1] = "Belohnung der Quest „" .. table.concat(qs.quests, "“, „") .. "“"
         end
         if #parts > 0 then return table.concat(parts, " · ") end
     end
@@ -1799,7 +1835,24 @@ PRO.InspectorBlocks = InspectorBlocks
 
 function PRO.Show()
     local cp = WeintCodex.ContentPanel
-    for _, child in pairs({ cp:GetChildren() }) do child:Hide() end
+    -- 1.0.16.8 (Meldung: „bei Rezepteingaben kann man nicht frei weg
+    -- schreiben“): die eigene Seite nicht kurz verstecken – das versteckte
+    -- Suchfeld verlor nach jedem Buchstaben den Fokus (wie 1.0.8.0 bei der
+    -- Gilde, PT.Draw). Hatte es ihn, bekommt es ihn danach sicher zurück.
+    local eb = page and page.SearchEdit
+    local typing = eb and eb.HasFocus and eb:HasFocus() == true
+    for _, child in pairs({ cp:GetChildren() }) do
+        if child ~= page then child:Hide() end
+    end
+    if typing then
+        local function back()
+            if eb:IsVisible() and not (eb:HasFocus() == true) then
+                eb:SetFocus()
+                if eb.SetCursorPosition then pcall(eb.SetCursorPosition, eb, #(eb:GetText() or "")) end
+            end
+        end
+        if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(0, back) end
+    end
     local skills = PRO.Skills()
     local items, order = PRO.SidebarItems(skills)
     if not (selected and byKey[selected]) then selected = order[1] end

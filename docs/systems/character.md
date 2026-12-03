@@ -465,6 +465,19 @@ Rezepte · Gilde · Planer · Merkliste · Abklingzeiten.
   Reagenzien gegen Taschen + Bank, Twinks über den Bestand.
 - **Abklingzeiten:** welche Rezepte eine haben, sagt der Client beim
   Herstellen (`SavedData.profCD`), keine feste Liste.
+- **Herkunft vollständig (1.0.16.8, Bericht „Angeln/Fischrezepte“):** Naowh
+  nennt höchstens sechs Händler je Rezept, der Questie-Import nannte vier.
+  `PRO.Vendors` ergänzt die Naowh-Liste um alle aus `data/recipe_sources.lua`
+  (je NPC einmal, deutscher Name, Preis von Naowh). Zweite Stimme ist das
+  Addon „Crafter's Journal“ (nur Datendateien, `.github/scripts/cj_dump.lua`):
+  `import_recipesources.py <QuestieDB> <CraftersJournal>` ergänzt Händler und
+  Quests und schreibt `alt` (Rezeptgegenstand, der in Forever stattdessen lehrt –
+  Disteltee 18160 statt 7678); `import_naowh_prof.py <Naowh> <CraftersJournal>`
+  setzt `NF_FIX.lf` (Lernstufe, in der beide übereinstimmen, vor dem Bestand,
+  OneForAll gilt danach weiter) und nimmt Rezepte ohne bekannte Herkunft auf,
+  wenn beide sie kennen (Pirschersteak, Großes Hummerbankett).
+  Prüfen Rezept für Rezept: Codex-Stand mit `PRO.Recipes/Vendors/OtherSources`
+  ausgeben und gegen beide Quellen vergleichen.
 
 ## Endgame *(Navigation „Endgame“, Gruppe Leveln, seit 1.0.10.0)*
 
