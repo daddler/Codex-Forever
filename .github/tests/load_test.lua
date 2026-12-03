@@ -12796,6 +12796,28 @@ do
     Check(ok, "Haendler: Warnung bei verkauftem Questgegenstand, Zurueckkaufen" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.0.16.6: PvP-Markierung am Spieler-/Zielrahmen.
+do
+    local UF = WeintCodex.UIUnitFrames
+    local sv = { _G.UnitIsPVP, _G.UnitIsPlayer, _G.UnitIsPVPFreeForAll, _G.IsPVPTimerRunning, _G.GetPVPTimer }
+    local ok, err = pcall(function()
+        local pvp, timer = false, false
+        _G.UnitIsPlayer = function() return true end
+        _G.UnitIsPVP = function() return pvp end
+        _G.UnitIsPVPFreeForAll = function() return false end
+        _G.IsPVPTimerRunning = function() return timer end
+        _G.GetPVPTimer = function() return 272000 end
+        assert(UF.PvPText("player") == nil, "PvP ohne Markierung")
+        pvp = true
+        assert(UF.PvPText("player") == "PvP", "PvP fehlt")
+        timer = true
+        assert(UF.PvPText("player") == "PvP 4:32", "Restzeit: " .. tostring(UF.PvPText("player")))
+        assert(UF.PvPText("target") == "PvP", "Ziel ohne Restzeit")
+    end)
+    _G.UnitIsPVP, _G.UnitIsPlayer, _G.UnitIsPVPFreeForAll, _G.IsPVPTimerRunning, _G.GetPVPTimer = unpack(sv, 1, 5)
+    Check(ok, "Einheitenrahmen: PvP-Markierung mit Restzeit" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.16.5: Seelenstein-Erinnerung fuer Hexenmeister in der Gruppe.
 do
     local R = WeintCodex.UIReminders or WeintCodex.Reminders

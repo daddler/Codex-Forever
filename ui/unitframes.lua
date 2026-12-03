@@ -1141,6 +1141,52 @@ function Frame:UpdatePrediction()
     Show(self._absorb, Opt("absorbs"), _G.UnitGetTotalAbsorbs and _G.UnitGetTotalAbsorbs(u))
 end
 
+-- 1.0.16.6 (Wunsch: "Fuer den Spieler muss ersichtlich sein, ob man PvP
+-- geflaggt ist"): rotes "PvP" ueber dem Lebensbalken, fuer dich und fuer
+-- Spieler im Ziel/Fokus - wie an den Plaketten (NP.PvPMark). Laeuft die
+-- Abklingzeit der Markierung (nach dem Verlassen von PvP), steht die
+-- Restzeit dabei. Gefragt wird nur der Client; geheim/fehlend = nichts.
+UF.PVP_UNITS = { player = true, target = true, focus = true }
+function UF.PvPText(unit)
+    if not (_G.UnitIsPVP and K.Bool(_G.UnitIsPlayer and _G.UnitIsPlayer(unit), false)) then return nil end
+    local ffa = _G.UnitIsPVPFreeForAll and K.Bool(_G.UnitIsPVPFreeForAll(unit), false)
+    if not (ffa or K.Bool(_G.UnitIsPVP(unit), false)) then return nil end
+    local txt = ffa and "FFA" or "PvP"
+    if unit == "player" and _G.IsPVPTimerRunning and K.Bool(_G.IsPVPTimerRunning(), false) and _G.GetPVPTimer then
+        local ms = K.Plain(_G.GetPVPTimer())
+        if type(ms) == "number" and ms > 0 then
+            local sec = math.floor(ms / 1000)
+            txt = string.format("%s %d:%02d", txt, math.floor(sec / 60), sec % 60)
+        end
+    end
+    return txt
+end
+
+function Frame:UpdatePvP()
+    local u = self.unit
+    local txt = UF.PVP_UNITS[u] and UF.PvPText(u)
+    if not txt then
+        if self._pvp then self._pvp:Hide() end
+        return
+    end
+    if not self._pvp then
+        local t = K.NewText(self.health, 10, "OVERLAY")
+        t:SetFont(WeintCodex.Fonts.sansSemi, 10, "OUTLINE")
+        local c = WeintCodex.Colors.red
+        t:SetTextColor(c[1], c[2], c[3], 1)
+        t:SetPoint("BOTTOMRIGHT", self.health, "TOPRIGHT", -2, 2)
+        self._pvp = t
+    end
+    self._pvp:SetText(txt)
+    self._pvp:Show()
+    -- Restzeit laeuft: einmal je Sekunde neu, ohne Ereignis des Spiels.
+    if u == "player" and txt:find(":", 1, true) and _G.C_Timer and _G.C_Timer.After and not self._pvpTick then
+        self._pvpTick = true
+        self._pvpFn = self._pvpFn or function() self._pvpTick = nil self:UpdatePvP() end
+        _G.C_Timer.After(1, self._pvpFn)
+    end
+end
+
 function Frame:Refresh()
     local u = self.unit
     if not K.Bool(_G.UnitExists and _G.UnitExists(u), false) and not self._unlockShown then return end
@@ -1156,6 +1202,7 @@ function Frame:Refresh()
     K.PaintBar(self.health, hr, hg, hb)
     self:PaintBg(hr, hg, hb)
     self:UpdatePrediction()
+    self:UpdatePvP()
 
     if Opt(u .. "_power") then
         local pmax = _G.UnitPowerMax and _G.UnitPowerMax(u)
@@ -1927,7 +1974,8 @@ end
 local HEALTH = { UNIT_HEALTH = true, UNIT_MAXHEALTH = true, UNIT_CONNECTION = true }
 local POWER = { UNIT_POWER_UPDATE = true, UNIT_POWER_FREQUENT = true, UNIT_MAXPOWER = true, UNIT_DISPLAYPOWER = true }
 local PREDICTION = { UNIT_HEAL_PREDICTION = true, UNIT_ABSORB_AMOUNT_CHANGED = true }
-local FULL = { UNIT_NAME_UPDATE = true, UNIT_LEVEL = true, UNIT_FACTION = true, UNIT_FLAGS = true }
+local FULL = { UNIT_NAME_UPDATE = true, UNIT_LEVEL = true, UNIT_FACTION = true, UNIT_FLAGS = true,
+               PLAYER_FLAGS_CHANGED = true }
 local CAST = {
     UNIT_SPELLCAST_START = "update", UNIT_SPELLCAST_CHANNEL_START = "update",
     UNIT_SPELLCAST_CHANNEL_UPDATE = "update", UNIT_SPELLCAST_DELAYED = "update",
