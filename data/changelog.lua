@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.16.5",
+        date    = "03.12.2026",
+        notes   = {
+            "|cff7C6CFFErinnerung an den Seelenstein|r – als Hexenmeister in einer Gruppe meldet sie sich, wenn du einen Stein bereit hast und ihn noch niemand trägt; anklicken legt ihn auf dein Ziel.",
+        },
+    },
+    {
         version = "1.0.16.4",
         date    = "03.12.2026",
         notes   = {

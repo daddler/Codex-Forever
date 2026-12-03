@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.16.5] – 2026-12-03
+
+### Neu
+- Erinnerungen: „Seelenstein nicht vergeben“ (`R.SoulstoneHit`, Schalter `soulstone`, ab Werk an) – Hexenmeister in Gruppe/Schlachtzug, außerhalb des Kampfes, Stein in der Tasche und bereit, niemand trägt die Aura. Gegenstände/Auren aus Classic, zusätzlich am Namen erkannt; unlesbare Auren = keine Erinnerung.
+
 ## [1.0.16.4] – 2026-12-03
 
 ### Behoben
