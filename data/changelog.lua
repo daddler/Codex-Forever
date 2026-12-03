@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.16.2",
+        date    = "03.12.2026",
+        notes   = {
+            "|cff7C6CFFNeuer Zusatzboss in Stratholme|r – der Schwertschmied der Schwarzen Wache erscheint, wenn du die Schmiedepläne rechts der Treppe zu Baronin Anastari berührst; mit seiner Beute.",
+            "|cff7C6CFFAktuellere Questdaten|r – Quests, Questgeber in den Dungeons und Herkunft von Rezepten auf neuem Stand.",
+        },
+    },
+    {
         version = "1.0.16.1",
         date    = "03.12.2026",
         notes   = {

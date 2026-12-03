@@ -9,6 +9,12 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.16.2] – 2026-12-03
+
+### Daten
+- Update_03_12: QuestieDB 1.1.10 (`questdb.lua`, `dungeon_questgivers.lua`, `recipe_sources.lua`, `towns.lua`); Naowh 1.7.1, MapUtils 1.10.0, DungeonNav 1.12.0 ohne Änderung.
+- Stratholme: Schwertschmied der Schwarzen Wache als beschwörbarer Zusatzboss mit Beute (ForeverDungeonJournal 3.0.1, `community`).
+
 ## [1.0.16.1] – 2026-12-03
 
 ### Behoben
