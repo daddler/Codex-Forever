@@ -53,6 +53,8 @@ K.LAYOUT = {
     uf_pet          = { point = "TOPRIGHT",    relPoint = "BOTTOM", x = -(AXIS + UF_W + 6), y = COCKPIT_Y + UF_H },
     uf_combo        = { point = "BOTTOM",      relPoint = "BOTTOM", x = 0, y = COCKPIT_Y + 25 },
     uf_playercast   = { point = "BOTTOM",      relPoint = "BOTTOM", x = 0, y = COCKPIT_Y + 3 },
+    -- 1.0.16.7: PvP-Markierung des Spielers, oben rechts ueber dem Rahmen.
+    uf_pvp          = { point = "BOTTOMRIGHT", relPoint = "BOTTOM", x = -AXIS - 2, y = COCKPIT_Y + UF_H + 2 },
 
     -- Gruppe links neben dem Spielerrahmen; der Schlachtzug braucht die
     -- Breite und steht oben links.
@@ -370,6 +372,7 @@ K.LOOK_LAYOUT = {
         uf_targettarget = { point = "TOPLEFT",  relPoint = "BOTTOM", x = K.CONSOLE_RING + K.CONSOLE_UF_W + 6, y = PY + UF_H },
         uf_focus     = { point = "BOTTOMRIGHT", relPoint = "BOTTOM", x = -(K.CONSOLE_RING + K.CONSOLE_UF_W + 6), y = PY + UF_H + 6 },
         uf_pet       = { point = "TOPRIGHT",    relPoint = "BOTTOM", x = -(K.CONSOLE_RING + K.CONSOLE_UF_W + 6), y = PY + UF_H },
+        uf_pvp       = { point = "BOTTOMRIGHT", relPoint = "BOTTOM", x = -K.CONSOLE_RING - 2, y = PY + UF_H + 2 },
         -- Spiel: zwei Reihen je Seite, die Seitenleisten als Kaesten aussen
         bar1    = { point = "BOTTOM", relPoint = "BOTTOM", x = -CX, y = 62 },
         bar2    = { point = "BOTTOM", relPoint = "BOTTOM", x = -CX, y = 20 },

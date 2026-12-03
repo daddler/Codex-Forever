@@ -409,6 +409,7 @@ local holders = {}
 local HOLDER = {
     uf_playercast = { label = "Eigener Zauberbalken", w = K.LAYOUT_METRICS.castWidth },
     uf_combo      = { label = "Kombopunkte", w = 111, h = 6 },
+    uf_pvp        = { label = "PvP-Markierung", w = 60, h = 14 },
 }
 local function Holder(key)
     local hf = holders[key]
@@ -1174,7 +1175,13 @@ function Frame:UpdatePvP()
         t:SetFont(WeintCodex.Fonts.sansSemi, 10, "OUTLINE")
         local c = WeintCodex.Colors.red
         t:SetTextColor(c[1], c[2], c[3], 1)
-        t:SetPoint("BOTTOMRIGHT", self.health, "TOPRIGHT", -2, 2)
+        -- 1.0.16.7 (Wunsch: im Gestaltungsmodus verschiebbar): beim
+        -- Spieler an einem eigenen Platz (uf_pvp), sonst am Balken.
+        if u == "player" then
+            t:SetPoint("BOTTOMRIGHT", Holder("uf_pvp"), "BOTTOMRIGHT", 0, 0)
+        else
+            t:SetPoint("BOTTOMRIGHT", self.health, "TOPRIGHT", -2, 2)
+        end
         self._pvp = t
     end
     self._pvp:SetText(txt)
@@ -2134,6 +2141,7 @@ local function Build()
             frames[u] = f
             f:Layout()
             K.RegisterMover(f, "uf_" .. u, LABELS[u], SHAPE[u].pos, { secure = true })
+            if u == "player" then Holder("uf_pvp") end   -- im Gestaltungsmodus auch ohne PvP
             if u ~= "player" and _G.RegisterUnitWatch then
                 K.AfterCombat(function() _G.RegisterUnitWatch(f) end)
             end
