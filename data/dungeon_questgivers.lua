@@ -60,7 +60,7 @@ local NEW = {
     [80411] = { map = 1416, x = 0.845, y = 0.803, who = "Fahrad" }, -- zulfarrak: The Talisman of Kazdor
     [81790] = { map = 1448, x = 0.447, y = 0.52, who = "Gregory" }, -- blackrock_depths: Materials of Significance
     [82084] = { map = 1458, x = 0.734, y = 0.33, who = "Owen Thadd" }, -- zulfarrak: A Lesson in Literacy
-    [84330] = { map = 1423, x = 0.534, y = 0.585, who = "Orthas" }, -- stratholme: A Wee Bit O' Necromancy
+    [84330] = { map = 1455, x = 0.286, y = 0.667, who = "Orthas" }, -- stratholme: A Wee Bit O' Necromancy
     [92065] = { map = 1447, x = 0.423, y = 0.201, who = "Torhüter Donnerschrei" }, -- blackmaw_hold: Blackmaw Reclamation
     [92066] = { map = 1447, x = 0.413, y = 0.201, who = "Hüter des Wissens Nok" }, -- blackmaw_hold: The Twin Bears
     [92069] = { map = 1447, x = 0.424, y = 0.426, who = "Ogtinc" }, -- blackmaw_hold: Claws That Rend, Tusks that Gore

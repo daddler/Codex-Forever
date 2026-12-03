@@ -548,6 +548,15 @@ WeintCodex_ClassicDungeons = {
             { id = "stonespine",       name = "Stonespine",       wing = "Undead",
               optional = true, note = "Seltener Spawn." },
             { id = "baroness_anastari", name = "Baroness Anastari", wing = "Undead" },
+            {
+                -- 1.0.16.2: neu im ForeverDungeonJournal 3.0.1 (community),
+                -- Beute in AtlasLoot schon da.
+                id = "black_guard_swordsmith", name = "Black Guard Swordsmith", wing = "Undead",
+                optional = true,
+                summon = Summon("Die Schmiedepläne am Boden rechts der Treppe "
+                    .. "zur Zikkurat von Baronin Anastari berühren – dann "
+                    .. "erscheint der Schwertschmied."),
+            },
             { id = "nerubenkan",       name = "Nerub'enkan",      wing = "Undead" },
             { id = "maleki_the_pallid", name = "Maleki the Pallid", wing = "Undead" },
             { id = "magistrate_barthilas", name = "Magistrate Barthilas", wing = "Undead" },

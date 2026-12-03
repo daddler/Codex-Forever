@@ -2104,6 +2104,12 @@ J.CLASSIC_LOOT_HAND = {
         crimson_hammersmith = {
             { 18781, "Bottom Half of Advanced Armorsmithing: Volume II", "Questgegenstand", 1, chance = 63 },
         },
+        black_guard_swordsmith = {
+            { 18783, "Bottom Half of Advanced Armorsmithing: Volume III", "Questgegenstand", 1, chance = 42 },
+            { 276434, "Black Guard Skullcap", "Kopf, Kette", 3 },
+            { 276455, "Swordsmith Mitts", "Hände, Leder", 3 },
+            { 276456, "Plague Defiled Buckler", "Schildhand, Schild", 3 },
+        },
         jarien_and_sothos = {
             { 22327, "Amulet of the Redeemed", "Hals", 3 },
             { 22301, "Ironweave Robe", "Brust, Stoff", 3 },
