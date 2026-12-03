@@ -9,6 +9,16 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.16.8] – 2026-12-04
+
+### Behoben
+- Berufe: Händlerlisten nicht mehr abgeschnitten (Naowh höchstens 6, Questie-Import 4); `PRO.Vendors` führt beide zusammen, je NPC einmal.
+- Rezeptsuche: `PRO.Show` versteckt die eigene Seite nicht mehr – das Suchfeld verlor nach jedem Buchstaben den Fokus.
+
+### Geändert
+- Crafter's Journal (nur Daten) als zweite Quelle: Händler, Quests, Ersatz-Rezeptgegenstände (`alt`), Lernstufen (`NF_FIX.lf`), fünf Kochrezepte und weitere ohne bekannte Herkunft.
+- Leckere Raptorhäppchen: Gegner statt „Weltbeute“.
+
 ## [1.0.16.7] – 2026-12-03
 
 ### Geändert

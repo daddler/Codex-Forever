@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.16.8",
+        date    = "04.12.2026",
+        notes   = {
+            "|cff7C6CFFAlle Händler eines Rezepts|r – die Fischrezepte und alle anderen zeigten nur einen Teil der Händler; jetzt stehen alle da.",
+            "|cff7C6CFFRezeptsuche ohne Abbruch|r – im Suchfeld der Berufe kannst du wieder durchgehend tippen.",
+            "|cff7C6CFFKochkunst nachgeprüft|r – fünf neue Rezepte, richtige Lernstufen und fehlende Quellen ergänzt.",
+        },
+    },
+    {
         version = "1.0.16.7",
         date    = "03.12.2026",
         notes   = {
