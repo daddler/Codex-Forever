@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.16.7",
+        date    = "03.12.2026",
+        notes   = {
+            "|cff7C6CFFDungeonkarte zuerst flach|r – Norden oben; die gestapelte Ansicht gibt es weiter auf Knopfdruck.",
+            "|cff7C6CFFVerfolgung aus per Knopf|r – verfolgst du eine Quest, sagt die Dungeonkarte, warum deine Lage fehlt, und ein Klick schaltet die Verfolgung aus.",
+            "|cff7C6CFFPvP-Markierung verschiebbar|r – im Gestaltungsmodus hat sie einen eigenen Platz.",
+        },
+    },
+    {
         version = "1.0.16.6",
         date    = "03.12.2026",
         notes   = {

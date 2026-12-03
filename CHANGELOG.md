@@ -9,6 +9,13 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.16.7] – 2026-12-03
+
+### Geändert
+- Dungeonkarte: Lageplan ab Werk flach (`MM.stacked = false`).
+- Dungeonkarte: bei verfolgter Quest Hinweis und Knopf „Verfolgung aus“ (`DM.Untrack`, `ClearAllSuperTracked` über `QuietMap`, nie im Kampf; eine Quest wird nie gesetzt).
+- PvP-Markierung des Spielers mit eigenem Platz im Gestaltungsmodus (`uf_pvp`).
+
 ## [1.0.16.6] – 2026-12-03
 
 ### Neu
