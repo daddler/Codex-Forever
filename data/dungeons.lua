@@ -433,6 +433,10 @@ WeintCodex_Dungeons = {
             { id = "primeval_elemental", name = "Primeval Elemental" },
             { id = "umbra",             name = "Umbra", optional = true,
               position = "Seltener Gegner – nicht in jedem Durchlauf da." },
+            -- 1.0.16.9 (Update_04_12: DungeonNav 1.13, OneForAll 6.8.1 und
+            -- AtlasLoot 1.5.9 übereinstimmend, NPC 260468): zweiter seltener Gegner.
+            { id = "pyromancer_braxton", name = "\"Pyromancer\" Braxton", optional = true,
+              position = "Seltener Gegner – nicht in jedem Durchlauf da." },
         },
     },
 

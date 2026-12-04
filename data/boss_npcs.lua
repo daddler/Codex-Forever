@@ -4,7 +4,7 @@
 -- ERZEUGT von .github/scripts/make_boss_npcs.py - nicht von Hand aendern.
 -- Zuordnung ueber gleiche Beute (data/loot.lua <-> Journal), kein Name
 -- verglichen. B[npc] = { Dungeon, Boss, deutscher Name, englischer Name }.
--- 241 Bosse mit Nummer, 9 ohne (keine eindeutige Beute).
+-- 242 Bosse mit Nummer, 9 ohne (keine eindeutige Beute).
 --------------------------------------------------
 
 WeintCodex = WeintCodex or {}
@@ -184,6 +184,7 @@ WeintCodex.BossNpcs = {
     [10440] = { "stratholme", "baron_rivendare", "Baron Totenschwur", "Baron Rivendare" },
     [10436] = { "stratholme", "baroness_anastari", "Baroness Anastari", "Baroness Anastari" },
     [10997] = { "stratholme", "cannon_master_willey", "Kanonenmeister Willey", "Cannon Master Willey" },
+    [11120] = { "stratholme", "crimson_hammersmith", "Purpurroter Hammerschmied", "Crimson Hammersmith" },
     [10558] = { "stratholme", "hearthsinger_forresten", "Herdsinger Forresten", "Hearthsinger Forresten" },
     [10435] = { "stratholme", "magistrate_barthilas", "Magistrat Barthilas", "Magistrate Barthilas" },
     [10438] = { "stratholme", "maleki_the_pallid", "Maleki der Leichenblasse", "Maleki the Pallid" },

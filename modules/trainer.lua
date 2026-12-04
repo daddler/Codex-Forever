@@ -464,6 +464,8 @@ local function SpellRow(body, y, w, sp, opts)
     if sub then
         local rk = WeintCodex.Label(row, sub, { size = 10, color = "textFaint" })
         rk:SetPoint("TOPLEFT", nm, "BOTTOMLEFT", 0, -1)
+        rk:SetPoint("RIGHT", cost, "LEFT", -10, 0)
+        rk:SetWordWrap(false)
     end
     row.spellID = sp.id
     row:SetScript("OnEnter", function(self)
@@ -508,6 +510,36 @@ function TR.NeedText(req)
     local name, sub = TR.SpellInfo(req)
     if not name then return nil end
     return "erst " .. name .. (sub and (" (" .. sub .. ")") or "")
+end
+
+-- 1.0.16.9 (Naowh 1.8.0, TrainingQuests): welche Quest diesen Zauber lehrt,
+-- fuer das eigene Volk. Ohne bekanntes Volk nur, wenn alle dieselbe haben.
+function TR.QuestText(spell)
+    local T = WeintCodex.TrainerData
+    local rows = T and T.QUEST_OF and T.QUEST_OF[spell]
+    if not rows then return nil end
+    local race
+    if _G.UnitRace then
+        local ok, _, _, id = pcall(_G.UnitRace, "player")
+        if ok and type(id) == "number" then race = id end
+    end
+    local pick
+    for _, r in ipairs(rows) do
+        for _, id in ipairs(r[1]) do if id == race then pick = r end end
+    end
+    if not pick and #rows == 1 then pick = rows[1] end
+    if not pick then return nil end
+    local q = pick[2][1]
+    local name
+    local get = _G.C_QuestLog and _G.C_QuestLog.GetTitleForQuestID
+    if get then
+        local ok, t = pcall(get, q)
+        if ok and type(t) == "string" and t ~= "" then name = t end
+    end
+    name = name or (T.QUEST_NAMES and T.QUEST_NAMES[q])
+    if not name then return nil end
+    local more = #pick[2] - 1
+    return "Quest „" .. name .. "“" .. (more > 0 and (" (oder eine von " .. more .. " weiteren)") or "")
 end
 
 local SECTION_NOTE = {
@@ -577,6 +609,7 @@ local function DrawSpells(body, w, cat, state)
                 end
                 local need
                 if sec.key == "missing" then need = TR.NeedText(cat.missingReq[sp.id]) end
+                if sec.key == "quest" then need = TR.QuestText(sp.id) end
                 y = SpellRow(body, y, w, sp, { dim = sec.key == "known", costColor = costColor, note = note, need = need })
             end
             y = y - 10

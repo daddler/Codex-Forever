@@ -2068,8 +2068,27 @@ J.HAND_ENTRANCES = {
 --                      Klassenquest "Das Auge von Bhossca"): der Kreis lag
 --                      auf der falschen Seite des Gebaeudes; der Eingang
 --                      liegt bei 81, 32 (Koordinaten der Minikarte).
+--   maraudon           1.0.16.9, Update_04_12 (MapUtils 1.10.1, `community`):
+--                      in Forever zwei Eingänge – Lila (Classic-Lage 29, 62
+--                      ist nur der Höhlenweg dorthin) und neu Orange.
+-- Beute neuer Forever-Gegner, die Naowh noch nicht fuehrt (1.0.16.9,
+-- Update_04_12: DungeonNav 1.13, OneForAll 6.8.1 und AtlasLoot 1.5.9 nennen
+-- dieselben zwei Gegenstaende; Chance aus OneForAll). Namen nennt der Client.
+J.HAND_NF_LOOT = {
+    drowned_city = {
+        pyromancer_braxton = {
+            { 286651, nil, nil, nil, chance = 55 },
+            { 286650, nil, nil, nil, chance = 45 },
+        },
+    },
+}
+
 J.MEASURED_ENTRANCES = {
     scarlet_monastery = { { map = 1420, x = 0.810, y = 0.322 } },
+    maraudon = {
+        { map = 1443, x = 0.310, y = 0.555, label = "Lila Eingang" },
+        { map = 1443, x = 0.360, y = 0.643, label = "Oranger Eingang" },
+    },
 }
 
 --------------------------------------------------
@@ -2213,6 +2232,15 @@ function J.MergeNaowh()
                 e.quests[#e.quests + 1] = q
                 have[q.id] = true
             end
+        end
+    end
+    -- 1.0.16.9: Beute neuer Gegner, die Naowh noch nicht kennt (J.HAND_NF_LOOT);
+    -- kennt Naowh sie spaeter, gilt dessen Liste.
+    J.NF_LOOT = J.NF_LOOT or {}
+    for did, bosses in pairs(J.HAND_NF_LOOT or {}) do
+        J.NF_LOOT[did] = J.NF_LOOT[did] or {}
+        for bid, rows in pairs(bosses) do
+            if not J.NF_LOOT[did][bid] then J.NF_LOOT[did][bid] = rows end
         end
     end
     -- Zeilen des Abgleichs tragen `nf`: ihnen duerfen Name, Platz und

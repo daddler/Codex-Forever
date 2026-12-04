@@ -10625,7 +10625,7 @@ do
         mapID = 1415
         assert(ME.Place() == 17, "Oestliche Koenigreiche: " .. tostring(ME.Place()))
         mapID = 1414
-        assert(ME.Place() == 11, "Kalimdor: " .. tostring(ME.Place()))
+        assert(ME.Place() == 12, "Kalimdor (seit 1.0.16.9 zwei Eingaenge von Maraudon): " .. tostring(ME.Place()))
         mapID = 1415
         ME.Place()
         assert(ME.pins[1].spot == br, "Kontinent: erstes Symbol nicht Blackrock")
@@ -10677,7 +10677,7 @@ do
 
         -- Selbstpruefung.
         local sc = table.concat(ME.StatusLines(), "\n")
-        assert(sc:find("Eingänge im Bestand: 30 an 28 Stellen", 1, true) and sc:find("GetMapRectOnMap): ja", 1, true), "Selbstpruefung: " .. sc)
+        assert(sc:find("Eingänge im Bestand: 31 an 29 Stellen", 1, true) and sc:find("GetMapRectOnMap): ja", 1, true), "Selbstpruefung: " .. sc)
         local page
         for _, pg in ipairs(K.Module("comfort").pages) do if pg.key == "karte" then page = pg end end
         assert(page and page.label == "Karte", "Seite fehlt")
@@ -12830,6 +12830,23 @@ do
     end)
     _G.UnitFactionGroup = oUF
     Check(ok, "Berufe: Haendler vollstaendig, Lernstufe aus zwei Quellen, Suchfeld behaelt Fokus" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.0.16.9: Zauber ueber Quests nennen die Quest des eigenen Volkes.
+do
+    local TR = WeintCodex.Trainer
+    local oUR, oQL = _G.UnitRace, _G.C_QuestLog
+    local ok, err = pcall(function()
+        _G.C_QuestLog = nil
+        _G.UnitRace = function() return "Tauren", "Tauren", 6 end
+        local t = TR.QuestText(1515)
+        assert(t and t:find("Quest", 1, true), "Wildtier zähmen ohne Quest: " .. tostring(t))
+        _G.UnitRace = function() return nil end
+        assert(TR.QuestText(1515) == nil, "ohne Volk geraten")
+        assert(TR.QuestText(999999) == nil, "Zauber ohne Quest")
+    end)
+    _G.UnitRace, _G.C_QuestLog = oUR, oQL
+    Check(ok, "Lehrer: Quest des eigenen Volkes an Zaubern ueber Quests" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.0.16.7: Questverfolgung auf Klick aus (Dungeonkarte), nie im Kampf.

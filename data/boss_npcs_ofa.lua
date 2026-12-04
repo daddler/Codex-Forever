@@ -14,11 +14,12 @@ if not B then return end
 for npc, e in pairs({
     [16059] = { "blackrock_depths", "theldren", "Theldren", "Theldren" },   -- OneForAll
     [246931] = { "city_of_dalaran", "mana_wraith", "Mana Wraith", "Mana Wraith" },   -- OneForAll
+    [260468] = { "drowned_city", "pyromancer_braxton", "\"Pyromancer\" Braxton", "\"Pyromancer\" Braxton" },   -- OneForAll
     [260808] = { "excavation_site", "highland_horror", "Highland Horror", "Highland Horror" },   -- OneForAll
     [250660] = { "ruins_of_lordaeron", "the_butcher", "The Butcher", "The Butcher" },   -- OneForAll
     [255699] = { "ruins_of_lordaeron", "lordaeron_captain", "Lordaeron Captain", "Lordaeron Captain" },   -- OneForAll
     [256035] = { "ruins_of_lordaeron", "viktor_the_vile", "Viktor the Vile", "Viktor the Vile" },   -- OneForAll
-    [11120] = { "stratholme", "crimson_hammersmith", "Crimson Hammersmith", "Crimson Hammersmith" },   -- OneForAll
+    [11121] = { "stratholme", "black_guard_swordsmith", "Black Guard Swordsmith", "Black Guard Swordsmith" },   -- OneForAll
     [16101] = { "stratholme", "jarien_and_sothos", "Jarien and Sothos", "Jarien and Sothos" },   -- OneForAll
 }) do
     if B[npc] == nil then B[npc] = e end

@@ -11,7 +11,7 @@ Lizenz - uebernommen sind Fakten, keine Texte.
 """
 import os, re, sys
 
-NF_VERSION = "1.2.33"
+NF_VERSION = "1.8.0"
 CLASSES = {1: "WARRIOR", 2: "PALADIN", 3: "HUNTER", 4: "ROGUE", 5: "PRIEST",
            7: "SHAMAN", 8: "MAGE", 9: "WARLOCK", 11: "DRUID"}
 
@@ -55,6 +55,38 @@ def main():
             lines.append("        { %d, %d%s }," % (lvl, sid, ", { %s }" % races.replace(",", ", ") if races else ""))
         lines.append("    },")
     lines.append("}")
+    # 1.0.16.9 (Naowh 1.8.0, Data/TrainingQuests.lua aus What's Training, MIT):
+    # welche Quest den Zauber lehrt, je Volk. Namen aus data/classquests*.lua.
+    tq = os.path.join(sys.argv[1], "Data", "TrainingQuests.lua")
+    wanted = {sid for lst in out.values() for _, sid, _ in lst}
+    names = {}
+    for fn in ("classquests.lua", "classquests_ofa.lua"):
+        path = os.path.join(root, "data", fn)
+        if os.path.exists(path):
+            for qid, name in re.findall(r'id = (\d+), name = "((?:[^"\\]|\\.)*)"', open(path, encoding="utf-8").read()):
+                names.setdefault(int(qid), name)
+    if os.path.exists(tq):
+        text = open(tq, encoding="utf-8").read()
+        lines += ["", "-- Welche Quest den Zauber lehrt: { Voelker (ClassicRace), Quests }, Namen der Quests",
+                  "T.QUEST_OF = {"]
+        nq = 0
+        for sid, body in re.findall(r"\[(\d+)\] = \{\n(.*?)\n    \},", text, re.S):
+            if int(sid) not in wanted:
+                continue
+            rows = re.findall(r"races = \{ ([\d, ]+) \}.*?quests = \{ ([\d, ]+) \}", body)
+            if not rows:
+                continue
+            nq += 1
+            parts = ["{ { %s }, { %s } }" % (r.replace(" ", "").replace(",", ", "), q.replace(" ", "").replace(",", ", "))
+                     for r, q in rows]
+            lines.append("    [%s] = { %s }," % (sid, ", ".join(parts)))
+        lines.append("}")
+        lines.append("T.QUEST_NAMES = {")
+        used = sorted({int(x) for x in re.findall(r"quests = \{ ([\d, ]+) \}", text) for x in x.split(",")} & set(names))
+        for qid in used:
+            lines.append('    [%d] = "%s",' % (qid, names[qid]))
+        lines.append("}")
+        print(nq, "Zauber mit Quest je Volk")
     open(os.path.join(root, "data", "trainer_quests.lua"), "w", encoding="utf-8").write("\n".join(lines) + "\n")
     print(total, "Zauber ueber Quests")
 

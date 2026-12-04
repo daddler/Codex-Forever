@@ -16,9 +16,9 @@ local ADD = {
         { id = 5678, name = "Arcane Feedback", lv = 20, rl = 20, ra = 1, giver = 11401, pre = {  }, ofa = true },
     },
     SHAMAN = {
-        { id = 79358, name = "Storm, Earth, and Fire", lv = 30, rl = 30, ra = 4294967373, giver = -79358, pre = { 96264 }, ofa = true },
+        { id = 79358, name = "Storm, Earth, and Fire", lv = 30, rl = 30, ra = 4, giver = -79358, pre = { 96264 }, ofa = true },
         { id = 79360, name = "Elemental Aid", lv = 30, rl = 30, ra = 8589934770, giver = -79360, pre = { 1531, 1532, 96136 }, ofa = true },
-        { id = 79361, name = "Storm, Earth, and Fire", lv = 30, rl = 30, ra = 8589934770, giver = 5905, pre = { 79364 }, ofa = true },
+        { id = 79361, name = "Storm, Earth, and Fire", lv = 30, rl = 30, ra = 162, giver = 5905, pre = { 79364 }, ofa = true },
         { id = 79364, name = "Eyes on the Sky", lv = 30, rl = 30, ra = 8589934770, giver = -79364, pre = { 79360 }, ofa = true },
         { id = 79366, name = "Heed My Call", lv = 30, rl = 30, ra = 8589934770, giver = -79366, pre = { 79361 }, ofa = true },
         { id = 79442, name = "The Tempest's Weapons", lv = 30, rl = 30, ra = 8589934770, giver = -79442, pre = { 79366, 96135 }, ofa = true },
@@ -30,26 +30,26 @@ local ADD = {
         { id = 94375, name = "Call of Earth", lv = 4, rl = 4, ra = 4294967373, giver = -94375, pre = { 94374 }, ofa = true },
         { id = 94449, name = "Call of Fire", lv = 10, rl = 10, ra = 4, giver = -94449, pre = {  }, ofa = true },
         { id = 94465, name = "Call of Fire", lv = 10, rl = 10, ra = 4294967373, giver = -94465, pre = {  }, ofa = true },
-        { id = 94466, name = "Call of Fire", lv = 10, rl = 10, ra = 4294967373, giver = -94466, pre = { 94465 }, ofa = true },
-        { id = 94467, name = "Call of Fire", lv = 10, rl = 10, ra = 4294967373, giver = -94467, pre = { 94466 }, ofa = true },
+        { id = 94466, name = "Call of Fire", lv = 10, rl = 10, ra = 4, giver = -94466, pre = { 94465 }, ofa = true },
+        { id = 94467, name = "Call of Fire", lv = 10, rl = 10, ra = 4, giver = -94467, pre = { 94466 }, ofa = true },
         { id = 94468, name = "Call of Fire", lv = 10, rl = 10, ra = 4, giver = -94468, pre = { 94467 }, ofa = true },
         { id = 94494, name = "Call of Water", lv = 20, rl = 20, ra = 4294967373, giver = -94494, pre = {  }, ofa = true },
-        { id = 94495, name = "Call of Water", lv = 20, rl = 20, ra = 4294967373, giver = -94495, pre = { 94494 }, ofa = true },
-        { id = 94497, name = "Call of Water", lv = 20, rl = 20, ra = 4294967373, giver = -94497, pre = { 94495 }, ofa = true },
-        { id = 94499, name = "Call of Water", lv = 20, rl = 20, ra = 4294967373, giver = -94499, pre = { 94497 }, ofa = true },
-        { id = 94500, name = "Call of Water", lv = 20, rl = 20, ra = 4294967373, giver = -94500, pre = { 94499 }, ofa = true },
-        { id = 94501, name = "Call of Water", lv = 20, rl = 20, ra = 4294967373, giver = -94501, pre = { 94500 }, ofa = true },
-        { id = 94502, name = "Call of Water", lv = 20, rl = 20, ra = 4294967373, giver = -94502, pre = { 94501 }, ofa = true },
+        { id = 94495, name = "Call of Water", lv = 20, rl = 20, ra = 4, giver = -94495, pre = { 94494 }, ofa = true },
+        { id = 94497, name = "Call of Water", lv = 20, rl = 20, ra = 68, giver = -94497, pre = { 94495 }, ofa = true },
+        { id = 94499, name = "Call of Water", lv = 20, rl = 20, ra = 68, giver = -94499, pre = { 94497 }, ofa = true },
+        { id = 94500, name = "Call of Water", lv = 20, rl = 20, ra = 68, giver = -94500, pre = { 94499 }, ofa = true },
+        { id = 94501, name = "Call of Water", lv = 20, rl = 20, ra = 4, giver = -94501, pre = { 94500 }, ofa = true },
+        { id = 94502, name = "Call of Water", lv = 20, rl = 20, ra = 68, giver = -94502, pre = { 94501 }, ofa = true },
         { id = 94503, name = "Call of Water", lv = 20, rl = 20, ra = 4, giver = -94503, pre = { 94502 }, ofa = true },
         { id = 94505, name = "Call of Water", lv = 20, rl = 20, ra = 4, giver = -94505, pre = { 94503 }, ofa = true },
         { id = 94789, name = "Call of Air", lv = 30, rl = 30, ra = 4294967373, giver = -94789, pre = {  }, ofa = true },
         { id = 96016, name = "The Tempest's Weapons", lv = 30, rl = 30, ra = 4294967373, giver = -96016, pre = { 79366, 96135 }, ofa = true },
-        { id = 96135, name = "Heed My Call", lv = 30, rl = 30, ra = 4294967373, giver = -96135, pre = { 79358 }, ofa = true },
+        { id = 96135, name = "Heed My Call", lv = 30, rl = 30, ra = 4, giver = -96135, pre = { 79358 }, ofa = true },
         { id = 96136, name = "Call of Air", lv = 30, rl = 30, ra = 8589934592, giver = -96136, pre = {  }, ofa = true },
-        { id = 96243, name = "Call of Earth", lv = 4, rl = 4, ra = 68, giver = -96243, pre = {  }, ofa = true },
+        { id = 96243, name = "Call of Earth", lv = 4, rl = 4, ra = 4, giver = -96243, pre = {  }, ofa = true },
         { id = 96264, name = "Elemental Aid", lv = 30, rl = 30, ra = 4294967373, giver = -96264, pre = { 94789 }, ofa = true },
         { id = 97243, name = "Call of Fire", lv = 10, rl = 10, ra = 8589934592, giver = -97243, pre = { 98517 }, ofa = true },
-        { id = 97244, name = "Call of Fire", lv = 10, rl = 10, ra = 8589934770, giver = -97244, pre = { 97243 }, ofa = true },
+        { id = 97244, name = "Call of Fire", lv = 10, rl = 10, ra = 8589934592, giver = -97244, pre = { 97243 }, ofa = true },
         { id = 97245, name = "Call of Fire", lv = 10, rl = 10, ra = 8589934770, giver = -97245, pre = { 97244 }, ofa = true },
         { id = 97257, name = "Call of Fire", lv = 10, rl = 10, ra = 8589934770, giver = -97257, pre = { 97245 }, ofa = true },
         { id = 98517, name = "Call of Fire", lv = 10, rl = 10, ra = 8589934592, giver = 3173, pre = {  }, ofa = true },
@@ -87,7 +87,7 @@ Q.OFA_NPCS[-96136] = { "Alaana Stormwalker", 1412, 33.4, 22.6, "AH" }
 Q.OFA_NPCS[-96243] = { "Eldrun Stormbreaker", 1455, 47.1, 13.8, "A" }
 Q.OFA_NPCS[-96264] = { "Veyric Thunderhame", 1417, 59.8, 27.6, "A" }
 Q.OFA_NPCS[-97243] = { "Sessaria Skystride", 2521, 58.3, 78.5, "AH" }
-Q.OFA_NPCS[-97244] = { "Olariaan Swiftburn", 2521, 51.2, 86.2, "H" }
+Q.OFA_NPCS[-97244] = { "Olariaan Swiftburn", 2521, 51.2, 86.2, "AH" }
 Q.OFA_NPCS[-97245] = { "Olariaan Swiftburn", 2521, 51.2, 86.2, "H" }
 Q.OFA_NPCS[-97257] = { "Olariaan Swiftburn", 2521, 51.2, 86.2, "H" }
 local mt = getmetatable(Q.CLASSES)

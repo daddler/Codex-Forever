@@ -85,6 +85,7 @@ P.NF_TRAINER_RANK = {
         { 11083, "Darianna", 1457, 64.2, 21.6, "Alliance", 1 },
         { 11084, "Tarn", 1456, 42.4, 43, "Horde", 2 },
         { 11096, "Randal Worth", 1453, 71.9, 62.8, "Alliance", 1 },
+        { 11097, "Drakk Stonehand", 1425, 13.4, 43.5, "Alliance", 1 },
         { 11098, "Hahrana Ironhide", 1444, 74.4, 43, "Horde", 4 },
         { 251993, "Indari Sunseam", 2521, 44.6, 44.4, nil, 1 },
         { 252376, "Emerii Tallgust", 2521, 63.8, 80.4, nil, 2 },

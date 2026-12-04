@@ -1426,6 +1426,11 @@ J.NF_LOOT = {
             { 13538, "Windshrieker Pauldrons", "Schulter, Schwere Rüstung", 2, chance = 10 },
             { 273124, nil, nil, nil },
         },
+        black_guard_swordsmith = {
+            { 276434, "Black Guard Skullcap", "Kopf, Kette", 3 },
+            { 276456, "Plague Defiled Buckler", "Schildhand, Schild", 3 },
+            { 276455, "Swordsmith Mitts", "Hände, Leder", 3 },
+        },
         cannon_master_willey = {
             { 22403, "Nacreous Shell Necklace", "Hals", 3, chance = 23 },
             { 22407, "Helm of the New Moon", "Kopf, Leder", 3, chance = 22 },
@@ -1438,6 +1443,11 @@ J.NF_LOOT = {
             { 22404, "Willey's Back Scratcher", "Waffenhand, Faustwaffe", 3, chance = 11 },
             { 22406, "Redemption", "Zweihändig, Stab", 3, chance = 9 },
             { 12839, "Plans: Heartseeker", "Schmiedekunst (Pläne)", nil },
+        },
+        crimson_hammersmith = {
+            { 276403, nil, nil, nil },
+            { 276404, nil, nil, nil },
+            { 276419, nil, nil, nil },
         },
         hearthsinger_forresten = {
             { 13378, "Songbird Blouse", "Brust, Leder", 3, chance = 15 },
@@ -2768,7 +2778,7 @@ J.BOSS_LEVEL = {
     scarlet_monastery = { arcanist_doan = { 37, 37 }, azshir = { 33, 33 }, bloodmage_thalnos = { 34, 34 }, fallen_champion = { 33, 33 }, herod = { 40, 40 }, high_inquisitor_fairbanks = { 40, 40 }, houndmaster_loksey = { 34, 34 }, interrogator_vishas = { 32, 32 }, ironspine = { 33, 33 }, mograine = { 42, 42 }, whitemane = { 42, 42 } },
     scholomance = { darkmaster_gandling = { 61, 61 }, instructor_malicia = { 60, 60 }, jandice_barov = { 61, 61 }, kirtonos = { 60, 60 }, lady_illucia_barov = { 60, 60 }, lord_alexei_barov = { 60, 60 }, lorekeeper_polkelt = { 60, 60 }, marduk_blackpool = { 58, 58 }, ras_frostwhisper = { 62, 62 }, rattlegore = { 61, 61 }, the_ravenian = { 60, 60 }, theolen_krastinov = { 60, 60 }, vectus = { 60, 60 } },
     shadowfang_keep = { archmage_arugal = { 26, 26 }, baron_silverlaine = { 24, 24 }, commander_springvale = { 24, 24 }, deathsworn_captain = { 25, 25 }, fenrus = { 25, 25 }, odo = { 24, 24 }, razorclaw = { 22, 22 }, rethilgore = { 20, 20 }, wolf_master_nandos = { 25, 25 } },
-    stratholme = { archivist_galford = { 60, 60 }, balnazzar = { 62, 62 }, baron_rivendare = { 62, 62 }, baroness_anastari = { 59, 59 }, cannon_master_willey = { 60, 60 }, hearthsinger_forresten = { 57, 57 }, magistrate_barthilas = { 58, 58 }, maleki_the_pallid = { 61, 61 }, malor_the_zealous = { 60, 60 }, nerubenkan = { 60, 60 }, postmaster_malown = { 60, 60 }, ramstein = { 61, 61 }, skul = { 58, 58 }, stonespine = { 60, 60 }, the_unforgiven = { 57, 57 }, timmy_the_cruel = { 58, 58 } },
+    stratholme = { archivist_galford = { 60, 60 }, balnazzar = { 62, 62 }, baron_rivendare = { 62, 62 }, baroness_anastari = { 59, 59 }, black_guard_swordsmith = { 61, 62 }, cannon_master_willey = { 60, 60 }, crimson_hammersmith = { 60, 60 }, hearthsinger_forresten = { 57, 57 }, magistrate_barthilas = { 58, 58 }, maleki_the_pallid = { 61, 61 }, malor_the_zealous = { 60, 60 }, nerubenkan = { 60, 60 }, postmaster_malown = { 60, 60 }, ramstein = { 61, 61 }, skul = { 58, 58 }, stonespine = { 60, 60 }, the_unforgiven = { 57, 57 }, timmy_the_cruel = { 58, 58 } },
     sunken_temple = { atalalarion = { 50, 50 }, dreamscythe = { 53, 53 }, eranikus = { 55, 55 }, hazzas = { 53, 53 }, jammalan = { 54, 54 }, morphaz = { 52, 52 }, ogom = { 53, 53 }, weaver = { 51, 51 } },
     the_deadmines = { captain_greenskin = { 20, 20 }, cookie = { 20, 20 }, edwin_vancleef = { 21, 21 }, gilnid = { 20, 20 }, miner_johnson = { 19, 19 }, mr_smite = { 20, 20 }, rhahkzor = { 19, 19 }, sneeds_shredder = { 20, 20 } },
     the_stockade = { bazil_thredd = { 29, 29 }, bruegal = { 26, 26 }, dextren_ward = { 26, 26 }, hamhock = { 28, 28 }, kam_deepfury = { 27, 27 }, targorr = { 24, 24 } },
@@ -2802,7 +2812,7 @@ J.BOSS_ABILITIES = {
     scholomance = { darkmaster_gandling = { 12040, 17950, 18702, 15791 }, instructor_malicia = { 8362, 13747, 15586, 17831, 17843, 18376 }, jandice_barov = { 16098 }, kirtonos = { 6016, 8379, 12882, 12889, 14515, 16467, 17228, 18144, 2974, 14325 }, lady_illucia_barov = { 12528, 12542, 14515, 17289, 18671, 19755 }, lord_alexei_barov = { 15570, 17467, 17820 }, lorekeeper_polkelt = { 8245 }, marduk_blackpool = { 17697, 12040, 15754, 17228 }, ras_frostwhisper = { 8398, 11130, 12096, 18099, 18100, 18101, 18763 }, rattlegore = { 16727, 10101, 18368 }, the_ravenian = { 15550, 15584, 17963, 18670 }, theolen_krastinov = { 8269, 16509, 18103 }, vectus = { 16046, 18399, 13376 } },
     shadowfang_keep = { archmage_arugal = { 6547, 7588, 7621, 7803, 13797, 99, 770, 1978, 2974, 3355, 5211, 5246, 8050, 8198, 14323, 19675, 20184, 20185, 20188, 20232, 412609, 1280353, 1291663, 1328617, 19974 }, baron_silverlaine = { 7068 }, commander_springvale = { 642, 1026, 5588, 25771 }, deathsworn_captain = { 5532, 7165, 9080 }, fenrus = { 7125 }, odo = { 7481 }, rethilgore = { 7295 }, wolf_master_nandos = { 7487, 7488, 7489 } },
     shapers_terrace = { bolt = { 15588, 1310513 }, cinder = { 1310251, 1310267, 1310512 }, nanaya = { 1290463, 1290464, 1290508, 1290512, 1291274, 1291301, 1291380 }, snowtalon = { 1310354, 1310514 } },
-    stratholme = { archivist_galford = { 17274, 17293, 17366 }, balnazzar = { 12098, 13704, 17281, 17284, 17286, 17287, 17399, 17405, 18647, 2974, 13553, 13810, 14308 }, baron_rivendare = { 15708, 15754, 17393, 17467 }, baroness_anastari = { 16867, 8053, 10893, 16565, 17244, 18327, 19755, 402791 }, cannon_master_willey = { 10101, 15615, 16496, 17279 }, hearthsinger_forresten = { 14443, 16100, 16244, 16798 }, magistrate_barthilas = { 10887, 14099, 16791, 16793 }, maleki_the_pallid = { 6136, 16869, 17238, 17243, 17503 }, malor_the_zealous = { 12734, 15493, 16172, 17233 }, nerubenkan = { 4962, 6016, 16795, 17235 }, postmaster_malown = { 12741, 6253, 12542, 13338 }, ramstein = { 5568, 17307, 17687 }, skul = { 6136, 12544, 15230, 15499, 16799 }, stonespine = { 14331 }, the_unforgiven = { 6136, 14907 }, timmy_the_cruel = { 8599, 17470 } },
+    stratholme = { archivist_galford = { 17274, 17293, 17366 }, balnazzar = { 12098, 13704, 17281, 17284, 17286, 17287, 17399, 17405, 18647, 2974, 13553, 13810, 14308 }, baron_rivendare = { 15708, 15754, 17393, 17467 }, baroness_anastari = { 16867, 8053, 10893, 16565, 17244, 18327, 19755, 402791 }, black_guard_swordsmith = { 1604 }, cannon_master_willey = { 10101, 15615, 16496, 17279 }, crimson_hammersmith = { 17445, 1604 }, hearthsinger_forresten = { 14443, 16100, 16244, 16798 }, magistrate_barthilas = { 10887, 14099, 16791, 16793 }, maleki_the_pallid = { 6136, 16869, 17238, 17243, 17503 }, malor_the_zealous = { 12734, 15493, 16172, 17233 }, nerubenkan = { 4962, 6016, 16795, 17235 }, postmaster_malown = { 12741, 6253, 12542, 13338 }, ramstein = { 5568, 17307, 17687 }, skul = { 6136, 12544, 15230, 15499, 16799 }, stonespine = { 14331 }, the_unforgiven = { 6136, 14907 }, timmy_the_cruel = { 8599, 17470 } },
     sunken_temple = { atalalarion = { 6524, 12887 }, dreamscythe = { 12882, 12884 }, eranikus = { 3391, 11876, 12890, 12891 }, hazzas = { 12882, 12884 }, jammalan = { 8376, 12468, 12480, 12492, 14314, 770 }, morphaz = { 12882, 12884 }, ogom = { 11639, 12471, 12493 }, weaver = { 12882, 12884 } },
     the_deadmines = { captain_greenskin = { 5208, 5532 }, cookie = { 5174, 6306 }, edwin_vancleef = { 3391, 5200 }, gilnid = { 5213 }, mr_smite = { 3391, 6264, 6432, 6435 }, rhahkzor = { 6304 }, sneeds_shredder = { 3603, 5141, 7399, 6713 } },
     the_stockade = { bazil_thredd = { 7964, 9128 }, bruegal = { 1604 }, dextren_ward = { 7165, 11976, 19134 }, hamhock = { 421, 6742 }, kam_deepfury = { 3419, 7164, 8242 }, targorr = { 3391, 8599 } },
