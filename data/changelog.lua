@@ -22,6 +22,16 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.16.9",
+        date    = "04.12.2026",
+        notes   = {
+            "|cff7C6CFFNeuer seltener Gegner in der Versunkenen Stadt|r – „Pyromancer“ Braxton, mit seiner Beute.",
+            "|cff7C6CFFMaraudon mit zwei Eingängen|r – Lila und Orange auf der Weltkarte.",
+            "|cff7C6CFFWelche Quest lehrt den Zauber?|r – im Lehrer-Reiter steht unter Zaubern aus Quests die Quest deines Volkes.",
+            "|cff7C6CFFAktuellere Daten|r – Beute der Versunkenen Stadt, Klassenquests der Schamanen, Kräuter je Gebiet.",
+        },
+    },
+    {
         version = "1.0.16.8",
         date    = "04.12.2026",
         notes   = {

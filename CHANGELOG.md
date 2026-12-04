@@ -9,6 +9,16 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.16.9] – 2026-12-04
+
+### Hinzugefügt
+- Versunkene Stadt: seltener Gegner „Pyromancer“ Braxton (NPC 260468) mit Beute (`J.HAND_NF_LOOT`).
+- Maraudon: Forever-Eingänge Lila und Orange (`J.MEASURED_ENTRANCES`, MapUtils 1.10.1).
+- Lehrer: Quest je Volk an Zaubern über Quests (`T.QUEST_OF`, Naowh 1.8.0 TrainingQuests).
+
+### Geändert
+- Daten aus Update_04_12: Naowh 1.8.0, OneForAll 6.8.1, AtlasLoot 1.5.9, MapUtils 1.10.1.
+
 ## [1.0.16.8] – 2026-12-04
 
 ### Behoben
