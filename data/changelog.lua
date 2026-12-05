@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.16.10",
+        date    = "05.12.2026",
+        notes   = {
+            "|cff7C6CFFAlle Klickzauber im Blick|r – mehr als zehn Belegungen stehen auf Seiten zum Blättern, jede lässt sich ansehen und entfernen.",
+        },
+    },
+    {
         version = "1.0.16.9",
         date    = "04.12.2026",
         notes   = {

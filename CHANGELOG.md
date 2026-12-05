@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.16.10] – 2026-12-05
+
+### Behoben
+- Klickzauber: Liste mit Seiten (je zehn, ‹ Zurück / Weiter ›) statt „… und N weitere“; Entfernen trifft die Zeile der gezeigten Seite.
+
 ## [1.0.16.9] – 2026-12-04
 
 ### Hinzugefügt
