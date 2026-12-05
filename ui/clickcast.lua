@@ -1088,12 +1088,22 @@ function CC.BuildList(parent, width)
         row.text:SetWordWrap(false)
         local idx = i
         row.remove = WeintCodex.CreateButton(row, { text = "Entfernen", kind = "secondary", height = 20, size = 10,
-            onClick = function() CC.Remove(idx) end })
+            onClick = function() CC.Remove(idx + (w.offset or 0)) end })
         row.remove:SetPoint("RIGHT", row, "RIGHT", -2, 0)
         w.rows[i] = row
     end
+    -- 1.0.16.10 (Beschwerde: „über 10 Zauber können nicht eingesehen
+    -- werden“): Seiten statt „… und N weitere“ – je zehn, blättern mit
+    -- ‹ und ›; die Höhe bleibt fest, nichts muss scrollen.
+    w.offset = 0
     w.more = K.NewText(w, 11)
-    w.more:SetPoint("TOPLEFT", w, "TOPLEFT", 4, -LIST_ROWS * 26)
+    w.more:SetPoint("TOPLEFT", w, "TOPLEFT", 4, -LIST_ROWS * 26 - 3)
+    w.prev = WeintCodex.CreateButton(w, { text = "‹ Zurück", kind = "secondary", height = 18, size = 10,
+        onClick = function() w.offset = math.max(0, (w.offset or 0) - LIST_ROWS) w.Sync() end })
+    w.next = WeintCodex.CreateButton(w, { text = "Weiter ›", kind = "secondary", height = 18, size = 10,
+        onClick = function() w.offset = (w.offset or 0) + LIST_ROWS w.Sync() end })
+    w.next:SetPoint("TOPRIGHT", w, "TOPLEFT", width - 2, -LIST_ROWS * 26)
+    w.prev:SetPoint("RIGHT", w.next, "LEFT", -6, 0)
     w.empty = K.NewText(w, 12)
     w.empty:SetPoint("TOPLEFT", w, "TOPLEFT", 4, -6)
     w.empty:SetWidth(math.max(100, width - 8))
@@ -1102,8 +1112,11 @@ function CC.BuildList(parent, width)
     w.Sync = function()
         local list = CC.Bindings()
         local R = WeintCodex.UIReminders
+        local pages = math.max(1, math.ceil(#list / LIST_ROWS))
+        local off = math.min(w.offset or 0, (pages - 1) * LIST_ROWS)
+        w.offset = off
         for i, row in ipairs(w.rows) do
-            local b = list[i]
+            local b = list[off + i]
             if b then
                 row.key:SetText(CC.KeyText(b))
                 row.text:SetText(CC.ActionText(b))
@@ -1114,8 +1127,17 @@ function CC.BuildList(parent, width)
                 row:Hide()
             end
         end
-        local extra = #list - LIST_ROWS
-        w.more:SetText(extra > 0 and ("… und " .. extra .. " weitere") or "")
+        if pages > 1 then
+            local page = off / LIST_ROWS + 1
+            w.more:SetText(string.format("%d–%d von %d Belegungen · Seite %d von %d", off + 1,
+                math.min(off + LIST_ROWS, #list), #list, page, pages))
+        else
+            w.more:SetText("")
+        end
+        w.prev:SetShown(pages > 1)
+        w.next:SetShown(pages > 1)
+        if w.prev.SetEnabled then w.prev:SetEnabled(off > 0) end
+        if w.next.SetEnabled then w.next:SetEnabled(off + LIST_ROWS < #list) end
         w.empty:SetShown(#list == 0)
     end
     return w
@@ -1384,7 +1406,7 @@ function CC.BuildPage(B)
     local label = class and WeintCodex.Names and WeintCodex.Names.ClassLabel(class) or "deine Klasse"
     B:Section("Belegung – " .. tostring(label),
         "Klick mit Taste auf einen Gruppen- oder Schlachtzugsrahmen (auch die des Spiels, wenn du die Oberfläche nicht nutzt) wirkt den Zauber auf diese Einheit – ohne sie erst anzuwählen. Gilt für diese Klasse. Im Kampf änderst du nichts; es greift danach. Fest vom Spiel, auf allen Rahmen – auch Spieler und Ziel: Links wählt das Ziel, Rechts öffnet das Menü, beides nur ohne Zusatztaste.")
-    B:Row({ type = "custom", height = LIST_ROWS * 26 + 18, create = function(parent, width)
+    B:Row({ type = "custom", height = LIST_ROWS * 26 + 22, create = function(parent, width)
                 return CC.BuildList(parent, width)
             end }, nil)
     B:Section("Neue Belegung", "Erst die Taste zuweisen – Maus auf das Feld, Taste drücken –, dann den Zauber anklicken.")

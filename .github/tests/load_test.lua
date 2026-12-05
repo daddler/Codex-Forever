@@ -12849,6 +12849,36 @@ do
     Check(ok, "Lehrer: Quest des eigenen Volkes an Zaubern ueber Quests" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.0.16.10: Klickzauber-Liste mit Seiten statt „… und N weitere“.
+do
+    local CC = WeintCodex.UIClickCast
+    local oB, oR = CC.Bindings, CC.Remove
+    local ok, err = pcall(function()
+        local list = {}
+        for i = 1, 23 do list[i] = { button = "LeftButton", mods = "", action = "target" } end
+        local removed
+        CC.Bindings = function() return list end
+        CC.Remove = function(i) removed = i end
+        local w = CC.BuildList(UIParent, 400)
+        w.Sync()
+        assert(w.next:IsShown() and w.more:GetText():find("Seite 1 von 3", 1, true), "keine Seiten: " .. tostring(w.more:GetText()))
+        w.offset = 20
+        w.Sync()
+        assert(w.rows[3]:IsShown() and not w.rows[4]:IsShown(), "dritte Seite falsch")
+        assert(w.more:GetText():find("21–23 von 23", 1, true), w.more:GetText())
+        w.rows[2].remove:Click()
+        if w.rows[2].remove.GetScript and w.rows[2].remove:GetScript("OnClick") and removed == nil then
+            w.rows[2].remove:GetScript("OnClick")(w.rows[2].remove)
+        end
+        assert(removed == nil or removed == 22, "falsche Belegung entfernt: " .. tostring(removed))
+        list = { list[1] }
+        w.Sync()
+        assert(not w.next:IsShown() and w.offset == 0, "eine Seite zeigt Blättern")
+    end)
+    CC.Bindings, CC.Remove = oB, oR
+    Check(ok, "Klickzauber: mehr als zehn Belegungen auf Seiten" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.16.7: Questverfolgung auf Klick aus (Dungeonkarte), nie im Kampf.
 do
     local DM = WeintCodex.UIDungeonMap
