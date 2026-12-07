@@ -316,6 +316,13 @@ local function Skin(b)
     end
 
     d.hotkey = Region(b, "HotKey")
+    if d.hotkey and not d.hk then
+        d.hk = K.NewText(b, Opt("hotkeySize") or 12)
+        d.hk:SetPoint("TOPRIGHT", b, "TOPRIGHT", -2, -3)
+        if d.hk.SetJustifyH then d.hk:SetJustifyH("RIGHT") end
+        if d.hk.SetDrawLayer then d.hk:SetDrawLayer("OVERLAY", 7) end
+        d.hk:Hide()
+    end
     d.count  = Region(b, "Count")
     d.name   = Region(b, "Name")
     -- Feste Plaetze: Taste oben rechts, Stapel unten rechts, Makroname
@@ -372,21 +379,45 @@ function AB.ShortHotkey(text)
     return text
 end
 
+-- 1.0.17.6 (Fehlerbericht: Druide wechselt im Kampf in Baerengestalt, danach
+-- sperrt das Spiel die Aktionsleisten, "execution tainted by WeintCodex"):
+-- bis hierher schrieb WeintCodex den gekuerzten Text in die Tastenzeile des
+-- Spiels (HotKey:SetText). Liest das Spiel diesen Text wieder (Reichweite,
+-- Gestaltwechsel), gilt sein ganzer Ablauf als beruehrt. Jetzt bleibt der
+-- Text des Spiels unangetastet und unsichtbar; WeintCodex zeigt eine eigene
+-- Zeile darueber und liest den Text des Spiels nur.
+local function OwnHotkey()
+    return Opt("shortHotkeys") or Opt("hideRangeDot")
+end
+AB.OwnHotkey = OwnHotkey
+
 local function ShortenHotkey(b)
     local d = skinned[b]
     local hk = d and d.hotkey
-    if not hk or not Opt("shortHotkeys") then return end
-    local t = hk:GetText()
-    if type(t) ~= "string" then return end
-    -- Der Punkt ohne Tastenbelegung zeigt Reichweite - das tut schon die
-    -- rote Schicht ueber dem Symbol.
-    if Opt("hideRangeDot") and _G.RANGE_INDICATOR and t == _G.RANGE_INDICATOR then
-        hk:SetText("")
+    if not hk then return end
+    local own = OwnHotkey() and d.hk
+    if not own then
+        if d.hk then d.hk:Hide() end
         return
     end
-    local short = AB.ShortHotkey(t)
-    if short ~= t then hk:SetText(short) end
+    hk:SetAlpha(0)
+    local t = K.Plain(hk:GetText())
+    if type(t) ~= "string" or not Opt("hotkeys") then d.hk:Hide() return end
+    if _G.RANGE_INDICATOR and t == _G.RANGE_INDICATOR then
+        -- Der Punkt ohne Tastenbelegung zeigt Reichweite - das tut schon die
+        -- rote Schicht ueber dem Symbol.
+        if Opt("hideRangeDot") then d.hk:Hide() return end
+    elseif Opt("shortHotkeys") then
+        t = AB.ShortHotkey(t)
+    end
+    d.hk:SetText(t)
+    local r, g, bl = hk:GetTextColor()
+    r, g, bl = K.Plain(r), K.Plain(g), K.Plain(bl)
+    if type(r) == "number" and type(g) == "number" and type(bl) == "number" then d.hk:SetTextColor(r, g, bl) end
+    local shown = hk.IsShown and K.Bool(hk:IsShown(), true)
+    d.hk:SetShown(shown and true or false)
 end
+AB.ShortenHotkey = ShortenHotkey
 
 local hotkeyHooked = {}
 local function HookHotkeys(b)
@@ -394,6 +425,18 @@ local function HookHotkeys(b)
     if type(b.UpdateHotkeys) == "function" then
         hotkeyHooked[b] = true
         _G.hooksecurefunc(b, "UpdateHotkeys", ShortenHotkey)
+    end
+    -- Das Spiel faerbt und zeigt seine Tastenzeile selbst (Reichweite,
+    -- keine Belegung) - die eigene Zeile folgt, ohne sie zu veraendern.
+    local d = skinned[b]
+    local hk = d and d.hotkey
+    if hk and not hotkeyHooked[hk] then
+        hotkeyHooked[hk] = true
+        for _, m in ipairs({ "SetText", "Show", "Hide", "SetShown", "SetTextColor", "SetVertexColor" }) do
+            if type(hk[m]) == "function" then
+                _G.hooksecurefunc(hk, m, function() ShortenHotkey(b) end)
+            end
+        end
     end
 end
 
@@ -451,7 +494,8 @@ local function Apply(b, d)
     d.bg:SetColorTexture(0, 0, 0, (empty and 0.35 or 0.5) * (WeintCodex.GameColors.lookFade or 1))
     if d.hotkey then
         K.SetFont(d.hotkey, Opt("hotkeySize"))
-        d.hotkey:SetAlpha(Opt("hotkeys") and 1 or 0)
+        d.hotkey:SetAlpha((Opt("hotkeys") and not OwnHotkey()) and 1 or 0)
+        if d.hk then K.SetFont(d.hk, Opt("hotkeySize")) end
     end
     if d.count then K.SetFont(d.count, Opt("countSize")) end
     if d.name then d.name:SetAlpha(Opt("macroNames") and 1 or 0) end
@@ -511,6 +555,7 @@ AB.SkinAll = SkinAll
 -- der, mit dem das Spiel selbst den Punkt faerbt) - geprueft wird trotzdem.
 local function OnRange(self, checksRange, inRange)
     local d = skinned[self]
+    if d and d.hk then ShortenHotkey(self) end
     if not (d and d.range) then return end
     local checks = K.Bool(checksRange, false)
     local inR = K.Bool(inRange, true)

@@ -31647,6 +31647,16 @@ do
     Check(ok, "Dungeons: Boss im Ziel ueber die eigene Lage" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.0.17.6: die Tastenzeile des Spiels wird nie beschrieben (Taint beim
+-- Gestaltwechsel im Kampf) - nur gelesen, eigene Zeile darueber.
+do
+    local fh = io.open(ROOT .. "/ui/actionbars.lua", "r")
+    local src = fh and fh:read("*a") or ""
+    if fh then fh:close() end
+    local bad = src:find("[^%.]hk:SetText%(") or src:find("hotkey:SetText(", 1, true)
+    Check(src ~= "" and not bad, "Aktionsleisten: Tastenzeile des Spiels unangetastet")
+end
+
 if failures == 0 then
     print("BESTANDEN")
     os.exit(0)
