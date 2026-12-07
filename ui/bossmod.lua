@@ -1072,10 +1072,21 @@ function BM.EncounterStart(id, name, difficulty)
     local start = (old and (old.src == "engage" or old.src == "codex") and Now() - old.start < 15) and old.start or Now()
     BM.fight = { id = id, name = type(name) == "string" and name or (old and old.name), diff = difficulty, start = start, src = "encounter",
         instance = BM.InstanceName() }
-    BM.fight.codex = (old and old.codex) or BM.CodexBoss("boss1") or (BM.fight.name and BM.BossIndex()[BM.fight.name:lower()]) or nil
+    BM.fight.codex = (old and old.codex) or BM.CodexBoss("boss1") or (BM.fight.name and BM.BossIndex()[BM.fight.name:lower()])
+        or BM.CodexFind(BM.fight.name) or nil
+    -- 1.0.16.11 (Spieler: "beim zweiten Kampf kommen keine Faehigkeiten"):
+    -- was der Kampf schon wusste, bleibt - Gegner, Ablauf, Zaehler.
+    local same = old and (old.src == "engage" or old.src == "codex") and start == old.start
+    if same then
+        BM.fight.guid = old.guid
+        BM.fight._seqS, BM.fight._seqT, BM.fight.pwMin = old._seqS, old._seqT, old.pwMin
+        BM.fight._casts, BM.fight._hidden, BM.fight._pred = old._casts, old._hidden, old._pred
+    end
     BM.Stop("pull")
     BM.CatchUp()
-    if not (old and (old.src == "engage" or old.src == "codex")) then BM.LearnStart() end
+    -- Neu vorhersagen, wenn der Kampf erst jetzt seinen festen Schluessel
+    -- bekam (Bossrahmen ohne Kompendium, dann ENCOUNTER_START mit).
+    if not same or BM.FightKey(old) ~= BM.FightKey(BM.fight) then BM.LearnStart() end
     if old and old.effectsSaid then BM.fight.effectsSaid = true end
     BM.EffectAnnounce()
     BM.Refresh()
@@ -1087,6 +1098,11 @@ function BM.Finish(result)
     if BM.LearnEnd then BM.LearnEnd() end
     local f = BM.fight
     local store = f and BM.LearnStore(false)
+    if f then
+        local n = 0
+        for k in pairs(store or {}) do if type(k) == "string" and k:sub(1, 1) ~= "_" then n = n + 1 end end
+        BM.last = { key = BM.FightKey(f), src = f.src, casts = f._casts or 0, hidden = f._hidden or 0, pred = f._pred or 0, known = n }
+    end
     BM.fight = nil
     BM.Stop("fight")
     for k in pairs(timers) do
@@ -1193,7 +1209,7 @@ function BM.Engage()
             local n = _G.UnitName and Plain(_G.UnitName(u))
             BM.stats.engaged = BM.stats.engaged + 1
             BM.fight = { name = type(n) == "string" and n or nil, start = Now(), src = "engage", instance = BM.InstanceName(),
-                codex = BM.CodexBoss(u) }
+                codex = BM.CodexBoss(u) or BM.CodexFind(type(n) == "string" and n or nil) }
                     BM.Stop("pull")
             BM.LearnStart()
     BM.Refresh()
@@ -1257,6 +1273,21 @@ function BM.CodexBoss(unit)
     local n = _G.UnitName and Lower(Plain(_G.UnitName(unit)))
     local hit = n and BM.BossIndex()[n]
     return hit, guid
+end
+
+-- Boss des Kompendiums ueber Ziel, Fokus, Bossrahmen und Plaketten - bei
+-- einem Namen nur die Einheit dieses Namens (sonst die erste, die passt).
+function BM.CodexFind(name)
+    for _, u in ipairs(BM.CODEX_UNITS) do
+        if _G.UnitExists and K.Bool(_G.UnitExists(u), false) then
+            local n = _G.UnitName and Plain(_G.UnitName(u))
+            if not name or n == name then
+                local e = BM.CodexBoss(u)
+                if e then return e end
+            end
+        end
+    end
+    return nil
 end
 
 -- Kampf beginnen, wenn diese Einheit ein kaempfender Boss des Kompendiums ist.
@@ -1719,6 +1750,44 @@ function BM.BossVitals()
     return hp, pw
 end
 
+-- 1.0.16.11: Vor 1.0.16.11 lag derselbe Boss je nach Startweg unter
+-- "e<Encounter>", "n:<Name>" oder "c:<Dungeon>/<Boss>" - gelernt unter dem
+-- einen, gesucht unter dem anderen. Unter dem Schluessel des Kompendiums
+-- wird zusammengefuehrt: fruehester Einsatz, kuerzester Abstand, eigene
+-- Einstellungen des festen Schluessels gehen vor.
+function BM.MergeAlias(all, key, f)
+    if type(key) ~= "string" or key:sub(1, 2) ~= "c:" then return 0 end
+    local moved = 0
+    local alts = { type(f.id) == "number" and ("e" .. f.id) or nil, type(f.name) == "string" and ("n:" .. f.name) or nil }
+    for i = 1, 2 do
+        local alt = alts[i]
+        local src = alt and all[alt]
+        if type(src) == "table" then
+            local dst = all[key] or {}
+            all[key] = dst
+            for spell, rec in pairs(src) do
+                local have = dst[spell]
+                if spell == "_pulls" then
+                    -- unten addiert
+                elseif type(have) ~= "table" or type(rec) ~= "table" then
+                    if have == nil then dst[spell] = rec end
+                elseif spell:sub(1, 1) ~= "_" then
+                    if rec.first and (not have.first or rec.first < have.first) then have.first = rec.first end
+                    if rec.gap and (not have.gap or rec.gap < have.gap) then have.gap = rec.gap end
+                    have.n = (have.n or 0) + (rec.n or 0)
+                    have.id, have.icon = have.id or rec.id, have.icon or rec.icon
+                    if rec.cast then have.cast = true end
+                    if have.edit == nil then have.edit = rec.edit end
+                end
+            end
+            if type(src._pulls) == "number" then dst._pulls = (tonumber(dst._pulls) or 0) + src._pulls end
+            all[alt] = nil
+            moved = moved + 1
+        end
+    end
+    return moved
+end
+
 function BM.LearnStore(create)
     local sd = WeintCodex.SavedData
     local f = BM.fight
@@ -1727,6 +1796,7 @@ function BM.LearnStore(create)
     -- Kampf ueber ENCOUNTER_START, Bossrahmen oder den Abgleich begann.
     local key = BM.FightKey(f)
     if not key then return nil end
+    if type(sd.bossLearn) == "table" then BM.MergeAlias(sd.bossLearn, key, f) end
     if create then
         sd.bossLearn = sd.bossLearn or {}
         local st = sd.bossLearn[key] or {}
@@ -1840,6 +1910,7 @@ end
 
 function BM.LearnCast(unit, spell, icon, spellID, casting)
     local f = BM.fight
+    if f and type(spell) ~= "string" then f._hidden = (f._hidden or 0) + 1 BM.stats.learnHidden = (BM.stats.learnHidden or 0) + 1 end
     if not f or not Opt("bossLearn") or type(spell) ~= "string" or spell == "" or spell:sub(1, 1) == "_" then return nil end
     local isBoss = type(unit) == "string" and (unit:match("^boss[1-5]$") or BM.IsFightUnit(unit))
     if not isBoss then
@@ -1848,6 +1919,7 @@ function BM.LearnCast(unit, spell, icon, spellID, casting)
     end
     local store = BM.LearnStore(true)
     if not store then return nil end
+    f._casts = (f._casts or 0) + 1
     local rec = store[spell]
     if type(rec) ~= "table" then
         if Spells(store) >= BM.LEARN_MAX then return nil end
@@ -1937,6 +2009,7 @@ function BM.LearnStart()
             end
         end
     end
+    if BM.fight then BM.fight._pred = n end
     return n
 end
 
@@ -2106,7 +2179,10 @@ function BM.CastSucceeded(unit, spellID)
             name = ok and Plain(n) or nil
         end
     end
-    if type(name) ~= "string" then return nil end
+    if type(name) ~= "string" then
+        if BM.CastUnit(unit) then BM.LearnCast(unit, nil) end
+        return nil
+    end
     -- Dieselbe Leiste, die gerade lief (Ende eines gewirkten Zaubers): schon
     -- gezaehlt. Nach 15 s gilt der Vermerk nicht mehr (unterbrochen o. ae.).
     if castStarted[unit] == name and Now() - (castStartedAt[unit] or 0) < 15 then
@@ -2318,6 +2394,16 @@ function BM.StatusLine()
     local s = BM.stats
     return string.format("Bosskämpfe: %d Kämpfe (+%d über Bossrahmen, +%d über das Kompendium), %d Fähigkeiten aus der Zeitleiste (%d ohne offene Dauer), %d Zauber von Bossen (%d verdeckt), %d Warnungen, %d Emotes, %d Countdowns, %d Timer anderer Bossmods",
         s.encounters, s.engaged, s.codex or 0, s.timeline, s.secret, s.casts, s.castSecret, s.warnings, s.emotes, s.countdowns, s.heard)
+        .. BM.LastLine()
+end
+
+-- Letzter Kampf, fuer /wcui pruefen: unter welchem Schluessel, wie begonnen,
+-- was gelernt und was zum Pull vorhergesagt wurde.
+function BM.LastLine()
+    local l = BM.last
+    if not l then return ". Noch kein Kampf seit dem Laden" end
+    return string.format(". Letzter Kampf: %s über %s, %d Zauber gelernt, %d verdeckt, %d vorhergesagt, %d Fähigkeiten bekannt",
+        tostring(l.key or "ohne Schlüssel"), tostring(l.src), l.casts, l.hidden, l.pred, l.known)
 end
 
 --------------------------------------------------

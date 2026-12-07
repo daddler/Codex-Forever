@@ -30,6 +30,7 @@ WeintCodex_ChangelogData = {
             "|cff7C6CFFBoss im Ziel|r – ein kleines Fenster zeigt Tipp und Fähigkeiten, sobald du einen Boss anvisierst. Abschalten auf der Bossseite im Dungeonkompendium.",
             "|cff7C6CFFAktuellere Daten|r – Beute und Dropchancen (Düsterbruch, Versunkene Stadt), Klassenquests der Schamanen je Volk, Herkunft von Rezepten, Teleports nach Ewige Warte und Gadgetzan, Korrekturen an Quests.",
             "|cff7C6CFFRezepte aufgeräumt|r – Rezepte aus Season of Discovery, die es in Forever nicht gibt, sind raus.",
+            "|cff7C6CFFBosskämpfe lernen wieder|r – je nachdem, wie ein Kampf begann, landete das Gelernte unter einem anderen Boss als beim nächsten Pull. Jetzt gehört alles dem Boss des Kompendiums, früher Gelerntes wird übernommen. /wcui prüfen zeigt den letzten Kampf.",
         },
     },
     {

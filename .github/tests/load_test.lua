@@ -26941,6 +26941,17 @@ do
         BM.Finish(nil)
         BM.LearnForget()
         assert(WeintCodex.SavedData.bossLearn == nil, "Vergessen loescht nicht")
+        -- 1.0.16.11: unter "n:"/"e" Gelerntes gehoert dem Boss des Kompendiums.
+        do
+            local all = { ["n:Rend"] = { Wirbelwind = { first = 8, gap = 12, n = 3 }, _pulls = 2 },
+                          ["c:ubrs/rend"] = { Wirbelwind = { first = 10, gap = 9, n = 1, edit = { mode = "off" } } } }
+            assert(BM.MergeAlias(all, "c:ubrs/rend", { name = "Rend", id = 7 }) == 1, "nichts uebernommen")
+            local w = all["c:ubrs/rend"].Wirbelwind
+            assert(all["n:Rend"] == nil and w.first == 8 and w.gap == 9 and w.n == 4 and w.edit.mode == "off", "falsch zusammengefuehrt")
+            assert(all["c:ubrs/rend"]._pulls == 2, "Kaempfe verloren")
+            assert(BM.MergeAlias(all, "n:Rend", { name = "Rend" }) == 0, "ohne Kompendium zusammengefuehrt")
+            assert(BM.LastLine():find("Letzter Kampf"), "Diagnose fehlt: " .. BM.LastLine())
+        end
     end)
     for _, n in ipairs(names) do _G[n] = old[n] end
     K.IsActive = oActive

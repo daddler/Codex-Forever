@@ -20,6 +20,9 @@ nicht zusammen.
 - Season-of-Discovery-Rezepte entfernt (Naowh), Tinkerbox fehlt bei Naowh → raus.
 - Braxton: Beute jetzt von Naowh, `J.HAND_NF_LOOT` leer.
 
+### Behoben
+- Bossmod: Gelerntes lag je nach Startweg (Bossrahmen/ENCOUNTER_START/Kompendium) unter `n:`, `e` oder `c:` – der nächste Pull suchte unter einem anderen Schlüssel. `BM.MergeAlias` führt unter dem `c:`-Schlüssel zusammen; `EncounterStart` sucht das Kompendium über alle Einheiten (`BM.CodexFind`), behält GUID/Ablauf und sagt neu voraus, wenn sich der Schlüssel ändert; verdeckte Zauber werden gezählt; `/wcui prüfen` zeigt den letzten Kampf (`BM.LastLine`).
+
 ## [1.0.16.10] – 2026-12-05
 
 ### Behoben
