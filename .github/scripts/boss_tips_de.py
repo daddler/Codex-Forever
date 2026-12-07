@@ -1,4 +1,4 @@
-# Deutsche Fassung der Boss-Tipps (1.0.16.11, von Hand uebersetzt).
+# Deutsche Fassung der Boss-Tipps (1.0.17.0, von Hand uebersetzt).
 # Schluessel: NPC-Nummer wie in Naowhs Tips.lua. import_naowh.py nimmt die
 # deutsche Zeile nur, solange Naowhs englischer Text gleich TIPS_EN ist;
 # sonst Englisch und eine Meldung beim Import (dann hier nachziehen).

@@ -1074,7 +1074,7 @@ function BM.EncounterStart(id, name, difficulty)
         instance = BM.InstanceName() }
     BM.fight.codex = (old and old.codex) or BM.CodexBoss("boss1") or (BM.fight.name and BM.BossIndex()[BM.fight.name:lower()])
         or BM.CodexFind(BM.fight.name) or nil
-    -- 1.0.16.11 (Spieler: "beim zweiten Kampf kommen keine Faehigkeiten"):
+    -- 1.0.17.0 (Spieler: "beim zweiten Kampf kommen keine Faehigkeiten"):
     -- was der Kampf schon wusste, bleibt - Gegner, Ablauf, Zaehler.
     local same = old and (old.src == "engage" or old.src == "codex") and start == old.start
     if same then
@@ -1750,7 +1750,7 @@ function BM.BossVitals()
     return hp, pw
 end
 
--- 1.0.16.11: Vor 1.0.16.11 lag derselbe Boss je nach Startweg unter
+-- 1.0.17.0: Vor 1.0.17.0 lag derselbe Boss je nach Startweg unter
 -- "e<Encounter>", "n:<Name>" oder "c:<Dungeon>/<Boss>" - gelernt unter dem
 -- einen, gesucht unter dem anderen. Unter dem Schluessel des Kompendiums
 -- wird zusammengefuehrt: fruehester Einsatz, kuerzester Abstand, eigene

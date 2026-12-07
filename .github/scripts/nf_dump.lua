@@ -25,7 +25,7 @@ do
     if fh then fh:close() load(shared) end
 end
 for _, f in ipairs({ "Build.lua", "Items.lua", "BossInfo.lua", "Abilities.lua", "Quests.lua" }) do load(dir .. "/" .. f) end
--- 1.0.16.11: Tipps je Boss (Tips.lua, von Hand gepflegt, MIT); fehlt die Datei, keine.
+-- 1.0.17.0: Tipps je Boss (Tips.lua, von Hand gepflegt, MIT); fehlt die Datei, keine.
 do
     local fh = io.open(dir .. "/Tips.lua")
     if fh then fh:close() load(dir .. "/Tips.lua") end

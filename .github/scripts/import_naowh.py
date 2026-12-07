@@ -112,7 +112,7 @@ def as_list(v):
     return [v[k] for k in sorted(v, key=int)]
 
 
-# 1.0.16.11: Tipps zu Gegnern, die Codex anders fuehrt (NPC -> Dungeon, Boss,
+# 1.0.17.0: Tipps zu Gegnern, die Codex anders fuehrt (NPC -> Dungeon, Boss,
 # Name davor oder None). Seltene Gegner ohne eigenen Eintrag und Onyxia
 # (Hort ohne Bossliste) bleiben draussen.
 TIP_ALIAS = {
@@ -143,7 +143,7 @@ def build(nf, cx):
     info = {int(k): row(v) for k, v in nf["bossInfo"].items()}
     abil = {int(k): as_list(v) for k, v in (nf.get("abilities") or {}).items()}
     tips = {int(k): v for k, v in (nf.get("tips") or {}).items() if isinstance(v, str) and v.strip()}
-    # 1.0.16.11: deutsche Fassung (.github/scripts/boss_tips_de.py), nur solange
+    # 1.0.17.0: deutsche Fassung (.github/scripts/boss_tips_de.py), nur solange
     # der englische Text derselbe ist, aus dem uebersetzt wurde.
     import runpy
     de = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "boss_tips_de.py"))

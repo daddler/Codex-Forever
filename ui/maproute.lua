@@ -294,7 +294,7 @@ function MP.DockLines(node, mine)
                     else
                         right = "kommt in " .. Clock(toArrive) .. " · fährt in " .. Clock(toDepart)
                     end
-                    -- 1.0.16.11: nach der Uhr berechnet, nicht gemessen.
+                    -- 1.0.17.0: nach der Uhr berechnet, nicht gemessen.
                     if anchor.from == "clock" then right = right .. " · nach Fahrplan" end
                 else
                     right = "noch nicht gemessen"

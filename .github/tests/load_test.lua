@@ -26941,7 +26941,7 @@ do
         BM.Finish(nil)
         BM.LearnForget()
         assert(WeintCodex.SavedData.bossLearn == nil, "Vergessen loescht nicht")
-        -- 1.0.16.11: unter "n:"/"e" Gelerntes gehoert dem Boss des Kompendiums.
+        -- 1.0.17.0: unter "n:"/"e" Gelerntes gehoert dem Boss des Kompendiums.
         do
             local all = { ["n:Rend"] = { Wirbelwind = { first = 8, gap = 12, n = 3 }, _pulls = 2 },
                           ["c:ubrs/rend"] = { Wirbelwind = { first = 10, gap = 9, n = 1, edit = { mode = "off" } } } }
@@ -31436,7 +31436,7 @@ do
     Check(ok, "Erinnerungen: Feuerschild des Wichtels zaehlt im Kampf fuer Dornen" .. (ok and "" or (": " .. tostring(err))))
 end
 
--- 1.0.16.11: Fahrplan nach der Uhr des Servers (data/transport_times.lua),
+-- 1.0.17.0: Fahrplan nach der Uhr des Servers (data/transport_times.lua),
 -- Messung geht vor, geteilt wird nur Gemessenes.
 do
     local RT = WeintCodex.UIRoute
@@ -31471,7 +31471,7 @@ do
     Check(ok, "Routen: Abfahrt nach der Uhr des Servers, Messung geht vor" .. (ok and "" or (": " .. tostring(err))))
 end
 
--- 1.0.16.11: Boss-Tipps von Spielern gesammelt, je Boss, mehrere Gegner je Zeile.
+-- 1.0.17.0: Boss-Tipps von Spielern gesammelt, je Boss, mehrere Gegner je Zeile.
 do
     local J = WeintCodex.DungeonJournal
     local ok, err = pcall(function()
@@ -31487,7 +31487,7 @@ do
     Check(ok, "Dungeons: Boss-Tipps je Boss" .. (ok and "" or (": " .. tostring(err))))
 end
 
--- 1.0.16.11: Fenster beim Anvisieren eines Bosses, abschaltbar.
+-- 1.0.17.0: Fenster beim Anvisieren eines Bosses, abschaltbar.
 do
     local BTg = WeintCodex.UIBossTarget
     local ok, err = pcall(function()

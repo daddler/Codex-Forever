@@ -1,7 +1,7 @@
 --------------------------------------------------
 -- WeintCodex :: Boss im Ziel - kleines Fenster mit Tipp und Faehigkeiten
 --------------------------------------------------
--- 1.0.16.11 (Wunsch: "ein kleines Popup-Fenster mit den Faehigkeiten des
+-- 1.0.17.0 (Wunsch: "ein kleines Popup-Fenster mit den Faehigkeiten des
 -- Bosses, sobald man diesen im Target hat. Abschaltbar im Dungeonkompendium").
 --
 -- Welcher Boss es ist, sagt die NPC-Nummer des Ziels (UIBossMod.CodexBoss:

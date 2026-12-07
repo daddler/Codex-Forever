@@ -2074,7 +2074,7 @@ J.HAND_ENTRANCES = {
 -- Beute neuer Forever-Gegner, die Naowh noch nicht fuehrt (1.0.16.9,
 -- Update_04_12: DungeonNav 1.13, OneForAll 6.8.1 und AtlasLoot 1.5.9 nennen
 -- dieselben zwei Gegenstaende; Chance aus OneForAll). Namen nennt der Client.
--- 1.0.16.11: Braxton kennt Naowh seit 1.8.3 selbst (50/50 + 2 %), leer bis zum
+-- 1.0.17.0: Braxton kennt Naowh seit 1.8.3 selbst (50/50 + 2 %), leer bis zum
 -- nächsten Gegner, den Naowh noch nicht hat.
 J.HAND_NF_LOOT = {}
 
@@ -2317,7 +2317,7 @@ function J.Abilities(dungeonId, bossId)
     return d and d[bossId] or {}
 end
 
--- 1.0.16.11: Tipp zu einem Boss (von Spielern gesammelt, Englisch), nil wenn
+-- 1.0.17.0: Tipp zu einem Boss (von Spielern gesammelt, Englisch), nil wenn
 -- keiner bekannt ist. Mehrere Gegner in einem Eintrag: je Zeile einer.
 function J.Tip(dungeonId, bossId)
     local d = J.BOSS_TIPS and J.BOSS_TIPS[dungeonId]

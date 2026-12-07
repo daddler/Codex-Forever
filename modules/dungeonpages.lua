@@ -1865,7 +1865,7 @@ local function DrawAbilities(inner, y, w, dungeon, boss)
     return y - 14
 end
 
--- 1.0.16.11 (Wunsch: "Boss Tipps direkt im Addon, so wie Naowh"): ein Tipp je
+-- 1.0.17.0 (Wunsch: "Boss Tipps direkt im Addon, so wie Naowh"): ein Tipp je
 -- Boss, von Spielern gesammelt, auf Englisch wie gesammelt. Ohne Tipp nichts.
 local function DrawTip(inner, y, w, dungeon, boss)
     local tip = J and J.Tip and J.Tip(dungeon.id, boss.id)
@@ -1876,7 +1876,7 @@ local function DrawTip(inner, y, w, dungeon, boss)
     return y - 14
 end
 
--- 1.0.16.11: Schalter fuer das kleine Fenster beim Anvisieren eines Bosses
+-- 1.0.17.0: Schalter fuer das kleine Fenster beim Anvisieren eines Bosses
 -- (ui/bosstarget.lua) - Wunsch: "abschaltbar im Dungeonkompendium".
 local function DrawTargetToggle(inner, y, w)
     local BTg = WeintCodex.UIBossTarget

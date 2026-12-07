@@ -381,7 +381,7 @@ function RT.Anchor(route)
     return RT.ClockAnchor(route)
 end
 
--- 1.0.16.11: Ohne Messung der Fahrplan nach der Uhr des Servers. Jede Bahn
+-- 1.0.17.0: Ohne Messung der Fahrplan nach der Uhr des Servers. Jede Bahn
 -- folgt dem Millisekundenzaehler des Servers (Unixzeit in 32 Bit, Ueberlauf
 -- alle 49,7 Tage); ihr Platz im Umlauf ist die Zeit seit dem Ueberlauf modulo
 -- Umlauf (data/transport_times.lua, aus OneForAll/Azeroth Tripview). Eine

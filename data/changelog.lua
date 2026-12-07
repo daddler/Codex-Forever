@@ -22,7 +22,7 @@
 
 WeintCodex_ChangelogData = {
     {
-        version = "1.0.16.11",
+        version = "1.0.17.0",
         date    = "07.12.2026",
         notes   = {
             "|cff7C6CFFAbfahrtszeiten ohne Mitfahren|r – Boote, Zeppeline und die Tiefenbahn zeigen gleich, wann sie fahren, berechnet nach der Uhr des Servers. Eine eigene Messung geht weiter vor.",

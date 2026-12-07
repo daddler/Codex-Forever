@@ -9,7 +9,7 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
-## [1.0.16.11] – 2026-12-07
+## [1.0.17.0] – 2026-12-07
 
 ### Hinzugefügt
 - Dungeons: Tipps je Boss (199 Bosse, `J.BOSS_TIPS`/`J.Tip`, aus Naowh `Tips.lua`, MIT, deutsch in `.github/scripts/boss_tips_de.py`, `community`); Fenster beim Anvisieren eines Bosses (`ui/bosstarget.lua`, Schalter `SavedData.bossTargetPopup` auf der Bossseite); Regel „keine Taktiken“ auf Wunsch gelockert (CLAUDE.md).
