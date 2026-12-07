@@ -713,16 +713,8 @@ local function ScreenFix(now)
     if f0 and fresh and now - f0.t < 3 then
         local jump = sqrt((x - f0.x) ^ 2 + (y - f0.y) ^ 2)
         if jump > DP.SCR_JUMP + DP.MAX_SPEED * (now - f0.t) then DP.stats.rejected = DP.stats.rejected + 1 return end
-        local dt = now - f0.t
-        if dt >= 0.1 then
-            local vx, vy = (x - f0.x) / dt, (y - f0.y) / dt
-            local sp = sqrt(vx * vx + vy * vy)
-            if sp < DP.MIN_SPEED or sp > DP.MAX_SPEED then vx, vy = 0, 0 end
-            state.vx, state.vy = vx, vy
-        end
-    else
-        state.vx, state.vy = 0, 0
     end
+    state.vx, state.vy = 0, 0
     state.pose = state.pose or {}
     for k = 1, 5 do state.pose[k] = p[k] end
     state.poseAt = now
@@ -891,6 +883,7 @@ function DP.Start(inst)
     state.obs, state.refused, state.pose, state.poseAt = {}, {}, nil, 0
     state.visibleList, state.visibleAt, state.vidx = nil, nil, 0
     state.fix = nil
+    if DP.disp then DP.disp.t, DP.disp.fix = nil, nil end
     for k in pairs(state.readings) do state.readings[k] = nil end
     state.refX, state.refY, state.heading = nil, nil, nil
     DP.Motion(Now())
@@ -907,17 +900,54 @@ function DP.Stop()
 end
 
 -- Die eigene Lage x, y (Welt), wenn frisch und zur Instanz gehoerend; sonst nil.
+-- 1.0.17.5 (Spieler: "der Spielerpfeil hakt extrem hin und her"): jede
+-- Bildschirm-Lage kommt aus anderen Punkten und schwankt ein wenig; dazu
+-- schaetzte die Geschwindigkeit aus zwei solchen Lagen voraus und
+-- verstaerkte das Rauschen. Jetzt (wie MapUtils SmoothDisplay): keine
+-- Vorausschaetzung, die Anzeige laeuft der Messung weich nach - Lage mit
+-- DP.EASE s, Richtung mit DP.EASE_TURN s; ein Sprung ueber DP.EASE_SNAP yd
+-- (Teleport, erste Lage) wird sofort uebernommen.
+DP.EASE, DP.EASE_TURN, DP.EASE_SNAP = 0.25, 0.15, 25
+local disp = { t = nil }
+DP.disp = disp
+local function Ease(now)
+    local f = state.fix
+    if not disp.t or disp.fix ~= f or (f.x - disp.x) ^ 2 + (f.y - disp.y) ^ 2 > DP.EASE_SNAP ^ 2 then
+        if not disp.t or (f.x - (disp.x or 0)) ^ 2 + (f.y - (disp.y or 0)) ^ 2 > DP.EASE_SNAP ^ 2 then
+            disp.x, disp.y, disp.z, disp.h = f.x, f.y, f.z, state.heading
+        end
+        disp.fix = f
+    end
+    local dt = disp.t and now - disp.t or 0
+    disp.t = now
+    if dt <= 0 then return end
+    if dt > 1 then dt = 1 end
+    local a = 1 - math.exp(-dt / DP.EASE)
+    disp.x, disp.y, disp.z = disp.x + (f.x - disp.x) * a, disp.y + (f.y - disp.y) * a, disp.z + (f.z - disp.z) * a
+    local h = state.heading
+    if type(h) == "number" then
+        if type(disp.h) ~= "number" then disp.h = h end
+        local d = (h - disp.h + math.pi) % (2 * math.pi) - math.pi
+        disp.h = (disp.h + d * (1 - math.exp(-dt / DP.EASE_TURN))) % (2 * math.pi)
+    end
+end
+
 function DP.Get(inst)
     local f = state.fix
     local now = Now()
     if not f or state.inst ~= inst or now - f.t > DP.SHOW_AGE then return nil end
+    if state.mode == "screen" then
+        Ease(now)
+        return disp.x, disp.y, disp.z, f.res
+    end
     local x, y, z = Ahead(now)
     return x, y, z, f.res
 end
 
--- Blickrichtung aus der Bewegung (Bogenmass wie GetPlayerFacing) oder nil.
+-- Blickrichtung (Bogenmass wie GetPlayerFacing) oder nil.
 function DP.Heading(inst)
     if not DP.Get(inst) then return nil end
+    if state.mode == "screen" then return disp.h end
     return state.heading
 end
 
