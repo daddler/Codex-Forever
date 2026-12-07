@@ -314,8 +314,16 @@ function MP.DockTooltip(pin)
     tt:SetOwner(pin, "ANCHOR_RIGHT")
     local kind = node.kind2 == "zeppelin" and "Zeppelin" or "Schiff"
     tt:SetText(kind .. (MP.ZoneName(node) and (" · " .. MP.ZoneName(node)) or ""), 1, 1, 1)
+    MP.AddDockLines(tt, node, pin.mine)
+    tt:Show()
+end
+
+-- Zeilen eines Anlegers in einen Tooltip (auch fuer das Reise-Symbol von
+-- ui/mapmarks.lua, das ueber dem Anleger liegt - 1.0.17.6).
+function MP.AddDockLines(tt, node, mine)
+    local RT = WeintCodex.UIRoute
     local newest
-    for _, row in ipairs(MP.DockLines(node, pin.mine)) do
+    for _, row in ipairs(MP.DockLines(node, mine)) do
         local g = row.known and C.green or C.textMuted
         tt:AddDoubleLine(row.left, row.right, C.gold[1], C.gold[2], C.gold[3], g[1], g[2], g[3])
         if row.anchor and (not newest or (row.anchor.seen or 0) > (newest.seen or 0)) then newest = row.anchor end
@@ -327,7 +335,30 @@ function MP.DockTooltip(pin)
     else
         tt:AddLine("Fahr einmal mit, dann kennt der Codex den Fahrplan.", C.textMuted[1], C.textMuted[2], C.textMuted[3], true)
     end
-    tt:Show()
+end
+
+-- Sichtbarer Anleger hoechstens r Bildpunkte neben einem Rahmen, oder nil.
+function MP.DockNear(frame, r)
+    if not (frame and frame.GetCenter) then return nil end
+    local fx, fy = frame:GetCenter()
+    fx, fy = K.Plain(fx), K.Plain(fy)
+    if type(fx) ~= "number" or type(fy) ~= "number" then return nil end
+    local fs = K.Plain(frame:GetEffectiveScale()) or 1
+    local best, bestD
+    for k = 1, pinUsed do
+        local p = pins[k]
+        if p and p.node and p:IsShown() then
+            local px, py = p:GetCenter()
+            px, py = K.Plain(px), K.Plain(py)
+            local ps = K.Plain(p:GetEffectiveScale()) or 1
+            if type(px) == "number" and type(py) == "number" then
+                local dx, dy = px * ps - fx * fs, py * ps - fy * fs
+                local d = dx * dx + dy * dy
+                if d <= (r * fs) ^ 2 and (not bestD or d < bestD) then best, bestD = p, d end
+            end
+        end
+    end
+    return best
 end
 
 local function PinEnter(pin)

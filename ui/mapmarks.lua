@@ -372,7 +372,12 @@ MK.pins = pins
 -- koennten Methoden des Rahmens verdecken).
 local mmInfo = setmetatable({}, { __mode = "k" })
 
-local function Tooltip(self)
+local Tooltip
+function MK.TravelTick(self, el)
+    self.ttAcc = (self.ttAcc or 0) + (el or 0)
+    if self.ttAcc >= 1 then self.ttAcc = 0 Tooltip(self) end
+end
+function Tooltip(self)
     local gt = _G.GameTooltip
     local e = self.entry
     if not (gt and e) then return end
@@ -411,6 +416,11 @@ local function Tooltip(self)
     elseif e.kind == "travel" then
         gt:SetText(MK.VEHICLE[e.vehicle] .. " nach " .. (MK.MapName(e.to) or "?"), t[1], t[2], t[3])
         gt:AddLine(MK.FACTION[e.faction], C.textNormal[1], C.textNormal[2], C.textNormal[3])
+        -- 1.0.17.6 (Spieler: das Symbol verdeckte die Abfahrtszeit des
+        -- Anlegers): liegt ein Anleger der Route darunter, seine Abfahrten.
+        local MP = WeintCodex.UIMapRoute
+        local dock = MP and MP.DockNear and MP.DockNear(self, 24)
+        if dock then MP.AddDockLines(gt, dock.node, dock.mine) end
     else
         gt:SetText("Nach " .. (MK.MapName(e.to) or "?"), t[1], t[2], t[3])
     end
@@ -485,8 +495,13 @@ local function NewPin(canvas)
     p.rim, p.dot = p.spirit[1], p.spirit[1]
     p.shade, p.arrow = p.crossing[1], p.crossing[1]
     p:SetAlpha(MK.ALPHA)
-    p:SetScript("OnEnter", function(self) self:SetAlpha(1) Tooltip(self) end)
+    p:SetScript("OnEnter", function(self)
+        self:SetAlpha(1) Tooltip(self)
+        -- Abfahrten zaehlen herunter: Reise-Symbol jede Sekunde neu.
+        if self.entry and self.entry.kind == "travel" then self.ttAcc = 0 self:SetScript("OnUpdate", MK.TravelTick) end
+    end)
     p:SetScript("OnLeave", function(self)
+        self:SetScript("OnUpdate", nil)
         self:SetAlpha(MK.ALPHA)
         if _G.GameTooltip then _G.GameTooltip:Hide() end
     end)
