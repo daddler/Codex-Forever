@@ -9,6 +9,12 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.17.4] – 2026-12-07
+
+### Hinzugefügt
+- Eigene Lage im Dungeon über die Bildschirmlage der Navigationsmarke (`ui/dungeonpos.lua`, Verfahren wie MapUtils/DungeonNav, eigener Code): Kamerapose per Levenberg-Marquardt aus ≥ 3–4 Punkten, Flugmeister + 200 Gebietspunkte (`POIS` in `data/dungeonpos.lua`, `import_dungeonpos.py`), Richtung = Kameradrehung. Grund: `C_Navigation.GetDistance` in Instanzen stumm seit Client 1.60.1.71309.
+- Buffzeiten: Gruppe `soulstone` (Hexenmeister) – auf jedem Ziel (`anyTarget`), keine Aura am Spieler (`noAura`), über den Namen „Seelenstein-Auferstehung“, 30 min; ab Werk 2 min vorher, groß, Ton wie Dämonenrüstung (`same:armor`).
+
 ## [1.0.17.3] – 2026-12-07
 
 ### Behoben

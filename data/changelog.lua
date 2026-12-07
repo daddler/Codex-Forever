@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.17.4",
+        date    = "07.12.2026",
+        notes   = {
+            "|cff7C6CFFEigene Lage im Dungeon wieder da|r – das Spiel nennt in Instanzen keine Entfernungen mehr. WeintCodex liest jetzt, wo die Navigationsmarke auf dem Bildschirm steht, und berechnet daraus deinen Standort und deine Blickrichtung. Dungeonkarte öffnen (M), kurz stehen bleiben.",
+            "|cff7C6CFFSeelenstein mit Uhr|r – nach dem Benutzen läuft eine Uhr über 30 Minuten. Zwei Minuten vor Ablauf kommt eine große Meldung mit Ton, ab Werk derselbe wie bei der Dämonenrüstung. Einstellbar unter Buffzeiten.",
+        },
+    },
+    {
         version = "1.0.17.3",
         date    = "07.12.2026",
         notes   = {
