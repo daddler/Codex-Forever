@@ -1971,58 +1971,114 @@ local SS_RAID = {}
 for i = 1, 40 do SS_RAID[i] = "raid" .. i end
 
 -- true = traegt den Stein, false = sicher nicht, nil = nicht lesbar.
+-- 1.0.17.2 (Spieler: "der Reminder klappt immer noch nicht"): gefragt wird
+-- nur nach EIGENEN Auren (Filter PLAYER) - den Stein legt der Hexenmeister
+-- selbst. Fremde Buffs sind in 12.x oft geheim; eine einzige solche Aura
+-- brach bisher die ganze Pruefung ab ("kein Urteil"). Eine unlesbare Aura
+-- ueberspringt jetzt nur sich selbst.
 function R.UnitHasSoulstone(u)
     local cu = _G.C_UnitAuras
     if not (cu and cu.GetAuraDataByIndex) then return nil end
-    local res = false
-    local ok = pcall(function()
+    local res, readable, hidden = false, 0, 0
+    local function Scan(filter)
         for i = 1, 40 do
-            local a = cu.GetAuraDataByIndex(u, i, "HELPFUL")
+            local a = cu.GetAuraDataByIndex(u, i, filter)
             if type(a) == "nil" then return end
             local sid, name = K.Plain(a.spellId), K.Plain(a.name)
-            if type(sid) ~= "number" and type(name) ~= "string" then res = nil return end
-            if type(sid) == "number" and R.SOULSTONE_AURAS[sid] then res = true return end
-            if type(name) == "string" then
-                local l = name:lower()
-                for _, w in ipairs(R.SOULSTONE_WORDS) do
-                    if l:find(w, 1, true) then res = true return end
+            if type(sid) ~= "number" and type(name) ~= "string" then
+                hidden = hidden + 1
+            else
+                readable = readable + 1
+                if type(sid) == "number" and R.SOULSTONE_AURAS[sid] then res = true return end
+                if type(name) == "string" then
+                    local l = name:lower()
+                    for _, w in ipairs(R.SOULSTONE_WORDS) do
+                        if l:find(w, 1, true) then res = true return end
+                    end
                 end
             end
         end
-    end)
+    end
+    local ok = pcall(Scan, "HELPFUL|PLAYER")
+    if ok and not res and hidden > 0 then ok = pcall(Scan, "HELPFUL") end
     if not ok then return nil end
-    return res
+    if res then return true end
+    -- Nur Geheimes, nichts Lesbares: kein Urteil.
+    if hidden > 0 and readable == 0 then return nil end
+    return false
 end
 
+-- Stein in der Tasche: zuerst ueber die Nummern, dann ueber den Namen
+-- (Forever kann Gegenstaende neu nummerieren).
 function R.SoulstoneInBags()
     local count = (_G.C_Item and _G.C_Item.GetItemCount) or _G.GetItemCount
-    if type(count) ~= "function" then return nil end
-    for _, id in ipairs(R.SOULSTONE_ITEMS) do
-        local ok, n = pcall(count, id)
-        n = ok and K.Plain(n)
-        if type(n) == "number" and n > 0 then return id end
+    if type(count) == "function" then
+        for _, id in ipairs(R.SOULSTONE_ITEMS) do
+            local ok, n = pcall(count, id)
+            n = ok and K.Plain(n)
+            if type(n) == "number" and n > 0 then return id end
+        end
+    end
+    local cc = _G.C_Container
+    if cc and cc.GetContainerNumSlots and cc.GetContainerItemID then
+        for bag = 0, 4 do
+            local okN, slots = pcall(cc.GetContainerNumSlots, bag)
+            slots = okN and K.Plain(slots)
+            for slot = 1, type(slots) == "number" and slots or 0 do
+                local okI, id = pcall(cc.GetContainerItemID, bag, slot)
+                id = okI and K.Plain(id)
+                if type(id) == "number" then
+                    local ci = _G.C_Item
+                    local okName, nm = pcall(ci and ci.GetItemNameByID or _G.GetItemInfo, id)
+                    nm = okName and K.Plain(nm)
+                    if type(nm) == "string" then
+                        local l = nm:lower()
+                        for _, w in ipairs(R.SOULSTONE_WORDS) do
+                            if l:find(w, 1, true) then return id end
+                        end
+                    end
+                end
+            end
+        end
     end
     return nil
+end
+
+-- Seelenstein herstellen 1-5 (Lehrerbestand).
+R.SOULSTONE_CREATE = { 693, 20752, 20755, 20756, 20757 }
+
+local function SoulstoneCooling(ids)
+    local f = (_G.C_Container and _G.C_Container.GetItemCooldown) or _G.GetItemCooldown
+    if type(f) ~= "function" then return false end
+    for _, id in ipairs(ids) do
+        local ok, st, du = pcall(f, id)
+        st, du = ok and K.Plain(st), ok and K.Plain(du)
+        if type(st) == "number" and type(du) == "number" and st > 0 and du > 1.5 then return true end
+    end
+    return false
 end
 
 function R.SoulstoneHit()
     if not Opt("soulstone") or R.Fighting() or not InGroup() then return nil end
     if PlayerClass() ~= "WARLOCK" then return nil end
     local id = R.SoulstoneInBags()
-    if not id then return nil end
-    local f = (_G.C_Container and _G.C_Container.GetItemCooldown) or _G.GetItemCooldown
-    if type(f) == "function" then
-        local ok, st, du = pcall(f, id)
-        st, du = ok and K.Plain(st), ok and K.Plain(du)
-        if type(st) == "number" and type(du) == "number" and du > 1.5 then return nil end   -- liegt schon / laeuft ab
-    end
+    -- Abklingzeit laeuft: ein Stein liegt schon oder wurde eben benutzt.
+    if SoulstoneCooling(id and { id } or R.SOULSTONE_ITEMS) then return nil end
+    -- Ohne Stein in der Tasche: erinnern, wenn der Zauber gelernt ist -
+    -- "weiss nicht" (nil) zaehlt nicht als gelernt.
+    if not id and R.LearnedAny(R.SOULSTONE_CREATE) ~= true then return nil end
     local units = K.Bool(_G.IsInRaid and _G.IsInRaid(), false) and SS_RAID or SS_PARTY
+    local readable = 0
     for _, u in ipairs(units) do
         if K.Bool(_G.UnitExists and _G.UnitExists(u), false) then
             local has = R.UnitHasSoulstone(u)
-            if has == nil then return nil end   -- nicht lesbar: kein Urteil
             if has then return nil end
+            if has == false then readable = readable + 1 end
         end
+    end
+    if readable == 0 then return nil end   -- niemand lesbar: kein Urteil
+    if not id then
+        return { text = "Kein Seelenstein vergeben – erst einen herstellen", icon = ItemIcon(R.SOULSTONE_ITEMS[1]) }
     end
     return { text = "Kein Seelenstein vergeben – Heiler anvisieren, anklicken", icon = ItemIcon(id),
              pick = { items = { id } } }

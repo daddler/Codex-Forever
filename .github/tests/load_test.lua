@@ -12939,8 +12939,22 @@ do
         aura = 20764
         assert(not R.SoulstoneHit(), "Erinnerung, obwohl einer den Stein traegt")
         aura = nil
+        -- 1.0.17.2: eine geheime fremde Aura bricht nicht mehr ab.
+        _G.C_UnitAuras = { GetAuraDataByIndex = function(u, i, f)
+            if u == "party1" and i == 1 and f == "HELPFUL" then return { spellId = nil, name = nil } end
+        end }
+        assert(R.SoulstoneHit(), "geheime Aura verhindert die Erinnerung")
+        _G.C_UnitAuras = { GetAuraDataByIndex = function(u, i)
+            if u == "party1" and i == 1 and aura then return { spellId = aura, name = "x" } end
+        end }
         _G.GetItemCount = function() return 0 end
-        assert(not R.SoulstoneHit(), "Erinnerung ohne Stein in der Tasche")
+        local oldLA = R.LearnedAny
+        R.LearnedAny = function() return false end
+        assert(not R.SoulstoneHit(), "Erinnerung ohne Stein und ohne Zauber")
+        R.LearnedAny = function() return true end
+        local h2 = R.SoulstoneHit()
+        assert(h2 and h2.text:find("herstellen", 1, true), "ohne Stein keine Erinnerung zum Herstellen")
+        R.LearnedAny = oldLA
         _G.GetItemCount = function(id) return id == 16893 and 1 or 0 end
         _G.UnitClass = function() return "Priester", "PRIEST" end
         assert(not R.SoulstoneHit(), "Erinnerung fuer andere Klasse")
