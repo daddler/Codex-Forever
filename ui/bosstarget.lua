@@ -150,14 +150,129 @@ function BT.Update()
     if BM and BM.CodexBoss then codex, guid = BM.CodexBoss("target") end
     if not codex then
         closedGuid = nil
-        return BT.Hide()
+        BT.Hide()
+        return BT.Probe()
     end
+    BT.EndProbe()
     if guid and guid == closedGuid then return end
     if guid ~= closedGuid then closedGuid = nil end
     local name = _G.UnitName and K.Plain(_G.UnitName("target"))
     local content = BT.Content(codex, type(name) == "string" and name or nil)
     if not content then return BT.Hide() end
     BT.Show(content, guid)
+end
+
+--------------------------------------------------
+-- 1.0.17.6: Boss ueber die eigene Lage (Wunsch: "Fenster, wenn man den Boss
+-- im Target hat"). In Instanzen sind Name, GUID, Leben, Modell und sogar
+-- die Breite des Namens geheim (gemessen bei Targorr gegen einen Elite-
+-- Gegner derselben Stufe: nur "elite" und die Stufe lesbar). Darum: ein
+-- Elite-Ziel, dessen Stufe zu einem Boss dieser Instanz passt (J.BOSS_LEVEL),
+-- und die eigene Lage (ui/dungeonpos.lua) liegt hoechstens BT.NEAR yd von
+-- der Stelle dieses Bosses (data/dungeonpins.lua) -> dieser Boss. Gemessen
+-- wird nur kurz (BT.PROBE_TIME s), nie im Kampf, nie bei verfolgter Quest
+-- (DP.Hold lehnt dann ab). Begleiter gleicher Stufe neben dem Boss zaehlen
+-- mit - das ist der bekannte Preis.
+--------------------------------------------------
+BT.NEAR = 30
+BT.PROBE_TIME = 3
+local probe = { cands = {}, n = 0 }
+BT.probe = probe
+local pframe = CreateFrame("Frame")
+
+local function Instance()
+    if not (_G.IsInInstance and _G.GetInstanceInfo) then return nil end
+    local ok, inside = pcall(_G.IsInInstance)
+    if not ok or not K.Bool(inside, false) then return nil end
+    local id = K.Plain(select(8, _G.GetInstanceInfo()))
+    return type(id) == "number" and id or nil
+end
+
+-- Bosse dieser Instanz, deren Stufe passt (mit Stelle auf der Karte).
+function BT.Candidates(inst, level)
+    local J = WeintCodex.DungeonJournal
+    local pins = WeintCodex.DungeonPins and WeintCodex.DungeonPins[inst]
+    local n = 0
+    if not (J and J.BOSS_LEVEL and pins and type(level) == "number") then return n end
+    for _, p in ipairs(pins) do
+        local l = J.BOSS_LEVEL[p[1]] and J.BOSS_LEVEL[p[1]][p[2]]
+        if l and level >= l[1] - 1 and level <= (l[2] or l[1]) + 1 then
+            n = n + 1
+            probe.cands[n] = p
+        end
+    end
+    for i = n + 1, #probe.cands do probe.cands[i] = nil end
+    return n
+end
+
+-- Deutscher Name eines Bosses aus data/boss_npcs.lua.
+local deNames
+function BT.BossName(dungeon, boss)
+    if not deNames then
+        deNames = {}
+        for _, e in pairs(WeintCodex.BossNpcs or {}) do
+            local k = e[1] .. "/" .. e[2]
+            if not deNames[k] then deNames[k] = e[5] or e[3] or e[4] end
+        end
+    end
+    return deNames[dungeon .. "/" .. boss]
+end
+
+function BT.EndProbe()
+    if not probe.active then return end
+    probe.active = false
+    pframe:SetScript("OnUpdate", nil)
+    local DP = WeintCodex.UIDungeonPos
+    if DP and DP.Release then DP.Release("bosstarget") end
+end
+
+-- Liegt die eigene Lage nahe an einem Kandidaten? Dann der Eintrag.
+function BT.Near(inst)
+    local DP = WeintCodex.UIDungeonPos
+    local best, bestD
+    for i = 1, probe.n do
+        local p = probe.cands[i]
+        local b = DP.Bounds(inst, p[3])
+        local u, v = DP.OnFloor(inst, p[3])
+        if b and u then
+            local dx = (u - p[4]) * (b[4] - b[3])
+            local dy = (v - p[5]) * (b[2] - b[1])
+            local d = math.sqrt(dx * dx + dy * dy)
+            if d <= BT.NEAR and (not bestD or d < bestD) then best, bestD = p, d end
+        end
+    end
+    return best
+end
+
+local function ProbeStep()
+    if not probe.active then return end
+    if K.InCombat() or _G.GetTime() - probe.t0 > BT.PROBE_TIME then return BT.EndProbe() end
+    local p = BT.Near(probe.inst)
+    if not p then return end
+    BT.EndProbe()
+    local codex = { dungeon = p[1], boss = p[2] }
+    local key = "pos:" .. p[1] .. "/" .. p[2]
+    if key == closedGuid then return end
+    local content = BT.Content(codex, BT.BossName(p[1], p[2]))
+    if content then BT.Show(content, key) end
+end
+
+function BT.Probe()
+    BT.EndProbe()
+    if not BT.Enabled() or K.InCombat() then return end
+    local u = "target"
+    if not (_G.UnitExists and K.Bool(_G.UnitExists(u), false)) then return end
+    if not (_G.UnitCanAttack and K.Bool(_G.UnitCanAttack("player", u), false)) then return end
+    local cls = _G.UnitClassification and K.Plain(_G.UnitClassification(u))
+    if cls ~= "elite" and cls ~= "worldboss" and cls ~= "rareelite" then return end
+    local inst = Instance()
+    local level = _G.UnitLevel and K.Plain(_G.UnitLevel(u))
+    probe.n = inst and BT.Candidates(inst, level) or 0
+    if probe.n == 0 then return end
+    local DP = WeintCodex.UIDungeonPos
+    if not (DP and DP.Hold and DP.Hold(inst, "bosstarget")) then return end
+    probe.active, probe.inst, probe.t0 = true, inst, _G.GetTime()
+    pframe:SetScript("OnUpdate", ProbeStep)
 end
 
 local ev = CreateFrame("Frame")

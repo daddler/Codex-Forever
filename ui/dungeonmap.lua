@@ -392,12 +392,12 @@ function DM.PlacePlayer()
     local want = DM.PosWanted() and view:IsShown() and DPm
         and (onPlan or DPm.Bounds(view.inst, view.floor) ~= nil)
     if not want then
-        if DPm then DPm.Stop() end
+        if DPm then DPm.Release("map") end
         if mark then mark:Hide() end
         if view.posNote then view.posNote:Hide() end
         return false
     end
-    local started = DPm.Start(view.inst)
+    local started = DPm.Hold(view.inst, "map")
     -- Warum kein Punkt: eine Zeile unten links, nur wenn es einen Grund gibt.
     local why
     if not started then
@@ -618,7 +618,7 @@ local function Build(wm)
     end)
     f:SetScript("OnHide", function()
         local DPm = WeintCodex.UIDungeonPos
-        if DPm then DPm.Stop() end
+        if DPm then DPm.Release("map") end
         if f.me then f.me:Hide() end
         local MMm = WeintCodex.UIDungeonMM
         if MMm then MMm.DragStop() end

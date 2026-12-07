@@ -28,6 +28,7 @@
 -- zu grosser Rest der Rechnung -> kein Punkt, nie ein geratener.
 --------------------------------------------------
 
+local next = _G.next
 WeintCodex = WeintCodex or {}
 WeintCodex.UIDungeonPos = {}
 
@@ -891,7 +892,26 @@ function DP.Start(inst)
     return true
 end
 
+-- 1.0.17.6: mehrere Nutzer derselben Messung (Dungeonkarte, Boss im Ziel).
+-- Hold startet oder schliesst sich an, Release beendet erst, wenn keiner mehr
+-- haelt. DP.Stop (Kampf, Ladebildschirm) beendet fuer alle.
+DP.holders = {}
+function DP.Hold(inst, who)
+    if state.active and state.inst == inst then DP.holders[who] = true return true end
+    if state.active and next(DP.holders) and not (DP.holders[who] and next(DP.holders, next(DP.holders)) == nil) then
+        return false
+    end
+    if not DP.Start(inst) then return false end
+    DP.holders[who] = true
+    return true
+end
+function DP.Release(who)
+    DP.holders[who] = nil
+    if next(DP.holders) == nil then DP.Stop() end
+end
+
 function DP.Stop()
+    for k in pairs(DP.holders) do DP.holders[k] = nil end
     if not state.active then return end
     state.active, state.cur = false, nil
     frame:SetScript("OnUpdate", nil)

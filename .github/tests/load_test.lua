@@ -31618,6 +31618,35 @@ do
     Check(ok, "Dungeons: Fenster beim Anvisieren eines Bosses" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.0.17.6: Boss ueber die eigene Lage, wenn der Name geheim ist.
+do
+    local BTg = WeintCodex.UIBossTarget
+    local DPx = WeintCodex.UIDungeonPos
+    local ok, err = pcall(function()
+        assert(BTg.Candidates(34, 24) >= 1, "Targorr nicht unter den Kandidaten")
+        local found
+        for i = 1, BTg.Candidates(34, 24) do if BTg.probe.cands[i][2] == "targorr" then found = true end end
+        assert(found, "Targorr fehlt")
+        assert(BTg.Candidates(34, 70) == 0, "Kandidat bei falscher Stufe")
+        assert(BTg.BossName("the_stockade", "targorr"), "kein deutscher Name")
+        local oldF, oldB = DPx.OnFloor, DPx.Bounds
+        DPx.Bounds = function() return { 0, 100, 0, 100 } end
+        DPx.OnFloor = function() return 0.5, 0.5 end
+        BTg.probe.n = BTg.Candidates(34, 24)
+        local p = BTg.Near(34)
+        assert(p and p[2] == "targorr", "nahe an Targorr nicht erkannt")
+        DPx.OnFloor = function() return 0.95, 0.95 end
+        assert(BTg.Near(34) == nil, "fern trotzdem erkannt")
+        DPx.OnFloor, DPx.Bounds = oldF, oldB
+        DPx.holders.map = true
+        DPx.Release("bosstarget")
+        assert(DPx.holders.map, "Release nahm der Karte die Messung")
+        DPx.Stop()
+        assert(next(DPx.holders) == nil, "Stop raeumt Halter nicht")
+    end)
+    Check(ok, "Dungeons: Boss im Ziel ueber die eigene Lage" .. (ok and "" or (": " .. tostring(err))))
+end
+
 if failures == 0 then
     print("BESTANDEN")
     os.exit(0)
