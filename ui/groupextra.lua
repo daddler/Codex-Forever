@@ -165,7 +165,7 @@ end
 GX.CLASS_GROUP_BUFFS = {
     MAGE    = { { label = "Arkane Intelligenz", ids = { 1459, 23028 } } },
     DRUID   = { { label = "Mal der Wildnis", ids = { 1126, 21849 } } },
-    PRIEST  = { { label = "Seelenstärke", ids = { 1243, 21562 } },
+    PRIEST  = { { label = "Seelenstärke", ids = { 1243, 21562, 21564 } },
                 { label = "Göttlicher Willen", ids = { 14752, 27681 } },
                 { label = "Schattenschutz", ids = { 976, 27683 } } },
     PALADIN = { { label = "Segen", ids = { 19740, 19742, 20217, 1038, 19977, 20911,

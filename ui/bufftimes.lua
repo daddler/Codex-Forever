@@ -121,7 +121,10 @@ BT.CLASSES = {
           spells = { 588, 7128, 602, 1006, 10951, 10952 } },
         { key = "fortitude", label = "Machtwort: Seelenstärke", others = true,
           duration = 30 * MIN,          -- 30 min
-          spells = { 1243, 1244, 1245, 2791, 10937, 10938 } },
+          spells = { 1243, 1244, 1245, 2791, 10937, 10938 },
+          -- 1.0.17.1: Gebet der Seelenstaerke (aus einem Buch, nicht vom
+          -- Lehrer - darum ueber den Namen) zaehlt mit.
+          names = { "Gebet der Seelenstärke", "Prayer of Fortitude" } },
     },
     SHAMAN = {
         { key = "shield", label = "Blitzschlagschild", remind = true,

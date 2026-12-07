@@ -26941,6 +26941,12 @@ do
         BM.Finish(nil)
         BM.LearnForget()
         assert(WeintCodex.SavedData.bossLearn == nil, "Vergessen loescht nicht")
+        -- 1.0.17.1: Gebet der Seelenstaerke ersetzt jeden Rang von Machtwort.
+        do
+            local R = WeintCodex.UIReminders
+            assert(R.ALSO["10938"] and R.ALSO["10938"] == R.ALSO["1243"], "Rang 6 ohne Gebet")
+            assert(R.ALSO["Machtwort: Seelenstärke"] == R.ALSO["1243"], "Text-Regel ohne Gebet")
+        end
         -- 1.0.17.0: unter "n:"/"e" Gelerntes gehoert dem Boss des Kompendiums.
         do
             local all = { ["n:Rend"] = { Wirbelwind = { first = 8, gap = 12, n = 3 }, _pulls = 2 },

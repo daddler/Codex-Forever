@@ -593,6 +593,21 @@ do
     for _, k in ipairs({ "467", "782", "1075", "8914", "9756", "9910", "Dornen", "Thorns" }) do R.ALSO[k] = fireShield end
 end
 
+-- 1.0.17.1 (Spieler: "Gebet der Seelenstaerke gewirkt, trotzdem kommt
+-- immer wieder Machtwort: Seelenstaerke fehlt"): der Ersatz hing nur an
+-- Rang 1. Eine Regel mit hoeherem Rang (oder als Text angelegt) fand ihn
+-- nicht. Jetzt gilt er fuer alle Raenge und die Namen (IDs aus Classic).
+do
+    local ranks = {
+        ["1459"] = { "1460", "1461", "10156", "10157", "Arkane Intelligenz", "Arcane Intellect" },
+        ["1243"] = { "1244", "1245", "2791", "10937", "10938", "Machtwort: Seelenstärke", "Power Word: Fortitude" },
+        ["1126"] = { "5232", "6756", "5234", "8907", "9884", "9885", "Mal der Wildnis", "Mark of the Wild" },
+    }
+    for base, keys in pairs(ranks) do
+        for _, k in ipairs(keys) do R.ALSO[k] = R.ALSO[base] end
+    end
+end
+
 -- DAS SPIEL SAGT NEIN, auch bei Zaubern (1.0.6.8): wirkt der Spieler den
 -- Buff einer Regel auf sich und das Spiel antwortet "Ein maechtigerer
 -- Zauber ist bereits aktiv", liegt ein staerkerer Buff an, den WeintCodex
