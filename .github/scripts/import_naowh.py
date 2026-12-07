@@ -124,6 +124,7 @@ TIP_ALIAS = {
     9032: ("blackrock_depths", "ring_of_law", "Hedrum the Creeper"),
     9029: ("blackrock_depths", "ring_of_law", "Eviscerator"),
     9028: ("blackrock_depths", "ring_of_law", "Grizzle"),
+    9030: ("blackrock_depths", "ring_of_law", "Ok'thor the Breaker"),
 }
 
 
@@ -142,6 +143,16 @@ def build(nf, cx):
     info = {int(k): row(v) for k, v in nf["bossInfo"].items()}
     abil = {int(k): as_list(v) for k, v in (nf.get("abilities") or {}).items()}
     tips = {int(k): v for k, v in (nf.get("tips") or {}).items() if isinstance(v, str) and v.strip()}
+    # 1.0.16.11: deutsche Fassung (.github/scripts/boss_tips_de.py), nur solange
+    # der englische Text derselbe ist, aus dem uebersetzt wurde.
+    import runpy
+    de = runpy.run_path(os.path.join(os.path.dirname(os.path.abspath(__file__)), "boss_tips_de.py"))
+    stale = [n for n, t in tips.items() if not (de["DE"].get(n) and de["TIPS_EN"].get(n) == t)]
+    for n in tips:
+        if n not in stale:
+            tips[n] = de["DE"][n]
+    if stale:
+        say(f"  Tipps ohne aktuelle Uebersetzung (englisch gelassen, boss_tips_de.py nachziehen): {sorted(stale)}")
     codex = {d["id"]: d for d in cx["dungeons"]}
 
     # Namen, Platz und Qualitaet der letzten Fassung dieser Datei: was Naowh
@@ -200,7 +211,7 @@ def build(nf, cx):
                 if bid and b.get("npc") and abil.get(b["npc"]):
                     have = out["abilities"].setdefault(did, {}).setdefault(bid, [])
                     have.extend(x for x in abil[b["npc"]] if x not in have)
-                if bid and b.get("npc") and tips.get(b["npc"]):
+                if bid and b.get("npc") and tips.get(b["npc"]) and b["npc"] not in TIP_ALIAS:
                     out["tips"].setdefault(did, {})[bid] = tips[b["npc"]]
                 if not ids:
                     continue
@@ -237,7 +248,7 @@ def build(nf, cx):
     bn = open(os.path.join(ROOT, "data", "boss_npcs.lua"), encoding="utf-8").read()
     for npc, did, bid in re.findall(r'\[(\d+)\] = \{ "(\w+)", "(\w+)"', bn):
         t = tips.get(int(npc))
-        if t and bid not in out["tips"].get(did, {}):
+        if t and int(npc) not in TIP_ALIAS and bid not in out["tips"].get(did, {}):
             out["tips"].setdefault(did, {})[bid] = t
     # Gegner, die bei Codex in einem Eintrag stecken: Tipp mit Namen davor,
     # mehrere hintereinander (Arena der Blackrocktiefen).
@@ -474,7 +485,7 @@ def write(nf, dd):
         w(f"    {did} = {{ {parts} }},")
     w("}")
     w("")
-    w("-- Tipps je Boss, von Hand gepflegt (Englisch), Art community.")
+    w("-- Tipps je Boss, von Spielern gesammelt, deutsch (boss_tips_de.py), Art community.")
     w("J.BOSS_TIPS = {")
     for did in sorted(dd["tips"]):
         w(f"    {did} = {{")

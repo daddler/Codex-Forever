@@ -31476,6 +31476,24 @@ do
     Check(ok, "Dungeons: Boss-Tipps je Boss" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.0.16.11: Fenster beim Anvisieren eines Bosses, abschaltbar.
+do
+    local BTg = WeintCodex.UIBossTarget
+    local ok, err = pcall(function()
+        local c = BTg.Content({ dungeon = "blackfathom_deeps", boss = "akumai", de = "Aku'mai" }, "Aku'mai")
+        assert(c and c.tip and c.tip:find("Giftwolke", 1, true), "Inhalt ohne deutschen Tipp")
+        assert(BTg.Content({ dungeon = "x", boss = "y" }) == nil, "Fenster ohne Inhalt")
+        BTg.Show(c, "Creature-0-1-2-3-4829-0")
+        assert(_G.WeintCodexBossTarget and _G.WeintCodexBossTarget:IsShown(), "Fenster nicht gezeigt")
+        BTg.SetEnabled(false)
+        assert(not BTg.Enabled() and not _G.WeintCodexBossTarget:IsShown(), "Abschalten wirkt nicht")
+        BTg.SetEnabled(true)
+        assert(BTg.Enabled(), "Einschalten wirkt nicht")
+        BTg.Hide()
+    end)
+    Check(ok, "Dungeons: Fenster beim Anvisieren eines Bosses" .. (ok and "" or (": " .. tostring(err))))
+end
+
 if failures == 0 then
     print("BESTANDEN")
     os.exit(0)
