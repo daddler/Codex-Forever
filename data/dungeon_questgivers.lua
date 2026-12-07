@@ -122,7 +122,7 @@ local NEW = {
     [97169] = { map = 1455, x = 0.471, y = 0.138, who = "Eldrun Stormbreaker" }, -- scholomance: The Darkreaver Menace
     [97173] = { map = 1416, x = 0.154, y = 0.741, who = "Erzmagier Timear" }, -- blackmaw_hold: Blackmaw Magic
     [97196] = { map = 1412, x = 0.346, y = 0.23, who = "Sutara Plainstalker" }, -- razorfen_downs: The Coldbringer's Eye
-    [97197] = { map = 1412, x = 0.334, y = 0.226, who = "Alaana Stormwalker" }, -- blackrock_depths: Fragment of the Firelands
+    [97197] = { map = 1412, x = 0.334, y = 0.225, who = "Alaana Stormwalker" }, -- blackrock_depths: Fragment of the Firelands
     [97198] = { map = 1412, x = 0.334, y = 0.226, who = "Muln Earthfury" }, -- blackmaw_hold: Blackmaw Magic
     [97289] = { map = 1458, x = 0.488, y = 0.693, who = "Apothekermeister Faranell" }, -- ruins_of_lordaeron: Unending Torment
     [97290] = { map = 1458, x = 0.459, y = 0.617, who = "Unfertige Monstrosität" }, -- ruins_of_lordaeron: Unending Torment
