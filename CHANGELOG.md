@@ -9,6 +9,16 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.16.11] – 2026-12-07
+
+### Hinzugefügt
+- Routen: Fahrplan der Boote, Zeppeline und Tiefenbahn nach der Uhr des Servers (`data/transport_times.lua`, erzeugt von `.github/scripts/import_transporttimes.py` aus OneForAll/Azeroth Tripview, GPL-3.0, nur Daten); 12 von 14 Linien, Unterstadt–Grom'gol und Zephras abweichender Umlauf → weiter nur gemessen. Messung/geteilte Zeit geht vor, geteilt wird nur Gemessenes (`RT.OwnAnchor`).
+
+### Geändert
+- Importe gegen Update_07_12: OneForAll 6.10.0, Naowh 1.8.3 (Rezeptdaten jetzt in NaowhForever_ProfessionsData), CraftersJournal 0.76.0, QuestieDB 1.1.11, ShortestPath 1.54.2, MapUtils 1.10.11, AtlasLoot 1.6.2.
+- Season-of-Discovery-Rezepte entfernt (Naowh), Tinkerbox fehlt bei Naowh → raus.
+- Braxton: Beute jetzt von Naowh, `J.HAND_NF_LOOT` leer.
+
 ## [1.0.16.10] – 2026-12-05
 
 ### Behoben

@@ -11,7 +11,7 @@ Lizenz - uebernommen sind Fakten, keine Texte.
 """
 import os, re, sys
 
-NF_VERSION = "1.8.0"
+NF_VERSION = "1.8.3"
 CLASSES = {1: "WARRIOR", 2: "PALADIN", 3: "HUNTER", 4: "ROGUE", 5: "PRIEST",
            7: "SHAMAN", 8: "MAGE", 9: "WARLOCK", 11: "DRUID"}
 

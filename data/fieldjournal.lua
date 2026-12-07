@@ -201,8 +201,6 @@ WeintCodex.FieldJournalData = {
         { how = "unknown", item = 238642, skill = 280, spell = 1225763 },
         { how = "unknown", item = 20452, skill = 285, spell = 24801 },
         { B = { "Dirge's Kickin' Chimaerok Chops", 1446, 52.6, 28, "Dirge Quikcleave" }, how = "quest", item = 21023, skill = 300, spell = 25659 },
-        { A = { "Chief Expeditionary Requisitioner Enkles", 1451, 33.2, 51 }, H = { "Apothecary Quinard", 1451, 50.8, 69.4 }, how = "vendor", item = 232436, skill = 300, spell = 470359 },
-        { A = { "Chief Expeditionary Requisitioner Enkles", 1451, 33.2, 51 }, H = { "Apothecary Quinard", 1451, 50.8, 69.4 }, how = "vendor", item = 232438, skill = 300, spell = 470370 },
         { how = "unknown", item = 279982, skill = 300, spell = 1263067 },
     },
 }

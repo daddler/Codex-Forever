@@ -3,7 +3,7 @@
 ## Notes: Raid Guide & Intelligence System — Forever Edition
 ## Author: Fabian
 ## IconTexture: Interface\AddOns\WeintCodex\media\ui\logo_64
-## Version: 1.0.16.10
+## Version: 1.0.16.11
 ## SavedVariables: WeintCodex_SavedData, WeintCompanionDB, WeintCompanionInboxDB, WeintCodex_WhispersAccount
 ## SavedVariablesPerCharacter: WeintCodex_Whispers, WeintCodex_Backup
 
@@ -175,6 +175,7 @@ data/mapmarks.lua
 data/skyborne.lua
 # Reisedaten des Routenplaners (6.31.2.0, erzeugt von .github/scripts/import_travel.py); gelesen von ui/route.lua.
 data/travel.lua
+data/transport_times.lua
 # Gelaendekarte (6.32.0.0, erzeugt von .github/scripts/import_nav.py); gelesen von ui/navmesh.lua.
 data/nav/nav0_1.lua
 data/nav/nav0_2.lua

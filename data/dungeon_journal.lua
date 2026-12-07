@@ -2074,14 +2074,9 @@ J.HAND_ENTRANCES = {
 -- Beute neuer Forever-Gegner, die Naowh noch nicht fuehrt (1.0.16.9,
 -- Update_04_12: DungeonNav 1.13, OneForAll 6.8.1 und AtlasLoot 1.5.9 nennen
 -- dieselben zwei Gegenstaende; Chance aus OneForAll). Namen nennt der Client.
-J.HAND_NF_LOOT = {
-    drowned_city = {
-        pyromancer_braxton = {
-            { 286651, nil, nil, nil, chance = 55 },
-            { 286650, nil, nil, nil, chance = 45 },
-        },
-    },
-}
+-- 1.0.16.11: Braxton kennt Naowh seit 1.8.3 selbst (50/50 + 2 %), leer bis zum
+-- nächsten Gegner, den Naowh noch nicht hat.
+J.HAND_NF_LOOT = {}
 
 J.MEASURED_ENTRANCES = {
     scarlet_monastery = { { map = 1420, x = 0.810, y = 0.322 } },

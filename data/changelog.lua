@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.16.11",
+        date    = "07.12.2026",
+        notes   = {
+            "|cff7C6CFFAbfahrtszeiten ohne Mitfahren|r – Boote, Zeppeline und die Tiefenbahn zeigen gleich, wann sie fahren, berechnet nach der Uhr des Servers. Eine eigene Messung geht weiter vor.",
+            "|cff7C6CFFAktuellere Daten|r – Beute und Dropchancen (Düsterbruch, Versunkene Stadt), Klassenquests der Schamanen je Volk, Herkunft von Rezepten, Teleports nach Ewige Warte und Gadgetzan.",
+            "|cff7C6CFFRezepte aufgeräumt|r – Rezepte aus Season of Discovery, die es in Forever nicht gibt, sind raus.",
+        },
+    },
+    {
         version = "1.0.16.10",
         date    = "05.12.2026",
         notes   = {

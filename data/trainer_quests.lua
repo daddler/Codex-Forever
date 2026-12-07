@@ -2,7 +2,7 @@
 -- WeintCodex :: Zauber, die man ueber Quests lernt
 --------------------------------------------------
 -- ERZEUGT von .github/scripts/import_naowh_training.py aus Naowh Forever
--- 1.2.33 (Training, Daten aus dem Client-Build 1.60.1.70888) - nicht
+-- 1.8.3 (Training, Daten aus dem Client-Build 1.60.1.70888) - nicht
 -- von Hand aendern. Herkunft `community`: kein Lehrer lehrt sie, eine
 -- Quest belohnt sie. Nur Zauber, die data/trainer.lua nicht fuehrt.
 -- { Stufe, Zaubernummer, Rassen (ClassicRace) oder nil }

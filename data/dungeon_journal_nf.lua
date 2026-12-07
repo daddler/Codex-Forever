@@ -5,7 +5,7 @@
 -- neu erzeugen. Ergaenzt data/dungeon_journal.lua und den Abgleich mit
 -- ForeverGuide (data/dungeon_journal_fg.lua) ueber J.MergeNaowh().
 --
--- Stand: Daten des Addons vom 25 Nov 2026, Client-Build 1.60.1.71139.
+-- Stand: Daten des Addons vom 5 Dec 2026, Client-Build 1.60.1.71309.
 -- HERKUNFT (nur fuer Betreuer): Beute und Dropchancen von Wowhead Forever
 -- und wowsrc.com, Bosse und Stufen aus den Clienttabellen, "noch nicht im
 -- Spiel" aus ItemSparse und dem, was der Server schickt. Im Spiel steht nur
@@ -586,6 +586,11 @@ J.NF_LOOT = {
             { 274615, nil, nil, nil, chance = 35 },
             { 274612, nil, nil, nil, chance = 26 },
             { 271718, nil, nil, nil, chance = 3 },
+        },
+        pyromancer_braxton = {
+            { 286650, nil, nil, nil, chance = 50 },
+            { 286651, nil, nil, nil, chance = 50 },
+            { 271718, nil, nil, nil, chance = 2 },
         },
         umbra = {
             { 286662, nil, nil, nil, chance = 52 },
@@ -2172,19 +2177,26 @@ J.NF_OTHERS = {
             { 18490, "Insightful Hood", "Kopf, Leder", 3, chance = 42 },
         } },
         { name = "Gordok Tribute", items = {
-            { 18478, "Hyena Hide Jerkin", "Leder", 2, chance = 3 },
-            { 18500, "Tarnished Elven Ring", nil, 3, chance = 3 },
-            { 18481, "Skullcracking Mace", "Streitkolben", 2, chance = 3 },
-            { 18499, "Barrier Shield", "Schild", 3, chance = 2 },
-            { 18529, "Elemental Plate Girdle", "Platte", 3, chance = 2 },
-            { 18480, "Scarab Plate Helm", "Platte", 2, chance = 2 },
-            { 18532, "Mindsurge Robe", "Stoff", 3, chance = 2 },
-            { 18531, "Unyielding Maul", "Streitkolben", 3, chance = 2 },
-            { 18482, "Ogre Toothpick Shooter", "Bogen", 2, chance = 2 },
-            { 18534, "Rod of the Ogre Magi", "Stab", 3, chance = 2 },
-            { 18476, "Mud Stained Boots", "Leder", 2, chance = 2 },
-            { 18495, "Redoubt Cloak", "Stoff", 3, chance = 1 },
-            { 18537, "Counterattack Lodestone", nil, 3, chance = 1 },
+            { 18500, "Tarnished Elven Ring", nil, 3, chance = 25 },
+            { 18528, "Cyclone Spaulders", "Leder", 3, chance = 21 },
+            { 18477, "Shaggy Leggings", "Leder", 2, chance = 20 },
+            { 18480, "Scarab Plate Helm", "Platte", 2, chance = 20 },
+            { 18476, "Mud Stained Boots", "Leder", 2, chance = 19 },
+            { 18529, "Elemental Plate Girdle", "Platte", 3, chance = 19 },
+            { 18479, "Carrion Scorpid Helm", "Schwere Rüstung", 2, chance = 17 },
+            { 18482, "Ogre Toothpick Shooter", "Bogen", 2, chance = 17 },
+            { 18475, "Oddly Magical Belt", "Stoff", 2, chance = 16 },
+            { 18499, "Barrier Shield", "Schild", 3, chance = 16 },
+            { 18478, "Hyena Hide Jerkin", "Leder", 2, chance = 15 },
+            { 18481, "Skullcracking Mace", "Streitkolben", 2, chance = 15 },
+            { 18532, "Mindsurge Robe", "Stoff", 3, chance = 14 },
+            { 18530, "Ogre Forged Hauberk", "Schwere Rüstung", 3, chance = 13 },
+            { 18534, "Rod of the Ogre Magi", "Stab", 3, chance = 11 },
+            { 18531, "Unyielding Maul", "Streitkolben", 3, chance = 11 },
+            { 18533, "Gordok Bracers of Power", "Platte", 3, chance = 10 },
+            { 18537, "Counterattack Lodestone", nil, 3, chance = 10 },
+            { 18495, "Redoubt Cloak", "Stoff", 3, chance = 9 },
+            { 18655, nil, nil, nil, chance = 5 },
         } },
         { name = "Revanchion", items = {
             { 23128, "The Shadow's Grasp", "Stoff", 3, chance = 56 },
@@ -2193,11 +2205,6 @@ J.NF_OTHERS = {
         } },
     },
     drowned_city = {
-        { name = "\"Pyromancer\" Braxton", note = "Seltener Gegner", items = {
-            { 286650, nil, nil, nil, chance = 50 },
-            { 286651, nil, nil, nil, chance = 50 },
-            { 271718, nil, nil, nil, chance = 2 },
-        } },
         { name = "Gegner unterwegs", items = {
             { 287002, nil, nil, nil },
             { 286997, nil, nil, nil },
@@ -2797,7 +2804,7 @@ J.BOSS_ABILITIES = {
     blackrock_depths = { ambassador_flamelash = { 14744, 15574 }, baelgar = { 13895, 23379 }, dagran_thaurissan = { 15636, 17492, 15643 }, fineous_darkvire = { 8258, 11978, 13953, 15346, 15493 }, general_angerforge = { 15572, 15061, 17687 }, golem_lord_argelmach = { 15305, 15507, 15605 }, high_interrogator_gerstahn = { 12040, 13704, 14032, 14033 }, houndmaster_grebmar = { 13730, 15615, 21049 }, hurley_blackbreath = { 9573, 14872 }, lord_incendius = { 13899, 13900, 14099, 26977 }, lord_roccor = { 6524, 13728, 13729 }, magmus = { 15593, 15668 }, panzor = { 403233 }, phalanx = { 14099, 15285, 15588 }, plugger_spazzring = { 8994, 12739, 12742, 13338, 13787 }, pyromancer_loregrain = { 15038, 15041, 15095, 15616 }, ribbly_screwspigot = { 9080, 12540, 12907 }, ring_of_law = { 8994, 12493, 13787, 15470, 15471, 15472, 7121, 14331, 15245, 13736, 15708, 21049, 6524, 8269, 15579, 15475, 13323, 13747, 15254, 15453 }, warder_stilgiss = { 6136, 12544, 12674, 12675, 15044 } },
     city_of_dalaran = { arcane_anomaly = { 15230, 1241501, 1303458 }, arcanic_enigma = { 1240869, 1224125, 1304455 }, atrexis = { 6713, 1303266, 3391, 12057, 1303264 }, fel_ancient = { 22994, 1240706, 1240687 }, lyn_the_ignored = { 1303266, 17228, 1304473 }, mana_devourer = { 1240738, 1240750 }, mana_wraith = { 1303458, 1293451 }, shade_of_the_archmage = { 15230, 1241515, 28450, 1303598, 1303599, 1303350 }, unstable_sentinel = { 8374, 1241329, 1241325 } },
     dire_maul = { alzzin = { 22662, 22689, 7948, 10101, 19319, 22128, 22660, 22661, 22688, 22691 }, captain_kromcrush = { 8599, 19134, 22857, 22859, 22860 }, guard_fengus = { 22817 }, guard_moldar = { 22818 }, guard_slipkik = { 22820 }, hydrospawn = { 22420, 22419, 22421, 22714 }, illyanna_ravenoak = { 14301, 20735, 22908, 22910, 22914, 22915 }, immolthar = { 5568, 8269, 16128, 22899, 22950 }, isalien = { 12024, 14443, 22907, 25164, 27636, 27637, 27639 }, king_gordok = { 15572, 15708, 16727, 22886 }, lethtendris = { 12742, 13338, 16247, 17228, 22709, 22710 }, lord_helnurath = { 17146, 18670, 20989, 23224 }, magister_kalendris = { 7645, 17146, 17287, 22917, 22919, 13810 }, prince_tortheldrin = { 3391, 15589, 20537, 22920, 22995, 1270782 }, pusillin = { 14145, 15228, 22424, 22735 }, stomper_kreeg = { 8269, 15577, 16740, 22833, 22835 }, tendris_warpwood = { 5568, 22916, 22924, 22994 }, tsuzee = { 12540, 15581, 15582, 21060 }, zevrim_thornhoof = { 22478, 22651 } },
-    drowned_city = { umbra = { 1283423 } },
+    drowned_city = { pyromancer_braxton = { 1291712 }, umbra = { 1283423 } },
     excavation_site = { highland_horror = { 9616, 1316480, 1309071 }, relic_guardian = { 8078, 8374, 10101, 11876, 1284450 }, saltspine = { 3604, 16495, 1316382 }, shadetooth = { 13445, 14100, 1284435 } },
     gnomeregan = { crowd_pummeler = { 5568, 8374, 10887 }, dark_iron_ambassador = { 184, 2601, 9053, 10870, 22425, 3053 }, electrocutioner = { 11082, 11084, 11085 }, thermaplugg = { 10101, 11518, 11521, 11524, 11526, 11527, 11798 }, viscous_fallout = { 1604 } },
     hall_of_thanes = { durgen_dirgehammer = { 11977, 19134, 25710, 43958 }, faldrim_anvilmar = { 13860, 1292602 }, magmatus = { 11970, 1293228 }, plunder = { 11130, 21055, 22911 } },

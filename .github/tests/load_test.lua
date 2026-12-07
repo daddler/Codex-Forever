@@ -31425,6 +31425,41 @@ do
     Check(ok, "Erinnerungen: Feuerschild des Wichtels zaehlt im Kampf fuer Dornen" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.0.16.11: Fahrplan nach der Uhr des Servers (data/transport_times.lua),
+-- Messung geht vor, geteilt wird nur Gemessenes.
+do
+    local RT = WeintCodex.UIRoute
+    local oA = RT.Anchors
+    local anchors = {}
+    local ok, err = pcall(function()
+        RT.Anchors = function() return anchors end
+        RT.Build(true)
+        local route = RT.RouteById(241)
+        assert(route, "Linie Ratchet - Beutebucht fehlt")
+        local t = WeintCodex.TransportTimes[241]
+        assert(t and t.q == 4, "Fahrplan der Linie fehlt")
+        local a = RT.Anchor(route)
+        assert(a and a.from == "clock", "ohne Messung kein Fahrplan nach der Uhr")
+        assert(RT.Anchor(route) == a, "Fahrplan je Aufruf neu gebaut")
+        -- Tripview: Anleger 1 legt bei 126,858 s im Umlauf ab.
+        local nowMs = RT.ServerMs()
+        local tt = (nowMs % 4294967296) / 1000 % t.p
+        local want = (126.858 - tt) % t.p
+        local wait = RT.Ride(route, 1, 2, 0)
+        local d = math.abs(wait - want) % t.p
+        assert(math.min(d, t.p - d) < 1, "Abfahrt nach Fahrplan falsch: " .. wait .. " statt " .. want)
+        -- Eine Messung geht vor.
+        anchors[241] = { epoch = 12345, seen = math.floor(nowMs / 1000) }
+        assert(RT.Anchor(route) == anchors[241], "Messung geht nicht vor")
+        anchors[241] = nil
+        -- Zwei Linien ohne passenden Fahrplan bleiben ungemessen.
+        assert(WeintCodex.TransportTimes[301] == nil and WeintCodex.TransportTimes[11457] == nil,
+            "Linie mit abweichendem Umlauf nach Fahrplan")
+    end)
+    RT.Anchors = oA
+    Check(ok, "Routen: Abfahrt nach der Uhr des Servers, Messung geht vor" .. (ok and "" or (": " .. tostring(err))))
+end
+
 if failures == 0 then
     print("BESTANDEN")
     os.exit(0)

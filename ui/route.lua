@@ -378,6 +378,33 @@ function RT.Anchor(route)
             if a then return a end
         end
     end
+    return RT.ClockAnchor(route)
+end
+
+-- 1.0.16.11: Ohne Messung der Fahrplan nach der Uhr des Servers. Jede Bahn
+-- folgt dem Millisekundenzaehler des Servers (Unixzeit in 32 Bit, Ueberlauf
+-- alle 49,7 Tage); ihr Platz im Umlauf ist die Zeit seit dem Ueberlauf modulo
+-- Umlauf (data/transport_times.lua, aus OneForAll/Azeroth Tripview). Eine
+-- Messung oder geteilte Zeit geht immer vor; geteilt wird nur Gemessenes.
+-- Je Linie eine Tabelle, hoechstens jede Minute neu gerechnet.
+local CLOCK_WRAP = 4294967296
+local clockCache = {}
+function RT.ClockAnchor(route)
+    local T = WeintCodex.TransportTimes
+    local t = T and route and T[route.id]
+    if not t then return nil end
+    local nowMs = RT.ServerMs()
+    if not serverBase then return nil end
+    local c = clockCache[route.id]
+    if c and nowMs - c.at < 60000 and nowMs >= c.at then return c end
+    local phase = (nowMs % CLOCK_WRAP) % (t.p * 1000)
+    if not c then
+        c = { from = "clock" }
+        clockCache[route.id] = c
+    end
+    c.epoch = (nowMs - phase) % route.period
+    c.seen, c.at, c.q = nowMs / 1000, nowMs, t.q
+    return c
 end
 
 function RT.OwnAnchor(route)
@@ -1395,7 +1422,7 @@ function RT.OnAddon(prefix, text, channel, sender)
         lastAnswer[channel] = now
         for id in pairs(RT.Anchors() or {}) do
             local route = RT.RouteById(id)
-            if route and RT.Anchor(route) then
+            if route and RT.OwnAnchor(route) then
                 local a = RT.Anchors()[id]
                 Queue(string.format("A:%d:%d:%d", id, math.floor(a.epoch + 0.5), a.seen), channel)
             end

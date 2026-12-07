@@ -9,7 +9,7 @@
 --   Art `classic` fuer Classic-Inhalte, `community` fuer neue Inhalte
 --   von Forever (Instanzen und Gegenstaende ab Nummer 100000).
 -- Namen, Symbole und Qualitaet der Gegenstaende liefert der Client.
--- 61 Bereiche, 609 Bosse/Gruppen, 4764 Eintraege, 3683 Gegenstaende.
+-- 61 Bereiche, 609 Bosse/Gruppen, 4773 Eintraege, 3691 Gegenstaende.
 -- FORMAT:
 --   i[n] = Schluessel, Rubrik (d Dungeon, r Schlachtzug, f Ruf, p PvP, s Sets),
 --          Art, Gebiet/Fraktion (Nummer oder 0), Name, Stufen  (Tabulator)
@@ -118,7 +118,7 @@ WeintCodex.LootData = {
         [4] = {
             "Rethilgore	3914	5254:90,273456,273457",
             "Teufelsross / Schattenstürmer	3865	6341:6.2,932:19,251341,251362,251363,251364,251381,251382,252781,252782,252799,252801,252803,253902,253904,253906,253908,253910,253912,253940,253946,253948",
-            "Klingenklaue der Metzger	3886	1292:9.8,6226:44,6633:42",
+            "Klingenklaue der Metzger	3886	1292:9.8,6226:44,6633:42,273096",
             "Baron Silberlein	3887	6321:20,6323:40,273637,277490,276631",
             "Kommandant Springvale	4278	6320:29,6341,3191:35,273643,273105",
             "Odo der Blindseher	4279	6318:35,6319:61,273645",
@@ -546,8 +546,8 @@ WeintCodex.LootData = {
             "Mana Devourer		273040,273041,273042",
             "Fel Ancient		273037,273038,273039",
             "Lyn the Ignored		273053,273054,273055",
-            "Shade of the Archmage		273049,273051,273052",
-            "Trash		286987,286989,286988",
+            "Shade of the Archmage		273049,273051,273052,273103",
+            "Trash		286987,286989,286988,286990,286991,286992,286993,286994,286995,286996",
         },
         [38] = {
             "Zul'Alai		274598,274599,274600",
