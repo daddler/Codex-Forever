@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.17.3",
+        date    = "07.12.2026",
+        notes   = {
+            "|cff7C6CFFBoss im Ziel auch im Verlies|r – in manchen Dungeons erkennt WeintCodex den Boss nur am Namen. Jetzt kennt es die deutschen Namen aller Bosse – das Fenster mit Tipp und Fähigkeiten geht auf, und die Bosskämpfe erkennen den Kampf.",
+        },
+    },
+    {
         version = "1.0.17.2",
         date    = "07.12.2026",
         notes   = {

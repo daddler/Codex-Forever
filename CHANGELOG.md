@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.17.3] – 2026-12-07
+
+### Behoben
+- Boss im Ziel/Bossmod: in Instanzen ist der GUID verborgen, erkannt wird über den Namen – 82 von 242 Bossen hatten nur den englischen. `make_boss_npcs.py` übernimmt den deutschen Namen aus Naowhs `Names/deDE.lua` (MIT), ein abweichender Name im Client als 5. Feld; `BM.BossIndex` liest es.
+
 ## [1.0.17.2] – 2026-12-07
 
 ### Behoben
