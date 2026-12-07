@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.17.2] – 2026-12-07
+
+### Behoben
+- Seelenstein-Erinnerung: eine geheime fremde Aura brach die Prüfung ab – jetzt zuerst eigene Auren (`HELPFUL|PLAYER`), Geheimes überspringt nur sich; Stein auch über den Namen in der Tasche; ohne Stein, aber mit gelerntem Zauber (`R.SOULSTONE_CREATE`): „erst einen herstellen“; Abklingzeit über alle Steine.
+
 ## [1.0.17.1] – 2026-12-07
 
 ### Behoben

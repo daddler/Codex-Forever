@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.17.2",
+        date    = "07.12.2026",
+        notes   = {
+            "|cff7C6CFFSeelenstein-Erinnerung|r – kommt jetzt zuverlässig, wenn in der Gruppe niemand deinen Seelenstein trägt. Ohne Stein in der Tasche erinnert sie ans Herstellen.",
+        },
+    },
+    {
         version = "1.0.17.1",
         date    = "07.12.2026",
         notes   = {
