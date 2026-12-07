@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.17.1",
+        date    = "07.12.2026",
+        notes   = {
+            "|cff7C6CFFGebet der Seelenstärke zählt|r – nach dem Gebet meldet die Erinnerung nicht mehr, dass Machtwort: Seelenstärke fehlt, bei jedem Rang. Ebenso Arkane Brillanz und Gabe der Wildnis. Die Buffzeiten zeigen die Restzeit auch nach dem Gebet.",
+        },
+    },
+    {
         version = "1.0.17.0",
         date    = "07.12.2026",
         notes   = {

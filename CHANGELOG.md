@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.17.1] – 2026-12-07
+
+### Behoben
+- Erinnerungen: Gruppenfassung (Gebet der Seelenstärke, Arkane Brillanz, Gabe der Wildnis) galt nur für Rang 1 der Regel – `R.ALSO` jetzt für alle Ränge und Namen. Buffzeiten: Gebet über den Namen in der Gruppe `fortitude`. Gruppenbuff-Prüfung: Gebet Rang 2 (21564).
+
 ## [1.0.17.0] – 2026-12-07
 
 ### Hinzugefügt
