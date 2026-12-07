@@ -148,6 +148,13 @@ function BT.Update()
     local BM = WeintCodex.UIBossMod
     local codex, guid
     if BM and BM.CodexBoss then codex, guid = BM.CodexBoss("target") end
+    -- 1.0.17.6: In Instanzen sind Name und GUID des Ziels geheim (gemessen
+    -- bei Targorr: Name, GUID und Leben geheim, nur "elite"/Stufe lesbar -
+    -- nichts trennt ihn von Elite-Gegnern derselben Stufe). Dann zeigt das
+    -- Fenster den Boss erst ab dem Pull, ueber den Kampf (ui/bossmod.lua).
+    if not codex and BM and BM.fight and BM.fight.codex then
+        codex, guid = BM.fight.codex, "fight:" .. tostring(BM.fight.start)
+    end
     if not codex then
         closedGuid = nil
         return BT.Hide()
@@ -162,7 +169,17 @@ end
 
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_TARGET_CHANGED")
-ev:SetScript("OnEvent", WeintCodex.Measured("Boss im Ziel", function()
+ev:RegisterEvent("ENCOUNTER_START")
+ev:RegisterEvent("ENCOUNTER_END")
+local function Run()
     local ok, err = pcall(BT.Update)
     if not ok and K.Report then K.Report("bosstarget", err) end
+end
+ev:SetScript("OnEvent", WeintCodex.Measured("Boss im Ziel", function(_, event)
+    -- Beim Pull erst, nachdem der Bosskampf den Boss kennt.
+    if event ~= "PLAYER_TARGET_CHANGED" and _G.C_Timer and _G.C_Timer.After then
+        _G.C_Timer.After(0.3, Run)
+    else
+        Run()
+    end
 end))
