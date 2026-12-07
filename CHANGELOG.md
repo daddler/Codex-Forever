@@ -12,6 +12,7 @@ nicht zusammen.
 ## [1.0.16.11] – 2026-12-07
 
 ### Hinzugefügt
+- Dungeons: Tipps je Boss (199 Bosse, `J.BOSS_TIPS`/`J.Tip`, aus Naowh `Tips.lua`, MIT, Englisch, `community`); Regel „keine Taktiken“ auf Wunsch gelockert (CLAUDE.md).
 - Routen: Fahrplan der Boote, Zeppeline und Tiefenbahn nach der Uhr des Servers (`data/transport_times.lua`, erzeugt von `.github/scripts/import_transporttimes.py` aus OneForAll/Azeroth Tripview, GPL-3.0, nur Daten); 12 von 14 Linien, Unterstadt–Grom'gol und Zephras abweichender Umlauf → weiter nur gemessen. Messung/geteilte Zeit geht vor, geteilt wird nur Gemessenes (`RT.OwnAnchor`).
 
 ### Geändert

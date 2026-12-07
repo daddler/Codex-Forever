@@ -2317,6 +2317,15 @@ function J.Abilities(dungeonId, bossId)
     return d and d[bossId] or {}
 end
 
+-- 1.0.16.11: Tipp zu einem Boss (von Spielern gesammelt, Englisch), nil wenn
+-- keiner bekannt ist. Mehrere Gegner in einem Eintrag: je Zeile einer.
+function J.Tip(dungeonId, bossId)
+    local d = J.BOSS_TIPS and J.BOSS_TIPS[dungeonId]
+    local t = d and d[bossId]
+    if type(t) == "string" and t ~= "" then return t end
+    return nil
+end
+
 -- Kennt der Server den Gegenstand (noch) nicht?
 function J.NotYet(itemId)
     return J.NOT_YET[itemId] == true

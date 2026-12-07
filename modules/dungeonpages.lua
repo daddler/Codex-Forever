@@ -1865,6 +1865,17 @@ local function DrawAbilities(inner, y, w, dungeon, boss)
     return y - 14
 end
 
+-- 1.0.16.11 (Wunsch: "Boss Tipps direkt im Addon, so wie Naowh"): ein Tipp je
+-- Boss, von Spielern gesammelt, auf Englisch wie gesammelt. Ohne Tipp nichts.
+local function DrawTip(inner, y, w, dungeon, boss)
+    local tip = J and J.Tip and J.Tip(dungeon.id, boss.id)
+    if not tip then return y end
+    y = BodyHeading(inner, y, "Tipp")
+    y = BodyText(inner, y, tip, w, { size = 12 }) - 4
+    y = BodyText(inner, y, "Von Spielern gesammelt (englisch).", w, { size = 10, color = "textMuted" })
+    return y - 14
+end
+
 -- Beute eines Bosses. Gibt y zurueck, unveraendert, wenn keine berichtet ist.
 local function DrawLoot(inner, y, w, dungeon, boss)
     local loot = J and J.Loot(dungeon.id, boss.id) or {}
@@ -2888,6 +2899,7 @@ local function DrawBossDetail(f, y, dungeon, boss)
                 y = BodyText(inner, y, boss.position, w) - 14
             end
 
+            y = DrawTip(inner, y, w, dungeon, boss)
             y = DrawAbilities(inner, y, w, dungeon, boss)
             y = DrawLoot(inner, y, w, dungeon, boss)
 

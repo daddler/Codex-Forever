@@ -31460,6 +31460,22 @@ do
     Check(ok, "Routen: Abfahrt nach der Uhr des Servers, Messung geht vor" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.0.16.11: Boss-Tipps von Spielern gesammelt, je Boss, mehrere Gegner je Zeile.
+do
+    local J = WeintCodex.DungeonJournal
+    local ok, err = pcall(function()
+        local t = J.Tip("blackfathom_deeps", "akumai")
+        assert(type(t) == "string" and #t > 20, "Tipp zu Aku'mai fehlt")
+        local arena = J.Tip("blackrock_depths", "ring_of_law")
+        assert(arena and arena:find("Grizzle: ", 1, true) and arena:find("Anub'shiah: ", 1, true), "Arena ohne die Tipps ihrer Gegner")
+        assert(J.Tip("blackfathom_deeps", "gibt_es_nicht") == nil, "Tipp ohne Boss")
+        local n = 0
+        for _, d in pairs(J.BOSS_TIPS) do for _ in pairs(d) do n = n + 1 end end
+        assert(n >= 190, "zu wenige Tipps: " .. n)
+    end)
+    Check(ok, "Dungeons: Boss-Tipps je Boss" .. (ok and "" or (": " .. tostring(err))))
+end
+
 if failures == 0 then
     print("BESTANDEN")
     os.exit(0)

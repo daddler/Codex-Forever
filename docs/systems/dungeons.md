@@ -1050,6 +1050,7 @@ Bosse/Stufen/Encounter aus den Clienttabellen (wago.tools). Im Spiel: `community
   Bestand, Fragezeichen, rechts „noch nicht im Spiel“.
 * **Stufe je Boss** (`J.BOSS_LEVEL`, 183 Bosse) unter dem Namen.
 * **Fähigkeiten je Boss** (`J.BOSS_ABILITIES`, 206 Bosse): nur die Zaubernummern; Name und Beschreibung nennt der Client (`DungeonPages.AbilityText`), sonst keine Zeile. Das ist bewusst keine Taktik – die gibt es für Forever nicht belegt; Rollen-Anweisungen bleiben beim Bot.
+* **Tipps je Boss** (`J.BOSS_TIPS`, `J.Tip`, seit 1.0.16.11 auf Wunsch des Spielers): aus Naowhs `Tips.lua` (MIT, von Hand gepflegt, Englisch), über die NPC-Nummer dem Boss zugeordnet, sonst über `data/boss_npcs.lua`, Sonderfälle in `TIP_ALIAS` (Arena der Blackrocktiefen je Zeile ein Gegner, Verek, Gyth, Schredder). Seltene Gegner ohne Eintrag und Onyxia bleiben draußen. Auf der Seite Abschnitt „Tipp“ vor „Fähigkeiten“, Zeile „Von Spielern gesammelt (englisch).“ Rollen-Anweisungen bleiben beim Bot.
 * **Eingänge** der Drowned City und der Shaper's Terrace.
 * **Bosslisten von Hand** (`data/dungeons.lua`): Drowned City fünf Gegner
   (270882–270886) statt der zwei der BlizzCon – „Zin'aka“ kommt darin nicht vor

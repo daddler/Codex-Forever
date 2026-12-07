@@ -25,6 +25,11 @@ do
     if fh then fh:close() load(shared) end
 end
 for _, f in ipairs({ "Build.lua", "Items.lua", "BossInfo.lua", "Abilities.lua", "Quests.lua" }) do load(dir .. "/" .. f) end
+-- 1.0.16.11: Tipps je Boss (Tips.lua, von Hand gepflegt, MIT); fehlt die Datei, keine.
+do
+    local fh = io.open(dir .. "/Tips.lua")
+    if fh then fh:close() load(dir .. "/Tips.lua") end
+end
 local p = io.popen('ls "' .. dir .. '/Dungeons"')
 for f in p:lines() do load(dir .. "/Dungeons/" .. f) end
 p:close()
@@ -46,5 +51,5 @@ local function dump(v)
     else return tostring(v) end
 end
 io.write(dump({ build = J.DATA_BUILD, date = J.DATA_DATE, dungeons = J.dungeons,
-                notYet = J.NotYet, bossInfo = J.BossInfo, abilities = J.Abilities,
+                notYet = J.NotYet, bossInfo = J.BossInfo, abilities = J.Abilities, tips = J.Tips,
                 questData = J.QuestData, questTurnIns = J.QuestTurnIns }))

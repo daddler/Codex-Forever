@@ -112,6 +112,21 @@ def as_list(v):
     return [v[k] for k in sorted(v, key=int)]
 
 
+# 1.0.16.11: Tipps zu Gegnern, die Codex anders fuehrt (NPC -> Dungeon, Boss,
+# Name davor oder None). Seltene Gegner ohne eigenen Eintrag und Onyxia
+# (Hort ohne Bossliste) bleiben draussen.
+TIP_ALIAS = {
+    642: ("the_deadmines", "sneeds_shredder", None),
+    9042: ("blackrock_depths", "warder_stilgiss", "Verek"),
+    10339: ("upper_blackrock_spire", "warchief_rend_blackhand", "Gyth"),
+    9027: ("blackrock_depths", "ring_of_law", "Gorosh the Dervish"),
+    9031: ("blackrock_depths", "ring_of_law", "Anub'shiah"),
+    9032: ("blackrock_depths", "ring_of_law", "Hedrum the Creeper"),
+    9029: ("blackrock_depths", "ring_of_law", "Eviscerator"),
+    9028: ("blackrock_depths", "ring_of_law", "Grizzle"),
+}
+
+
 def run_dump(script, *args):
     out = subprocess.run(["lua5.1", script, *args], cwd=ROOT, capture_output=True, text=True, check=True)
     return json.loads(out.stdout)
@@ -126,6 +141,7 @@ def build(nf, cx):
         return [v.get("1", 0), v.get("2", 0)] if isinstance(v, dict) else v
     info = {int(k): row(v) for k, v in nf["bossInfo"].items()}
     abil = {int(k): as_list(v) for k, v in (nf.get("abilities") or {}).items()}
+    tips = {int(k): v for k, v in (nf.get("tips") or {}).items() if isinstance(v, str) and v.strip()}
     codex = {d["id"]: d for d in cx["dungeons"]}
 
     # Namen, Platz und Qualitaet der letzten Fassung dieser Datei: was Naowh
@@ -157,7 +173,7 @@ def build(nf, cx):
         return {"id": i, "n": n, "s": s, "q": q, "c": chance if chance and chance > 0 else None,
                 "from": prefix}
 
-    out = {"loot": {}, "others": {}, "levels": {}, "entrances": {}, "notyet": {}, "abilities": {}}
+    out = {"loot": {}, "others": {}, "levels": {}, "entrances": {}, "notyet": {}, "abilities": {}, "tips": {}}
     stats = {"chance": 0, "items": 0, "unnamed": 0}
     for d in nf["dungeons"]:
         did = DUNGEON_MAP.get(d["key"])
@@ -184,6 +200,8 @@ def build(nf, cx):
                 if bid and b.get("npc") and abil.get(b["npc"]):
                     have = out["abilities"].setdefault(did, {}).setdefault(bid, [])
                     have.extend(x for x in abil[b["npc"]] if x not in have)
+                if bid and b.get("npc") and tips.get(b["npc"]):
+                    out["tips"].setdefault(did, {})[bid] = tips[b["npc"]]
                 if not ids:
                     continue
                 rows = [item(i, chances[k] if k < len(chances) else None, prefix) for k, i in enumerate(ids)]
@@ -214,6 +232,26 @@ def build(nf, cx):
         f"{stats['unnamed']} ohne Namen im Bestand (der Client nennt ihn)")
     say(f"  Noch nicht im Spiel: {len(out['notyet'])} der gelisteten Gegenstaende")
     say(f"  Stufen: {sum(len(v) for v in out['levels'].values())} Bosse")
+    # Tipps, deren Boss ueber die Fluegel nicht zu finden war: ueber die
+    # NPC-Nummern aus data/boss_npcs.lua (gleiche Beute).
+    bn = open(os.path.join(ROOT, "data", "boss_npcs.lua"), encoding="utf-8").read()
+    for npc, did, bid in re.findall(r'\[(\d+)\] = \{ "(\w+)", "(\w+)"', bn):
+        t = tips.get(int(npc))
+        if t and bid not in out["tips"].get(did, {}):
+            out["tips"].setdefault(did, {})[bid] = t
+    # Gegner, die bei Codex in einem Eintrag stecken: Tipp mit Namen davor,
+    # mehrere hintereinander (Arena der Blackrocktiefen).
+    for npc, (did, bid, who) in TIP_ALIAS.items():
+        t = tips.get(npc)
+        if not t:
+            continue
+        cur = out["tips"].setdefault(did, {}).get(bid)
+        line = f"{who}: {t}" if who else t
+        if not cur:
+            out["tips"][did][bid] = line
+        elif line not in cur:
+            out["tips"][did][bid] = cur + "\n" + line
+    say(f"  Tipps: {sum(len(v) for v in out['tips'].values())} Bosse von {len(tips)}")
     say(f"  Faehigkeiten: {sum(len(v) for v in out['abilities'].values())} Bosse")
     say(f"  Eingaenge ergaenzt: {', '.join(sorted(out['entrances'])) or 'keine'}")
     return out
@@ -434,6 +472,15 @@ def write(nf, dd):
     for did in sorted(dd["abilities"]):
         parts = ", ".join(f"{bid} = {{ {', '.join(str(x) for x in ids)} }}" for bid, ids in sorted(dd["abilities"][did].items()))
         w(f"    {did} = {{ {parts} }},")
+    w("}")
+    w("")
+    w("-- Tipps je Boss, von Hand gepflegt (Englisch), Art community.")
+    w("J.BOSS_TIPS = {")
+    for did in sorted(dd["tips"]):
+        w(f"    {did} = {{")
+        for bid, t in sorted(dd["tips"][did].items()):
+            w(f"        {bid} = {json.dumps(t, ensure_ascii=False)},")
+        w("    },")
     w("}")
     w("")
     w("J.NOT_YET = {")
