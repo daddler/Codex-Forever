@@ -113,6 +113,16 @@ BT.CLASSES = {
             696,                                -- Daemonenhaut 2
             706, 1086, 11733, 11734, 11735,     -- Daemonenruestung 1-5
           } },
+        -- 1.0.17.4 (Hexer: "2 min vorher wissen und angeschrien werden,
+        -- mit Ton wie bei der Daemonenhaut"): der Seelenstein liegt auf
+        -- einem anderen (anyTarget), seine Aura nie auf dir (noAura). Erkannt
+        -- am Namen des Zaubers beim Benutzen (kein Lehrerzauber, darum keine
+        -- Nummer); 30 min (Classic). Ab Werk: 2 min vorher, grosse Meldung,
+        -- Ton wie bei der Daemonenruestung (sonst "Raus da").
+        { key = "soulstone", label = "Seelenstein", anyTarget = true, noAura = true,
+          duration = 30 * MIN,
+          spells = {}, names = { "Seelenstein-Auferstehung", "Soulstone Resurrection" },
+          warnMax = 300, defaults = { warn = 120, big = true, snd = "same:armor" } },
     },
     PRIEST = {
         -- Ladungen unbekannt (im Kampf nicht lesbar) - nur die Zeit.
@@ -179,6 +189,7 @@ do
         for _, list in pairs(BT.CLASSES) do
             for _, g in ipairs(list) do
                 for what, v in pairs(BT.GROUP_DEFAULTS) do
+                    if g.defaults and g.defaults[what] ~= nil then v = g.defaults[what] end
                     if m.defaults[BT.GroupKey(g, what)] == nil then m.defaults[BT.GroupKey(g, what)] = v end
                 end
             end
@@ -187,7 +198,19 @@ do
 end
 local function GOpt(g, what)
     local v = K.Get(KEY, BT.GroupKey(g, what))
+    if v == nil then v = (g.defaults and g.defaults[what]) end
     if v == nil then v = BT.GROUP_DEFAULTS[what] end
+    -- "same:<Gruppe>": derselbe Ton wie dort (ohne einen dort: "Raus da").
+    if what == "snd" and type(v) == "string" and v:sub(1, 5) == "same:" then
+        local other = v:sub(6)
+        v = "raus"
+        for _, g2 in ipairs(BT.Groups()) do
+            if g2.key == other then
+                local o = K.Get(KEY, BT.GroupKey(g2, "snd"))
+                if type(o) == "string" and o ~= "none" and o:sub(1, 5) ~= "same:" then v = o end
+            end
+        end
+    end
     return v
 end
 BT.GOpt = GOpt
@@ -337,7 +360,7 @@ function BT.OnCast(spellID, now, fighting)
         BT.byId[spellID] = g
         st.byName = (st.byName or 0) + 1
     end
-    if g.others and BT.SelfTarget() ~= true then
+    if g.others and not g.anyTarget and BT.SelfTarget() ~= true then
         st.notSelf = st.notSelf + 1
         return result
     end
@@ -831,9 +854,17 @@ function BT.BuildPage(B)
         if BT.Timed(g) then
             B:Row({ type = "toggle", label = g.label .. " zeigen", key = BT.GroupKey(g, "show") },
                   { type = "slider", label = "Warnen vor Ablauf", key = BT.GroupKey(g, "warn"),
-                    min = 0, max = 60, step = 5, disabled = off,
+                    min = 0, max = g.warnMax or 60, step = 5, disabled = off,
                     format = function(v) return v == 0 and "beim Ablauf" or string.format("%d s vorher", v) end })
-            B:Row({ type = "dropdown", label = "Ton", key = BT.GroupKey(g, "snd"), items = sounds, disabled = off },
+            local items = sounds
+            local same = g.defaults and type(g.defaults.snd) == "string" and g.defaults.snd:sub(1, 5) == "same:" and g.defaults.snd or nil
+            if same then
+                local label
+                for _, g2 in ipairs(list) do if g2.key == same:sub(6) then label = g2.label end end
+                items = { { value = same, text = "Wie " .. (label or "andere") } }
+                for _, it in ipairs(sounds) do items[#items + 1] = it end
+            end
+            B:Row({ type = "dropdown", label = "Ton", key = BT.GroupKey(g, "snd"), items = items, disabled = off },
                   { type = "toggle", label = "Groß auf dem Bildschirm", key = BT.GroupKey(g, "big"), disabled = off })
         else
             B:Row({ type = "toggle", label = g.label .. " zeigen", key = BT.GroupKey(g, "show"),

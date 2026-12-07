@@ -25657,6 +25657,23 @@ do
         local G = _G
         local saved = { G.C_UnitAuras, G.issecretvalue, G.UnitExists }
         local okT, e2 = pcall(function()
+            -- 1.0.17.4: Seelenstein auf einem anderen - eigene Uhr, 2 min vorher, Ton wie Daemonenruestung.
+            do
+                local oCS, oGSI = G.C_Spell, G.GetSpellInfo
+                G.C_Spell = { GetSpellName = function(id) return id == 20765 and "Seelenstein-Auferstehung" or nil end }
+                G.GetSpellInfo = nil
+                BT.SetClass("WARLOCK")
+                assert(BT.OnCast(20765, 100) == "start", "Seelenstein nicht verfolgt")
+                assert(math.floor(BT.Remaining("soulstone", 100)) == 1800, "Seelenstein-Uhr falsch")
+                local g
+                for _, x in ipairs(BT.Groups()) do if x.key == "soulstone" then g = x end end
+                assert(BT.GOpt(g, "warn") == 120 and BT.GOpt(g, "big") == true, "Vorwarnung nicht ab Werk")
+                assert(BT.GOpt(g, "snd") == "raus", "Ton ohne Daemonenruestung: " .. tostring(BT.GOpt(g, "snd")))
+                BT.Reconcile(200, false)
+                assert(BT.active.soulstone, "Abgleich nahm den Seelenstein weg")
+                BT.active.soulstone = nil
+                G.C_Spell, G.GetSpellInfo = oCS, oGSI
+            end
             BT.SetClass("PALADIN")
             assert(BT.OnCast(21082, 100) == "start", "Kreuzfahrer nicht verfolgt")
             assert(BT.active.seal.spell == 21082 and math.floor(BT.Remaining("seal", 110)) == 20, "Uhr falsch")
