@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.17.6",
+        date    = "07.12.2026",
+        notes   = {
+            "|cff7C6CFFBoss im Ziel auch im Dungeon|r – im Dungeon verbirgt das Spiel den Namen deines Ziels. Visierst du einen Elitegegner an, dessen Stufe zu einem Boss passt, und stehst du an dessen Stelle, öffnet sich das Fenster mit Tipp und Fähigkeiten trotzdem. Das geht in den klassischen Dungeons, nicht im Kampf und nicht, solange eine Quest mit dem Pfeil verfolgt wird.",
+            "|cff7C6CFFAktionsleisten|r – kurze Tastennamen stehen jetzt in einer eigenen Zeile. Der Text des Spiels bleibt unangetastet. Das soll die Sperren beheben, die beim Gestaltwechsel im Kampf auftraten.",
+            "|cff7C6CFFAbfahrtszeiten auf der Karte|r – das Symbol für Schiff und Zeppelin verdeckte die Abfahrtszeit des Anlegers darunter. Jetzt steht sie in seinem Tooltip und zählt herunter.",
+        },
+    },
+    {
         version = "1.0.17.5",
         date    = "07.12.2026",
         notes   = {

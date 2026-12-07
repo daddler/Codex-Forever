@@ -9,6 +9,15 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.17.6] – 2026-12-07
+
+### Neu
+- Boss im Ziel in Instanzen: Name, GUID, Leben, Modell und Breite des Namens sind geheim (gemessen). Erkennung über ein Elite-Ziel, dessen Stufe zu einem Boss der Instanz passt (`J.BOSS_LEVEL`), und die eigene Lage höchstens 30 yd von seiner Stelle (`data/dungeonpins.lua`). Messung geteilt mit der Dungeonkarte (`DP.Hold`/`DP.Release`).
+
+### Behoben
+- Aktionsleisten: die Tastenzeile des Spiels wird nicht mehr beschrieben (Verdacht auf Taint beim Gestaltwechsel im Kampf, `ClassSpellFlyout`), eigene Zeile darüber.
+- Karte: das Reise-Symbol (`ui/mapmarks.lua`) zeigt die Abfahrten des Anlegers darunter (`MP.DockNear`, `MP.AddDockLines`).
+
 ## [1.0.17.5] – 2026-12-07
 
 ### Behoben
