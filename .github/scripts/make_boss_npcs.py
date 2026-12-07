@@ -176,6 +176,21 @@ def main():
                     rows.append((did, b, npc, name, comp[did][b]))
                     have.add((did, b)); used.add(npc); found += 1
                     missing = [m for m in missing if m != f"{did}/{b}"]
+        # 1.0.17.3 (Spieler im Verlies: "Targorr der Schreckliche" - kein
+        # Fenster): in Instanzen verbirgt der Client den GUID, erkannt wird
+        # dann nur ueber den Namen. Die Beute-Zuordnung brachte fuer manche
+        # Bosse nur den englischen Namen - der deutsche kommt aus Naowhs
+        # deDE (MIT) ueber dieselbe NPC-Nummer.
+        # Stand ein deutscher schon da und nennt der Client einen anderen
+        # (Forever hat umbenannt), gelten beide: der zweite als 5. Feld.
+        def fix(d, b, npc, name, en):
+            nf_de = de.get(npc)
+            if not nf_de or nf_de.startswith("Sammelpunkt") or nf_de == name:
+                return (d, b, npc, name, en)
+            if name == en:
+                return (d, b, npc, nf_de, en)
+            return (d, b, npc, name, en, nf_de)
+        rows = [fix(*r[:5]) for r in rows]
         rows.sort()
     lines = [
         "--------------------------------------------------",
@@ -183,16 +198,18 @@ def main():
         "--------------------------------------------------",
         "-- ERZEUGT von .github/scripts/make_boss_npcs.py - nicht von Hand aendern.",
         "-- Zuordnung ueber gleiche Beute (data/loot.lua <-> Journal), kein Name",
-        "-- verglichen. B[npc] = { Dungeon, Boss, deutscher Name, englischer Name }.",
+        "-- verglichen. B[npc] = { Dungeon, Boss, deutscher Name, englischer Name[, Name im Client] }.",
         f"-- {found} Bosse mit Nummer, {len(missing)} ohne (keine eindeutige Beute).",
         "--------------------------------------------------",
         "",
         "WeintCodex = WeintCodex or {}",
         "WeintCodex.BossNpcs = {",
     ]
-    for dungeon, boss, npc, de, en in rows:
+    for row in rows:
+        dungeon, boss, npc, de, en = row[:5]
         q = lambda s: '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
-        lines.append(f"    [{npc}] = {{ {q(dungeon)}, {q(boss)}, {q(de)}, {q(en)} }},")
+        alt = (", " + q(row[5])) if len(row) > 5 else ""
+        lines.append(f"    [{npc}] = {{ {q(dungeon)}, {q(boss)}, {q(de)}, {q(en)}{alt} }},")
     lines.append("}")
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(lines) + "\n")

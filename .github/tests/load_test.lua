@@ -26955,6 +26955,11 @@ do
         BM.Finish(nil)
         BM.LearnForget()
         assert(WeintCodex.SavedData.bossLearn == nil, "Vergessen loescht nicht")
+        -- 1.0.17.3: im Verlies kein GUID - erkannt ueber den deutschen Namen.
+        do
+            local hit = BM.BossIndex()["targorr der schreckliche"]
+            assert(hit and hit.boss == "targorr", "Targorr nicht ueber den deutschen Namen")
+        end
         -- 1.0.17.1: Gebet der Seelenstaerke ersetzt jeden Rang von Machtwort.
         do
             local R = WeintCodex.UIReminders

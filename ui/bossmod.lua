@@ -1239,6 +1239,8 @@ function BM.BossIndex()
         local entry = { dungeon = e[1], boss = e[2], de = e[3], en = e[4], npc = npc }
         if e[3] then byName[Lower(e[3])] = entry end
         if e[4] then byName[Lower(e[4])] = byName[Lower(e[4])] or entry end
+        -- 1.0.17.3: zweiter deutscher Name (so heisst er im Client von Forever).
+        if e[5] then byName[Lower(e[5])] = byName[Lower(e[5])] or entry end
     end
     -- Bosse ohne Nummer: nur ueber den englischen Namen des Kompendiums.
     for _, list in ipairs({ _G.WeintCodex_Dungeons or {}, _G.WeintCodex_ClassicDungeons or {} }) do
