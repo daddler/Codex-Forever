@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.17.5] – 2026-12-07
+
+### Behoben
+- Eigene Lage im Dungeon: Pfeil sprang (jede Bildschirm-Lage aus anderen Punkten, dazu Vorausschätzung aus verrauschter Geschwindigkeit). Jetzt keine Vorausschätzung im Bildschirm-Modus, Anzeige weich nachgeführt (`DP.EASE` 0,25 s, `DP.EASE_TURN` 0,15 s, Sprung > 25 yd sofort).
+
 ## [1.0.17.4] – 2026-12-07
 
 ### Hinzugefügt

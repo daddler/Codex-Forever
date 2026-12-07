@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.17.5",
+        date    = "07.12.2026",
+        notes   = {
+            "|cff7C6CFFRuhiger Pfeil im Dungeon|r – der eigene Pfeil auf der Dungeonkarte springt nicht mehr hin und her. Er folgt deiner Lage und Richtung jetzt weich.",
+        },
+    },
+    {
         version = "1.0.17.4",
         date    = "07.12.2026",
         notes   = {
