@@ -24437,6 +24437,77 @@ do
 end
 
 -- 1.0.10.6: eigene Lage im Dungeon - Entfernungen zu Flugmeistern ueber die
+-- 1.0.17.4: Lage aus dem Bildschirm (Client 1.60.1.71309 nennt im Dungeon
+-- keine Entfernung mehr). Nachgebildet: eine Kamera mit bekannter Lage, die
+-- Marke steht dort, wohin die Kamera den verfolgten Punkt abbildet.
+do
+    local G = _G
+    local keep = { G.C_SuperTrack, G.C_Navigation, G.GetTime, G.InCombatLockdown, G.UnitFactionGroup,
+                   G.GetScreenWidth, G.GetScreenHeight, G.GetCameraZoom, G.C_CVar }
+    local ok, err = pcall(function()
+        local DP = WeintCodex.UIDungeonPos
+        local zoom = 12
+        -- Spielfigur in Burg Schattenfang, Kamera hinter ihr, Blick nach Suedosten, leicht nach unten.
+        local me = { -230, 2180, 90 }
+        local yaw, pitch = math.rad(210), -0.2
+        local cam = { me[1] - zoom * math.cos(pitch) * math.cos(yaw), me[2] - zoom * math.cos(pitch) * math.sin(yaw),
+                      me[3] - zoom * math.sin(pitch), yaw, pitch }
+        local now, pin = 100, nil
+        G.GetTime = function() return now end
+        G.InCombatLockdown = function() return false end
+        G.UnitFactionGroup = function() return "Alliance" end
+        G.GetScreenWidth = function() return 1920 end
+        G.GetScreenHeight = function() return 1080 end
+        G.GetCameraZoom = function() return zoom end
+        G.C_CVar = { GetCVar = function() return "90" end }
+        G.C_SuperTrack = {
+            SetSuperTrackedMapPin = function(t, id) pin = { t, id } end,
+            GetSuperTrackedMapPin = function() if pin then return pin[1], pin[2] end end,
+            GetSuperTrackedQuestID = function() return 0 end,
+            IsSuperTrackingUserWaypoint = function() return false end,
+            ClearAllSuperTracked = function() pin = nil end,
+        }
+        local D = WeintCodex.DungeonPosData
+        local cx0, cy0, f = DP.Camera()
+        local function Where()
+            if not pin then return nil end
+            local p = pin[1] == DP.POI and D.POIS[pin[2]] or D.NODES[pin[2]]
+            local u, v = DP.Project(cam, cx0, cy0, f, p[1], p[2], p[3])
+            if not u or u < 0 or u > 1920 or v < 0 or v > 1080 then return nil end
+            return u, v
+        end
+        local navFrame = { GetCenter = function() return Where() end, GetEffectiveScale = function() return 1 end }
+        G.C_Navigation = {
+            GetFrame = function() return navFrame end,
+            HasValidScreenPosition = function() return Where() ~= nil end,
+            WasClampedToScreen = function() return false end,
+        }
+        assert(DP.Start(33), "startet nicht")
+        assert(DP.state.mode == "screen", "nicht ueber den Bildschirm: " .. tostring(DP.state.mode))
+        for _ = 1, 400 do
+            now = now + 0.016
+            DP.Step()
+            if DP.Get(33) then break end
+        end
+        local x, y = DP.Get(33)
+        assert(x, "keine Lage nach 400 Bildern: " .. table.concat(DP.StatusLines(), " | "))
+        assert(math.abs(x - me[1]) < 3 and math.abs(y - me[2]) < 3, string.format("Lage falsch: %.1f, %.1f", x, y))
+        local h = DP.Heading(33)
+        assert(h and math.abs(h - yaw) < 0.05, "Blickrichtung falsch: " .. tostring(h))
+        -- Weiterlaufen: die Lage folgt.
+        me[1] = me[1] + 10
+        cam[1] = cam[1] + 10
+        for _ = 1, 120 do now = now + 0.016 DP.Step() end
+        x, y = DP.Get(33)
+        assert(x and math.abs(x - me[1]) < 3, "folgt nicht: " .. tostring(x))
+        DP.Stop()
+        assert(pin == nil, "Zielverfolgung nicht zurueck")
+    end)
+    G.C_SuperTrack, G.C_Navigation, G.GetTime, G.InCombatLockdown, G.UnitFactionGroup,
+        G.GetScreenWidth, G.GetScreenHeight, G.GetCameraZoom, G.C_CVar = unpack(keep, 1, 9)
+    Check(ok, "Eigene Lage im Dungeon: ueber den Bildschirm (Kamera aus mehreren Punkten)" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- Zielverfolgung, daraus die Lage; nur bei offener Karte, nie im Kampf, die
 -- vorige Verfolgung kommt zurueck.
 do

@@ -95,17 +95,25 @@ def main():
                 floors.setdefault(i, {})[idx] = art[key][1:]
             elif i in anchors:
                 unmatched.append(f"{i}/{idx} {nm}")
-    used = sorted({n for i in floors for n in anchors.get(i, [])} | set(fallback))
+    # 1.0.17.4: alle Flugmeister (die Bildschirm-Messung waehlt selbst nach
+    # Richtung) und die Gebietspunkte (AreaPOI) - mehr Richtungen, mehr Punkte.
+    used = sorted(nodes)
+    pois = {}
+    mp = re.search(r"IP\.pois = \{(.*?)\n\}", pos, re.S)
+    if mp:
+        pois = {int(k): (float(x), float(y), float(z))
+                for k, x, y, z in re.findall(r"\[(\d+)\] = \{(" + NUM + r"), (" + NUM + r"), (" + NUM + r")\}", mp.group(1))}
     out = [
         "--------------------------------------------------",
         "-- WeintCodex :: Eigene Lage im Dungeon - Messpunkte und Kartengrenzen",
         "--------------------------------------------------",
         "-- ERZEUGT von .github/scripts/import_dungeonpos.py - nicht von Hand aendern.",
-        "-- HERKUNFT (nur fuer Betreuer): Daten aus MapUtils 1.8.2 (GPL-3.0), nur",
+        "-- HERKUNFT (nur fuer Betreuer): Daten aus MapUtils (GPL-3.0), nur",
         "-- Zahlen: Weltlage der Flugmeister (Spielfakten), die Auswahl je Instanz",
         "-- und die Grenzen der Karten des Spiels. Art: community. Gelesen von",
         "-- ui/dungeonpos.lua.",
         "--   NODES[Flugpunkt] = { x, y, z, Fraktion (1 Allianz, 2 Horde, 3 beide) }",
+        "--   POIS[Gebietspunkt] = { x, y, z } (AreaPOI, fuer die Bildschirm-Messung)",
         "--   ANCHORS[Instanz] = { Flugpunkte, beste Lage zuerst }, FALLBACK fuer den Rest",
         "--   FLOORS[Instanz][Ebene in data/dungeonmaps.lua] = { x min, x max, y min, y max }",
         "--------------------------------------------------",
@@ -118,6 +126,11 @@ def main():
     for n in used:
         x, y, z, f = nodes[n]
         out.append(f"        [{n}] = {{ {x:g}, {y:g}, {z:g}, {f} }},")
+    out.append("    },")
+    out.append("    POIS = {")
+    for n in sorted(pois):
+        x, y, z = pois[n]
+        out.append(f"        [{n}] = {{ {x:g}, {y:g}, {z:g} }},")
     out.append("    },")
     out.append("    FALLBACK = { " + ", ".join(str(n) for n in fallback) + " },")
     out.append("    ANCHORS = {")
@@ -133,7 +146,7 @@ def main():
     out.append("}")
     with open(OUT, "w", encoding="utf-8", newline="\n") as f:
         f.write("\n".join(out) + "\n")
-    print(f"{len(floors)} Instanzen, {sum(len(v) for v in floors.values())} Ebenen, {len(used)} Messpunkte -> data/dungeonpos.lua")
+    print(f"{len(floors)} Instanzen, {sum(len(v) for v in floors.values())} Ebenen, {len(used)} Flugmeister, {len(pois)} Gebietspunkte -> data/dungeonpos.lua")
     if unmatched:
         print("ohne Grenzen:", ", ".join(unmatched))
 
