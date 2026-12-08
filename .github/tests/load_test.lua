@@ -11698,6 +11698,38 @@ do
     Check(ok, "Kompendium: Reiter Bosse/Quests/Beute/Karte, Gruppe pruefen, Wunschliste an der Beute" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- Design 12/2026, Etappe 5: Dungeonliste nach Stufe gruppiert, Berufe ->
+-- Inventar mit vorbelegter Suche, Auftraege mit Anzahl.
+Section("Liste + Detail: Querverweise")
+do
+    local ok, err = pcall(function()
+        local DP = WeintCodex.DungeonPages
+        local list = {
+            { id = "a", minLevel = 10, maxLevel = 15 }, { id = "b", minLevel = 22, maxLevel = 28 },
+            { id = "c", minLevel = 26, maxLevel = 30 }, { id = "d", minLevel = 40, maxLevel = 45 },
+            { id = "e", minLevel = 20 },
+        }
+        local g = DP.FitGroups(22, list)
+        local byKey = {}
+        for _, x in ipairs(g) do byKey[x.key] = x end
+        assert(byKey.now and #byKey.now.dungeons == 2, "Passt jetzt")       -- b, e
+        assert(byKey.soon and byKey.soon.dungeons[1].id == "c", "Bald")
+        assert(byKey.later and byKey.later.dungeons[1].id == "d", "Spaeter")
+        assert(byKey.past and byKey.past.dungeons[1].id == "a", "Hinter dir")
+        assert(g[1].key == "now" and g[#g].key == "past", "Reihenfolge der Gruppen")
+        assert(DP.FitGroups(nil, list) == nil, "ohne Stufe geraten")
+        -- Inventar mit vorbelegter Suche
+        local BG = WeintCodex.Bags
+        BG.SearchFor("Leinenstoff")
+        assert(WeintCodex.Navigation.CurrentTab() == "taschen" and BG.query == "Leinenstoff", "Suche nicht vorbelegt")
+        BG.ClearSearch()
+        -- Auftraege: Zahl nur aus offenen/angenommenen
+        local CO = WeintCodex.CraftOrders
+        assert(type(CO.OpenCount()) == "number", "Auftraege ohne Anzahl")
+    end)
+    Check(ok, "Dungeonliste Passt jetzt/Bald/Spaeter/Hinter dir, Berufe -> Inventar, Auftraege" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 6.5.1.0: Questgeber auf der Weltkarte - Link je Quest mit bekannter
 -- Lage, Klick oeffnet die Karte auf der Zone und setzt eine Marke.
 do

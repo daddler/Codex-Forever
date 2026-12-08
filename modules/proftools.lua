@@ -1491,6 +1491,18 @@ local function BuildPage()
     f.Action = WeintCodex.CreateButton(card, { kind = "ghost", text = "", height = 24, size = 11, padding = 20, radius = 0,
         onClick = function() if f.Action.run then f.Action.run() end end })
     f.Action:SetPoint("TOPRIGHT", card, "TOPRIGHT", -16, -12)
+    -- Design 12/2026 (Inventur A6, Teil F4): das Fenster der Auftraege
+    -- bleibt; hier zusaetzlich ein Knopf dorthin, mit Anzahl.
+    f.Orders = WeintCodex.CreateButton(card, { kind = "secondary", text = "Aufträge", height = 24, size = 11, padding = 16,
+        onClick = function() local CO = WeintCodex.CraftOrders if CO and CO.Show then CO.Show() end end })
+    f.Orders:SetPoint("RIGHT", f.Action, "LEFT", -8, 0)
+    function f.PaintOrders()
+        local CO = WeintCodex.CraftOrders
+        local n = CO and CO.OpenCount and CO.OpenCount() or 0
+        f.Orders:SetText(n > 0 and ("Aufträge (" .. n .. ")") or "Aufträge")
+        f.Orders:SetShown(CO ~= nil and CO.Show ~= nil)
+    end
+    f.PaintOrders()
     f.Scroll, f.Body = WeintCodex.CreateScrollArea(card, 20, -46, 600, 300, true)
     page = f
     PT.page = f
@@ -1715,6 +1727,7 @@ function PT.DrawGuild(body, w)
     f.Title:SetText("Berufe der Gilde")
     f.Action:SetText(PT.Sharing() and "Teilen: an" or "Teilen: aus")
     f.Action.run = function() PT.SetSharing(not PT.Sharing()) PT.Draw("gilde") end
+    if f.PaintOrders then f.PaintOrders() end
     f.Action:Show()
     if not PT.Sharing() then
         y = Note(body, y, w, "Teilen ist aus: deine Rezepte gehen nicht an die Gilde. Was andere teilen, siehst du trotzdem.")

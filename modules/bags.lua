@@ -478,6 +478,15 @@ local function Inspector(chars)
 end
 BG.Inspector = Inspector
 
+-- Design 12/2026 (Querverweis aus Berufe): das Inventar mit vorbelegter
+-- Suche, ueber alle Charaktere.
+function BG.SearchFor(text)
+    BG.query = tostring(text or "")
+    BG.sel = BG.ALL
+    local nav = WeintCodex.Navigation
+    if nav and nav.GoToTab then nav.GoToTab("taschen") end
+end
+
 function BG.Show(sub)
     local cp = WeintCodex.ContentPanel
     for _, child in pairs({ cp:GetChildren() }) do child:Hide() end

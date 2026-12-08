@@ -115,6 +115,17 @@ function CO.Moves(order)
     return byRole[status] or {}
 end
 
+-- Design 12/2026: Zahl am Knopf "Auftraege" im Reiter Gilde der Berufe -
+-- Auftraege, an denen du noch etwas tun kannst (offen oder angenommen).
+function CO.OpenCount()
+    local n = 0
+    for _, o in ipairs(CO.List() or {}) do
+        local st = CO.StatusOf(o)
+        if st == "open" or st == "accepted" then n = n + 1 end
+    end
+    return n
+end
+
 function CO.Unseen()
     local store, out = Store(), {}
     for _, o in ipairs(store.list) do

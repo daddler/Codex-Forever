@@ -1752,6 +1752,24 @@ local function RecipeInspector(r)
         blocks[#blocks + 1] = { type = "divider" }
         blocks[#blocks + 1] = { type = "header", text = "Reagenzien" }
         blocks[#blocks + 1] = { type = "card", lines = lines }
+        -- Design 12/2026: vorhanden/benoetigt aus dem Bestand aller
+        -- Charaktere (nur wenn der Bestand geladen ist - sonst steht
+        -- nichts da, nie "0"), und je Reagenz der Weg ins Inventar.
+        local IV, BG = WeintCodex.UIInventory, WeintCodex.Bags
+        for i, e in ipairs(r.reagents) do
+            if i > 6 then break end
+            local have
+            if IV and IV.Holders and IV.Store and IV.Store(false) then
+                have = 0
+                for _, h in ipairs(IV.Holders(e[1])) do have = have + (h.total or 0) end
+            end
+            local name = PRO.ItemName(e[1])
+            if BG and BG.SearchFor then
+                blocks[#blocks + 1] = { type = "button",
+                    label = (have and (have .. " / " .. e[2] .. "  ") or "") .. name .. " im Inventar",
+                    onClick = function() BG.SearchFor(name) end }
+            end
+        end
         -- 1.0.7.0: Einkaufsliste (ui/shopping.lua), gezeigt am Auktionshaus.
         local SL = WeintCodex.UIShopping
         if SL and r.spell then

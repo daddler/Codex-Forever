@@ -3510,15 +3510,70 @@ local function SummonRow(f)
     }
 end
 
+-- Design 12/2026 (Entwurf "Dungeons"): die Liste nach dem, was sie fuer
+-- DICH bedeutet - Passt jetzt · Bald · Spaeter · Hinter dir. Gerechnet
+-- aus der Stufe des Clients und dem Stufenbereich des Bestands; ohne
+-- Stufe (oder wenn eine Gruppe die Spalte sprengen wuerde) bleiben die
+-- festen Stufenabschnitte (D.Brackets). Nie geraten: ohne Bereich steht
+-- ein Dungeon unter "Spaeter", nicht unter "Passt".
+local SOON = 5
+function WeintCodex.DungeonPages.FitGroups(level, list)
+    if type(level) ~= "number" then return nil end
+    local groups = {
+        { key = "now",   label = "Passt jetzt", dungeons = {} },
+        { key = "soon",  label = "Bald",        dungeons = {} },
+        { key = "later", label = "Später",      dungeons = {} },
+        { key = "past",  label = "Hinter dir",  dungeons = {} },
+    }
+    for _, d in ipairs(list or D.AllInstances()) do
+        local lo, hi = tonumber(d.minLevel), tonumber(d.maxLevel)
+        local g
+        if lo and hi and hi < level then g = 4
+        elseif lo and lo <= level then g = 1
+        elseif lo and lo <= level + SOON then g = 2
+        else g = 3 end
+        table.insert(groups[g].dungeons, d)
+    end
+    local out = {}
+    for _, g in ipairs(groups) do
+        if #g.dungeons > 0 then out[#out + 1] = g end
+    end
+    return out
+end
+
+local function TreeBuckets()
+    local lvl = MyLevel()
+    local groups = WeintCodex.DungeonPages.FitGroups(lvl)
+    if groups then
+        -- Passt jede Gruppe offen in die Spalte? Sonst die festen Abschnitte.
+        for _, g in ipairs(groups) do
+            local probe = {}
+            for _, x in ipairs(groups) do probe[#probe + 1] = { isGroup = true, label = x.label } end
+            for _, d in ipairs(g.dungeons) do probe[#probe + 1] = { label = d.name, status = "x" } end
+            probe[#probe + 1] = { label = "Beschwörbare Zusatzbosse", status = "x" }
+            if not WeintCodex.Navigation.Fits(probe) then groups = nil break end
+        end
+    end
+    if groups then return groups, true end
+    return D.Brackets(), false
+end
+WeintCodex.DungeonPages.TreeBuckets = TreeBuckets
+
 BuildTree = function(f)
     building = true
 
     local current = D.Get(selectedId) or D.AllInstances()[1]
     selectedId  = current and current.id or nil
-    openBracket = D.BracketIndexOf(selectedId)
+    local buckets = TreeBuckets()
+    openBracket = 1
+    for index, bucket in ipairs(buckets) do
+        for _, d in ipairs(bucket.dungeons) do
+            if d.id == selectedId then openBracket = index end
+        end
+    end
 
     local items = {}
-    for index, bucket in ipairs(D.Brackets()) do
+    for index, bucket in ipairs(buckets) do
         items[#items + 1] = {
             isGroup = true,
             label   = bucket.label,
