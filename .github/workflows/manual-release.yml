@@ -134,7 +134,7 @@ jobs:
         run: |
           set -euo pipefail
           gh api --paginate "repos/$REPO/releases?per_page=100" \
-            --jq '.[] | select(.draft == false and (.tag_name | startswith("v"))) | [.created_at, .tag_name] | @tsv' | sort -r > all.tsv
+            --jq '.[] | select(.draft == false and (.tag_name | startswith("v"))) | [(.published_at // .created_at), .tag_name] | @tsv' | sort -r > all.tsv
           tail -n +$((KEEP + 1)) all.tsv | cut -f2 > drop.txt
           echo "Releases: $(wc -l < all.tsv), zu löschen: $(wc -l < drop.txt)"
           while read -r tag; do
