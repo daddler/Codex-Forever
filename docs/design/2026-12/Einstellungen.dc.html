@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>WeintCodex – Einstellungen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Source+Serif+4:opsz,wght@8..60,600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050507}
+a{color:#A0A0AC}a:hover{color:#EDEDF2}
+.cat{display:flex;align-items:center;justify-content:space-between;height:34px;padding:0 10px;border-radius:6px;color:#A0A0AC;font:13px Inter,sans-serif;background:none;border:0;width:100%;text-align:left;cursor:pointer}
+.cat:hover{background:#141419;color:#EDEDF2}
+.cnt{font-size:11px;color:#8A8A98}
+.row{display:flex;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid #1E1E25}
+.sw{width:38px;height:22px;border-radius:11px;background:#33333C;border:0;position:relative;flex:none;cursor:pointer}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#A0A0AC}
+.sw.on::after{left:19px;background:#14121C}
+.chip{font-size:10px;font-weight:600;color:#F5BD66;border:1px solid #5A4520;border-radius:4px;padding:1px 6px}
+.seg{flex:1;height:64px;border-radius:8px;border:1px solid #26262E;background:#141419;color:#EDEDF2;font:13px Inter,sans-serif;text-align:left;padding:0 14px;cursor:pointer}
+.btn{height:36px;padding:0 14px;border-radius:6px;border:1px solid #33333C;background:#1C1C23;color:#EDEDF2;font:500 13px Inter,sans-serif;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 1280px; height: 800px; box-sizing: border-box; display: grid; grid-template-columns: 256px 1fr; grid-template-rows: 1fr 60px; background: #0C0C0F; color: #EDEDF2; font-family: Inter, sans-serif; border: 1px solid #26262E; border-radius: 12px; overflow: hidden">
+  <nav aria-label="Kategorien" style="grid-row: 1 / 3; background: #08080A; border-right: 1px solid #1E1E25; padding: 18px 12px; display: flex; flex-direction: column; gap: 2px">
+    <h1 style="margin: 0 8px 12px; font-family: 'Source Serif 4', serif; font-size: 22px; font-weight: 600">Einstellungen</h1>
+    <label style="display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 10px; margin-bottom: 10px; border-radius: 6px; background: #141419; border: 1px solid #26262E; color: #8A8A98">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+      <input aria-label="Einstellung suchen" placeholder="Einstellung suchen, z. B. Plakette" style="flex: 1; min-width: 0; background: none; border: 0; color: #EDEDF2; font: 12px Inter, sans-serif; outline: none">
+    </label>
+    <button class="cat" style="background: #1C1C23; color: #F7F7FA; font-weight: 500; box-shadow: inset 2px 0 0 {{accent}}">Schnellstart</button>
+    <button class="cat">Codex-Fenster <span class="cnt">5</span></button>
+    <div style="font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #8A8A98; font-weight: 600; padding: 14px 10px 4px">Spieloberfläche</div>
+    <button class="cat">Aussehen <span class="cnt">9</span></button>
+    <button class="cat">Rahmen &amp; Plaketten <span class="cnt">24</span></button>
+    <button class="cat">Aktionsleisten <span class="cnt">12</span></button>
+    <button class="cat">Karte &amp; Quests <span class="cnt">18</span></button>
+    <button class="cat">Kampf &amp; Ruhe <span class="cnt">15</span></button>
+    <button class="cat">Taschen &amp; Handel <span class="cnt">21</span></button>
+    <button class="cat">Chat &amp; Soziales <span class="cnt">11</span></button>
+    <button class="cat">Klasse &amp; Gruppe <span class="cnt">16</span></button>
+    <div style="font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: #8A8A98; font-weight: 600; padding: 14px 10px 4px">System</div>
+    <button class="cat">Profile</button>
+    <button class="cat">Companion &amp; Zugriff</button>
+    <button class="cat">Diagnose</button>
+  </nav>
+  <main style="padding: 28px 40px; overflow: hidden; display: flex; flex-direction: column; gap: 22px">
+    <div>
+      <h2 style="margin: 0; font-family: 'Source Serif 4', serif; font-size: 26px; font-weight: 600">Schnellstart</h2>
+      <p style="margin: 6px 0 0; font-size: 13px; color: #A0A0AC; max-width: 620px">Wähle, wie viel WeintCodex übernehmen soll. Alles lässt sich danach einzeln ändern.</p>
+    </div>
+    <div role="radiogroup" aria-label="Umfang" style="display: flex; gap: 12px">
+      <button class="seg" role="radio" aria-checked="false"><div style="font-weight: 600">Nur der Codex</div><div style="font-size: 11px; color: #8A8A98; margin-top: 3px">Spieloberfläche bleibt wie sie ist</div></button>
+      <button class="seg" role="radio" aria-checked="true" style="border-color: {{accent}}; box-shadow: inset 0 0 0 1px {{accent}}"><div style="font-weight: 600">Ausgewogen</div><div style="font-size: 11px; color: #8A8A98; margin-top: 3px">Rahmen, Karte, Taschen, Komfort</div></button>
+      <button class="seg" role="radio" aria-checked="false"><div style="font-weight: 600">Alles</div><div style="font-size: 11px; color: #8A8A98; margin-top: 3px">Jedes Modul im WeintCodex-Stil</div></button>
+    </div>
+    <section aria-labelledby="oft">
+      <h3 id="oft" style="margin: 0; font-size: 12px; font-weight: 600; color: #A0A0AC; letter-spacing: .04em">AM HÄUFIGSTEN GEÄNDERT</h3>
+      <div class="row"><div style="flex: 1"><div style="font-size: 14px">Questpfeil</div><div style="font-size: 12px; color: #8A8A98; margin-top: 2px">Zeigt zur gewählten Quest, mit Entfernung</div></div><button class="sw on" role="switch" aria-checked="true" aria-label="Questpfeil" style="background: {{accent}}"></button></div>
+      <div class="row"><div style="flex: 1"><div style="font-size: 14px; display: flex; gap: 8px; align-items: center">Schadensanzeige <span class="chip">NEU LADEN</span></div><div style="font-size: 12px; color: #8A8A98; margin-top: 2px">Schaden und Heilung je Spieler</div></div><button class="sw on" role="switch" aria-checked="true" aria-label="Schadensanzeige" style="background: {{accent}}"></button></div>
+      <div class="row"><div style="flex: 1"><div style="font-size: 14px">Ruhe außerhalb des Kampfes</div><div style="font-size: 12px; color: #8A8A98; margin-top: 2px">Rahmen und Leisten blenden sich aus, wenn nichts los ist</div></div><button class="sw" role="switch" aria-checked="false" aria-label="Ruhe außerhalb des Kampfes"></button></div>
+      <div class="row"><div style="flex: 1"><div style="font-size: 14px">Fenstergröße</div><div style="font-size: 12px; color: #8A8A98; margin-top: 2px">Gilt für das Codex-Fenster</div></div><input type="range" aria-label="Fenstergröße" min="70" max="130" value="100" style="width: 200px; accent-color: {{accent}}"><span style="width: 44px; text-align: right; font-size: 13px; color: #A0A0AC">100 %</span></div>
+      <div class="row" style="border-bottom: 0"><div style="flex: 1"><div style="font-size: 14px">Rahmen frei verschieben</div><div style="font-size: 12px; color: #8A8A98; margin-top: 2px">Gestaltungsmodus: alles ziehen, dann sichern</div></div><button class="btn">Gestaltungsmodus</button></div>
+    </section>
+  </main>
+  <footer style="grid-column: 2; border-top: 1px solid #26262E; background: #141419; display: flex; align-items: center; gap: 14px; padding: 0 40px">
+    <span style="width: 8px; height: 8px; border-radius: 50%; background: #F5BD66"></span>
+    <span style="font-size: 13px; flex: 1">1 Änderung wird nach dem Neuladen aktiv</span>
+    <button class="btn">Später</button>
+    <button class="btn" style="background: {{accent}}; border-color: {{accent}}; color: #14121C">Jetzt neu laden</button>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#7C6CFF"},"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+return { accent: this.props.accent ?? '#7C6CFF' };
+}
+}
+</script>
+</body>
+</html>

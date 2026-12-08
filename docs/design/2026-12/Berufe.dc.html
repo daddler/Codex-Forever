@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>WeintCodex – Berufe</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Source+Serif+4:opsz,wght@8..60,600&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#050507}
+a{color:#A0A0AC}a:hover{color:#EDEDF2}
+.pt{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:12px 16px;min-width:190px;border-radius:8px;border:1px solid #26262E;background:#141419;color:#EDEDF2;font:13px Inter,sans-serif;cursor:pointer}
+.f{height:32px;padding:0 12px;border-radius:16px;border:1px solid #33333C;background:none;color:#A0A0AC;font:12px Inter,sans-serif;cursor:pointer}
+.r{display:flex;align-items:center;gap:12px;padding:0 14px;height:52px;border-bottom:1px solid #1E1E25;background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left;color:#EDEDF2;font:13px Inter,sans-serif;cursor:pointer}
+.d{width:9px;height:9px;border-radius:50%;flex:none}
+.tag{font-size:11px;color:#8A8A98;margin-left:auto}
+.btn{height:36px;padding:0 14px;border-radius:6px;border:1px solid #33333C;background:#1C1C23;color:#EDEDF2;font:500 13px Inter,sans-serif;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 1280px; height: 800px; box-sizing: border-box; display: flex; flex-direction: column; background: #0C0C0F; color: #EDEDF2; font-family: Inter, sans-serif; border: 1px solid #26262E; border-radius: 12px; overflow: hidden; padding: 26px 36px; gap: 18px">
+  <header style="display: flex; align-items: flex-end; justify-content: space-between">
+    <div>
+      <div style="font-size: 12px; color: #8A8A98">Fortschritt</div>
+      <h1 style="margin: 4px 0 0; font-family: 'Source Serif 4', serif; font-size: 30px; font-weight: 600">Berufe</h1>
+    </div>
+    <label style="display: flex; align-items: center; gap: 8px; height: 36px; width: 280px; padding: 0 12px; border-radius: 6px; background: #141419; border: 1px solid #26262E; color: #8A8A98">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+      <input aria-label="Rezept oder Reagenz suchen" placeholder="Rezept oder Reagenz suchen" style="flex: 1; min-width: 0; background: none; border: 0; color: #EDEDF2; font: 12px Inter, sans-serif; outline: none">
+    </label>
+  </header>
+  <div role="tablist" aria-label="Beruf" style="display: flex; gap: 12px">
+    <button class="pt" role="tab" aria-selected="true" style="border-color: {{accent}}; box-shadow: inset 0 0 0 1px {{accent}}"><span style="font-weight: 600">Schmiedekunst</span><span style="font-size: 12px; color: #A0A0AC">142 / 225 · Geselle</span><span style="width: 158px; height: 4px; border-radius: 2px; background: #1C1C23"><span style="display: block; width: 63%; height: 4px; border-radius: 2px; background: {{accent}}"></span></span></button>
+    <button class="pt" role="tab" aria-selected="false"><span style="font-weight: 600">Bergbau</span><span style="font-size: 12px; color: #A0A0AC">160 / 225 · Geselle</span><span style="width: 158px; height: 4px; border-radius: 2px; background: #1C1C23"><span style="display: block; width: 71%; height: 4px; border-radius: 2px; background: #A0A0AC"></span></span></button>
+    <button class="pt" role="tab" aria-selected="false"><span style="font-weight: 600">Erste Hilfe</span><span style="font-size: 12px; color: #A0A0AC">75 / 150 · Lehrling</span><span style="width: 158px; height: 4px; border-radius: 2px; background: #1C1C23"><span style="display: block; width: 50%; height: 4px; border-radius: 2px; background: #A0A0AC"></span></span></button>
+  </div>
+  <div style="display: grid; grid-template-columns: 1fr 420px; gap: 18px; flex: 1; min-height: 0">
+    <section style="background: #141419; border: 1px solid #26262E; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden" aria-label="Rezepte">
+      <div style="display: flex; gap: 8px; padding: 14px; border-bottom: 1px solid #26262E">
+        <button class="f" style="background: {{accent}}; border-color: {{accent}}; color: #14121C; font-weight: 600">Bringt Punkte · 6</button>
+        <button class="f">Beim Lehrer lernbar · 3</button>
+        <button class="f">Bald · 4</button>
+        <button class="f">Neu in Forever · 2</button>
+        <button class="f">Alle</button>
+      </div>
+      <button class="r" style="background: #1C1C23; box-shadow: inset 2px 0 0 {{accent}}"><span class="d" style="background: #FF8040"></span><span>Schwere Bronzerüstung</span><span class="tag">orange · sicher +1</span></button>
+      <button class="r"><span class="d" style="background: #FF8040"></span><span>Bronzeschwert</span><span class="tag">orange · sicher +1</span></button>
+      <button class="r"><span class="d" style="background: #FFFF00"></span><span>Schwerer Schleifstein</span><span class="tag">gelb · meist +1</span></button>
+      <button class="r"><span class="d" style="background: #FFFF00"></span><span>Grüne Eisenstiefel</span><span class="tag">gelb · meist +1</span></button>
+      <button class="r"><span class="d" style="background: #40C040"></span><span>Kupferkettengürtel</span><span class="tag">grün · selten +1</span></button>
+      <button class="r"><span class="d" style="background: #40C040"></span><span>Bronzene Streitaxt</span><span class="tag">grün · selten +1</span></button>
+      <div style="margin-top: auto; padding: 12px 14px; font-size: 11px; color: #8A8A98; border-top: 1px solid #26262E">Farbe wie im Berufsfenster des Spiels · Sortiert nach: lohnt sich am meisten</div>
+    </section>
+    <aside style="background: #141419; border: 1px solid #26262E; border-radius: 10px; padding: 22px; display: flex; flex-direction: column; gap: 16px" aria-label="Rezept">
+      <div>
+        <div style="font-size: 11px; font-weight: 600; color: #FF8040">ORANGE · SICHER +1 PUNKT</div>
+        <h2 style="margin: 6px 0 0; font-family: 'Source Serif 4', serif; font-size: 22px; font-weight: 600">Schwere Bronzerüstung</h2>
+        <div style="font-size: 12px; color: #A0A0AC; margin-top: 4px">Bekannt · grau ab Fertigkeit [WERT]</div>
+      </div>
+      <div>
+        <div style="font-size: 12px; font-weight: 600; color: #A0A0AC; margin-bottom: 6px">REAGENZIEN</div>
+        <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #1E1E25; font-size: 13px"><span>Bronzebarren</span><span style="color: #52D892">12 / 10</span></div>
+        <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #1E1E25; font-size: 13px"><span>Schwerer Schleifstein</span><span style="color: #F88C8B">0 / 2</span></div>
+        <div style="display: flex; justify-content: space-between; padding: 8px 0; font-size: 13px"><span>Wollstoff</span><span style="color: #52D892">8 / 4</span></div>
+      </div>
+      <div style="background: #0C0C0F; border: 1px solid #26262E; border-radius: 8px; padding: 12px 14px; font-size: 12px; color: #A0A0AC; line-height: 1.5">Fehlt: 2 Schwere Schleifsteine – selbst herstellbar (gelb), dafür 4 Schwerer Stein.</div>
+      <div style="margin-top: auto; display: flex; flex-direction: column; gap: 8px">
+        <div style="font-size: 12px; color: #A0A0AC">Nächster Lehrer: [NAME], [ORT]</div>
+        <div style="display: flex; gap: 10px">
+          <button class="btn" style="flex: 1; background: {{accent}}; border-color: {{accent}}; color: #14121C">Auf Karte zeigen</button>
+          <button class="btn">Einkaufsliste</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"accent":{"editor":"color","default":"#7C6CFF"},"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() {
+return { accent: this.props.accent ?? '#7C6CFF' };
+}
+}
+</script>
+</body>
+</html>
