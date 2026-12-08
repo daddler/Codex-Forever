@@ -692,12 +692,6 @@ K.Register({
             B:Section("Codex an Fenstern des Spiels")
             B:Row(Row2({ type = "toggle", label = "Verweise zu Codex an Fenstern des Spiels", key = "codexLinks",
                          description = "Unter Berufen, Lehrer, Charakter, Zauberbuch, Talenten, Ruf, Bank, Taschen, Auktionshaus, Gruppensuche und Kompendium ein Knopf, der Codex oder den passenden Helfer genau dort öffnet – beim Beruf mit dem offenen Beruf, im Dungeon mit diesem Dungeon." }))
-            -- Schalter, die auch auf Seiten des Codex stehen - derselbe Wert.
-            B:Section("Inventar")
-            B:Row({ type = "toggle", label = "Bestand im Tooltip zeigen", key = "invTooltip",
-                    description = "Wie viele deine Charaktere von einem Gegenstand haben – auch auf der Seite Inventar." },
-                  { type = "toggle", label = "Charaktere anderer Realms", key = "invAllRealms" })
-            B:Row({ type = "toggle", label = "Charaktere der anderen Fraktion", key = "invOtherFaction" }, { type = "empty" })
             B:Section("Kompendium")
             B:Row({ type = "toggle", label = "Fenster mit Boss-Tipp beim Anvisieren",
                     get = function() local BT = WeintCodex.UIBossTarget return BT and BT.Enabled() or false end,
@@ -708,6 +702,15 @@ K.Register({
                     set = function(v) local OC = WeintCodex.UIOwnCooldowns if OC and OC.Set then OC.Set("attuneTracker", v and true or false) end
                         local AT = WeintCodex.UIAttunements if AT and AT.Update then AT.Update() end end,
                     description = "Schlüssel und Einstimmungen: der nächste Schritt der Questkette – derselbe Schalter wie bei den Erinnerungen." })
+        end },
+        -- C2: die Schalter der Seite Inventar unter Taschen & Handel.
+        { key = "inventar", label = "Inventar", build = function(B)
+            -- Dieselben Werte wie auf der Seite Inventar.
+            B:Section("Inventar")
+            B:Row({ type = "toggle", label = "Bestand im Tooltip zeigen", key = "invTooltip",
+                    description = "Wie viele deine Charaktere von einem Gegenstand haben – auch auf der Seite Inventar." },
+                  { type = "toggle", label = "Charaktere anderer Realms", key = "invAllRealms" })
+            B:Row({ type = "toggle", label = "Charaktere der anderen Fraktion", key = "invOtherFaction" }, { type = "empty" })
         end },
         { key = "fehler", label = "Fehler", build = function(B)
             B:Section("Fehler")
@@ -745,7 +748,7 @@ end
 --   Welt und Karte    Karte, Sammeln, Seltene Gegner
 --   Handel, Gespraeche Auktionshaus, Fluestern, Gespraeche
 QoL.PAGE_ORDER = {
-    automatik = 1, anzeigen = 2, wuerfe = 2.1, stufenaufstieg = 2.2, verweise = 2.3, fehler = 2.4,
+    automatik = 1, anzeigen = 2, wuerfe = 2.1, stufenaufstieg = 2.2, verweise = 2.3, inventar = 2.35, fehler = 2.4,
     rausda = 10, automark = 11, klickzauber = 12, entfluchen = 12.5, makros = 13, helfer = 13.5,
     karte = 20, questhilfe = 20.5, sammeln = 21, glitzern = 22, selten = 23,
     auktion = 30, fluestern = 31, gespraeche = 32,

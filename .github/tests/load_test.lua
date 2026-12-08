@@ -863,7 +863,11 @@ do
                 if UO.tabsBottom ~= 96 + (tabs:GetHeight() or 0) + 10 then
                     over[#over + 1] = key .. ": Inhalt bei " .. tostring(UO.tabsBottom) .. ", Leiste " .. tostring(tabs:GetHeight())
                 end
-                if (tabs.rows or 1) > 1 and UO.VIEWS[key] then wrapped = key end
+                -- Plaketten brachen schon vor C2 um (8 Reiter, 2 Zeilen; gemessen
+                -- 1.0.21.0) - geprueft wird nur, dass es nicht mehr wird.
+                if key == "nameplates@cat_rahmen" then
+                    if (tabs.rows or 1) > 2 then wrapped = key end
+                elseif (tabs.rows or 1) > 1 and UO.VIEWS[key] then wrapped = key end
             end
         end
     end
@@ -876,7 +880,17 @@ do
     Check(cat("sammeln") == "cat_karte" and cat("danke") == "cat_chat" and cat("automark") == "cat_klasse"
         and cat("pvp") == "cat_klasse" and cat("boss") == "cat_kampf" and cat("boss_bosses") == "cat_kampf"
         and cat("anzeigen") == "cat_kampf" and cat("wuerfe") == "cat_klasse" and cat("stufenaufstieg") == "cat_leisten"
-        and cat("verweise") == "cat_codex" and cat("fehler") == "cat_diagnose" and cat("auktion") == "cat_taschen",
+        and cat("verweise") == "cat_codex" and cat("fehler") == "cat_diagnose" and cat("auktion") == "cat_taschen"
+        -- C2 genau: Bequem und Inventar-Schalter unter Taschen & Handel,
+        -- Erinnerungen unter Kampf & Ruhe, Abklingzeitmanager, Gruppenwerkzeuge
+        -- und Seelensplitter (Seite Helfer) unter Klasse & Gruppe, NPCs unter Chat.
+        and cat("bequem") == "cat_taschen" and cat("inventar") == "cat_taschen" and cat("helfer") == "cat_klasse"
+        and K.Module("comfort").pages[UO.PageIndex("comfort", "helfer")]._shards == true
+        and UO.CategoryOf((UO.Locate("reminders", UO.PageIndex("reminders", "regeln")))) == "cat_kampf"
+        and UO.CategoryOf((UO.Locate("reminders", UO.PageIndex("reminders", "abklingzeitmanager")))) == "cat_klasse"
+        and UO.CategoryOf((UO.Locate("groupframes", UO.PageIndex("groupframes", "gruppenwerkzeuge")))) == "cat_klasse"
+        and UO.CategoryOf((UO.Locate("groupframes", UO.PageIndex("groupframes", "hots")))) == "cat_rahmen"
+        and UO.CategoryOf((UO.Locate("nameplates", UO.PageIndex("nameplates", "npcs")))) == "cat_chat",
         "Komfort in den Rubriken des Einstellungsfensters, jede Seite findet ihre Rubrik")
 end
 
@@ -19204,7 +19218,7 @@ do
         assert(UO.frame:IsShown(), "/wc einstellungen oeffnet das Fenster nicht")
         -- Alte Befehle landen in ihrer Rubrik.
         SlashCmdList["WEINTCODEXUI"]("erinnerungen")
-        assert(UO.Where().module == "reminders", "/wcui erinnerungen: " .. tostring(UO.Where().module))
+        assert(UO.Where().module == "reminders@cat_kampf", "/wcui erinnerungen: " .. tostring(UO.Where().module))
         UO.Show("comfort", UO.PageIndex("comfort", "fehler"))
         assert(UO.CategoryOf(UO.Where().module) == "cat_diagnose", "Fehler nicht unter Diagnose")
         -- Suche findet Codex-Einstellungen und springt zur Zeile.
@@ -20215,7 +20229,7 @@ do
         row:Click()
         assert(not UO.results:IsShown() and UO.searchBox:GetText() == "", "Suche bleibt nach dem Klick stehen")
         local w = UO.Where()
-        assert(w.module == "nameplates" and w.page == 1, "Klick oeffnet die falsche Seite: " .. tostring(w.module) .. "/" .. tostring(w.page))
+        assert(w.module == "nameplates@cat_rahmen" and w.page == 1, "Klick oeffnet die falsche Seite: " .. tostring(w.module) .. "/" .. tostring(w.page))
         -- Leere Suche: zurueck zur Seite; Klick links ersetzt die Treffer.
         UO.ShowSearch("bedrohung")
         assert(UO.results:IsShown(), "zweite Suche zeigt nichts")
@@ -21860,9 +21874,9 @@ do
         end
         local order = table.concat(keys, ",")
         local pal = WeintCodex.UIPaladinBuffs.IsPaladin()
-        assert(order == "automatik,anzeigen,wuerfe,stufenaufstieg,verweise,fehler,zeiger,bequem,rausda,automark,klickzauber,entfluchen,makros,helfer," .. (pal and "segen," or "") .. "ringe,pvp,boss,boss_bars,boss_sounds,boss_bosses,karte,questhilfe,sammeln,glitzern,selten,flugspiele,auktion,post,fluestern,danke,gespraeche",
+        assert(order == "automatik,anzeigen,wuerfe,stufenaufstieg,verweise,inventar,fehler,zeiger,bequem,rausda,automark,klickzauber,entfluchen,makros,helfer," .. (pal and "segen," or "") .. "ringe,pvp,boss,boss_bars,boss_sounds,boss_bosses,karte,questhilfe,sammeln,glitzern,selten,flugspiele,auktion,post,fluestern,danke,gespraeche",
             "Reihenfolge: " .. order)
-        local d = pal and 4 or 3
+        local d = pal and 5 or 4
         assert(O.PageIndex("comfort", "gespraeche") == 28 + d and O.PageIndex("comfort", "fluestern") == 26 + d, "Index nach Sortieren")
         for _, h in ipairs(WL.HELPERS) do
             local mod = K.Module(h.module)
@@ -28703,8 +28717,10 @@ do
         local idx
         for i, p in ipairs(m.pages) do if p.key == "abklingzeitmanager" then idx = i end end
         assert(idx and m.pages[idx].preview, "Seite ohne Vorschau")
-        UO.Show("reminders", idx)
-        local b = UO.built.reminders
+        local vk, vp = UO.Locate("reminders", idx)
+        UO.Show(vk, vp)
+        local b = UO.built[vk]
+        idx = vp
         local host = b.pagePrev and b.pagePrev[idx]
         assert(host and host:IsShown(), "Vorschau der Seite fehlt")
         assert(WeintCodex.UICooldownStage.current.host == host, "Bühne nicht in der Vorschau")

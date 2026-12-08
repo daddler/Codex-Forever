@@ -9,6 +9,20 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.21.0] – 2026-12-08
+
+Neues Design: Einstellungsrubriken genau nach Tabelle C2 der Funktionsinventur.
+
+### Geändert
+- Taschen & Handel: „Bequem“ und die Schalter des Inventars (eigene Seite „Inventar“ im Komfort).
+- Kampf & Ruhe: Erinnerungen; Klasse & Gruppe: Abklingzeitmanager, Gruppenwerkzeuge, Seelensplitter (Seite „Helfer“); Chat & Soziales: Farben je NPC. Module werden dafür in Ansichten geteilt (`O.PLACE` je Seite), Schlüssel und Befehle bleiben.
+
+### Behoben
+- Seelensplitter hängen sich erst beim Login an die Seite „Helfer“ (die lädt später).
+
+### Bekannt
+- Die Reiterleiste der Plaketten bricht weiter in zwei Zeilen um (vorher 8, jetzt 7 Reiter); der Test hält sie bei höchstens zwei.
+
 ## [1.0.20.0] – 2026-12-08
 
 Neues Design, Rest von Etappe 5 (`docs/design/2026-12/umsetzungsbericht.md`).

@@ -155,9 +155,9 @@ baut und der Detailbereich rechts für alle derselbe ist.
   Satz „Wirkt/Gilt nach dem Neuladen.“ fällt dort weg. Fußleiste: „X Änderungen
   werden nach dem Neuladen aktiv · Später · Jetzt neu laden“ (`K.ReloadCount`,
   `K.ReloadLater`; neu geladen wird nur über `K.ReloadButton`/`AttachReload`).
-- **Schalter von Seiten** (Inventar: Tooltip/Realms/Fraktion, Boss-Fenster beim
-  Anvisieren, Einstimmungen) stehen zusätzlich unter Codex-Fenster › Verweise &
-  Seiten. Es sind dieselben gespeicherten Werte.
+- **Schalter von Seiten** (Boss-Fenster beim Anvisieren, Einstimmungen) stehen
+  zusätzlich unter Codex-Fenster › Verweise & Seiten; die Inventar-Schalter seit
+  1.0.21.0 nach C2 unter Taschen & Handel (Seite „Inventar“). Es sind dieselben gespeicherten Werte.
 - **Geblieben:** Feineinstellungen (`B:Advanced()`), Abhängigkeiten, Vorschau,
   Modulstatus (Punkt je Eintrag), Gestaltungsmodus, Standard, Größe und
   Skalierung des Fensters.
@@ -190,6 +190,18 @@ baut und der Detailbereich rechts für alle derselbe ist.
 - Materialien → **Gildenbank** (ID `materialien`)
 - Gruppen: Leveln / Gruppe / Gilde / System → **Heute / Fortschritt / Instanzen /
   Gruppe & Gilde**, dazu unten angeheftet
+
+### Nachtrag 1.0.21.0 – Zuordnung genau nach C2
+- Taschen & Handel: „Bequem“, Inventar-Schalter. Kampf & Ruhe: Erinnerungen.
+  Klasse & Gruppe: Abklingzeitmanager, Gruppenwerkzeuge, Seelensplitter (Seite
+  „Helfer“). Chat & Soziales: Farben je NPC.
+- Dafür werden Plaketten, Gruppenrahmen und Erinnerungen wie Komfort in
+  Ansichten geteilt (`O.PLACE` je Seite); Schlüssel, `store` und Befehle bleiben.
+- Behoben: Die Seelensplitter-Einstellungen hingen an einer Seite, die beim
+  Laden noch nicht existierte; sie hängen sich jetzt beim Login an.
+- Bekannt, nicht neu: Die Reiterleiste der Plaketten bricht in zwei Zeilen um
+  (vorher 8, jetzt 7 Reiter). Das war vorher ungeprüft; der Test erlaubt jetzt
+  höchstens zwei Zeilen.
 
 ## Abweichungen vom Entwurf, mit Grund
 1. **Bossliste links + Detail rechts (Kompendium):** nicht umgesetzt. Das

@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.21.0",
+        date    = "08.12.2026",
+        notes   = {
+            "|cff7C6CFFEinstellungen sortiert|r – Erinnerungen stehen unter Kampf & Ruhe, Abklingzeitmanager, Gruppenwerkzeuge und Seelensplitter unter Klasse & Gruppe, „Bequem“ und das Inventar unter Taschen & Handel, die Farben je NPC unter Chat & Soziales. Befehle und Einstellungen bleiben, wie sie waren.",
+        },
+    },
+    {
         version = "1.0.20.0",
         date    = "08.12.2026",
         notes   = {

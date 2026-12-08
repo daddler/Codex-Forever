@@ -162,18 +162,30 @@ if mod then
     for k, v in pairs(SS.DEFAULTS) do
         if mod.defaults[k] == nil then mod.defaults[k] = v end
     end
-    for _, page in ipairs(mod.pages) do
-        if page.key == "automatik" then
-            local orig = page.build
-            page.build = function(B, ...)
-                if orig then orig(B, ...) end
-                if not SS.IsWarlock() then return end
-                B:Section("Seelensplitter", "Hexenmeister: so viele Seelensplitter behältst du – jeder weitere wird gleich gelöscht. Nur Seelensplitter, nie im Kampf. Erlaubt das Spiel das Löschen nur auf Klick, erscheint stattdessen ein Knopf.")
-                B:Row({ type = "toggle", label = "Seelensplitter begrenzen", key = "shardLimit" },
-                      { type = "slider", label = "Höchstens behalten", key = "shardMax", min = 1, max = 40, step = 1,
-                        disabled = function() return not K.Get(KEY, "shardLimit") end })
+    -- C2: Seelensplitter unter Klasse & Gruppe (Seite Helfer), seit 1.0.21.0.
+    -- Die Seite legt ui/qolextra.lua an, das spaeter laedt: erst beim Login einhaengen.
+    local function Hook()
+        for _, page in ipairs(mod.pages) do
+            if page.key == "helfer" and not page._shards then
+                page._shards = true
+                local orig = page.build
+                page.build = function(B, ...)
+                    if orig then orig(B, ...) end
+                    if not SS.IsWarlock() then return end
+                    B:Section("Seelensplitter", "Hexenmeister: so viele Seelensplitter behältst du – jeder weitere wird gleich gelöscht. Nur Seelensplitter, nie im Kampf. Erlaubt das Spiel das Löschen nur auf Klick, erscheint stattdessen ein Knopf.")
+                    B:Row({ type = "toggle", label = "Seelensplitter begrenzen", key = "shardLimit" },
+                          { type = "slider", label = "Höchstens behalten", key = "shardMax", min = 1, max = 40, step = 1,
+                            disabled = function() return not K.Get(KEY, "shardLimit") end })
+                end
+                return true
             end
         end
+    end
+    SS.HookPage = Hook
+    if not Hook() then
+        local f = CreateFrame("Frame")
+        f:RegisterEvent("PLAYER_LOGIN")
+        f:SetScript("OnEvent", function(self) Hook(); self:UnregisterAllEvents() end)
     end
 end
 
