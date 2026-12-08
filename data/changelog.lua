@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.0.2",
+        date    = "08.12.2026",
+        notes   = {
+            "|cff7C6CFFAbfahrtszeiten nach dem Fahrplan des Spiels|r – Schiffe, Zeppeline und Tiefenbahn richten sich jetzt nach der Uhr des Servers wie bei anderen Reise-Addons. Gemessene Zeiten gelten nur noch für Linien ohne Fahrplan.",
+            "|cff7C6CFFPfeil und Karte zeigen dieselbe Abfahrt|r – die Zeit unter dem Questpfeil zählt jetzt sauber herunter.",
+        },
+    },
+    {
         version = "1.1.0.1",
         date    = "08.12.2026",
         notes   = {

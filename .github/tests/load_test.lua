@@ -5017,6 +5017,18 @@ do
         -- Jetzt Phase 0 (+ 0 s Weg): Abfahrt bei 60 s.
         assert(hop and hop.departIn and math.abs(hop.departIn - 60) < 1, "Abfahrt: " .. tostring(hop and hop.departIn))
         assert(RT.Line(r, hop):find("Abfahrt in 1:00", 1, true), "Zeile: " .. RT.Line(r, hop))
+        -- 1.1.0.2: Route behalten, Zeitmarke neu gesetzt - die Abfahrt zaehlt weiter herunter.
+        do
+            local oT = _G.GetTime
+            _G.GetTime = function() return 1000 end
+            r.at, r._hop = 1000, nil
+            local h2 = RT.Next(r)
+            _G.GetTime = function() return 1020 end
+            r.at = 1020
+            assert(RT.Line(r, h2):find("Abfahrt in 0:40", 1, true), "Abfahrt bleibt stehen: " .. RT.Line(r, h2))
+            _G.GetTime = oT
+            r._hop = nil
+        end
         -- 6.32.5.0/6.32.6.0: zwei Linien ueber dieselben Anleger, eine gemessen -
         -- beide haben damit einen Fahrplan; Abfahrt steht da.
         local td = WeintCodex.TravelData
@@ -31957,16 +31969,24 @@ do
         local wait = RT.Ride(route, 1, 2, 0)
         local d = math.abs(wait - want) % t.p
         assert(math.min(d, t.p - d) < 1, "Abfahrt nach Fahrplan falsch: " .. wait .. " statt " .. want)
-        -- Eine Messung geht vor.
+        -- 1.1.0.2: der Fahrplan geht vor (wie Tripview/OneForAll/DockWatch),
+        -- eine Messung gilt nur fuer Linien ohne Fahrplan.
         anchors[241] = { epoch = 12345, seen = math.floor(nowMs / 1000) }
-        assert(RT.Anchor(route) == anchors[241], "Messung geht nicht vor")
+        assert(RT.Anchor(route) == a, "Messung verdraengt den Fahrplan")
         anchors[241] = nil
+        assert(route.period == math.floor(t.p * 1000 + 0.5), "Umlauf nicht aus dem Fahrplan: " .. route.period)
+        local free = RT.RouteById(301)
+        if free then
+            anchors[301] = { epoch = 12345, seen = math.floor(nowMs / 1000) }
+            assert(RT.Anchor(free) == anchors[301], "Linie ohne Fahrplan nimmt die Messung nicht")
+            anchors[301] = nil
+        end
         -- Zwei Linien ohne passenden Fahrplan bleiben ungemessen.
         assert(WeintCodex.TransportTimes[301] == nil and WeintCodex.TransportTimes[11457] == nil,
             "Linie mit abweichendem Umlauf nach Fahrplan")
     end)
     RT.Anchors = oA
-    Check(ok, "Routen: Abfahrt nach der Uhr des Servers, Messung geht vor" .. (ok and "" or (": " .. tostring(err))))
+    Check(ok, "Routen: Abfahrt nach der Uhr des Servers, Fahrplan geht vor" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.0.17.0: Boss-Tipps von Spielern gesammelt, je Boss, mehrere Gegner je Zeile.

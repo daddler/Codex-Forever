@@ -9,6 +9,12 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.0.2] – 2026-12-08
+
+### Behoben
+- Abfahrtszeiten: `RT.Anchor` nimmt den Fahrplan nach der Uhr des Servers (`RT.ClockAnchor`, `data/transport_times.lua`) vor eigener oder geteilter Messung – so rechnen auch Azeroth Tripview, OneForAll und DockWatch. Der Umlauf einer Linie mit Fahrplan kommt aus dem Fahrplan (`tt.p`), nicht aus `data/travel.lua` (bis 0,5 s je Umlauf daneben, nach zwei Stunden eine Viertelminute). Messung nur noch für Linien ohne Fahrplan.
+- Questpfeil: Abfahrt als fester Zeitpunkt (`hop.departAt`). Wurde die Route beim Weiterlaufen behalten (`RT.StillGood`), setzte der Planer ihre Zeitmarke neu und die Zeit unter dem Pfeil blieb stehen – Pfeil 3:46, Karte 2:36.
+
 ## [1.1.0.1] – 2026-12-08
 
 ### Behoben

@@ -175,6 +175,11 @@ function RT.Build(force)
     for _, id in ipairs(ids) do
         local r = d.routes[id]
         local route = { id = id, kind = r[1], faction = r[2], period = r[3], stops = r[4], frames = r[5] }
+        -- 1.1.0.2: der Umlauf aus dem Fahrplan des Clients (TaxiPathNode),
+        -- nicht der gemessene - 0,5 s je Umlauf Unterschied waren nach zwei
+        -- Stunden eine Viertelminute daneben.
+        local tt = WeintCodex.TransportTimes and WeintCodex.TransportTimes[id]
+        if tt and tt.p then route.period = math.floor(tt.p * 1000 + 0.5) end
         routeList[#routeList + 1] = route
         -- Je Anleger: welche Linien dort halten.
         for i = 1, #route.stops, 3 do
@@ -370,6 +375,14 @@ end
 -- Beta-Test 6.32.5.0 bestaetigt: zweiter Zug kam an, der gemessene fuhr
 -- laut Plan genau 85 s spaeter ("Abfahrt in 1:25").
 function RT.Anchor(route)
+    -- 1.1.0.2 (Spieler: "Abfahrtszeiten meist nicht korrekt"): Hat die Linie
+    -- einen Fahrplan nach der Uhr des Servers, gilt er - so rechnen auch
+    -- Azeroth Tripview, OneForAll und DockWatch. Gemessene und geteilte
+    -- Zeiten liefen vorher vor und wichen mit jeder Stunde weiter ab (Umlauf
+    -- aus der eigenen Messung, Fehler fremder Messungen); sie gelten nur noch
+    -- fuer Linien ohne Fahrplan.
+    local clock = RT.ClockAnchor(route)
+    if clock then return clock end
     local own = RT.OwnAnchor(route)
     if own then return own end
     for _, other in ipairs(route.siblings or {}) do
@@ -378,14 +391,14 @@ function RT.Anchor(route)
             if a then return a end
         end
     end
-    return RT.ClockAnchor(route)
+    return nil
 end
 
 -- 1.0.17.0: Ohne Messung der Fahrplan nach der Uhr des Servers. Jede Bahn
 -- folgt dem Millisekundenzaehler des Servers (Unixzeit in 32 Bit, Ueberlauf
 -- alle 49,7 Tage); ihr Platz im Umlauf ist die Zeit seit dem Ueberlauf modulo
--- Umlauf (data/transport_times.lua, aus OneForAll/Azeroth Tripview). Eine
--- Messung oder geteilte Zeit geht immer vor; geteilt wird nur Gemessenes.
+-- Umlauf (data/transport_times.lua, aus OneForAll/Azeroth Tripview).
+-- Seit 1.1.0.2 geht der Fahrplan vor (RT.Anchor); geteilt wird nur Gemessenes.
 -- Je Linie eine Tabelle, hoechstens jede Minute neu gerechnet.
 local CLOCK_WRAP = 4294967296
 local clockCache = {}
@@ -784,7 +797,15 @@ function RT.BuildNext(route)
         local m = legs[k].mode
         if m == "flight" then break end
         if m == "boat" or m == "zeppelin" or m == "tram" or m == "lift" then
-            if legs[k].wait then hop.departIn = legs[k].at + legs[k].wait else hop.untimed = true end
+            if legs[k].wait then
+                hop.departIn = legs[k].at + legs[k].wait
+                -- 1.1.0.2 (Bericht: Pfeil 3:46, Karte 2:36): die Abfahrt als
+                -- fester Zeitpunkt. Die Route wird beim Weiterlaufen behalten
+                -- und ihre Zeitmarke neu gesetzt - von der aus gezaehlt blieb
+                -- die Zeit unter dem Pfeil stehen.
+                local now = _G.GetTime and _G.GetTime() or 0
+                hop.departAt = (route.at or now) + hop.departIn
+            else hop.untimed = true end
             break
         end
     end
@@ -817,7 +838,7 @@ function RT.BuildLine(route, hop)
         s = s .. " · " .. hop.leg
         if hop.departIn then
             local now = _G.GetTime and _G.GetTime() or 0
-            local left = hop.departIn - (now - (route.at or now))
+            local left = hop.departAt and (hop.departAt - now) or (hop.departIn - (now - (route.at or now)))
             s = s .. ", Abfahrt in " .. RT.FormatTime(left)
         elseif hop.untimed then
             s = s .. ", Fahrplan unbekannt"
