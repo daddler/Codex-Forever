@@ -873,6 +873,23 @@ do
     -- 6.103.0.0: Komfort in Themen - keine Reiterleiste braucht mehr zwei
     -- Zeilen (bis 6.102 brach die des Komforts mit 17 Reitern um).
     Check(wrapped == nil, "keine Reiterleiste bricht um (" .. tostring(wrapped) .. ")")
+    -- 1.0.28.0: Rubriken nach Spielsituation - Kampf & Ruhe direkt vor Klasse & Gruppe.
+    Check(UO.CAT.cat_klasse.order == UO.CAT.cat_kampf.order + 1 and UO.CAT.cat_kampf.order < UO.CAT.cat_karte.order,
+        "Rubriken: Kampf & Ruhe neben Klasse & Gruppe, vor dem Alltag")
+    do  -- eigene Auswahl: erst fragen
+        local PRx, asked = WeintCodex.UIProfiles, nil
+        local oldC, oldL, oldS = PRx.Confirm, UO.Level, UO.SetLevel
+        local set
+        PRx.Confirm = function(t) asked = t end
+        UO.Level = function() return nil end
+        UO.SetLevel = function(l) set = l end
+        UO.ChooseLevel("all")
+        Check(asked ~= nil and set == nil, "Schnellstart: eigene Auswahl fragt vor dem Wechsel")
+        UO.Level = function() return "codex" end
+        UO.ChooseLevel("all")
+        Check(set == "all", "Schnellstart: gewaehlte Stufe wechselt ohne Rueckfrage")
+        PRx.Confirm, UO.Level, UO.SetLevel = oldC, oldL, oldS
+    end
     -- Etappe 6 (Design 12/2026): Komfort nach Rubriken statt Themen.
     local function cat(pk) return UO.CategoryOf((UO.Locate("comfort", UO.PageIndex("comfort", pk)))) end
     Check(cat("sammeln") == "cat_karte" and cat("danke") == "cat_chat" and cat("automark") == "cat_klasse"

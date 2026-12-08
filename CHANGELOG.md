@@ -9,6 +9,14 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.28.0] – 2026-12-08
+
+### Geändert
+- Einstellungen: Rubriken nach Spielsituation sortiert (Aussehen, Rahmen & Plaketten, Aktionsleisten – Kampf & Ruhe, Klasse & Gruppe – Karte & Quests, Taschen & Handel, Chat & Soziales – System). Nur Anzeige, kein Schlüssel ändert sich.
+- Kopf jeder Einstellungsseite zeigt das aktive Profil („· Profil: Standard“), Klick führt zu den Profilen.
+- Schnellstart: „Am häufigsten geändert“ heißt „Von dir oft geändert“ – gezählt werden nur die eigenen Änderungen, lokal.
+- Schnellstart: bei eigener Auswahl fragt ein Klick auf eine Stufe nach (`O.ChooseLevel`), statt still Module umzuschalten.
+
 ## [1.0.27.0] – 2026-12-08
 
 ### Hinzugefügt

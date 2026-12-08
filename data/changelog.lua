@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.28.0",
+        date    = "08.12.2026",
+        notes   = {
+            "|cff7C6CFFEinstellungen aufgeräumt|r – Kampf & Ruhe steht jetzt neben Klasse & Gruppe, oben siehst du immer, welches Profil gilt, und wer eine eigene Auswahl hat, wird vor einem Wechsel im Schnellstart gefragt.",
+        },
+    },
+    {
         version = "1.0.27.0",
         date    = "08.12.2026",
         notes   = {

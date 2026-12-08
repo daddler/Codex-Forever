@@ -66,16 +66,18 @@ O.HEIGHT = H
 -- unten ist nur Anzeige: kein Schluessel, kein Modul und kein Befehl
 -- aendert sich. Ein Modul, dessen Seiten in mehrere Rubriken gehoeren
 -- (Komfort, Allgemein), zeigt sich als mehrere Eintraege (O.Views).
+-- 1.0.28.0: sortiert nach Spielsituation - was man sieht, was im Kampf
+-- zaehlt (Kampf & Ruhe neben Klasse & Gruppe), Alltag, System.
 O.CATEGORIES = {
     { key = "cat_codex",     title = "Codex-Fenster",      description = "Das WeintCodex-Fenster selbst, seine Verweise an Fenstern des Spiels und die Schalter, die auch auf Seiten des Codex stehen." },
     { key = "cat_aussehen",  title = "Aussehen",           description = "Design, Schrift, Glanz, Tooltip und Mauszeiger." },
     { key = "cat_rahmen",    title = "Rahmen & Plaketten", description = "Namensplaketten, Einheiten- und Gruppenrahmen." },
     { key = "cat_leisten",   title = "Aktionsleisten",     description = "Leisten, Erfahrung, Makros und was nach dem Stufenaufstieg neu ist." },
-    { key = "cat_karte",     title = "Karte & Quests",     description = "Minikarte, Weltkarte, Questpfeil, Questliste, Sammeln und Unterwegs." },
     { key = "cat_kampf",     title = "Kampf & Ruhe",       description = "Was dir im Kampf etwas anzeigt oder dich warnt: Ruhe und Kampf, Hinweise, Erinnerungen, Schadensanzeige, Bosskämpfe." },
+    { key = "cat_klasse",    title = "Klasse & Gruppe",    description = "Was du in der Gruppe aktiv bedienst: Klickzauber, Markieren, Abklingzeiten, Gruppenwerkzeuge, Segen, PvP." },
+    { key = "cat_karte",     title = "Karte & Quests",     description = "Minikarte, Weltkarte, Questpfeil, Questliste, Sammeln und Unterwegs." },
     { key = "cat_taschen",   title = "Taschen & Handel",   description = "Taschen, Händler, Auktionshaus und Post." },
     { key = "cat_chat",      title = "Chat & Soziales",    description = "Chat, Flüstern, Gespräche und Danke." },
-    { key = "cat_klasse",    title = "Klasse & Gruppe",    description = "Was du in der Gruppe aktiv bedienst: Klickzauber, Markieren, Abklingzeiten, Gruppenwerkzeuge, Segen, PvP." },
     { key = "cat_profile",   title = "Profile",            description = "Einstellungen je Charakter." },
     { key = "cat_companion", title = "Companion & Zugriff", description = "Zugriffsprofil und die Brücke zur Companion." },
     { key = "cat_diagnose",  title = "Diagnose",           description = "Fehler, Speicherzustand und was WeintCodex über Forever weiß." },
@@ -765,7 +767,7 @@ local function Label(parent, font, size, tone)
 end
 
 local Layout     -- unten; ShowPage braucht sie fuer die Vorschau je Seite
-local headToggle, headEyebrow, headTitle, headDesc
+local headToggle, headEyebrow, headTitle, headDesc, headProfile
 local unlockBtn, resetBtn, reloadBtn, reloadNote, laterBtn
 
 local function SyncChrome()
@@ -1146,6 +1148,23 @@ function O.TopChanged()
     return out
 end
 
+-- 1.0.28.0: Wer eine eigene Auswahl hat (keine Stufe gilt), wird vor dem
+-- Wechsel gefragt - sonst schaltet ein Klick still Module um, die er
+-- selbst gesetzt hat. Ohne Dialog des Spiels (Prueflauf) gilt es sofort.
+function O.ChooseLevel(level)
+    local current = O.Level()
+    if current == level then return end
+    local function apply() O.SetLevel(level) if O.SyncChrome then O.SyncChrome() end end
+    local PR = WeintCodex.UIProfiles
+    if current == nil and PR and PR.Confirm then
+        local label = level
+        for _, l in ipairs(O.LEVELS) do if l.key == level then label = l.label end end
+        PR.Confirm("Du hast eine eigene Auswahl. „" .. label .. "“ schaltet Module an oder aus – die Einstellungen darin bleiben. Wechseln?", apply)
+    else
+        apply()
+    end
+end
+
 function O.BuildStart(B)
     if B.out then return end   -- die Suche findet die Seiten selbst
     B:Section("Wie viel WeintCodex tun soll")
@@ -1155,19 +1174,19 @@ function O.BuildStart(B)
             cells[#cells + 1] = { type = "button", label = l.label, tooltip = l.tooltip,
                 kind = "secondary",
                 text = function() return O.Level() == l.key and "Gewählt" or "Wählen" end,
-                onClick = function() O.SetLevel(l.key) if O.SyncChrome then O.SyncChrome() end end }
+                onClick = function() O.ChooseLevel(l.key) end }
         end
         cells[#cells + 1] = { type = "empty" }
         B:Row(unpack(cells))
-        B:Note("Die Stufen schalten nur ganze Module an oder aus – keine Einstellung darin ändert sich. Steht keine auf „Gewählt“, ist es deine eigene Auswahl.")
+        B:Note("Die Stufen schalten nur ganze Module an oder aus – keine Einstellung darin ändert sich. Steht keine auf „Gewählt“, ist es deine eigene Auswahl – vor einem Wechsel wirst du dann gefragt.")
     else
         B:Note("Die WeintCodex-Oberfläche ist derzeit für alle eingeschaltet. Der Forever-Beta-Client speichert Addon-Einstellungen nicht über ein Neuladen hinweg – eine Wahl „an“ oder „aus“ wäre nach jedem /reload vergessen. Sobald der Client wieder speichert, kommen Hauptschalter und Stufen zurück.")
     end
 
-    B:Section("Am häufigsten geändert")
+    B:Section("Von dir oft geändert")
     local top = O.TopChanged()
     if #top == 0 then
-        B:Note("Noch nichts – was du oft umstellst, steht hier, mit einem Klick dorthin.")
+        B:Note("Noch nichts – was du selbst oft umstellst, steht hier, mit einem Klick dorthin. Gezählt wird nur auf deinem Rechner.")
     else
         local cells = {}
         for _, e in ipairs(top) do
@@ -1287,6 +1306,7 @@ function O.Select(key, pageIndex)
     current.cat = cat and cat.key or nil
     headEyebrow:SetText(WeintCodex.Upper(cat and cat.title or "Einstellungen"))
     headTitle:SetText(m.title or key)
+    if headProfile then headProfile.text:SetText("· Profil: " .. tostring(K.ActiveProfile() or "Standard")) end
     headDesc:SetText(m.description or "")
 
     if headToggle then headToggle:Hide() end
@@ -1555,6 +1575,19 @@ function O.Build()
 
     headEyebrow = Label(head, F.sansSemi, 10, "textDim")
     headEyebrow:SetPoint("TOPLEFT", head, "TOPLEFT", PAD, -20)
+    -- 1.0.28.0: welches Profil gerade gilt, auf jeder Seite; Klick fuehrt
+    -- zu den Profilen.
+    headProfile = CreateFrame("Button", nil, head)
+    headProfile:SetSize(200, 14)
+    headProfile:SetPoint("LEFT", headEyebrow, "RIGHT", 12, 0)
+    headProfile.text = Label(headProfile, F.sans, 10, "textMuted")
+    headProfile.text:SetPoint("LEFT", headProfile, "LEFT", 0, 0)
+    headProfile:SetScript("OnClick", function()
+        local key = O.Members("cat_profile")[1]
+        if key then O.Select(key) end
+    end)
+    headProfile:SetScript("OnEnter", function(self) self.text:SetTextColor(unpack(C.textBright)) end)
+    headProfile:SetScript("OnLeave", function(self) self.text:SetTextColor(unpack(C.textMuted)) end)
     headTitle = Label(head, F.display, 22, "textBright")
     headTitle:SetPoint("TOPLEFT", headEyebrow, "BOTTOMLEFT", 0, -4)
     headDesc = Label(head, F.sans, 12, "textMuted")

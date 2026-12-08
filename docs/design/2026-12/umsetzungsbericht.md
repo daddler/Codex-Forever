@@ -146,7 +146,7 @@ baut und der Detailbereich rechts für alle derselbe ist.
 - **Schnellstart:**
   - Stufen Nur der Codex / Ausgewogen / Alles. Sie schalten nur ganze Module
     (siehe Abweichungen). Ohne `OPT_IN` steht stattdessen der heutige Hinweis.
-  - „Am häufigsten geändert“, höchstens 6 Einträge (Zähler `SavedData.optChanges`).
+  - „Von dir oft geändert“ (bis 1.0.27.0 „Am häufigsten geändert“), höchstens 6 Einträge (Zähler `SavedData.optChanges`).
   - Knopf für den Assistenten und „Was ist aus?“.
 - **Suche:** Bezeichnung und Erläuterung aller Einstellungen, auch der
   Feineinstellungen und der Codex-Einstellungen. Ein Treffer rollt zur Zeile
@@ -336,3 +336,18 @@ Keine Funktion ist entfallen:
 - [ ] Inventar-Schalter im Fenster und auf der Seite Inventar zeigen denselben
       Zustand.
 - [ ] `/wc tour`: Seite „So ist das Fenster aufgebaut“ nennt die neuen Gruppen.
+
+### Nachtrag 1.0.28.0 – Anordnung nach Durchsicht des Entwurfs
+
+- **Reihenfolge nach Spielsituation** statt C2-Reihenfolge: was man sieht
+  (Aussehen, Rahmen & Plaketten, Aktionsleisten), was im Kampf zählt
+  (Kampf & Ruhe, Klasse & Gruppe), Alltag (Karte & Quests, Taschen &
+  Handel, Chat & Soziales), System. Die Zuordnung der Seiten (C2) bleibt.
+- **Aktives Profil im Kopf** jeder Seite, Klick führt zu den Profilen –
+  wer einstellt, sieht, in welchem Profil.
+- **„Von dir oft geändert“** statt „Am häufigsten geändert“: gezählt wird
+  nur lokal, was dieser Spieler ändert; die alte Überschrift klang nach
+  einer Statistik über alle.
+- **Rückfrage im Schnellstart** bei eigener Auswahl (`O.ChooseLevel`).
+- Ungleich große Rubriken (Entwurf: 24/21 Einstellungen) sind in der
+  Umsetzung schon in Einträge geteilt; jede Seite bleibt unter 15.
