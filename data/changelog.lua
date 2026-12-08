@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.30.0",
+        date    = "08.12.2026",
+        notes   = {
+            "|cff7C6CFFÜbersicht auf Stufe 60 wie beim Leveln|r – oben groß der nächste Schritt aus deinem Fahrplan mit Knopf und deinem Tier-Fortschritt, darunter Wochenquests, Raidtermine und gespeicherte IDs, unten „Dein Endgame“ mit Tier 0, Tier 0.5 und Ruf.",
+        },
+    },
+    {
         version = "1.0.29.0",
         date    = "08.12.2026",
         notes   = {

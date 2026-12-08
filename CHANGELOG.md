@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.30.0] – 2026-12-08
+
+### Geändert
+- Übersicht ab Stufe 60 im Aufbau der Levelansicht (`Build60`/`HM.Fill60` neu): große Karte „Als Nächstes“ mit Kachel Stufe/Klasse, erstem Schritt aus dem Fahrplan (`HM.Now60`) und Knopf; statt Erfahrung die erste Fortschrittsreihe mit bekanntem Stand (nie 0 % für unbekannt). „Außerdem“ (`HM.More60`): weitere Fahrplanschritte, Wochenquests, Raidtage, gespeicherte IDs. Statt „Dein Weg“ die Leiste „Dein Endgame“ (Tier 0, Tier 0.5, Ruf; bis 4 Spalten, `HM.END_COLS`). Gleiche Höhen wie die Levelseite – nichts scrollt.
+
 ## [1.0.29.0] – 2026-12-08
 
 ### Geändert

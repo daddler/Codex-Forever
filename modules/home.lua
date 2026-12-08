@@ -1579,7 +1579,39 @@ local function Bar(parent)
 end
 
 local page60
-local ROW60 = 58
+
+-- 1.0.30.0 (Spieler: "die Stufe-60-Uebersicht wie die Levelansicht, mit den
+-- Sachen, die fuer Endlevel relevant sind"): dieselben drei Teile wie beim
+-- Leveln - grosse Karte "Als Naechstes" (Kachel Stufe/Klasse, Schritt aus dem
+-- Fahrplan, Knopf; statt der Erfahrung der Fortschritt der ersten bekannten
+-- Reihe), "Ausserdem" (weitere Schritte, Wochenquests, diese Woche) und statt
+-- "Dein Weg" die Leiste "Dein Endgame": Tier 0, Tier 0.5, Ruf je Spalte.
+HM.END_COLS = 4
+
+local function BuildEndCol(card, i)
+    local c = CreateFrame("Frame", nil, card)
+    c.label = Label(c, 13, "textNormal", true)
+    c.label:SetPoint("TOPLEFT", c, "TOPLEFT", 0, 0)
+    c.label:SetPoint("RIGHT", c, "RIGHT", 0, 0)
+    OneLine(c.label)
+    c.value = Label(c, 12, "textMuted")
+    c.value:SetPoint("TOPLEFT", c.label, "BOTTOMLEFT", 0, -6)
+    c.value:SetPoint("RIGHT", c, "RIGHT", 0, 0)
+    OneLine(c.value)
+    c.bg = Square(c, 1, "surface3", "ARTWORK")
+    c.bg:SetHeight(4)
+    c.bg:SetPoint("TOPLEFT", c.value, "BOTTOMLEFT", 0, -10)
+    c.bg:SetPoint("RIGHT", c, "RIGHT", 0, 0)
+    c.fill = Square(c, 1, "accent", "ARTWORK", 1)
+    c.fill:SetHeight(4)
+    c.fill:SetPoint("TOPLEFT", c.bg, "TOPLEFT", 0, 0)
+    c.sub = Label(c, 11, "textDim")
+    c.sub:SetPoint("TOPLEFT", c.bg, "BOTTOMLEFT", 0, -10)
+    c.sub:SetPoint("RIGHT", c, "RIGHT", 0, 0)
+    OneLine(c.sub)
+    c.pct = false   -- false statt nil (siehe Build: die Attrappe kennt sonst nichts)
+    return c
+end
 
 local function Build60()
     local M = WeintCodex.Metrics
@@ -1588,142 +1620,193 @@ local function Build60()
     f.inner = CreateFrame("Frame", nil, f)
     f.inner:SetPoint("TOP", f, "TOP", 0, -HM.TOP)
     f.inner:SetPoint("BOTTOM", f, "BOTTOM", 0, M.PAD_Y)
-    f.inner:SetWidth(HM.InnerWidth(Plain(f:GetWidth())))
-    f:HookScript("OnSizeChanged", function() f.inner:SetWidth(HM.InnerWidth(Plain(f:GetWidth()))) end)
+    f.hero = BuildHero(f)
+    f.hero.pct, f.hero.after = false, false
+    f.hero.legend1Text:SetText("erreicht")
 
-    f.eyebrow = Label(f.inner, 13, "textDim")
-    f.eyebrow:SetPoint("TOPLEFT", f.inner, "TOPLEFT", 0, 0)
-    f.title = Label(f.inner, 28, "textBright", true)
-    f.title:SetPoint("TOPLEFT", f.eyebrow, "BOTTOMLEFT", 0, -6)
-    f.stats = Label(f.inner, 13, "textMuted")
-    f.stats:SetPoint("TOPRIGHT", f.inner, "TOPRIGHT", 0, -4)
-    OneLine(f.stats, "RIGHT")
-
-    -- Als Naechstes
     f.more = CreateFrame("Frame", nil, f.inner)
-    f.more:SetPoint("TOPLEFT",  f.inner, "TOPLEFT",  0, -70)
-    f.more:SetPoint("TOPRIGHT", f.inner, "TOPRIGHT", 0, -70)
-    f.more:SetHeight(HM.HEAD + HM.HEAD_GAP + HM.NOW60 * HM.CARD_H + (HM.NOW60 - 1) * HM.CARD_GAP)
+    f.more:SetPoint("TOPLEFT",  f.hero, "BOTTOMLEFT",  0, -HM.GAP)
+    f.more:SetPoint("TOPRIGHT", f.hero, "BOTTOMRIGHT", 0, -HM.GAP)
     f.more.head = Label(f.more, 15, "textNormal", true)
     f.more.head:SetPoint("TOPLEFT", f.more, "TOPLEFT", 0, 0)
-    f.more.head:SetText("Als Nächstes · aus deinem Fahrplan")
-    f.more.empty = Label(f.more, 13, "textDim")
-    f.more.empty:SetPoint("TOPLEFT", f.more.head, "BOTTOMLEFT", 0, -HM.HEAD_GAP)
+    f.more.head:SetText("Außerdem")
+    f.more.count = Label(f.more, 13, "textDim")
+    f.more.count:SetPoint("BOTTOMLEFT", f.more.head, "BOTTOMRIGHT", 10, 1)
     f.cards = {}
-    for i = 1, HM.NOW60 do f.cards[i] = BuildCard(f.more, i) end
+    for i = 1, HM.MAX_STEPS - 1 do f.cards[i] = BuildCard(f.more, i) end
 
-    -- Fortschritt | Diese Woche
-    local function Panel(title, link, linkTab)
-        local b = HM.Box(f.inner, { radius = 12, fill = "surface2", border = "border", backdrop = "bgDark" })
-        b.head = Label(b, 15, "textNormal", true)
-        b.head:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -18)
-        b.head:SetText(title)
-        b.link = WeintCodex.CreateButton(b, { text = link, kind = "secondary", height = 26, backdrop = "surface2",
-            onClick = function() local nav = WeintCodex.Navigation if nav then nav.GoToTab(linkTab) end end })
-        b.link:SetPoint("TOPRIGHT", b, "TOPRIGHT", -16, -12)
-        b.rows = {}
-        return b
+    f.way = CreateFrame("Frame", nil, f.inner)
+    f.way:SetHeight(HM.HEAD + HM.HEAD_GAP + HM.WEG_H)
+    f.way.head = Label(f.way, 15, "textNormal", true)
+    f.way.head:SetPoint("TOPLEFT", f.way, "TOPLEFT", 0, 0)
+    f.way.head:SetText("Dein Endgame")
+    f.way.sub = Label(f.way, 13, "textDim")
+    f.way.sub:SetPoint("BOTTOMLEFT", f.way.head, "BOTTOMRIGHT", 10, 1)
+    f.way.sub:SetText("Wie weit du bist")
+    f.way.link = WeintCodex.CreateButton(f.way, { text = "Zum Endgame", kind = "secondary", height = 24, backdrop = "bgDark",
+        onClick = function() local nav = WeintCodex.Navigation if nav then nav.GoToTab("endgame") end end })
+    f.way.link:SetPoint("TOPRIGHT", f.way, "TOPRIGHT", 0, 2)
+    f.way.card = HM.Box(f.way, { radius = 12, fill = "surface2", border = "border", backdrop = "bgDark" })
+    f.way.card:SetPoint("TOPLEFT",  f.way, "TOPLEFT",  0, -(HM.HEAD + HM.HEAD_GAP))
+    f.way.card:SetPoint("TOPRIGHT", f.way, "TOPRIGHT", 0, -(HM.HEAD + HM.HEAD_GAP))
+    f.way.card:SetHeight(HM.WEG_H)
+    f.endCols, f.endCount = {}, 0
+    for i = 1, HM.END_COLS do f.endCols[i] = BuildEndCol(f.way.card, i) end
+    f.wayEmpty = Label(f.way.card, 13, "textDim")
+    f.wayEmpty:SetPoint("LEFT", f.way.card, "LEFT", 24, 0)
+    f.wayEmpty:SetPoint("RIGHT", f.way.card, "RIGHT", -24, 0)
+    OneLine(f.wayEmpty, "CENTER")
+
+    local function resize()
+        f.inner:SetWidth(HM.InnerWidth(Plain(f:GetWidth())))
+        HM.PaintBar(f.hero)
+        HM.PlaceEndCols(f)
     end
-    f.prog = Panel("Fortschritt", "Zum Endgame", "endgame")
-    f.week = Panel("Diese Woche", "Schlachtzüge", "raids")
-    f.prog:SetPoint("TOPLEFT", f.more, "BOTTOMLEFT", 0, -HM.GAP)
-    f.prog:SetPoint("BOTTOMLEFT", f.inner, "BOTTOMLEFT", 0, 0)
-    f.week:SetPoint("TOPRIGHT", f.more, "BOTTOMRIGHT", 0, -HM.GAP)
-    f.week:SetPoint("BOTTOMRIGHT", f.inner, "BOTTOMRIGHT", 0, 0)
-    f.prog:SetPoint("RIGHT", f.inner, "CENTER", -10, 0)
-    f.week:SetPoint("LEFT", f.inner, "CENTER", 10, 0)
+    f:HookScript("OnSizeChanged", resize)
+    f.way.card:HookScript("OnSizeChanged", function() HM.PlaceEndCols(f) end)
+    resize()
     return f
 end
 
-local function Row60(panel, i)
-    local r = panel.rows[i]
-    if r then return r end
-    r = CreateFrame("Frame", nil, panel)
-    r:SetHeight(ROW60)
-    r:SetPoint("TOPLEFT",  panel, "TOPLEFT",  20, -54 - (i - 1) * ROW60)
-    r:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -20, -54 - (i - 1) * ROW60)
-    r.label = Label(r, 14, "textNormal")
-    r.label:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
-    r.value = Label(r, 13, "textMuted")
-    r.value:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
-    OneLine(r.value, "RIGHT")
-    r.bar, r.fill = Bar(r)
-    r.bar:SetPoint("TOPLEFT",  r, "TOPLEFT",  0, -22)
-    r.bar:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, -22)
-    r.sub = Label(r, 12, "textDim")
-    r.sub:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -32)
-    r.sub:SetPoint("RIGHT", r, "RIGHT", 0, 0)
-    OneLine(r.sub)
-    panel.rows[i] = r
-    return r
+-- Spalten gleich breit in der Karte, Balken nach Anteil.
+function HM.PlaceEndCols(f)
+    local w = Plain(f.way.card:GetWidth())
+    if type(w) ~= "number" or w <= 0 then w = HM.MAX_W end
+    local n = math.max(1, f.endCount or 0)
+    local pad, gap = 28, 32
+    local cw = math.floor((w - 2 * pad - (n - 1) * gap) / n)
+    for i, c in ipairs(f.endCols) do
+        c:ClearAllPoints()
+        c:SetSize(math.max(10, cw), HM.WEG_H - 48)
+        c:SetPoint("TOPLEFT", f.way.card, "TOPLEFT", pad + (i - 1) * (cw + gap), -28)
+        if c.pct then
+            c.fill:SetWidth(math.max(1, math.floor(cw * c.pct + 0.5)))
+            c.fill:Show()
+        else
+            c.fill:Hide()
+        end
+    end
+end
+
+-- Weitere Schritte unter "Ausserdem": Fahrplan ab dem zweiten, dann die
+-- Wochenquests und was diese Woche ansteht (Raid, gespeicherte IDs).
+function HM.More60(now, week, wk)
+    local out = {}
+    for i = 2, #now do out[#out + 1] = now[i] end
+    if wk > 0 then
+        out[#out + 1] = { key = "quests", title = wk == 1 and "1 Wochenquest" or (wk .. " Wochenquests"),
+            sub = "Diese Woche beim Geber – was dran ist, steht unter Endgame", action = "Zum Endgame",
+            go = { tab = "endgame" } }
+    end
+    for _, w in ipairs(week) do
+        if w.kind == "raid" then
+            out[#out + 1] = { key = "dungeonQuests", title = w.day .. " " .. w.date .. " · Raid",
+                sub = w.count .. " angemeldet" .. (w.mine and (" · " .. w.mine) or ""), action = "Schlachtzüge",
+                go = { tab = "raids" } }
+        else
+            local EG = WeintCodex.Endgame
+            local d = EG and EG.Duration and w.reset and EG.Duration(w.reset)
+            out[#out + 1] = { key = "dungeonFit", title = "Gespeicherte ID: " .. tostring(w.name),
+                sub = (w.encounters and (w.encounters .. " Bosse in der ID") or "") .. (d and (" · noch " .. d) or "") }
+        end
+    end
+    return out
 end
 
 function HM.Fill60(f, ctx)
     local now, prog, week = HM.Now60(), HM.Progress60(), HM.Week60()
-    f.eyebrow:SetText("Endgame")
-    local who = UnitName and UnitName("player")
-    f.title:SetText(who and ("Stufe " .. ctx.level .. " · " .. who) or ("Stufe " .. ctx.level))
     local EG = WeintCodex.Endgame
     local wk = 0
     if EG and EG.Lines then
         local ok, lines = pcall(EG.Lines, "week")
         if ok and type(lines) == "table" then for _, l in ipairs(lines) do if l.week then wk = wk + 1 end end end
     end
-    f.stats:SetText(wk > 0 and (wk == 1 and "1 Wochenquest" or (wk .. " Wochenquests")) or "")
 
-    for i, c in ipairs(f.cards) do FillCard(c, now[i]) end
-    if #now == 0 then
-        f.more.empty:SetText("Gerade nichts Dringendes im Fahrplan – sieh dir unter Endgame die Meilensteine an.")
-        f.more.empty:Show()
-        f.more:SetHeight(HM.HEAD + HM.HEAD_GAP + 20)
+    -- Grosse Karte: erster Schritt des Fahrplans.
+    local h, step = f.hero, now[1]
+    h.step = step
+    h.level:SetText(tostring(ctx.level))
+    h.class:SetText(ctx.className or "")
+    h.list, h.listShown, h.chipNames, h.chipRest = {}, false, {}, 0
+    h.chips:Hide()
+    h.eyebrow:ClearAllPoints()
+    h.eyebrow:SetPoint("TOPLEFT", h, "TOPLEFT", TEXT_X, -37)
+    if step then
+        h.eyebrow:SetText(HM.Tracked("Als Nächstes · " .. (step.label or "Fahrplan")))
+        h.title:SetText(step.title or "")
+        h.detail:SetText(step.sub or "")
+        h.button:SetText(step.action or "Öffnen")
+        h.button:Show()
     else
-        f.more.empty:Hide()
-        f.more:SetHeight(HM.HEAD + HM.HEAD_GAP + #now * HM.CARD_H + (#now - 1) * HM.CARD_GAP)
+        h.eyebrow:SetText(HM.Tracked("Als Nächstes"))
+        h.title:SetText("Nichts Dringendes im Fahrplan")
+        h.detail:SetText("Unter Endgame stehen Meilensteine, Ruf und Wochenquests.")
+        h.step = { go = { tab = "endgame" } }
+        h.button:SetText("Zum Endgame")
+        h.button:Show()
+    end
+    SetColor(h.detail, "textMuted")
+    HM.PlaceXP(h, HM.HERO_TOP)
+    -- Statt Erfahrung: die erste Reihe mit bekanntem Stand (nie 0 % fuer unbekannt).
+    local first
+    for _, p in ipairs(prog) do if p.known and (p.total or 0) > 0 then first = p break end end
+    local show = first ~= nil
+    for _, r in ipairs({ h.xpLeft, h.xpRight, h.bar, h.legend1, h.legend1Text }) do r:SetShown(show) end
+    h.legend2:Hide() h.legend2Text:Hide()
+    h.after = false
+    if show then
+        h.pct = math.max(0, math.min(1, (first.done or 0) / first.total))
+        h.xpLeft:SetText(WeintCodex.ColorText("textNormal", first.label) .. " · " .. first.value .. " · " .. math.floor(h.pct * 100) .. " %")
+        h.xpRight:SetText(first.sub or "")
+        h:SetHeight(HM.HERO_TOP + HM.XP_H + HM.HERO_PAD)
+        HM.PaintBar(h)
+    else
+        h.pct = false
+        h:SetHeight(HM.HERO_TOP)
     end
 
-    for _, r in ipairs(f.prog.rows) do r:Hide() end
-    for i, p in ipairs(prog) do
-        local r = Row60(f.prog, i)
-        r.label:SetText(p.label)
-        r.value:SetText(p.value)
-        r.sub:SetText(p.sub or "")
-        local w = Plain(r.bar:GetWidth()) or 0
-        if p.known and (p.total or 0) > 0 and w > 0 then
-            r.fill:SetWidth(math.max(1, w * math.min(1, (p.done or 0) / p.total)))
-            r.fill:Show()
-        else
-            r.fill:Hide()   -- unbekannt ist kein leerer Balken
-        end
-        r.bar:SetShown(p.known and true or false)
-        r:Show()
+    -- Ausserdem
+    local more = HM.More60(now, week, wk)
+    for i, c in ipairs(f.cards) do FillCard(c, more[i]) end
+    local extra = math.min(#more, #f.cards)
+    f.way:ClearAllPoints()
+    if extra > 0 then
+        f.more:Show()
+        f.more.count:SetText(#more == 1 and "1 weiterer Punkt" or (#more .. " weitere Punkte"))
+        f.more:SetHeight(HM.HEAD + HM.HEAD_GAP + extra * HM.CARD_H + (extra - 1) * HM.CARD_GAP)
+        f.way:SetPoint("TOPLEFT",  f.more, "BOTTOMLEFT",  0, -HM.GAP)
+        f.way:SetPoint("TOPRIGHT", f.more, "BOTTOMRIGHT", 0, -HM.GAP)
+    else
+        f.more:Hide()
+        f.way:SetPoint("TOPLEFT",  f.hero, "BOTTOMLEFT",  0, -HM.GAP)
+        f.way:SetPoint("TOPRIGHT", f.hero, "BOTTOMRIGHT", 0, -HM.GAP)
     end
-    f.prog:SetShown(#prog > 0)
 
-    for _, r in ipairs(f.week.rows) do r:Hide() end
-    for i, w in ipairs(week) do
-        local r = Row60(f.week, i)
-        r.bar:Hide() r.fill:Hide()
-        if w.kind == "raid" then
-            r.label:SetText(w.day .. " " .. w.date .. " · Raid")
-            r.sub:SetText(w.count .. " angemeldet")
-            r.value:SetText(w.mine or "")
-            SetColor(r.value, w.mine and "successBright" or "textMuted")
+    -- Dein Endgame: je Reihe eine Spalte.
+    f.endCount = math.min(#prog, HM.END_COLS)
+    for i, c in ipairs(f.endCols) do
+        local p = prog[i]
+        if p and i <= f.endCount then
+            c.label:SetText(p.label)
+            c.value:SetText(p.value)
+            c.sub:SetText(p.sub or "")
+            c.pct = (p.known and (p.total or 0) > 0) and math.min(1, (p.done or 0) / p.total) or false
+            c.bg:SetShown(p.known and true or false)
+            c:Show()
         else
-            r.label:SetText("Gespeicherte ID: " .. tostring(w.name))
-            r.sub:SetText(w.encounters and (w.encounters .. " Bosse in der ID") or "")
-            local d = EG and EG.Duration and w.reset and EG.Duration(w.reset)
-            r.value:SetText(d and ("noch " .. d) or "")
-            SetColor(r.value, "textMuted")
+            c.pct = false
+            c:Hide()
         end
-        r:Show()
     end
-    f.week:SetShown(#week > 0)
-    if #prog == 0 and #week > 0 then
-        f.week:ClearAllPoints()
-        f.week:SetPoint("TOPLEFT", f.more, "BOTTOMLEFT", 0, -HM.GAP)
-        f.week:SetPoint("BOTTOMRIGHT", f.inner, "BOTTOMRIGHT", 0, 0)
+    if f.endCount == 0 then
+        f.wayEmpty:SetText("Zu deiner Klasse ist noch kein Fortschritt bekannt – sieh unter Endgame nach.")
+        f.wayEmpty:Show()
+    else
+        f.wayEmpty:Hide()
     end
-    HM.last60 = { now = now, progress = prog, week = week }
+    HM.PlaceEndCols(f)
+
+    HM.last60 = { now = now, progress = prog, week = week, more = more }
     return now, prog, week
 end
 

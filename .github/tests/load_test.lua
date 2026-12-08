@@ -21141,6 +21141,12 @@ do
         assert(HM.mode == "endgame" and HM.Page60() and HM.Page60():IsShown(), "Stufe 60: keine Endgame-Fassung")
         assert(not (HM.Page() and HM.Page():IsShown()), "Stufe 60: Levelphase sichtbar")
         assert(type(HM.last60) == "table" and #HM.last60.now <= HM.NOW60, "Stufe 60: Als Naechstes")
+        -- 1.0.30.0: wie die Levelansicht - grosse Karte, Ausserdem, Dein Endgame.
+        local p60 = HM.Page60()
+        assert(p60.hero and p60.hero:IsShown() and (p60.hero.title:GetText() or "") ~= "", "Stufe 60: grosse Karte ohne Titel")
+        assert(p60.way.head:GetText() == "Dein Endgame" and p60.endCount == math.min(#HM.last60.progress, HM.END_COLS),
+            "Stufe 60: Dein Endgame")
+        assert(HM.PageHeight() <= WeintCodex.DungeonPages.PageBudget(), "Stufe 60: Seite zu hoch")
         for _, p in ipairs(HM.last60.progress) do
             assert(p.known or p.value:find("?", 1, true), "Fortschritt unbekannt als Zahl: " .. p.value)
         end
