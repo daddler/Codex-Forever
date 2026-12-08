@@ -1000,25 +1000,34 @@ end
 
 function LB.Page() return page end
 
--- Unternavigation: die Rubriken. Die Wunschliste zaehlt mit.
+-- Design 12/2026 (Etappe 5): die Rubriken als Reiter oben, die Bereiche
+-- der Rubrik links in der Seite, die Beute rechts. Die Zahl der Wuensche
+-- steht im Reiter (bis 1.0.19.0 als Zeile unter dem Eintrag der Spalte).
+local function WishCount()
+    local n = 0
+    for id in pairs(LB.Store().wish) do if type(id) == "number" then n = n + 1 end end
+    return n
+end
+function LB.TabLabel(c)
+    if c.key == "wish" then
+        local n = WishCount()
+        return n > 0 and (c.label .. " · " .. n) or c.label
+    end
+    return c.label
+end
+
 function LB.SyncSidebar()
     local nav = WeintCodex.Navigation
-    if page and page:IsShown() and nav and nav.UpdateSidebarStatus then
-        nav.UpdateSidebarStatus(1, WishStatus())
-    end
+    if not (page and page:IsShown() and nav and nav.SidebarButtons) then return end
+    local seg = nav.SidebarButtons()[1]
+    local lbl = seg and (seg._label or seg.label)
+    if lbl and lbl.SetText then lbl:SetText(LB.TabLabel(LB.CATEGORIES[1])) end
 end
 
 function LB.SidebarItems()
     local items = {}
     for _, c in ipairs(LB.CATEGORIES) do
-        local status
-        if c.key == "wish" then
-            status = WishStatus()
-        else
-            local n = #LB.InstancesOf(c.key)
-            status = n == 1 and "1 Bereich" or (n .. " Bereiche")
-        end
-        items[#items + 1] = { label = c.label, status = status, onClick = function()
+        items[#items + 1] = { label = LB.TabLabel(c), onClick = function()
             if LB.cat ~= c.key then LB.inst = nil end
             LB.cat, LB.selected = c.key, nil
             if page and page.Search and LB.query ~= "" then LB.query = "" page.Search:SetText("") end

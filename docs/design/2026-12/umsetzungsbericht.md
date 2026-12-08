@@ -1,9 +1,11 @@
 # Umsetzungsbericht – neues Design (Dezember 2026)
 
-Stand: 8. Dezember 2026 · Fassung 1.0.19.0 (Etappe 6), davor 1.0.18.0 · Zweig `claude/busy-goodall-m93qhz`
+Stand: 8. Dezember 2026 · Fassung 1.0.20.0 (Rest Etappe 5), davor 1.0.19.0 (Etappe 6) und 1.0.18.0 · Zweig `claude/busy-goodall-m93qhz`
 
-**Kurz:** Die Etappen 1 bis 4 und 6 sind umgesetzt und geprüft. Etappe 5 ist
-**zum Teil** umgesetzt; der Rest ist offen (Gründe unter „Warum hier angehalten“).
+**Kurz:** Alle sechs Etappen sind umgesetzt und laufen gegen den Prüflauf grün.
+Bei Etappe 5 habe ich nur die Seiten umgebaut, die dem Muster noch nicht
+entsprachen; welche das sind und warum die übrigen bleiben, steht im Abschnitt
+zu Etappe 5.
 Etappe 6 folgt der Entscheidung des Besitzers: das Oberflächenfenster
 (`ui/options.lua`, `/wcui`) ist das gemeinsame Fenster.
 
@@ -81,6 +83,41 @@ Prüfungen ein“, nicht „im Spiel gesehen“. Deshalb steht am Ende die Testl
   - Klick öffnet das Inventar mit vorbelegter Suche (`Bags.SearchFor`).
   - Knopf **Aufträge (n)** im Reiter Gilde.
 - Querverweise Kompendium → Gruppencheck und → Wunschliste: erledigt (Etappe 4).
+
+### Etappe 5 – Rest · Fassung 1.0.20.0
+Erst geprüft, welche der zwölf Seiten das Muster „Reiter oben, Liste links,
+Detail rechts“ schon haben. Die meisten haben es seit Langem, weil
+`Navigation.BuildSidebar` je nach Inhalt eine Reiterleiste oder eine Liste
+baut und der Detailbereich rechts für alle derselbe ist.
+
+| Seite | Stand vorher | Jetzt |
+|---|---|---|
+| Lehrer | Reiter oben (Zauber, Klassenquests, Wildtierkunde nur Jäger, Portale nur Magier), Gruppen im Inhalt, Rechnung rechts | unverändert, passt |
+| Companion | Reiter Synchronisierung / Import | unverändert, passt |
+| Inventar | Charaktere links, Suche und Filter Taschen · Bank · Angelegt oben, Detail mit Schaltern rechts, Questgegenstände als Listeneintrag | unverändert, passt |
+| Charakter, Entdecken, Endgame, Gruppencheck, Gildenbank, Schlachtzüge | Liste links, Detail rechts; keine zweite Ebene, die Reiter bräuchte | unverändert, passt |
+| **Berufe** | Berufe als Liste links (Deine / Weitere) | **Reiter oben** je eigenem Beruf mit Fertigkeit, letzter Reiter „Weitere Berufe …“ mit der Liste der übrigen links (`PRO.Tabs`). Werkzeugleiste (Rezepte · Gilde · Planer · …) bleibt die zweite Reihe in der Seite |
+| **Beute** | Rubriken als Liste links, Bereiche als zweite Liste in der Seite | **Rubriken als Reiter oben**, Bereiche links, Beute rechts; Zahl der Wünsche im Reiter |
+| **Raidplanung** | Anmeldung und Kalender als Gruppen einer Liste | **Reiter Anmeldung | Kalender**, Tage bzw. Ansichten links; Freigabe je Reiter wie bisher |
+
+- **Neu in der Navigation:** `BuildSidebar(title, items, { tabs = … })` legt
+  Reiter über Liste und Inhalt. Die Liste ist dann immer eine Spalte, nie eine
+  zweite Leiste, weil eine zweite Leiste noch einmal 54 px Höhe kostet.
+  - Im kompakten Codex gibt es keine Leiste über dem Inhalt. Die Reiter stehen
+    dort am Ende des Menüs, der gewählte trägt „gewählt“.
+  - Die Nummern der Einträge für `ActivateIndex` bleiben gleich.
+- **Prüflauf:**
+  - „Raidplanung“ prüft jetzt Reiter je Freigabe und die Tage links.
+  - Neu ist der Abschnitt „Etappe 5“: Berufe-Reiter mit Weitere Berufe, Beute-
+    Rubriken oben, Reiter im kompakten Menü.
+- **Bewusst nicht gemacht:**
+  - Lehrer: die neun Gruppen als Filterleiste. Sie stehen als Abschnitte im
+    Inhalt, alle sichtbar; eine Filterleiste würde Gruppen verstecken, ohne
+    Platz zu sparen.
+  - Schlachtzüge: Boss-Detail rechts wie im Kompendium. Der Rollenbereich
+    braucht die Breite der Mitte, und ohne Rollenhinweise aus dem Bot ist er
+    für Forever ohnehin leer. Das baue ich erst um, wenn es Inhalte gibt, an
+    denen man es prüfen kann.
 
 ### Etappe 6 – Ein Einstellungsfenster · Commit „Design 6/6“
 - **Fenster:** `ui/options.lua` für Codex und Oberfläche. `/wc einstellungen`,
@@ -204,13 +241,8 @@ Keine Funktion ist entfallen:
   `raids.view`, Rollenhinweise hinter dem Zugriffsprofil.
 
 ## Warum hier angehalten
-- **Etappe 5, Rest:** Ausstehend ist der neue Rahmen „Liste + Detail, Reiter
-  oben“ für Lehrer, Entdecken, Beute, Endgame, Charakter, Inventar, Gruppencheck,
-  Raidplanung, Gildenbank, Companion, Schlachtzüge und die Berufe-Reiterreihe
-  nach dem Entwurf.
-  - Das sind zwölf Seiten mit eigenem, gemessenem Aufbau.
-  - Ohne Spiel kann ich nur prüfen, dass sie laden, nicht dass sie gut aussehen.
-  - Ein halber Umbau je Seite wäre schlechter als der heutige Stand.
+- **Etappe 5** ist inzwischen abgeschlossen (siehe oben, mit den zwei bewusst
+  nicht umgebauten Punkten).
 - **Etappe 6** ist inzwischen umgesetzt (siehe oben).
 
 ## Testliste im Spiel
@@ -259,6 +291,17 @@ Keine Funktion ist entfallen:
 **Befehle (Stichprobe)**
 - [ ] `/wc taschen`, `/wc materialien`, `/wc import`, `/wc kalender`, `/wc kq`,
       `/wc tour`.
+
+**Reiter oben (Etappe 5)**
+- [ ] Berufe: je eigenem Beruf ein Reiter mit Fertigkeit; „Weitere Berufe …“
+      zeigt links die übrigen. Ein Klick dort öffnet den Beruf, der Reiter
+      bleibt auf „Weitere“.
+- [ ] Berufe ohne eigenen Beruf (frischer Charakter): nur die Liste.
+- [ ] Werkzeuge (Gilde, Planer, …) laufen mit der größeren Breite nicht über.
+- [ ] Beute: Rubriken oben, Rechtsklick auf Beute → Zahl im Reiter Wunschliste.
+- [ ] Raidplanung: Reiter Anmeldung | Kalender, links Mittwoch/Donnerstag bzw.
+      die Kalenderansichten; ohne Kalenderfreigabe nur Anmeldung.
+- [ ] Kompakt: die Reiter stehen unten im Menü, „gewählt“ am aktiven.
 
 **Einstellungen (Etappe 6)**
 - [ ] `/wcui`, `/wc einstellungen` und „Einstellungen“ unten in der Leiste öffnen

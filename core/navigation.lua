@@ -619,6 +619,8 @@ function WeintCodex.Navigation.MeasureSidebar(items)
     return h + WeintCodex.Metrics.PAD_Y
 end
 
+local pageTabsH, pageTabStrip = 0, nil   -- Reiter oben (Etappe 5)
+
 local function EnsureSubNavColumn()
     if subNavColumn then return subNavColumn end
     local col = CreateFrame("Frame", nil, WeintCodex.ContentHost)
@@ -656,7 +658,9 @@ function WeintCodex.Navigation.PlaceSubNav()
         col:SetFrameLevel(host:GetFrameLevel() + 130)
         col._compactBg:Show()
     else
-        col:SetPoint("TOPLEFT",    host, "TOPLEFT",    0, 0)
+        -- Design 12/2026 (Etappe 5): unter einer Reiterleiste der Seite
+        -- (BuildSidebar mit opts.tabs) beginnt die Liste unter den Reitern.
+        col:SetPoint("TOPLEFT",    host, "TOPLEFT",    0, -(pageTabsH or 0))
         col:SetPoint("BOTTOMLEFT", host, "BOTTOMLEFT", 0, 0)
         col:SetFrameLevel(host:GetFrameLevel() + 1)
         col._compactBg:Hide()
@@ -723,6 +727,8 @@ function WeintCodex.Navigation.ClearSidebar()
     wipe(sidebarItems)
     wipe(sidebarGroups)
     if subNavStrip then subNavStrip:Hide() end
+    if pageTabStrip then pageTabStrip:Hide() pageTabStrip = nil end
+    pageTabsH = 0
     if subNavColumn then subNavColumn:Hide() end
     subNavUsed = 0
     WeintCodex.SetSubNavWidth(0)
@@ -1115,14 +1121,62 @@ local function BuildColumn(sectionTitle, items)
     subNavUsed = -offsetY + WeintCodex.Metrics.PAD_Y
 end
 
-function WeintCodex.Navigation.BuildSidebar(sectionTitle, items)
+-- MUSTER "REITER OBEN, LISTE LINKS, DETAIL RECHTS" (Design 12/2026,
+-- Etappe 5): opts.tabs = { { label =, active =, onClick = } } legt eine
+-- Reiterleiste ueber Liste und Inhalt; `items` sind dann die Liste des
+-- gewaehlten Reiters (immer als Spalte, nie als zweite Leiste - die
+-- kostete noch einmal 54 px Hoehe). Ohne Eintraege hat der Inhalt die
+-- volle Breite. Kompakt gibt es keine Leiste ueber dem Inhalt: die Reiter
+-- stehen dort am Ende des Menues, nach den Eintraegen (die Nummern der
+-- Eintraege fuer ActivateIndex bleiben dieselben).
+WeintCodex.Navigation.PAGE_TABS_H = SUBNAV_TOP_H
+function WeintCodex.Navigation.BuildSidebar(sectionTitle, items, opts)
     WeintCodex.Navigation.ClearSidebar()
     items = items or {}
+    local tabs = opts and opts.tabs
+    if tabs and #tabs > 0 then
+        if IsCompact() then
+            local all = {}
+            for _, it in ipairs(items) do all[#all + 1] = it end
+            all[#all + 1] = { isGroup = true, label = opts.tabsTitle or sectionTitle or "Ansicht" }
+            for _, t in ipairs(tabs) do
+                all[#all + 1] = { label = t.label, status = t.active and { text = "gewählt", color = "accent" } or nil, onClick = t.onClick }
+            end
+            BuildColumn(sectionTitle, all)
+            return
+        end
+        local segItems, sel = {}, 1
+        for i, t in ipairs(tabs) do
+            segItems[i] = { text = t.label or "", key = i }
+            if t.active then sel = i end
+        end
+        local strip = WeintCodex.CreateSegmentedControl(WeintCodex.ContentHost, {
+            items = segItems, selected = sel, backdrop = "bgDark",
+            onSelect = function(_, index)
+                local t = tabs[index]
+                if t and t.onClick then t.onClick() end
+            end,
+        })
+        strip:SetPoint("TOPLEFT", WeintCodex.ContentHost, "TOPLEFT",
+            WeintCodex.Metrics.PAD_X, -WeintCodex.Metrics.PAD_Y)
+        pageTabStrip = strip
+        WeintCodex.Navigation.pageTabStrip = strip
+        if #items > 0 then
+            pageTabsH = WeintCodex.Metrics.PAD_Y + SUBNAV_TOP_H - WeintCodex.Metrics.PAD_Y
+            BuildColumn(sectionTitle, items)
+            WeintCodex.Navigation.PlaceSubNav()
+            subNavUsed = subNavUsed + pageTabsH
+        end
+        WeintCodex.SetSubNavTop(WeintCodex.Metrics.PAD_Y + SUBNAV_TOP_H)
+        return
+    end
+    WeintCodex.Navigation.pageTabStrip = nil
     if NeedsColumn(items) or (IsCompact() and #items > 0) then
         BuildColumn(sectionTitle, items)
     else
         BuildStrip(items)
     end
+    WeintCodex.Navigation.PlaceSubNav()
 end
 
 -- Aktualisiert nur die Status-Subline eines bereits gebauten Eintrags
@@ -1244,26 +1298,31 @@ end
 
 -- Raidplanung (6.61.1.0): Anmeldung und Kalender in einer Spalte, je
 -- Gruppe nur mit ihrer Freigabe. Ohne beide: die Sperrseite.
+-- Design 12/2026 (Etappe 5): Anmeldung und Kalender als Reiter oben, die
+-- Tage bzw. Ansichten des gewaehlten Reiters links. Je Reiter nur mit
+-- seiner Freigabe; ohne beide die Sperrseite.
+WeintCodex.Navigation.planTab = "anmeldung"
 function WeintCodex.Navigation.ShowPlanning(sub)
     local PF = WeintCodex.Navigation.PLAN_FEATURES
-    local items, firstCal = {}, nil
-    local count = 0
     local S, CAL = WeintCodex.Signup, WeintCodex.Calendar
-    if S and S.Items and Can(PF.anmeldung) then
-        items[#items + 1] = { isGroup = true, label = "Anmeldung" }
-        for _, it in ipairs(S.Items()) do items[#items + 1] = it count = count + 1 end
-    end
-    if CAL and CAL.Items and Can(PF.kalender) then
-        items[#items + 1] = { isGroup = true, label = "Kalender" }
-        firstCal = count + 1
-        for _, it in ipairs(CAL.Items()) do items[#items + 1] = it count = count + 1 end
-    end
-    if count == 0 then
+    local canS = S and S.Items and Can(PF.anmeldung)
+    local canC = CAL and CAL.Items and Can(PF.kalender)
+    if not (canS or canC) then
         WeintCodex.Navigation.ShowAccessLock("anmeldung", PF.anmeldung)
         return
     end
-    WeintCodex.Navigation.BuildSidebar("Raidplanung", items)
-    WeintCodex.Navigation.ActivateIndex((sub == "kalender" and firstCal) or 1)
+    local want = (sub == "kalender" or sub == "anmeldung") and sub or WeintCodex.Navigation.planTab
+    if want == "kalender" and not canC then want = "anmeldung" end
+    if want == "anmeldung" and not canS then want = "kalender" end
+    WeintCodex.Navigation.planTab = want
+    local tabs = {}
+    if canS then tabs[#tabs + 1] = { label = "Anmeldung", active = want == "anmeldung",
+        onClick = function() WeintCodex.Navigation.ShowPlanning("anmeldung") end } end
+    if canC then tabs[#tabs + 1] = { label = "Kalender", active = want == "kalender",
+        onClick = function() WeintCodex.Navigation.ShowPlanning("kalender") end } end
+    local items = want == "kalender" and CAL.Items() or S.Items()
+    WeintCodex.Navigation.BuildSidebar("Raidplanung", items, { tabs = tabs })
+    WeintCodex.Navigation.ActivateIndex(1)
 end
 
 -- Verbirgt frei belegte Aktions-Buttons in der Titelleiste (z.B. "Companion",

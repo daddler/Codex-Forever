@@ -23162,18 +23162,67 @@ do
         local nav = WeintCodex.Navigation
         local oA = WeintCodex.Access
         WeintCodex.Access = { Can = function(k) return k == "calendar.view" end }
-        local built
+        local built, tabs
         local oB = nav.BuildSidebar
-        nav.BuildSidebar = function(title, items) built = items return oB(title, items) end
-        nav.ShowPlanning()
-        assert(built and built[1].isGroup and built[1].label == "Kalender", "Anmeldung trotz Sperre gezeigt")
-        WeintCodex.Access = { Can = function() return true end }
-        nav.ShowPlanning("kalender")
-        assert(built[1].label == "Anmeldung" and built[4].label == "Kalender", "beide Gruppen fehlen")
+        nav.BuildSidebar = function(title, items, opts) built, tabs = items, opts and opts.tabs return oB(title, items, opts) end
+        local okP, errP = pcall(function()
+            -- Etappe 5: Anmeldung und Kalender als Reiter oben, je Freigabe.
+            nav.ShowPlanning()
+            assert(tabs and #tabs == 1 and tabs[1].label == "Kalender" and tabs[1].active, "Anmeldung trotz Sperre gezeigt")
+            WeintCodex.Access = { Can = function() return true end }
+            nav.ShowPlanning("kalender")
+            assert(#tabs == 2 and tabs[1].label == "Anmeldung" and tabs[2].label == "Kalender" and tabs[2].active, "beide Reiter fehlen")
+            nav.ShowPlanning("anmeldung")
+            assert(tabs[1].active and built[1].label == "Mittwoch" and built[2].label == "Donnerstag", "Tage der Anmeldung fehlen links")
+            assert(nav.pageTabStrip, "keine Reiterleiste ueber der Liste")
+        end)
+        nav.BuildSidebar = oB
+        WeintCodex.Access = oA
+        assert(okP, errP)
         nav.BuildSidebar = oB
         WeintCodex.Access = oA
     end)
     Check(ok, "Raidplanung: Anmeldung + Kalender je Freigabe, Neuladen ohne Verankerung" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- ETAPPE 5 (Design 12/2026): Reiter oben, Liste links - Berufe, Beute,
+-- kompakt als Menue.
+do
+    local ok, err = pcall(function()
+        local nav = WeintCodex.Navigation
+        local PRO, LB = WeintCodex.Professions, WeintCodex.LootBook
+        -- Berufe: eigene Berufe als Reiter, "Weitere Berufe …" zuletzt.
+        local skills = { tailoring = { rank = 120, max = 150 } }
+        local tabs, others, items = PRO.Tabs(skills)
+        assert(tabs[#tabs].label == "Weitere Berufe …", "Reiter Weitere Berufe fehlt")
+        assert(tabs[1].label:find("120/150", 1, true), "Rang nicht im Reiter: " .. tostring(tabs[1].label))
+        assert(#items == #others and #others > 0, "Liste der weiteren Berufe leer")
+        for _, it in ipairs(items) do assert(it.label ~= PRO.ProfName("tailoring"), "eigener Beruf unter Weitere") end
+        -- Ohne eigenen Beruf: nur die Liste.
+        local t0 = PRO.Tabs({})
+        assert(#t0 == 1 and t0[1].active and PRO.showOthers, "ohne Beruf nicht die Liste")
+        PRO.showOthers = false
+        -- Beute: Rubriken als Leiste oben (keine Spalte mehr).
+        nav.GoToTab("beute")
+        assert(#nav.SidebarButtons() >= #LB.CATEGORIES, "Rubriken fehlen")
+        assert(LB.TabLabel(LB.CATEGORIES[1]):find("^Wunschliste"), "Wunschliste nicht vorn")
+        -- Kompakt: Reiter stehen am Ende des Menues, Nummern der Eintraege bleiben.
+        local oC = WeintCodex.IsCompact
+        WeintCodex.IsCompact = function() return true end
+        local hit = 0
+        local okC, errC = pcall(function()
+            nav.BuildSidebar("Probe", { { label = "Eins", onClick = function() hit = 1 end } },
+                { tabs = { { label = "A", active = true, onClick = function() hit = 2 end }, { label = "B", onClick = function() hit = 3 end } } })
+            nav.ActivateIndex(1)
+            assert(hit == 1, "kompakt: erster Eintrag ist nicht mehr der erste")
+            assert(#nav.SidebarButtons() >= 3, "kompakt: Reiter fehlen im Menue")
+        end)
+        WeintCodex.IsCompact = oC
+        assert(okC, errC)
+        nav.GoToTab("uebersicht")
+    end)
+    Check(ok, "Etappe 5: Berufe als Reiter mit Weitere Berufe, Beute-Rubriken oben, kompakt im Menue"
+        .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 6.61.15.0: Strg+K stellt im Kampf das Durchreichen der Tasten nicht um.

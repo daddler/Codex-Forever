@@ -30,7 +30,7 @@ P["nav:lehrer"] = { title = "Lehrer",
     text = "Welche Zauber du beim Lehrer lernen kannst und was sie kosten. Reiter „Klassenquests“, für Jäger auch „Wildtierkunde“.",
     words = "trainer zauber lernen klassenquest wildtier jäger begleiter fähigkeiten" }
 P["nav:berufe"] = { title = "Berufe",
-    text = "Deine Berufe und Rezepte, auch die der Twinks, und wo man fehlende Rezepte bekommt. Gelernt zählt erst, wenn du das Berufsfenster einmal geöffnet hast.",
+    text = "Deine Berufe und Rezepte, auch die der Twinks, und wo man fehlende Rezepte bekommt. Oben je Beruf ein Reiter, „Weitere Berufe …“ zeigt auch die, die du nicht gelernt hast. Gelernt zählt erst, wenn du das Berufsfenster einmal geöffnet hast.",
     words = "rezept rezepte handwerk crafting skill skillen profession" }
 P["nav:taschen"] = { title = "Inventar",
     text = "Was alle deine Charaktere in Taschen, Bank und Ausrüstung haben. Die Bank zählt erst, wenn du sie einmal geöffnet hast.",

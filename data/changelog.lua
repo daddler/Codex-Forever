@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.20.0",
+        date    = "08.12.2026",
+        notes   = {
+            "|cff7C6CFFBerufe mit Reitern|r – deine Berufe stehen oben als Reiter mit Fertigkeit, „Weitere Berufe …“ zeigt links alle anderen. Rezeptliste und Werkzeuge haben dadurch mehr Breite.",
+            "|cff7C6CFFBeute und Raidplanung|r – die Rubriken der Beute und Anmeldung | Kalender stehen als Reiter oben, darunter links die Bereiche bzw. Tage. Im kompakten Codex stehen die Reiter am Ende des Menüs.",
+        },
+    },
+    {
         version = "1.0.19.0",
         date    = "08.12.2026",
         notes   = {

@@ -9,6 +9,16 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.20.0] – 2026-12-08
+
+Neues Design, Rest von Etappe 5 (`docs/design/2026-12/umsetzungsbericht.md`).
+
+### Geändert
+- Navigation: Muster „Reiter oben, Liste links, Detail rechts“ (`Navigation.BuildSidebar(title, items, { tabs = … })`); kompakt stehen die Reiter am Ende des Menüs, die Nummern der Einträge bleiben.
+- Berufe: eigene Berufe als Reiter (mit Fertigkeit), „Weitere Berufe …“ als letzter Reiter mit der Liste der übrigen links (`PRO.Tabs`); ohne eigenen Beruf nur die Liste.
+- Beute: Rubriken als Reiterleiste oben, Zahl der Wünsche im Reiter (`LB.TabLabel`); Bereiche links in der Seite, Beute rechts wie bisher.
+- Raidplanung: Anmeldung | Kalender als Reiter, Tage bzw. Ansichten links; je Reiter weiter mit eigener Freigabe (`Navigation.planTab`).
+
 ## [1.0.19.0] – 2026-12-08
 
 Neues Design, Etappe 6 (`docs/design/2026-12/umsetzungsbericht.md`).

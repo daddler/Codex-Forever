@@ -1629,6 +1629,47 @@ function PRO.SidebarItems(skills)
     return items, order
 end
 
+-- Reiter (Etappe 5): deine Berufe, dazu "Weitere Berufe …". Gibt die
+-- Reiter und die Liste der uebrigen Berufe (Eintraege + Reihenfolge).
+PRO.showOthers = false
+function PRO.Tabs(skills)
+    local mine, others = {}, {}
+    for _, p in ipairs(P and P.PROFS or {}) do
+        if skills[p.key] then mine[#mine + 1] = p else others[#others + 1] = p end
+    end
+    if #mine == 0 then PRO.showOthers = true end
+    local isMine = false
+    for _, p in ipairs(mine) do if p.key == selected then isMine = true end end
+    if not isMine and selected then PRO.showOthers = true end
+    if isMine then PRO.showOthers = false end
+    local tabs = {}
+    for _, p in ipairs(mine) do
+        local sk = skills[p.key]
+        tabs[#tabs + 1] = { label = PRO.ProfName(p.key) .. " · " .. sk.rank .. (sk.max and ("/" .. sk.max) or ""),
+            active = (not PRO.showOthers) and p.key == selected,
+            onClick = function()
+                selected = p.key
+                PRO.campAll, PRO.showOthers = false, false
+                PRO.Show()
+            end }
+    end
+    tabs[#tabs + 1] = { label = "Weitere Berufe …", active = PRO.showOthers, onClick = function()
+        if isMine then selected = others[1] and others[1].key or selected end
+        PRO.campAll = false
+        PRO.Show()
+    end }
+    local items, order = {}, {}
+    for _, p in ipairs(others) do
+        items[#items + 1] = { label = PRO.ProfName(p.key), onClick = function()
+            selected = p.key
+            PRO.campAll, PRO.showOthers = false, true
+            PRO.Show()
+        end }
+        order[#order + 1] = p.key
+    end
+    return tabs, others, items, order
+end
+
 local function Faction()
     local f = _G.UnitFactionGroup and Plain(_G.UnitFactionGroup("player"))
     return (f == "Alliance" or f == "Horde") and f or nil
@@ -1872,14 +1913,20 @@ function PRO.Show()
         if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(0, back) end
     end
     local skills = PRO.Skills()
-    local items, order = PRO.SidebarItems(skills)
+    local _, order = PRO.SidebarItems(skills)
     if not (selected and byKey[selected]) then selected = order[1] end
     local nav = WeintCodex.Navigation
-    nav.BuildSidebar("Berufe", items)
-    for i, key in ipairs(order) do
-        if key == selected and nav.SidebarButtons then
-            local btn = nav.SidebarButtons()[i]
-            if btn and btn.SetActive then btn:SetActive(true) end
+    -- Design 12/2026 (Etappe 5): deine Berufe als Reiterreihe oben, als
+    -- letzter Reiter "Weitere Berufe …" (auch nicht gelernte ansehen) - der
+    -- zeigt links die Liste der uebrigen. Ohne eigenen Beruf: nur diese Liste.
+    local tabs, others, oItems, oOrder = PRO.Tabs(skills)
+    nav.BuildSidebar("Berufe", PRO.showOthers and oItems or {}, { tabs = tabs, tabsTitle = "Deine Berufe" })
+    if PRO.showOthers then
+        for i, key in ipairs(oOrder) do
+            if key == selected and nav.SidebarButtons then
+                local btn = nav.SidebarButtons()[i]
+                if btn and btn.SetActive then btn:SetActive(true) end
+            end
         end
     end
 
