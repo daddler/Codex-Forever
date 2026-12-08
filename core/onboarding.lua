@@ -124,7 +124,7 @@ local TOUR_STEPS = {
         .. "sobald es zur Seite etwas zu sagen gibt — die Begründung zu dem, "
         .. "was links steht. Wenn dich etwas wundert, steht die Antwort "
         .. "meistens dort.\n\n"
-        .. "Oben in der Titelleiste sitzt die Suche — mit " .. A("Strg+K")
+        .. "Oben in der Leiste sitzt die Suche — mit " .. A("/") .. " oder " .. A("Strg+K")
         .. " auch ohne Mausklick." },
 
     { chapter = "Erste Schritte", icon = ICON .. "INV_Misc_Key_03",

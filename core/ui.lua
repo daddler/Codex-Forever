@@ -3180,6 +3180,47 @@ function WeintCodex.SetBreadcrumb(...)
         if i < #parts then segs[#segs + 1] = " \194\183 " end
     end
     breadcrumb:SetText(table.concat(segs))
+    WeintCodex._crumbParts = parts
+    if WeintCodex.PlaceCrumbButtons then WeintCodex.PlaceCrumbButtons() end
+end
+
+-- Design 12/2026 (Etappe 2): der Pfad ist klickbar. Der erste Teil ist
+-- immer der Bereich und fuehrt zu dessen Anfang zurueck (Navigation.
+-- SwitchTo der offenen Rubrik); weitere Teile sind Ort, nicht Ziel.
+-- Gemessen wird mit einer unsichtbaren Zeile derselben Schrift - die
+-- Breite des ersten Teils ist die Klickflaeche.
+local crumbMeasure = titleBar:CreateFontString(nil, "OVERLAY")
+crumbMeasure:SetFont(F.sansSemi, 11, "")
+crumbMeasure:Hide()
+local crumbBtn = CreateFrame("Button", nil, titleBar)
+crumbBtn:SetHeight(20)
+crumbBtn:SetPoint("LEFT", breadcrumb, "LEFT", 0, 0)
+crumbBtn:SetWidth(1)
+crumbBtn:Hide()
+crumbBtn:SetScript("OnClick", function()
+    local nav = WeintCodex.Navigation
+    local cur = nav and nav.CurrentTab and nav.CurrentTab()
+    if cur then nav.SwitchTo(cur) end
+end)
+crumbBtn:SetScript("OnEnter", function(self)
+    breadcrumb:SetTextColor(unpack(C.textBright))
+    local p = WeintCodex._crumbParts
+    GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+    GameTooltip:SetText("Zurück zu " .. tostring(p and p[1] or ""))
+    GameTooltip:Show()
+end)
+crumbBtn:SetScript("OnLeave", function()
+    breadcrumb:SetTextColor(unpack(C.textFaint))
+    GameTooltip:Hide()
+end)
+WeintCodex.BreadcrumbButton = crumbBtn
+function WeintCodex.PlaceCrumbButtons()
+    local p = WeintCodex._crumbParts
+    if type(p) ~= "table" or #p < 2 or not breadcrumb:IsShown() then crumbBtn:Hide() return end
+    crumbMeasure:SetText(Spaced(Upper(tostring(p[1]))))
+    local w = tonumber(crumbMeasure:GetStringWidth()) or 0
+    crumbBtn:SetWidth(math.max(24, w))
+    crumbBtn:Show()
 end
 
 -- Schliessen
@@ -3272,17 +3313,22 @@ searchPlaceholder:SetPoint("LEFT", searchBox, "LEFT", 28, 0)
 searchPlaceholder:SetPoint("RIGHT", searchBox, "RIGHT", -52, 0)
 searchPlaceholder:SetJustifyH("LEFT")
 searchPlaceholder:SetTextColor(unpack(C.textDim))
-searchPlaceholder:SetText("Suchen")
+searchPlaceholder:SetText("Suchen oder springen \226\128\166")
 
 local searchChip = searchBox:CreateFontString(nil, "OVERLAY")
 searchChip:SetFont(F.mono, 9, "")
 searchChip:SetPoint("RIGHT", searchBox, "RIGHT", -10, 0)
 searchChip:SetTextColor(unpack(C.textFaint))
-searchChip:SetText(Spaced("STRG K"))
+searchChip:SetText("/")
 
 searchBox:SetScript("OnEscapePressed", searchBox.ClearFocus)
 searchBox:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
 searchBox:SetScript("OnTextChanged", function(self)
+    -- Mit "/" geoeffnet: das Zeichen selbst gehoert nicht in die Suche.
+    if WeintCodex._slashFocus then
+        WeintCodex._slashFocus = nil
+        if self:GetText() == "/" then self:SetText("") return end
+    end
     searchPlaceholder:SetShown(self:GetText() == "")
     if WeintCodex.Search then WeintCodex.Search.OnTextChanged(self:GetText()) end
 end)
@@ -3297,8 +3343,10 @@ end)
 WeintCodex.SearchBox = searchBox
 
 local searchResults = CreateFrame("Frame", nil, frame)
+-- Design 12/2026: das Feld sitzt schmal in der Leiste; die Trefferliste
+-- bleibt breit genug fuer "Name · Bereich" und laeuft ueber den Inhalt.
 searchResults:SetPoint("TOPLEFT",  searchBox, "BOTTOMLEFT",  0, -6)
-searchResults:SetPoint("TOPRIGHT", searchBox, "BOTTOMRIGHT", 0, -6)
+searchResults:SetWidth(420)
 searchResults:SetFrameStrata("DIALOG")
 SetSolidBg(searchResults, C.surface2[1], C.surface2[2], C.surface2[3], 1.0)
 DrawBorder(searchResults, C.borderStrong[1], C.borderStrong[2], C.borderStrong[3], 1.0, 1)
@@ -3323,6 +3371,28 @@ navDiv:SetWidth(1)
 navDiv:SetColorTexture(unpack(C.border))
 
 WeintCodex.NavColumn = navColumn
+
+-- Design 12/2026 (Etappe 2): das Suchfeld steht oben in der Leiste, der
+-- Pfad oben ueber dem Inhalt und ist klickbar. Kompakt (Symbolleiste)
+-- passt das Feld nicht in die Leiste - dort bleibt es in der Titelzeile.
+local function PlaceSearch(inTitle)
+    searchBox:ClearAllPoints()
+    if inTitle then
+        searchBox:SetParent(titleBar)
+        searchBox:SetSize(140, 26)
+        searchBox:SetPoint("LEFT", wordmark, "RIGHT", 18, 0)
+    else
+        searchBox:SetParent(navColumn)
+        searchBox:SetHeight(30)
+        searchBox:SetPoint("TOPLEFT",  navColumn, "TOPLEFT",  12, -10)
+        searchBox:SetPoint("TOPRIGHT", navColumn, "TOPRIGHT", -12, -10)
+    end
+    searchBox:SetFrameLevel(navColumn:GetFrameLevel() + 5)
+end
+PlaceSearch(false)
+breadcrumb:ClearAllPoints()
+breadcrumb:SetPoint("LEFT", titleBar, "LEFT", NAV_W + 24, 0)
+wordDiv:Hide()
 -- Altname: core/access.lua und core/search.lua sprechen die Leiste noch so an.
 WeintCodex.IconRail = navColumn
 
@@ -3576,22 +3646,17 @@ function WeintCodex.ApplyCompactLayout(on)
     -- Titelzeile: ohne Brotkrume und Fassung (steht in der Leiste bzw. im Changelog),
     -- Suche schmaler und links, damit sie nie unter die Knoepfe einer Seite rutscht.
     breadcrumb:SetShown(not on)
-    wordDiv:SetShown(not on)
     versionLbl:SetShown(not on)
-    searchBox:ClearAllPoints()
     titleActions:ClearAllPoints()
     if on then
         titleActions:SetPoint("RIGHT", WeintCodex.CompactButton, "LEFT", -8, 0)
     else
         titleActions:SetPoint("RIGHT", versionLbl, "LEFT", -12, 0)
     end
-    if on then
-        searchBox:SetSize(140, 26)
-        searchBox:SetPoint("LEFT", wordmark, "RIGHT", 18, 0)
-    else
-        searchBox:SetSize(260, 26)
-        searchBox:SetPoint("CENTER", titleBar, "CENTER", 0, 0)
-    end
+    PlaceSearch(on)
+    breadcrumb:ClearAllPoints()
+    breadcrumb:SetPoint("LEFT", titleBar, "LEFT", (on and COMPACT_NAV_W or NAV_W) + 24, 0)
+    if WeintCodex.PlaceCrumbButtons then WeintCodex.PlaceCrumbButtons() end
     if frame.SetResizeBounds then
         if on then frame:SetResizeBounds(WeintCodex.COMPACT_MIN_W, WeintCodex.COMPACT_H, WeintCodex.COMPACT_MAX_W, FRAME_MAX_H)
         else frame:SetResizeBounds(FRAME_MIN_W, FRAME_MIN_H, FRAME_MAX_W, FRAME_MAX_H) end

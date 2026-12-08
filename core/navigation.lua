@@ -148,7 +148,7 @@ local NAV_ITEM_H   = 33   -- 6.25.0.0: 38 -> 35; 1.0.10.0: 33, Platz fuer "Endga
 local NAV_ITEM_GAP = 1
 local NAV_PAD      = 12
 local NAV_GROUP_H  = 24   -- Gruppenlabel inkl. 4 px Abstand darunter
-local NAV_GROUP_TOP= 13   -- Luft ueber einer neuen Gruppe (ausser der ersten)
+local NAV_GROUP_TOP= 11   -- Luft ueber einer neuen Gruppe; 12/2026 13 -> 11 fuer das Suchfeld
 local NAV_GLYPH    = 18
 
 -- WAS DIE SPALTE BELEGT, UND WAS IHR ZUSTEHT - ausgerechnet statt
@@ -170,7 +170,8 @@ local NAV_GLYPH    = 18
 local NAV_FOOTER_H   = 0
 local NAV_PINNED_H   = 40   -- Companion zweizeilig; Einstellungen nutzt NAV_ITEM_H
 local NAV_PINNED_SEP = 13   -- Trennlinie ueber den angehefteten Eintraegen
-local NAV_SEARCH_H   = 0    -- Suchfeld oben (gesetzt in Etappe 2)
+local NAV_SEARCH_H   = 40   -- Suchfeld oben in der Leiste (Etappe 2), 30 hoch + Luft
+WeintCodex.Navigation.SEARCH_H = NAV_SEARCH_H
 
 local function PinnedHeight(tabDef)
     return tabDef.id == "companion" and NAV_PINNED_H or NAV_ITEM_H
@@ -419,7 +420,9 @@ function WeintCodex.Navigation.SetTabCount(tabId, value, tone)
     local col = C[tone or "textFaint"] or C.textFaint
     btn._count:SetTextColor(col[1], col[2], col[3])
     btn._count:SetText(WeintCodex.Spaced(tostring(value)))
-    btn._count:SetShown(not (WeintCodex.IsCompact and WeintCodex.IsCompact()))
+    -- Zahl und Punkt teilen sich ausgeschrieben einen Platz; in der
+    -- Symbolleiste sitzen sie getrennt (Punkt oben, Zahl unten).
+    btn._count:SetShown(not (btn._dot:IsShown() and not (WeintCodex.IsCompact and WeintCodex.IsCompact())))
 end
 
 -- Zeigt/versteckt den Benachrichtigungspunkt eines Tabs anhand echten Zustands
@@ -434,7 +437,7 @@ function WeintCodex.Navigation.SetTabBadge(tabId, on, tone)
         local col = C[tone or "accent"] or C.accent
         btn._dot:SetColorTexture(col[1], col[2], col[3], 1.0)
         btn._dot:Show()
-        if btn._count then btn._count:Hide() end
+        if btn._count and not (WeintCodex.IsCompact and WeintCodex.IsCompact()) then btn._count:Hide() end
     else
         btn._dot:Hide()
     end
@@ -679,7 +682,16 @@ end
 function WeintCodex.Navigation.SetCompact(on)
     for _, btn in ipairs(tabButtons) do
         btn._label:SetShown(not on)
-        if on then btn._count:Hide() end
+        -- Design 12/2026: Zaehler bleiben auch in der Symbolleiste sichtbar,
+        -- klein unten rechts am Symbol (der Punkt sitzt oben rechts).
+        btn._count:ClearAllPoints()
+        if on then
+            btn._count:SetFont(WeintCodex.Fonts.mono, 8, "")
+            btn._count:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 1, 2)
+        else
+            btn._count:SetFont(WeintCodex.Fonts.mono, 10, "")
+            btn._count:SetPoint("RIGHT", btn, "RIGHT", -10, 0)
+        end
         btn._icon:ClearAllPoints()
         if on then btn._icon:SetPoint("CENTER", btn, "CENTER", 0, 0)
         else btn._icon:SetPoint("LEFT", btn, "LEFT", 11, 0) end

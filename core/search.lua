@@ -635,8 +635,16 @@ frame:EnableKeyboard(true)
 -- Strg+K nicht - jede Taste geht ans Spiel.
 if frame.SetPropagateKeyboardInput then frame:SetPropagateKeyboardInput(true) end
 local function InCombat() return InCombatLockdown and InCombatLockdown() and true or false end
+-- Design 12/2026: "/" fokussiert das Suchfeld wie Strg+K - nur solange
+-- kein anderes Eingabefeld den Fokus hat (dann bekaeme das Feld die
+-- Taste gar nicht erst) und nicht im Kampf.
+local function IsSlash(key) return key == "/" or key == "SLASH" or key == "NUMPADDIVIDE" end
 frame:SetScript("OnKeyDown", function(self, key)
-    if InCombat() or not (IsControlKeyDown() and key == "K") then return end
+    if InCombat() then return end
+    local hotkey = (IsControlKeyDown() and key == "K")
+        or (IsSlash(key) and not (GetCurrentKeyBoardFocus and GetCurrentKeyBoardFocus()))
+    if not hotkey then return end
+    WeintCodex._slashFocus = IsSlash(key) or nil
     self:SetPropagateKeyboardInput(false)
     WeintCodex.SearchBox:SetFocus()
     if C_Timer and C_Timer.After then

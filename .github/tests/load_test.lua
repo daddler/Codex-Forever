@@ -21427,6 +21427,48 @@ do
         .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- Design 12/2026, Etappe 2: Suchfeld oben in der Leiste, "/" fokussiert
+-- es (nicht, wenn ein anderes Feld den Fokus hat), Zaehler bleiben in
+-- der Symbolleiste sichtbar, der Pfad fuehrt zum Anfang des Bereichs.
+Section("Leiste: Suche, Pfad, Zaehler")
+do
+    local nav, G = WeintCodex.Navigation, _G
+    local ok, err = pcall(function()
+        local box = WeintCodex.SearchBox
+        assert(box:GetParent() == WeintCodex.NavColumn, "Suchfeld nicht in der Leiste")
+        local focused = false
+        local saved = box.SetFocus
+        box.SetFocus = function() focused = true end
+        local onKey = WeintCodex.MainFrame:GetScript("OnKeyDown")
+        local savedFocus = G.GetCurrentKeyBoardFocus
+        G.GetCurrentKeyBoardFocus = function() return {} end
+        onKey(WeintCodex.MainFrame, "/")
+        assert(not focused, "/ greift trotz fremdem Eingabefeld")
+        G.GetCurrentKeyBoardFocus = function() return nil end
+        onKey(WeintCodex.MainFrame, "/")
+        assert(focused, "/ fokussiert die Suche nicht")
+        G.GetCurrentKeyBoardFocus = savedFocus
+        box.SetFocus = saved
+        WeintCodex._slashFocus = nil
+        -- Zaehler in der Symbolleiste
+        WeintCodex.ApplyCompactLayout(true)
+        nav.SetTabCount("lehrer", 3, "successBright")
+        assert(WeintCodex.SearchBox:GetParent() ~= WeintCodex.NavColumn, "kompakt: Suche bleibt in der schmalen Leiste")
+        WeintCodex.ApplyCompactLayout(false)
+        assert(WeintCodex.SearchBox:GetParent() == WeintCodex.NavColumn, "Suche kehrt nicht in die Leiste zurueck")
+        nav.SetTabCount("lehrer", nil)
+        -- Pfad: erster Teil klickbar, fuehrt zum Anfang des Bereichs
+        WeintCodex.ResetToHome()
+        nav.GoToTab("berufe")
+        WeintCodex.SetBreadcrumb("Berufe", "Alchemie")
+        local cb = WeintCodex.BreadcrumbButton
+        assert(cb:IsShown(), "Pfad nicht klickbar")
+        cb:GetScript("OnClick")(cb)
+        assert(nav.CurrentTab() == "berufe", "Pfad fuehrt woandershin: " .. tostring(nav.CurrentTab()))
+    end)
+    Check(ok, "Leiste: Suche oben, Taste /, Zaehler kompakt, Pfad klickbar" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 6.13.0.0: Die Spalte als Informationsarchitektur. Vier Gruppen, je
 -- eine Frage; Import ist ein Reiter unter Companion, die ID bleibt.
 Section("Navigation")
