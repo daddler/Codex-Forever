@@ -8811,6 +8811,8 @@ do
         _G.UnitFactionGroup = function() return "Alliance" end
         DP.Select("blackrock_depths", nil)
         WeintCodex.Navigation.SwitchTo("dungeons")
+        -- Design 12/2026: Quests, Beute und Karte stehen in Reitern.
+        DP.SetTab("quests") DP.SetTab("beute") DP.SetTab("karte")
         local all = table.concat(texts, "\n")
         assert(all:find("Beginnt: Ragnar Thunderbrew, Dun Morogh", 1, true), "Geber aus dem Abgleich fehlt")
         assert(all:find("Beginnt: Marshal Windsor, im Dungeon", 1, true), "Geber im Dungeon fehlt")
@@ -8822,6 +8824,7 @@ do
         assert(DP.entranceLinks == 1, "Eingang von Blackrock Depths: " .. tostring(DP.entranceLinks))
         DP.Select("stratholme", nil)
         WeintCodex.Navigation.SwitchTo("dungeons")
+        DP.SetTab("karte")
         assert(DP.entranceLinks == 2, "Stratholme hat zwei Eingaenge: " .. tostring(DP.entranceLinks))
         -- Boss mit Classic-Beute: die Zeile nennt Classic.
         texts = {}
@@ -11644,6 +11647,7 @@ do
         -- Dungeon ohne Boss: Quests mit ihren Belohnungen.
         DP.Select("hall_of_thanes", nil)
         WeintCodex.Navigation.SwitchTo("dungeons")
+        DP.SetTab("quests")
         assert(DP.itemRows > 0, "keine Questbelohnungen auf der Dungeonseite")
         -- Ein Dungeon ohne Journal zeichnet keine einzige Gegenstandszeile.
         -- (Seit 6.14.0.0 hat Maraudon Quests und Beute aus dem Abgleich -
@@ -11664,6 +11668,36 @@ do
     Check(ok, "Dungeonseite: Beute je Boss, Quests je Dungeon, Namen vom Client" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- Design 12/2026, Etappe 4: Reiter im Kompendium, Kopfknoepfe, Wunschliste
+-- an der Beute (derselbe Wert wie auf der Seite Beute).
+Section("Kompendium: Reiter")
+do
+    local ok, err = pcall(function()
+        local DP, LB = WeintCodex.DungeonPages, WeintCodex.LootBook
+        DP.Select("hall_of_thanes", "faldrim_anvilmar")
+        WeintCodex.Navigation.SwitchTo("dungeons")
+        local ids = {}
+        for _, t in ipairs(DP.Tabs(WeintCodex.DungeonData.Get("hall_of_thanes"))) do ids[#ids + 1] = t.id end
+        assert(table.concat(ids, ",") == "bosse,quests,beute,karte", "Reiter: " .. table.concat(ids, ","))
+        assert(DP.SelectedTab() == "bosse" and DP.tabStrip and #DP.tabStrip.buttons == 4, "Reiterleiste fehlt")
+        local ha = DP.HeadActions()
+        assert(ha and ha.group:IsShown(), "Knopf Gruppe pruefen fehlt")
+        -- Beute: Rechtsklick nimmt auf die Wunschliste und wieder herunter.
+        local row = DP.pendingItems[270227] and DP.pendingItems[270227][#DP.pendingItems[270227]]
+        assert(row and row.wish, "Beutezeile ohne Wunschliste")
+        local before = LB.IsWished(270227)
+        row:GetScript("OnClick")(row, "RightButton")
+        assert(LB.IsWished(270227) ~= before, "Rechtsklick aendert die Wunschliste nicht")
+        row:GetScript("OnClick")(row, "RightButton")
+        assert(LB.IsWished(270227) == before, "Wunschliste nicht zurueckgenommen")
+        -- Neuer Dungeon: zurueck auf Bosse.
+        DP.SetTab("karte")
+        DP.Select("the_deadmines", nil)
+        assert(DP.SelectedTab() == "bosse", "Reiter beim Dungeonwechsel nicht zurueckgesetzt")
+    end)
+    Check(ok, "Kompendium: Reiter Bosse/Quests/Beute/Karte, Gruppe pruefen, Wunschliste an der Beute" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 6.5.1.0: Questgeber auf der Weltkarte - Link je Quest mit bekannter
 -- Lage, Klick oeffnet die Karte auf der Zone und setzt eine Marke.
 do
@@ -11681,8 +11715,14 @@ do
         -- Dungeon Journal 1.6.3: dazu Jordan Stilwell (Paladinquest 1806).
         -- 1.0.8.23: Geber aus dem Questbestand (Forever) - drei mehr.
         -- 1.0.10.0: Bestaende vom 26.11. - ein Geber mehr.
-        assert(DP.mapLinks == 11 and DP.entranceLinks == 1,
-            "Kartenlinks in The Deadmines: " .. tostring(DP.mapLinks) .. " statt 11, Eingaenge " .. tostring(DP.entranceLinks))
+        -- Design 12/2026: Geber im Reiter Quests (10), Eingang unter Karte (1).
+        DP.SetTab("quests")
+        local giverLinks = DP.mapLinks
+        local tiles = DP.questTiles
+        DP.SetTab("karte")
+        DP.questTiles = tiles
+        assert(giverLinks == 10 and DP.entranceLinks == 1 and DP.mapLinks == 1,
+            "Kartenlinks in The Deadmines: " .. tostring(giverLinks) .. " statt 10, Eingaenge " .. tostring(DP.entranceLinks))
         -- 1.0.8.23: neue Geber und in Forever versetzte.
         assert((J.GIVERS_NEW or 0) > 100, "Geber aus dem Questbestand fehlen")
         local afadra = J.Place(96394)
@@ -11699,7 +11739,10 @@ do
         assert(DP.questTiles > 0, "keine Questkachel")
         DP.Select("hall_of_thanes", nil)
         WeintCodex.Navigation.SwitchTo("dungeons")
-        assert(DP.mapLinks - DP.entranceLinks >= 1 and DP.entranceLinks == 1, "Fundort der Dark Iron Map ohne Link")
+        DP.SetTab("quests")
+        local itemLinks = DP.mapLinks
+        DP.SetTab("karte")
+        assert(itemLinks >= 1 and DP.entranceLinks == 1, "Fundort der Dark Iron Map ohne Link")
 
         -- Weltkarte als Attrappe.
         local oldWM, oldOpen = _G.WorldMapFrame, _G.OpenWorldMap
@@ -19149,6 +19192,7 @@ do
         log[quests[2].id] = 1
         DP.Select("ragefire_chasm", nil)
         WeintCodex.Navigation.SwitchTo("dungeons")
+        DP.SetTab("quests")
         assert(#DP.questMarks == #quests, "nicht jede Kachel hat einen Status (" .. #DP.questMarks .. " von " .. #quests .. ")")
         local byId = {}
         for _, m in ipairs(DP.questMarks) do byId[m.q.id] = m end

@@ -121,6 +121,10 @@ local rows           = {}
 local selectedId     = nil
 local selectedBoss   = nil
 local selectedWing   = nil
+-- Design 12/2026 (Kompendium, Inventur A8): Reiter statt einer langen
+-- Seite. "bosse" | "quests" | "beute" | "karte"; zurueck auf "bosse" bei
+-- jedem Wechsel des Dungeons.
+local selectedTab    = "bosse"
 local openBracket    = 1
 local showSummons    = false
 local building       = false
@@ -140,6 +144,7 @@ local gridLongest    = 0
 local cardArt = {}
 
 local function ClearRows()
+    WeintCodex.DungeonPages.tabStrip = nil
     for _, row in ipairs(rows) do row:Hide() end
     wipe(rows)
     wipe(cardArt)
@@ -1304,6 +1309,28 @@ end
 -- Kopf; "BOSSE · 9" darueber waere dieselbe Zahl ein zweites Mal auf
 -- derselben Seite.
 local function SectionHead(f, y, label, source, extraLines, badgeText)
+    -- Design 12/2026: unter dem Reiter "Bosse" steht keine zweite Rubrik
+    -- "Bosse". Die Herkunft (und "Kaempfe" bzw. der Widerspruch) rueckt
+    -- rechts in die Reiterleiste - nichts davon faellt weg, die Seite
+    -- spart die Zeile (Nichts muss scrollen).
+    local strip = WeintCodex.DungeonPages.tabStrip
+    if strip and strip._fresh then
+        local text = badgeText or (source and S.Label(source))
+        local parts = {}
+        if label ~= "Bosse" then parts[#parts + 1] = label end
+        if text then parts[#parts + 1] = text end
+        if #parts > 0 then
+            local host = HoverEyebrow(strip, table.concat(parts, " · "), { color = "warningBright", size = 10, justify = "RIGHT" })
+            host:SetPoint("RIGHT", strip, "RIGHT", 0, 0)
+            local lines = { source and S.Why(source) or nil }
+            for _, extra in ipairs(extraLines or {}) do lines[#lines + 1] = extra end
+            Tooltip(host, "Woher das stammt", lines)
+            rows[#rows + 1] = host
+            WeintCodex.DungeonPages.tabBadge = host
+        end
+        strip._fresh = nil
+        return y
+    end
     -- Eine Stufe heller als die Rubriken der Kontextkarte
     -- ("Besonderheiten", "Aufstellung"): der Bossabschnitt ist der
     -- Inhalt der Seite, jene sind sein Anhang. Die Rangfolge steht
@@ -1805,7 +1832,32 @@ local function ItemRow(parent, y, w, id, name, slot, quality, prefix, chance)
     row:SetScript("OnLeave", function()
         if _G.GameTooltip then _G.GameTooltip:Hide() end
     end)
-    row:SetScript("OnClick", function(self)
+    -- Design 12/2026 (Inventur A9, Querverweis): "Auf Wunschliste" direkt
+    -- an der Beute. Rechtsklick nimmt auf bzw. heraus; der Stern zeigt
+    -- den Stand derselben Wunschliste wie die Seite Beute.
+    local LB = WeintCodex.LootBook
+    if LB and LB.IsWished and LB.ToggleWish and not row.notYet then
+        row.wish = WeintCodex.Label(row, "", { size = 11, color = "warningBright" })
+        row.wish:SetPoint("RIGHT", row.icon, "LEFT", 0, 0)
+        row.wish:SetPoint("LEFT", row, "LEFT", -12, 0)
+        local function PaintWish() row.wish:SetText(LB.IsWished(id) and "j[" or "") end
+        PaintWish()
+        row.PaintWish = PaintWish
+        if row.RegisterForClicks then row:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+    end
+    row:HookScript("OnEnter", function(self)
+        if self.wish and _G.GameTooltip and _G.GameTooltip.AddLine then
+            _G.GameTooltip:AddLine(LB.IsWished(self.itemID) and "Rechtsklick: von der Wunschliste nehmen"
+                or "Rechtsklick: auf die Wunschliste", C.textMuted[1], C.textMuted[2], C.textMuted[3])
+            _G.GameTooltip:Show()
+        end
+    end)
+    row:SetScript("OnClick", function(self, button)
+        if button == "RightButton" and self.wish then
+            LB.ToggleWish(self.itemID)
+            self.PaintWish()
+            return
+        end
         local _, link = ItemInfo(self.itemID)
         if link and _G.IsModifiedClick and _G.IsModifiedClick("CHATLINK") and _G.ChatEdit_InsertLink then
             _G.ChatEdit_InsertLink(link)
@@ -2447,20 +2499,23 @@ end
 -- Quests und weitere Beute eines Dungeons, unter der Aufstellung.
 -- Nur die eigene Fraktion (und "beide"); die andere wird gezaehlt,
 -- nicht verschwiegen.
-local function DrawJournal(inner, y, w, dungeon)
+local function DrawJournal(inner, y, w, dungeon, part)
     if not (J and J.Has(dungeon.id)) then return y end
     local faction = PlayerFaction()
     local quests = J.Quests(dungeon.id, faction)
     local all = J.Quests(dungeon.id)
     local others = J.Others(dungeon.id)
+    if part == "quests" then others = {} elseif part == "others" then all, quests = {}, {} end
     if #all == 0 and #others == 0 then return y end
 
-    local rule = inner:CreateTexture(nil, "ARTWORK")
-    rule:SetHeight(1)
-    rule:SetPoint("TOPLEFT",  inner, "TOPLEFT",  0, y - 6)
-    rule:SetPoint("TOPRIGHT", inner, "TOPRIGHT", 0, y - 6)
-    rule:SetColorTexture(C.border[1], C.border[2], C.border[3], 1.0)
-    y = y - 18
+    if not part then
+        local rule = inner:CreateTexture(nil, "ARTWORK")
+        rule:SetHeight(1)
+        rule:SetPoint("TOPLEFT",  inner, "TOPLEFT",  0, y - 6)
+        rule:SetPoint("TOPRIGHT", inner, "TOPRIGHT", 0, y - 6)
+        rule:SetColorTexture(C.border[1], C.border[2], C.border[3], 1.0)
+        y = y - 18
+    end
 
     if #all > 0 then
         local rubric = WeintCodex.Eyebrow(inner, "Quests", { color = "textDim", size = 10 })
@@ -2805,10 +2860,8 @@ local function DrawRoster(f, y, dungeon)
                     dungeon, { width = w, compact = true })
             end
 
-            endY = DrawEntrances(inner, endY, w, dungeon)
-            endY = DrawKeys(inner, endY, w, dungeon)
-            endY = DrawJournal(inner, endY, w, dungeon)
-
+            -- Design 12/2026: Eingaenge und Schluessel stehen unter
+            -- "Karte", Quests und weitere Beute unter ihren Reitern.
             if not inspectorShown then
                 endY = SourceFooter(inner, endY - 4, dungeon, w)
             end
@@ -3039,6 +3092,116 @@ end
 -- `withInspector` entscheidet VOR jeder Pixelrechnung (MinContentWidth
 -- liest inspectorShown), sonst zeichnet die Runde noch mit der alten
 -- Breite.
+-- Reiter des Kompendiums. Quests nur, wenn es welche gibt (mit Zaehler
+-- "erledigt / alle" fuer die eigene Fraktion, sofern der Client es sagt),
+-- Beute und Karte immer - sie sagen selbst, wenn nichts bekannt ist.
+function WeintCodex.DungeonPages.Tabs(dungeon)
+    local out = { { id = "bosse", label = "Bosse" } }
+    if J and J.Has(dungeon.id) then
+        local qs = J.Quests(dungeon.id, PlayerFaction())
+        if #qs > 0 then
+            local done, known = 0, true
+            for _, q in ipairs(qs) do
+                local st = WeintCodex.DungeonPages.QuestState(q)
+                if st == "done" then done = done + 1 elseif st == nil or st == "unknown" then known = false end
+            end
+            out[#out + 1] = { id = "quests", label = "Quests " .. (known and (done .. " / ") or "") .. #qs }
+        end
+    end
+    out[#out + 1] = { id = "beute", label = "Beute" }
+    out[#out + 1] = { id = "karte", label = "Karte" }
+    return out
+end
+function WeintCodex.DungeonPages.SelectedTab() return selectedTab end
+function WeintCodex.DungeonPages.SetTab(id)
+    selectedTab = id or "bosse"
+    if Redraw then Redraw() end
+end
+
+local TAB_H = 30
+function WeintCodex.DungeonPages.DrawTabs(f, y, tabs)
+    local strip = CreateFrame("Frame", nil, f)
+    strip:SetHeight(TAB_H)
+    strip:SetPoint("TOPLEFT",  f, "TOPLEFT",   PAD_X, y)
+    strip:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD_X, y)
+    rows[#rows + 1] = strip
+    local line = strip:CreateTexture(nil, "ARTWORK")
+    line:SetHeight(1)
+    line:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", 0, 0)
+    line:SetPoint("BOTTOMRIGHT", strip, "BOTTOMRIGHT", 0, 0)
+    line:SetColorTexture(C.border[1], C.border[2], C.border[3], 1.0)
+    local x = 0
+    strip.buttons = {}
+    for _, t in ipairs(tabs) do
+        local b = CreateFrame("Button", nil, strip)
+        local active = (t.id == selectedTab)
+        local fs = WeintCodex.Label(b, t.label, { size = 13, color = active and "textBright" or "textMuted",
+            font = active and WeintCodex.Fonts.sansSemi or nil })
+        fs:SetPoint("LEFT", b, "LEFT", 6, 1)
+        local tw = 12 + math.ceil(WeintCodex.Utf8Len(t.label) * 13 * 0.58)
+        b:SetSize(tw, TAB_H)
+        b:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", x, 0)
+        if active then
+            local u = b:CreateTexture(nil, "OVERLAY")
+            u:SetHeight(2)
+            u:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
+            u:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
+            u:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1.0)
+        end
+        b.tabId = t.id
+        b:SetScript("OnClick", function(self) WeintCodex.DungeonPages.SetTab(self.tabId) end)
+        strip.buttons[#strip.buttons + 1] = b
+        x = x + tw + 18
+    end
+    WeintCodex.DungeonPages.tabStrip = strip
+    WeintCodex.DungeonPages.tabBadge = nil
+    strip._fresh = true
+    return y - TAB_H
+end
+
+-- Knoepfe des Kopfs (Entwurf: "Gruppe pruefen", "Eingang auf Karte").
+-- Sie sitzen in der Titelzeile (WeintCodex.TitleBarActions) - in der
+-- Kopfkarte selbst laege ihnen das Tatsachenband im Weg, dessen Breite
+-- gerechnet ist.
+local headActions
+function WeintCodex.DungeonPages.ShowHeadActions(dungeon)
+    local host = WeintCodex.TitleBarActions
+    if not host then return end
+    if not headActions then
+        headActions = {}
+        headActions.group = WeintCodex.CreateButton(host, { text = "Gruppe prüfen", kind = "secondary", height = 26,
+            onClick = function()
+                local nav = WeintCodex.Navigation
+                if nav then nav.GoToTab("gruppe") end
+                local GC = WeintCodex.GroupCheck
+                if GC and GC.Run then pcall(GC.Run) end
+            end })
+        headActions.group:SetWidth(120)
+        headActions.gate = WeintCodex.CreateButton(host, { text = "Eingang auf Karte", kind = "primary", height = 26,
+            onClick = function(self)
+                local e = headActions.entrance
+                local QM = WeintCodex.QuestMap
+                if e and QM and QM.Show then QM.Show(e.place, e.title) end
+            end })
+        headActions.gate:SetWidth(140)
+        headActions.gate:SetPoint("TOPRIGHT", host, "TOPRIGHT", 0, -7)
+    end
+    local list = J and J.Entrances and J.Entrances(dungeon.id) or {}
+    local e = list[1]
+    headActions.entrance = e and { place = { map = e.map, x = e.x, y = e.y,
+        who = dungeon.name .. (e.label and (" – " .. e.label) or ""), gate = true }, title = "Eingang: " .. dungeon.name } or nil
+    headActions.group:ClearAllPoints()
+    if headActions.entrance then
+        headActions.gate:Show()
+        headActions.group:SetPoint("RIGHT", headActions.gate, "LEFT", -8, 0)
+    else
+        headActions.gate:Hide()
+        headActions.group:SetPoint("TOPRIGHT", host, "TOPRIGHT", 0, -7)
+    end
+    headActions.group:Show()
+end
+function WeintCodex.DungeonPages.HeadActions() return headActions end
+
 local function DrawDungeonAt(f, dungeon, withInspector)
     ClearRows()
     WeintCodex.DungeonPages.itemRows = 0   -- fuer den Prueflauf: Gegenstandszeilen dieser Runde
@@ -3079,12 +3242,58 @@ local function DrawDungeonAt(f, dungeon, withInspector)
     end
 
     local y = DrawHead(f, dungeon)
-    y = DrawBosses(f, y - 8, dungeon, boss ~= nil)
+    WeintCodex.DungeonPages.ShowHeadActions(dungeon)
+    local tabs = WeintCodex.DungeonPages.Tabs(dungeon)
+    local known = false
+    for _, t in ipairs(tabs) do if t.id == selectedTab then known = true end end
+    if not known then selectedTab = "bosse" end
+    y = WeintCodex.DungeonPages.DrawTabs(f, y, tabs)
 
-    if boss then
-        y = DrawBossDetail(f, y - CARD_GAP, dungeon, boss)
+    if selectedTab == "quests" then
+        y = DetailCard(f, y - 8, { build = function(inner, w)
+            return -DrawJournal(inner, 0, w, dungeon, "quests")
+        end })
+    elseif selectedTab == "beute" then
+        y = DetailCard(f, y - 8, { build = function(inner, w)
+            local yy = 0
+            for _, b in ipairs(dungeon.bosses or {}) do
+                if J and #(J.Loot(dungeon.id, b.id) or {}) > 0 then
+                    yy = BodyText(inner, yy, b.name or "?", w, { size = 13, color = "textBright" }) - 4
+                    yy = DrawLoot(inner, yy, w, dungeon, b)
+                end
+            end
+            yy = DrawJournal(inner, yy, w, dungeon, "others")
+            if yy == 0 then
+                yy = BodyText(inner, yy, "Zu diesem Dungeon ist keine Beute bekannt.", w, { color = "textDim" })
+            end
+            return -yy
+        end })
+    elseif selectedTab == "karte" then
+        y = DetailCard(f, y - 8, { build = function(inner, w)
+            local yy = 0
+            local DM = WeintCodex.UIDungeonMap
+            local first = dungeon.bosses and dungeon.bosses[1]
+            if DM and DM.OpenBoss and first and DM.Boss and DM.Boss(dungeon.id, first.id) then
+                local b = WeintCodex.CreateButton(inner, { text = "Dungeonkarte öffnen", kind = "secondary", height = 30,
+                    onClick = function() DM.OpenBoss(dungeon.id, first.id) end })
+                b:SetWidth(200)
+                b:SetPoint("TOPLEFT", inner, "TOPLEFT", 0, yy)
+                yy = yy - 40
+            end
+            yy = DrawEntrances(inner, yy, w, dungeon)
+            yy = DrawKeys(inner, yy, w, dungeon)
+            if yy == 0 then
+                yy = BodyText(inner, yy, "Für diesen Dungeon ist weder Karte noch Eingang bekannt.", w, { color = "textDim" })
+            end
+            return -yy
+        end })
     else
-        y = DrawRoster(f, y - CARD_GAP, dungeon)
+        y = DrawBosses(f, y - 6, dungeon, boss ~= nil)
+        if boss then
+            y = DrawBossDetail(f, y - CARD_GAP, dungeon, boss)
+        else
+            y = DrawRoster(f, y - CARD_GAP, dungeon)
+        end
     end
 
     pageUsed = -y
@@ -3138,6 +3347,7 @@ local BuildTree
 
 local function DrawSummons(f)
     ClearRows()
+    if headActions then headActions.group:Hide() headActions.gate:Hide() end
     f._relayout = nil
 
     -- Diese Uebersicht gehoert zu keinem einzelnen Dungeon - kein
@@ -3367,10 +3577,12 @@ function WeintCodex.DungeonPages.Select(dungeonId, bossId)
     local dungeon = D.Get(dungeonId)
     if not dungeon then return false end
 
+    if selectedId ~= dungeon.id then selectedTab = "bosse" end
     selectedId   = dungeon.id
     selectedBoss = nil
     selectedWing = nil
     showSummons  = false
+    if bossId then selectedTab = "bosse" end
 
     if bossId then
         for _, boss in ipairs(dungeon.bosses or {}) do
