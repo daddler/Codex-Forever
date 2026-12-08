@@ -9,6 +9,21 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.29.0] – 2026-12-08
+
+### Geändert
+- Dungeonseite immer in voller Breite (kein Detailbereich rechts mehr): Hall of Thanes und Wailing Caverns sehen gleich aus. Herkunft steht weiter rechts an der Reiterleiste.
+- Reiter Bosse/Quests/Beute/Karte als Segmentleiste (`CreateSegmentedControl`) statt Text mit Strich; `TAB_H` 38, Abstand darunter 1 (Scholomance 716 von 716 px).
+- „Dungeonkarte öffnen“ öffnet die Weltkarte mit der Dungeonkarte darüber (`DM.ShowDungeon`, `DM.InstOf` über Bosspunkte, sonst Kartenname); vorher sprang es nur auf die Seite im Kompendium. Alle Dungeons finden ihre Karte.
+- Quests mit Vorquests: Anfang der Reihe mit Geber, Gebiet, Mindeststufe, Beruf/weitere Bedingung und „Pfeil zum Anfang“ (`QH.ChainStart`, Questhilfe-Bestand, `community`).
+- Berufe links als Liste (deine mit Fertigkeit, dann die übrigen) statt Reiterreihe oben – wie Dungeons und Entdecken.
+- Schnellstart: drei Stufen als Karten in einer Zeile, gewählte mit Akzentrahmen.
+- Rangmarke („OFFIZIER“) sitzt rechts im Companion-Eintrag statt fest 68 px über dem Fuß (lag seit 1.0.18.0 auf dem Eintrag).
+- Herkunft: „Von Spielern gesammelt · von Spielern gesammelt“ nur noch einmal (`S.Label`).
+
+### Korrigiert
+- Buch „Necromancy 101“: Fundort 69,2 / 72,3, 1. Etage der Burg (im Spiel nachgemessen; `BOOK_FIX` in `import_foreverguide.py`, neues Feld „Genau“).
+
 ## [1.0.28.0] – 2026-12-08
 
 ### Geändert

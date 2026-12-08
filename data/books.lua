@@ -16,7 +16,7 @@
 WeintCodex = WeintCodex or {}
 WeintCodex.BooksData = {
     source = { kind = "community", date = "17.10.2026" },
-    -- { Abgabequest, Gegenstand, Fraktion (0 beide, 1 Allianz, 2 Horde), Name, Karte, x, y }
+    -- { Abgabequest, Gegenstand, Fraktion (0 beide, 1 Allianz, 2 Horde), Name, Karte, x, y [, genaue Lage] }
     books = {
         { 79095, 208185, 2, "The Apothecary's Metaphysical Primer", 1420, 59.4, 52.3 },
         { 79096, 210177, 2, "Ataeric: On Arcane Curiosities", 1421, 43.4, 41.2 },
@@ -55,7 +55,7 @@ WeintCodex.BooksData = {
         { 84399, 228136, 0, "Ka-Boom!", 1452, 60.7, 37.7 },
         { 84400, 228138, 0, "The Knight and the Lady", 1423, 47.3, 42.2 },
         { 84401, 228140, 0, "Scourge: Undead Menace or Misunderstood?", 1423, 26.4, 15.1 },
-        { 84402, 228141, 0, "Necromancy 101", 1422, 69.4, 72.8 },
+        { 84402, 228141, 0, "Necromancy 101", 1422, 69.2, 72.3, "1. Etage der Burg" },
     },
     rewards = {
         { key = "neck", goal = 10, quest = 78150, minLevel = 0, items = { 277203, 277204 } },

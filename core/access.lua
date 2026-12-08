@@ -653,8 +653,22 @@ local function EnsureBadge()
     badge = WeintCodex.CreateCard(WeintCodex.IconRail,
         { height = 20, tone = "flat", surface = "surface2", radius = 6,
           backdrop = "bgPanel" })
-    badge:SetPoint("BOTTOMLEFT",  WeintCodex.IconRail, "BOTTOMLEFT",  12, 68)
-    badge:SetPoint("BOTTOMRIGHT", WeintCodex.IconRail, "BOTTOMRIGHT", -12, 68)
+    -- 1.0.29.0 (Spieler: "unten links ueberlappt das"): die Marke stand fest
+    -- 68 px ueber dem Fuss - seit den angehefteten Eintraegen (1.0.18.0) genau
+    -- auf "Companion". Jetzt sitzt sie rechts IN diesem Eintrag, wo sonst die
+    -- Zahl steht; ohne den Eintrag wie frueher.
+    local nav = WeintCodex.Navigation
+    local host = nav and nav.TabButton and nav.TabButton("companion")
+    if host then
+        badge:SetParent(host)
+        badge:SetFrameLevel(host:GetFrameLevel() + 2)
+        badge:SetHeight(16)
+        badge:SetWidth(64)
+        badge:SetPoint("RIGHT", host, "RIGHT", -22, 0)   -- rechts davon der Punkt
+    else
+        badge:SetPoint("BOTTOMLEFT",  WeintCodex.IconRail, "BOTTOMLEFT",  12, 68)
+        badge:SetPoint("BOTTOMRIGHT", WeintCodex.IconRail, "BOTTOMRIGHT", -12, 68)
+    end
 
     badgeLabel = badge:CreateFontString(nil, "OVERLAY")
     badgeLabel:SetAllPoints(badge)
@@ -708,6 +722,9 @@ function WeintCodex.Access.UpdateBadge()
     local tier = WeintCodex.Upper(WeintCodex.Access.TierLabel())
     if WeintCodex.IsCompact and WeintCodex.IsCompact() then tier = WeintCodex.Utf8Sub(tier, 1, 1) end
     badgeLabel:SetText(tier)
+    if badge:GetParent() ~= WeintCodex.IconRail then
+        badge:SetWidth(math.max(20, WeintCodex.Utf8Len(tier) * 7 + 12))
+    end
 
     badge:Show()
 

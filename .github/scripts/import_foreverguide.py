@@ -953,6 +953,13 @@ def write_rares(rd):
     say(f"  -> {os.path.relpath(path, ROOT)} ({os.path.getsize(path) // 1024} KB)")
 
 
+# 1.0.29.0: Fundorte, die ein Spieler im Spiel nachgemessen hat (Besitzer,
+# 08.12.2026). Sie gehen vor ForeverGuide; das achte Feld sagt, wo genau.
+BOOK_FIX = {
+    84402: (69.2, 72.3, "1. Etage der Burg"),   # Necromancy 101, Caer Darrow
+}
+
+
 def build_books(fg):
     books = []
     fac = {"Horde": 2, "Alliance": 1}
@@ -963,6 +970,9 @@ def build_books(fg):
             "name": b.get("en") or "", "map": int(sp[0]), "x": num(sp[1]), "y": num(sp[2]),
             "set": int(b.get("set") or 0),
         })
+        fix = BOOK_FIX.get(int(b["quest"]))
+        if fix:
+            books[-1]["x"], books[-1]["y"], books[-1]["where"] = fix
     rw = fg["BOOK_REWARDS"]
     rewards = []
     for key in ("neck", "ring", "library25"):
@@ -1005,10 +1015,11 @@ def write_books(bd):
     w("WeintCodex = WeintCodex or {}")
     w("WeintCodex.BooksData = {")
     w(f'    source = {{ kind = "community", date = "{FG_DATE}" }},')
-    w("    -- { Abgabequest, Gegenstand, Fraktion (0 beide, 1 Allianz, 2 Horde), Name, Karte, x, y }")
+    w("    -- { Abgabequest, Gegenstand, Fraktion (0 beide, 1 Allianz, 2 Horde), Name, Karte, x, y [, genaue Lage] }")
     w("    books = {")
     for b in bd["books"]:
-        w(f"        {{ {b['quest']}, {b['item']}, {b['faction']}, {lua_str(b['name'])}, {b['map']}, {b['x']}, {b['y']} }},")
+        where = (", " + lua_str(b["where"])) if b.get("where") else ""
+        w(f"        {{ {b['quest']}, {b['item']}, {b['faction']}, {lua_str(b['name'])}, {b['map']}, {b['x']}, {b['y']}{where} }},")
     w("    },")
     w("    rewards = {")
     for r in bd["rewards"]:

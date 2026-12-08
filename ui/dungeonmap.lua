@@ -246,6 +246,50 @@ function DM.Boss(dungeonId, bossId)
     return nil
 end
 
+-- 1.0.29.0 (Spieler: "Dungeonkarte oeffnen oeffnet nur die Seite im
+-- Kompendium"): die Karte eines Dungeons auch von aussen zeigen. Welche
+-- Instanz zu einem Codex-Dungeon gehoert, sagen die Bosspunkte
+-- (data/dungeonpins.lua), sonst der englische Name der Karte.
+function DM.InstOf(dungeonId)
+    local d = Data()
+    if not (d and d.MAPS) then return nil end
+    for inst, list in pairs(type(WeintCodex.DungeonPins) == "table" and WeintCodex.DungeonPins or {}) do
+        if d.MAPS[inst] then
+            for _, p in ipairs(list) do if p[1] == dungeonId then return inst end end
+        end
+    end
+    local D = WeintCodex.DungeonData
+    local dd = D and D.Get and D.Get(dungeonId)
+    local name = dd and dd.name and string.lower(dd.name)
+    if not name then return nil end
+    for inst, m in pairs(d.MAPS) do
+        local n = m.name and string.lower(m.name)
+        -- auch "Excavation Site: Wetlands" fuer "Excavation Site"
+        if n and (n == name or "the " .. n == name or n:find(name, 1, true) == 1
+                  or n:find("the " .. name, 1, true) == 1) then return inst end
+    end
+    return nil
+end
+function DM.HasMap(dungeonId) return DM.InstOf(dungeonId) ~= nil end
+
+-- Oeffnet die Weltkarte mit der Dungeonkarte darueber (nicht im Kampf: das
+-- Spiel oeffnet seine Karte dann nicht zuverlaessig).
+function DM.ShowDungeon(dungeonId)
+    local inst = DM.InstOf(dungeonId)
+    if not inst or K.InCombat() then return false end
+    DM.forced = inst
+    hiddenFor = nil
+    local wm = _G.WorldMapFrame
+    if type(wm) == "table" and wm.IsShown and wm:IsShown() then
+        return DM.Refresh()
+    end
+    -- Nur der Umschalter des Spiels (wie die Taste M) - nie ShowUIPanel auf
+    -- die Weltkarte, die Pruefung haelt das fest.
+    if type(_G.ToggleWorldMap) ~= "function" then DM.forced = nil return false end
+    pcall(_G.ToggleWorldMap)
+    return true
+end
+
 -- Rechtsklick: Codex auf diesem Boss.
 function DM.OpenBoss(dungeonId, bossId)
     local CL = WeintCodex.UICodexLinks
@@ -632,7 +676,9 @@ function DM.Refresh()
     local wm = _G.WorldMapFrame
     if type(wm) ~= "table" then return false end
     local m, id = nil, nil
-    if DM.Active() and not DM.GameHasMap() then m, id = DM.Current() end
+    if DM.forced and Data() and Data().MAPS[DM.forced] then
+        m, id = Data().MAPS[DM.forced], DM.forced
+    elseif DM.Active() and not DM.GameHasMap() then m, id = DM.Current() end
     if not m or hiddenFor == id then
         if view then view:Hide() end
         return false
@@ -657,7 +703,7 @@ function DM.Hook()
     if DM._hooked or type(wm) ~= "table" or not wm.HookScript then return end
     DM._hooked = true
     wm:HookScript("OnShow", function() pcall(DM.Refresh) end)
-    wm:HookScript("OnHide", function() hiddenFor = nil end)
+    wm:HookScript("OnHide", function() hiddenFor = nil DM.forced = nil end)
     -- 1.0.11.4 (Spieler: "Quest anklicken in der Instanz - kein Text"): eine
     -- Quest aus der Questliste, dem Questlog an der Karte oder der Zielliste
     -- oeffnet ihre Beschreibung und stellt die Karte auf ihr Gebiet. Die

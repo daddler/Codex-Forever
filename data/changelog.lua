@@ -22,6 +22,18 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.29.0",
+        date    = "08.12.2026",
+        notes   = {
+            "|cff7C6CFFDungeonkarte direkt|r – „Dungeonkarte öffnen“ zeigt jetzt die Karte des Dungeons auf der Weltkarte, auch von außerhalb.",
+            "|cff7C6CFFJede Dungeonseite gleich|r – volle Breite, große Bosskarten, und die Reiter Bosse, Quests, Beute und Karte sind deutlich als Leiste zu sehen.",
+            "|cff7C6CFFWo eine Questreihe beginnt|r – bei Quests mit Vorquests steht, bei wem die Reihe anfängt und ab welcher Stufe, mit Pfeil dorthin.",
+            "|cff7C6CFFBerufe links in der Liste|r – wie bei Dungeons und Entdecken; oben bleiben nur die Werkzeuge.",
+            "|cff7C6CFFSchnellstart als Karten|r – die drei Stufen nebeneinander, die gewählte hervorgehoben.",
+            "|cff7C6CFFAufgeräumt|r – der Rang sitzt im Companion-Eintrag statt darüber, und „Einführung in die Nekromantie“ liegt jetzt richtig im 1. Stock der Burg.",
+        },
+    },
+    {
         version = "1.0.28.0",
         date    = "08.12.2026",
         notes   = {

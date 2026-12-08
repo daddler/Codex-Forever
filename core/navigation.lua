@@ -394,6 +394,9 @@ end
 -- eine Live-Verbindung.
 --------------------------------------------------
 
+-- 1.0.29.0: der Knopf eines Eintrags (die Rangmarke sitzt am Companion-Eintrag).
+function WeintCodex.Navigation.TabButton(id) return tabButtons[id] end
+
 function WeintCodex.Navigation.RefreshAccount()
     local btn = tabButtons["companion"]
     if not (btn and btn._status) then return end

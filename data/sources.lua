@@ -162,6 +162,9 @@ local PREFIX = {
 function S.Label(source)
     if not S.IsValid(source) then return nil end
     if source.kind == "release" then return nil end
+    -- 1.0.29.0: Vorsatz und Quelle sind bei "von Spielern gesammelt" dieselben
+    -- Worte - "Von Spielern gesammelt · von Spielern gesammelt" stand doppelt.
+    if string.lower(PREFIX[source.kind]) == string.lower(source.label) then return PREFIX[source.kind] end
     return PREFIX[source.kind] .. " · " .. source.label
 end
 

@@ -24557,6 +24557,30 @@ do
     Check(ok, "Dungeonkarten: bekannte Instanz zeigt ihre Ebenen" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.0.29.0: Anfang einer Questreihe (Questhilfe-Bestand).
+do
+    local QH = WeintCodex.UIQuestHelper
+    local found, sample
+    for id in pairs(WeintCodex.QuestDBData and WeintCodex.QuestDBData.q or {}) do
+        local st = QH.ChainStart(id)
+        if st and st.steps >= 2 then found, sample = st, id break end
+    end
+    Check(found and found.root ~= sample and found.name ~= nil, "Questreihe: Anfang einer Kette mit Vorquests gefunden"
+        .. (found and (" (" .. tostring(found.name) .. ", " .. found.steps .. " davor, " .. tostring(found.npcName) .. ")") or ""))
+end
+
+-- 1.0.29.0: "Dungeonkarte oeffnen" findet die Instanz jedes Dungeons.
+do
+    local DM, D = WeintCodex.UIDungeonMap, WeintCodex.DungeonData
+    local miss = {}
+    for _, d in ipairs((D.AllInstances and D.AllInstances()) or D.All()) do
+        if not DM.InstOf(d.id) then miss[#miss + 1] = d.id end
+    end
+    print("  Dungeons ohne Karte: " .. (#miss > 0 and table.concat(miss, ", ") or "keiner"))
+    Check(DM.InstOf("shadowfang_keep") == 33 and DM.InstOf("hall_of_thanes") == 3065,
+        "Dungeonkarte: Codex-Dungeon -> Instanz (Bosspunkte, sonst Name)")
+end
+
 -- 1.0.8.20: Bosse auf den Dungeonkarten (data/dungeonpins.lua, Tabellen des Spiels).
 do
     local oII, oGI, oWM = _G.IsInInstance, _G.GetInstanceInfo, _G.WorldMapFrame

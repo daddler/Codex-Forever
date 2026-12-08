@@ -2152,6 +2152,33 @@ local function DrawQuestBody(inner, y, w, q)
         end
     end
 
+    -- 1.0.29.0: wo die Questreihe beginnt und was man dafuer braucht
+    -- (Bestand der Questhilfe, von Spielern gesammelt), mit Pfeil dorthin.
+    local QH = WeintCodex.UIQuestHelper
+    local start = QH and QH.ChainStart and QH.ChainStart(q.id)
+    if start then
+        local where = start.npcName or "unbekannt"
+        local QM = WeintCodex.QuestMap
+        local zone = start.map and QM and QM.MapName and QM.MapName(start.map)
+        if zone then where = where .. ", " .. zone end
+        local need = {}
+        if start.level > 0 then need[#need + 1] = "ab Stufe " .. start.level end
+        if start.prof then need[#need + 1] = "Beruf ab " .. start.profMin end
+        if start.locked then need[#need + 1] = "weitere Bedingung (Ruf, Zauber oder Rang)" end
+        y = BodyText(inner, y, "Questreihe beginnt (" .. start.steps .. (start.steps == 1 and " Quest" or " Quests")
+            .. " davor): „" .. QuestTitleById(start.root) .. "“ bei " .. where
+            .. (#need > 0 and (" · " .. table.concat(need, " · ")) or ""), w, { size = 11, color = "textMuted" })
+        if start.map and QH.GuideTo then
+            local b = WeintCodex.CreateButton(inner, { text = "Pfeil zum Anfang", kind = "secondary", height = 22, size = 11,
+                onClick = function()
+                    QH.GuideTo({ map = start.map, x = start.x, y = start.y, who = start.npc, quests = { start.root } })
+                end })
+            b:SetWidth(140)
+            b:SetPoint("TOPLEFT", inner, "TOPLEFT", 0, y - 2)
+            y = y - 28
+        end
+    end
+
     -- 1.0.12.1: verpassbar (data/questmissable.lua).
     local closers = (WeintCodex.QuestMissable or {})[q.id]
     if closers and #closers > 0 then
@@ -3118,40 +3145,29 @@ function WeintCodex.DungeonPages.SetTab(id)
     if Redraw then Redraw() end
 end
 
-local TAB_H = 30
+local TAB_H = 38   -- 1.0.29.0: Segmente statt Textreiter (vorher 30)
 function WeintCodex.DungeonPages.DrawTabs(f, y, tabs)
+    -- 1.0.29.0 (Spieler: "die Unterteilung uebersieht man schnell"): die
+    -- Reiter als Segmente wie bei den Berufen statt als Text mit Strich -
+    -- dieselbe Leiste wie ueberall im Codex.
     local strip = CreateFrame("Frame", nil, f)
     strip:SetHeight(TAB_H)
     strip:SetPoint("TOPLEFT",  f, "TOPLEFT",   PAD_X, y)
     strip:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD_X, y)
     rows[#rows + 1] = strip
-    local line = strip:CreateTexture(nil, "ARTWORK")
-    line:SetHeight(1)
-    line:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", 0, 0)
-    line:SetPoint("BOTTOMRIGHT", strip, "BOTTOMRIGHT", 0, 0)
-    line:SetColorTexture(C.border[1], C.border[2], C.border[3], 1.0)
-    local x = 0
+    local items, sel = {}, 1
+    for i, t in ipairs(tabs) do
+        items[i] = { text = t.label, key = t.id }
+        if t.id == selectedTab then sel = i end
+    end
+    local bar = WeintCodex.CreateSegmentedControl(strip, { items = items, selected = sel,
+        onSelect = function(key) WeintCodex.DungeonPages.SetTab(key) end })
+    bar:SetPoint("LEFT", strip, "LEFT", 0, 0)
+    strip.bar = bar
     strip.buttons = {}
-    for _, t in ipairs(tabs) do
-        local b = CreateFrame("Button", nil, strip)
-        local active = (t.id == selectedTab)
-        local fs = WeintCodex.Label(b, t.label, { size = 13, color = active and "textBright" or "textMuted",
-            font = active and WeintCodex.Fonts.sansSemi or nil })
-        fs:SetPoint("LEFT", b, "LEFT", 6, 1)
-        local tw = 12 + math.ceil(WeintCodex.Utf8Len(t.label) * 13 * 0.58)
-        b:SetSize(tw, TAB_H)
-        b:SetPoint("BOTTOMLEFT", strip, "BOTTOMLEFT", x, 0)
-        if active then
-            local u = b:CreateTexture(nil, "OVERLAY")
-            u:SetHeight(2)
-            u:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
-            u:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 0, 0)
-            u:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 1.0)
-        end
-        b.tabId = t.id
-        b:SetScript("OnClick", function(self) WeintCodex.DungeonPages.SetTab(self.tabId) end)
-        strip.buttons[#strip.buttons + 1] = b
-        x = x + tw + 18
+    for i, seg in ipairs(bar.segs or {}) do
+        seg.tabId = tabs[i].id
+        strip.buttons[i] = seg
     end
     WeintCodex.DungeonPages.tabStrip = strip
     WeintCodex.DungeonPages.tabBadge = nil
@@ -3272,10 +3288,12 @@ local function DrawDungeonAt(f, dungeon, withInspector)
         y = DetailCard(f, y - 8, { build = function(inner, w)
             local yy = 0
             local DM = WeintCodex.UIDungeonMap
-            local first = dungeon.bosses and dungeon.bosses[1]
-            if DM and DM.OpenBoss and first and DM.Boss and DM.Boss(dungeon.id, first.id) then
+            -- 1.0.29.0: oeffnet die Karte selbst (Weltkarte mit Dungeonkarte
+            -- darueber), nicht mehr nur diese Seite.
+            if DM and DM.HasMap and DM.HasMap(dungeon.id) then
                 local b = WeintCodex.CreateButton(inner, { text = "Dungeonkarte öffnen", kind = "secondary", height = 30,
-                    onClick = function() DM.OpenBoss(dungeon.id, first.id) end })
+                    tooltip = "Öffnet die Weltkarte mit der Karte dieses Dungeons darüber – auch von außerhalb.",
+                    onClick = function() DM.ShowDungeon(dungeon.id) end })
                 b:SetWidth(200)
                 b:SetPoint("TOPLEFT", inner, "TOPLEFT", 0, yy)
                 yy = yy - 40
@@ -3288,7 +3306,7 @@ local function DrawDungeonAt(f, dungeon, withInspector)
             return -yy
         end })
     else
-        y = DrawBosses(f, y - 6, dungeon, boss ~= nil)
+        y = DrawBosses(f, y - 1, dungeon, boss ~= nil)   -- 1.0.29.0: Segmentleiste bringt eigenen Abstand
         if boss then
             y = DrawBossDetail(f, y - CARD_GAP, dungeon, boss)
         else
@@ -3321,7 +3339,17 @@ end
 -- Im voreingestellten Fenster (1500 px) greift Nummer 2 nicht: dort
 -- bleiben dem Inhalt auch mit Bereich 552 px, und das sind drei
 -- Spalten. Sie ist die Regel fuer das kleinste zulaessige Fenster.
+-- 1.0.29.0 (Spieler: "unterschiedliche Auflistungen, das muss einheitlich"):
+-- Die Dungeonseite steht immer in voller Breite. Mit Detailbereich wurde
+-- die Kopfkarte schmal und das Raster klein, ohne je nach Dungeon anders;
+-- seine Auskuenfte (Herkunft, klassisch) traegt die Reiterleiste und die
+-- Kontextkarte ohnehin.
+local DUNGEON_INSPECTOR = false
 local function DrawDungeon(f, dungeon)
+    if not DUNGEON_INSPECTOR then
+        DrawDungeonAt(f, dungeon, false)
+        return
+    end
     DrawDungeonAt(f, dungeon, true)
 
     local wideCols = gridCols

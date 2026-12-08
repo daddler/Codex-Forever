@@ -467,6 +467,7 @@ local function Inspector(e, p)
         { label = "Fundort", value = string.format("%.1f, %.1f", b[6], b[7]) },
         { label = "Stufe des Gebiets", value = lo and (lo .. "–" .. hi) or "unbekannt" },
     }
+    if b[8] then table.insert(rowsI, 3, { label = "Genau", value = b[8] }) end   -- 1.0.29.0
     if e.dist then rowsI[#rowsI + 1] = { label = "Luftlinie", value = BP.Meters(e.dist) } end
     rowsI[#rowsI + 1] = { label = "Einschätzung", value = cat and cat.label or "?" }
     local blocks = {

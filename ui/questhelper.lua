@@ -384,6 +384,36 @@ function QH.Parse(raw)
 end
 function QH.Quest(id) return QH.Parse(Data().q[id]) end
 
+-- 1.0.29.0 (Spieler: "bei Vorquests sehen, wo die Questreihe beginnt und
+-- welche Voraussetzungen"): vom Bestand rueckwaerts bis zur ersten Quest
+-- ("alle vorher", sonst "eine vorher"). Gibt nil, wenn es keine Vorquest
+-- gibt, sonst { root, name, steps, npc, npcName, map, x, y, level, prof, locked }.
+function QH.ChainStart(id)
+    local d = Data()
+    if not (d and d.q and d.q[id]) then return nil end
+    local cur, seen, steps = id, { [id] = true }, 0
+    for _ = 1, 30 do
+        local q = QH.Quest(cur)
+        local pre = q and ((q[13] and q[13][1]) or (q[14] and q[14][1]))
+        if not pre or seen[pre] or not d.q[pre] then break end
+        seen[pre] = true
+        cur, steps = pre, steps + 1
+    end
+    if cur == id then return nil end
+    local r = QH.Quest(cur)
+    local out = { root = cur, name = r[1], steps = steps, level = r[3] or 0,
+                  prof = (r[16] or 0) > 0 and r[16] or nil, profMin = r[17] or 0,
+                  locked = (r[20] or "") ~= "" }
+    local npc = r[6] and r[6][1]
+    local rec = npc and d.n and d.n[npc]
+    if rec then
+        out.npc, out.npcName = npc, QH.Name(rec)
+        local m, x, y = tostring(rec):match("\t(%d+):([%d%.]+),([%d%.]+)")
+        if m then out.map, out.x, out.y = tonumber(m), tonumber(x), tonumber(y) end
+    end
+    return out
+end
+
 function QH.Name(rec)
     if type(rec) == "table" then return rec[1] end
     if type(rec) == "string" then return rec:match("^([^\t]*)") end

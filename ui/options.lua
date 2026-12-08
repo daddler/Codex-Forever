@@ -1072,11 +1072,11 @@ O.VIEWS.start = { key = "start", title = "Schnellstart", noToggle = true,
 -- vorher. Was genau eine Stufe tut, steht an ihrem Knopf.
 O.QOL_MODULES = { "questarrow", "damagemeter", "reminders", "comfort" }
 O.LEVELS = {
-    { key = "codex", label = "Nur der Codex",
+    { key = "codex", label = "Nur der Codex", short = "Spieloberfläche bleibt, wie sie ist",
       tooltip = "Oberfläche aus, Questpfeil, Schadensanzeige, Erinnerungen und Komfort aus. Es bleibt das Codex-Fenster. Deine Einstellungen bleiben gespeichert." },
-    { key = "balanced", label = "Ausgewogen",
+    { key = "balanced", label = "Ausgewogen", short = "Questpfeil, Schaden, Erinnerungen, Komfort",
       tooltip = "Oberfläche aus – das Spiel zeigt seine Rahmen –, Questpfeil, Schadensanzeige, Erinnerungen und Komfort an." },
-    { key = "all", label = "Alles",
+    { key = "all", label = "Alles", short = "Jedes Modul im WeintCodex-Stil",
       tooltip = "Oberfläche an mit allen Modulen, dazu Questpfeil, Schadensanzeige, Erinnerungen und Komfort. Dein Layout bleibt gemerkt." },
 }
 local function AllOn(list) for _, k in ipairs(list) do if not K.ModuleEnabled(k) then return false end end return true end
@@ -1154,7 +1154,11 @@ end
 function O.ChooseLevel(level)
     local current = O.Level()
     if current == level then return end
-    local function apply() O.SetLevel(level) if O.SyncChrome then O.SyncChrome() end end
+    local function apply()
+        O.SetLevel(level)
+        if O.SyncChrome then O.SyncChrome() end
+        if O.Select and O.Where and O.Where().module == "start" then O.Select("start") end   -- Karten neu
+    end
     local PR = WeintCodex.UIProfiles
     if current == nil and PR and PR.Confirm then
         local label = level
@@ -1169,16 +1173,60 @@ function O.BuildStart(B)
     if B.out then return end   -- die Suche findet die Seiten selbst
     B:Section("Wie viel WeintCodex tun soll")
     if K.OPT_IN then
-        local cells = {}
-        for _, l in ipairs(O.LEVELS) do
-            cells[#cells + 1] = { type = "button", label = l.label, tooltip = l.tooltip,
-                kind = "secondary",
-                text = function() return O.Level() == l.key and "Gewählt" or "Wählen" end,
-                onClick = function() O.ChooseLevel(l.key) end }
-        end
-        cells[#cells + 1] = { type = "empty" }
-        B:Row(unpack(cells))
-        B:Note("Die Stufen schalten nur ganze Module an oder aus – keine Einstellung darin ändert sich. Steht keine auf „Gewählt“, ist es deine eigene Auswahl – vor einem Wechsel wirst du dann gefragt.")
+        -- 1.0.29.0 (Spieler: "sieht noch nicht gut aus"): drei Karten in
+        -- einer Zeile wie im Entwurf statt Knoepfe "Waehlen" untereinander;
+        -- die geltende Stufe traegt den Akzent als Rahmen.
+        B:Row({ type = "custom", height = 62, create = function(parent, width)
+            local holder = CreateFrame("Frame", nil, parent)
+            local gap, n = 12, #O.LEVELS
+            local cw = math.floor((width - gap * (n - 1)) / n)
+            local cards = {}
+            for i, l in ipairs(O.LEVELS) do
+                local c = CreateFrame("Button", nil, holder)
+                c:SetSize(cw, 62)
+                c:SetPoint("TOPLEFT", holder, "TOPLEFT", (i - 1) * (cw + gap), 0)
+                c.edge = c:CreateTexture(nil, "BACKGROUND")
+                c.edge:SetAllPoints(c)
+                c.fill = c:CreateTexture(nil, "BORDER")
+                c.fill:SetPoint("TOPLEFT", c, "TOPLEFT", 2, -2)
+                c.fill:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -2, 2)
+                c.fill:SetColorTexture(unpack(C.surface2))
+                WeintCodex.CutCorners(c, 8, "bgDark")
+                c.title = K.NewText(c)
+                c.title:SetFont(F.sansSemi, 13, "")
+                c.title:SetPoint("TOPLEFT", c, "TOPLEFT", 14, -14)
+                c.title:SetText(l.label)
+                c.sub = K.NewText(c)
+                c.sub:SetFont(F.sans, 11, "")
+                c.sub:SetPoint("TOPLEFT", c.title, "BOTTOMLEFT", 0, -5)
+                c.sub:SetWidth(cw - 28)
+                c.sub:SetWordWrap(false)
+                c.sub:SetTextColor(unpack(C.textMuted))
+                c.sub:SetText(l.short or "")
+                c:SetScript("OnClick", function() O.ChooseLevel(l.key) end)
+                c:SetScript("OnEnter", function(self)
+                    if not _G.GameTooltip then return end
+                    _G.GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+                    _G.GameTooltip:SetText(l.label, 1, 1, 1)
+                    _G.GameTooltip:AddLine(l.tooltip, 0.8, 0.8, 0.8, true)
+                    _G.GameTooltip:Show()
+                end)
+                c:SetScript("OnLeave", function() if _G.GameTooltip then _G.GameTooltip:Hide() end end)
+                c.key = l.key
+                cards[i] = c
+            end
+            holder.cards = cards
+            holder.Sync = function()
+                local cur = O.Level()
+                for _, c in ipairs(cards) do
+                    local on = (c.key == cur)
+                    if on then c.edge:SetColorTexture(unpack(C.accent)) else c.edge:SetColorTexture(unpack(C.border)) end
+                    c.title:SetTextColor(unpack(on and C.textBright or C.textNormal))
+                end
+            end
+            return holder
+        end })
+        B:Note("Die Stufen schalten nur ganze Module an oder aus – keine Einstellung darin ändert sich. Ist keine Karte hervorgehoben, ist es deine eigene Auswahl – vor einem Wechsel wirst du dann gefragt.")
     else
         B:Note("Die WeintCodex-Oberfläche ist derzeit für alle eingeschaltet. Der Forever-Beta-Client speichert Addon-Einstellungen nicht über ein Neuladen hinweg – eine Wahl „an“ oder „aus“ wäre nach jedem /reload vergessen. Sobald der Client wieder speichert, kommen Hauptschalter und Stufen zurück.")
     end

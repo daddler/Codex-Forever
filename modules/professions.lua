@@ -1632,6 +1632,7 @@ end
 -- Reiter (Etappe 5): deine Berufe, dazu "Weitere Berufe …". Gibt die
 -- Reiter und die Liste der uebrigen Berufe (Eintraege + Reihenfolge).
 PRO.showOthers = false
+-- Seit 1.0.29.0 nicht mehr gezeichnet (Berufe links in der Liste); bleibt fuer den Prueflauf.
 function PRO.Tabs(skills)
     local mine, others = {}, {}
     for _, p in ipairs(P and P.PROFS or {}) do
@@ -1916,17 +1917,17 @@ function PRO.Show()
     local _, order = PRO.SidebarItems(skills)
     if not (selected and byKey[selected]) then selected = order[1] end
     local nav = WeintCodex.Navigation
-    -- Design 12/2026 (Etappe 5): deine Berufe als Reiterreihe oben, als
-    -- letzter Reiter "Weitere Berufe …" (auch nicht gelernte ansehen) - der
-    -- zeigt links die Liste der uebrigen. Ohne eigenen Beruf: nur diese Liste.
-    local tabs, others, oItems, oOrder = PRO.Tabs(skills)
-    nav.BuildSidebar("Berufe", PRO.showOthers and oItems or {}, { tabs = tabs, tabsTitle = "Deine Berufe" })
-    if PRO.showOthers then
-        for i, key in ipairs(oOrder) do
-            if key == selected and nav.SidebarButtons then
-                local btn = nav.SidebarButtons()[i]
-                if btn and btn.SetActive then btn:SetActive(true) end
-            end
+    -- 1.0.29.0 (Spieler: "irrefuehrend, bei Entdecken ist keine obere
+    -- Leiste wie bei den Berufen"): die Berufe stehen wieder links in der
+    -- Liste wie Dungeons und Entdecken - deine zuerst mit Fertigkeit, dann
+    -- die uebrigen. Oben bleibt nur die eine Leiste der Werkzeuge.
+    local items, sideOrder = PRO.SidebarItems(skills)
+    PRO.showOthers = not skills[selected]
+    nav.BuildSidebar("Berufe", items)
+    for i, key in ipairs(sideOrder) do
+        if key == selected and nav.SidebarButtons then
+            local btn = nav.SidebarButtons()[i]
+            if btn and btn.SetActive then btn:SetActive(true) end
         end
     end
 
