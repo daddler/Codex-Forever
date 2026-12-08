@@ -37,13 +37,23 @@ a{color:#A0A0AC}a:hover{color:#EDEDF2}
     <button class="pt" role="tab" aria-selected="false"><span style="font-weight: 600">Bergbau</span><span style="font-size: 12px; color: #A0A0AC">160 / 225 · Geselle</span><span style="width: 158px; height: 4px; border-radius: 2px; background: #1C1C23"><span style="display: block; width: 71%; height: 4px; border-radius: 2px; background: #A0A0AC"></span></span></button>
     <button class="pt" role="tab" aria-selected="false"><span style="font-weight: 600">Erste Hilfe</span><span style="font-size: 12px; color: #A0A0AC">75 / 150 · Lehrling</span><span style="width: 158px; height: 4px; border-radius: 2px; background: #1C1C23"><span style="display: block; width: 50%; height: 4px; border-radius: 2px; background: #A0A0AC"></span></span></button>
   </div>
+  <div role="tablist" aria-label="Werkzeuge" style="display: flex; gap: 22px; border-bottom: 1px solid #26262E; margin-top: -4px">
+    <button role="tab" aria-selected="true" style="height: 38px; padding: 0 2px; border: 0; background: none; border-bottom: 2px solid {{accent}}; color: #F7F7FA; font: 500 13px Inter, sans-serif">Rezepte</button>
+    <button role="tab" aria-selected="false" style="height: 38px; padding: 0 2px; border: 0; background: none; color: #A0A0AC; font: 500 13px Inter, sans-serif">Gilde</button>
+    <button role="tab" aria-selected="false" style="height: 38px; padding: 0 2px; border: 0; background: none; color: #A0A0AC; font: 500 13px Inter, sans-serif">Planer</button>
+    <button role="tab" aria-selected="false" style="height: 38px; padding: 0 2px; border: 0; background: none; color: #A0A0AC; font: 500 13px Inter, sans-serif">Merkliste</button>
+    <button role="tab" aria-selected="false" style="height: 38px; padding: 0 2px; border: 0; background: none; color: #A0A0AC; font: 500 13px Inter, sans-serif">Abklingzeiten</button>
+    <button role="tab" aria-selected="false" style="height: 38px; padding: 0 2px; border: 0; background: none; color: #A0A0AC; font: 500 13px Inter, sans-serif">Angeln</button>
+    <button role="tab" aria-selected="false" style="height: 38px; padding: 0 2px; border: 0; background: none; color: #A0A0AC; font: 500 13px Inter, sans-serif">Gewinn</button>
+    <button role="tab" aria-selected="false" style="height: 38px; padding: 0 2px; border: 0; background: none; color: #A0A0AC; font: 500 13px Inter, sans-serif">Kisten</button>
+  </div>
   <div style="display: grid; grid-template-columns: 1fr 420px; gap: 18px; flex: 1; min-height: 0">
     <section style="background: #141419; border: 1px solid #26262E; border-radius: 10px; display: flex; flex-direction: column; overflow: hidden" aria-label="Rezepte">
       <div style="display: flex; gap: 8px; padding: 14px; border-bottom: 1px solid #26262E">
-        <button class="f" style="background: {{accent}}; border-color: {{accent}}; color: #14121C; font-weight: 600">Bringt Punkte · 6</button>
-        <button class="f">Beim Lehrer lernbar · 3</button>
+        <button class="f" style="background: {{accent}}; border-color: {{accent}}; color: #14121C; font-weight: 600">Beim Lehrer lernbar · 3</button>
+        <button class="f">Als Rezept lernbar · 1</button>
+        <button class="f">Bringt noch Fertigkeit · 6</button>
         <button class="f">Bald · 4</button>
-        <button class="f">Neu in Forever · 2</button>
         <button class="f">Alle</button>
       </div>
       <button class="r" style="background: #1C1C23; box-shadow: inset 2px 0 0 {{accent}}"><span class="d" style="background: #FF8040"></span><span>Schwere Bronzerüstung</span><span class="tag">orange · sicher +1</span></button>

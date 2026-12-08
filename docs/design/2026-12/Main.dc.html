@@ -56,12 +56,12 @@ a{color:#A0A0AC}a:hover{color:#EDEDF2}
   <main style="padding: 28px 36px; display: flex; flex-direction: column; gap: 22px; overflow: hidden">
     <header style="display: flex; align-items: flex-end; justify-content: space-between; gap: 24px">
       <div>
-        <div style="font-size: 12px; color: #8A8A98">Dienstag · Beispielcharakter</div>
+        <div style="font-size: 12px; color: #8A8A98">Levelphase · Beispielcharakter</div>
         <h1 style="margin: 4px 0 0; font-family: 'Source Serif 4', serif; font-size: 34px; font-weight: 600">Guten Abend, Weint</h1>
       </div>
       <div style="width: 340px">
         <div style="display: flex; justify-content: space-between; font-size: 12px; color: #A0A0AC"><span>Stufe 34 · Krieger</span><span>62 % bis 35</span></div>
-        <div style="height: 6px; border-radius: 3px; background: #1C1C23; margin-top: 6px"><div style="width: 62%; height: 6px; border-radius: 3px; background: {{accent}}"></div></div>
+        <div style="height: 6px; border-radius: 3px; background: #1C1C23; margin-top: 6px; display: flex; overflow: hidden"><div style="width: 62%; height: 6px; background: {{accent}}"></div><div style="width: 18%; height: 6px; background: #51469F"></div></div><div style="font-size: 11px; color: #8A8A98; margin-top: 5px; text-align: right">+ 18 % nach Questabgabe</div>
       </div>
     </header>
     <section aria-labelledby="next">
@@ -87,23 +87,19 @@ a{color:#A0A0AC}a:hover{color:#EDEDF2}
         </div>
       </div>
     </section>
-    <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 14px; flex: 1; min-height: 0">
-      <section class="card" style="padding: 18px 20px" aria-labelledby="prog">
-        <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 id="prog" style="margin: 0; font-size: 14px; font-weight: 600">Fortschritt</h2><a href="#" style="font-size: 12px">Alle Berufe</a></div>
-        <div style="display: flex; flex-direction: column; gap: 16px; margin-top: 16px">
-          <div><div style="display: flex; justify-content: space-between; font-size: 13px"><span>Schmiedekunst</span><span style="color: #A0A0AC">142 / 225</span></div><div style="height: 5px; border-radius: 3px; background: #1C1C23; margin-top: 6px"><div style="width: 63%; height: 5px; border-radius: 3px; background: #A0A0AC"></div></div><div style="font-size: 11px; color: #8A8A98; margin-top: 5px">6 Rezepte bringen noch Punkte</div></div>
-          <div><div style="display: flex; justify-content: space-between; font-size: 13px"><span>Bergbau</span><span style="color: #A0A0AC">160 / 225</span></div><div style="height: 5px; border-radius: 3px; background: #1C1C23; margin-top: 6px"><div style="width: 71%; height: 5px; border-radius: 3px; background: #A0A0AC"></div></div><div style="font-size: 11px; color: #8A8A98; margin-top: 5px">Ab 175 beim Lehrer: Experte</div></div>
-          <div><div style="display: flex; justify-content: space-between; font-size: 13px"><span>Entdecken</span><span style="color: #A0A0AC">11 von 40 Büchern</span></div><div style="height: 5px; border-radius: 3px; background: #1C1C23; margin-top: 6px"><div style="width: 27%; height: 5px; border-radius: 3px; background: #A0A0AC"></div></div><div style="font-size: 11px; color: #8A8A98; margin-top: 5px">Nächstes in der Nähe: Brachland, 400 m</div></div>
-        </div>
-      </section>
-      <section class="card" style="padding: 18px 20px" aria-labelledby="week">
-        <h2 id="week" style="margin: 0; font-size: 14px; font-weight: 600">Diese Woche</h2>
-        <div style="display: flex; flex-direction: column; margin-top: 10px">
-          <div style="display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid #1E1E25"><div style="width: 40px; text-align: center"><div style="font-size: 10px; color: #8A8A98">MI</div><div style="font-size: 17px; font-weight: 600">9</div></div><div style="flex: 1"><div style="font-size: 13px">Raid · 20:00</div><div style="font-size: 11px; color: #8A8A98">14 angemeldet</div></div><span style="font-size: 11px; color: #52D892">Du: Tank</span></div>
-          <div style="display: flex; align-items: center; gap: 12px; padding: 10px 0"><div style="width: 40px; text-align: center"><div style="font-size: 10px; color: #8A8A98">DO</div><div style="font-size: 17px; font-weight: 600">10</div></div><div style="flex: 1"><div style="font-size: 13px">Raid · 20:00</div><div style="font-size: 11px; color: #8A8A98">9 angemeldet</div></div><button class="btn" style="height: 30px; font-size: 12px">Anmelden</button></div>
-        </div>
-      </section>
-    </div>
+    <section aria-labelledby="weg" style="display: flex; flex-direction: column; gap: 10px">
+      <div style="display: flex; justify-content: space-between; align-items: baseline"><h2 id="weg" style="margin: 0; font-size: 13px; font-weight: 600; color: #A0A0AC">Dein Weg</h2><span style="font-size: 11px; color: #8A8A98">Beispieldaten · Zauber und Dungeons kommen aus dem Bestand</span></div>
+      <div style="display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px">
+          <div style="background: #141419; border: 1px solid #26262E;  border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px"><div style="font-size: 11px; color: #8A8A98">Stufe</div><div style="font-size: 20px; font-weight: 600; font-family: 'Source Serif 4', serif">35</div><div style="font-size: 11px; color: #EDEDF2; line-height: 1.4">Neuer Rang: Heldenhafter Stoß</div></div>
+          <div style="background: #141419; border: 1px solid #26262E;  border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px"><div style="font-size: 11px; color: #8A8A98">Stufe</div><div style="font-size: 20px; font-weight: 600; font-family: 'Source Serif 4', serif">36</div><div style="font-size: 11px; color: #EDEDF2; line-height: 1.4">Neu: Abfangen</div></div>
+          <div style="background: #141419; border: 1px solid #26262E;  border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px"><div style="font-size: 11px; color: #8A8A98">Stufe</div><div style="font-size: 20px; font-weight: 600; font-family: 'Source Serif 4', serif">37</div><div style="font-size: 11px; color: #8A8A98">–</div></div>
+          <div style="background: #141419; border: 1px solid #26262E; border-color: {{accent}}; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px"><div style="font-size: 11px; color: #8A8A98">Stufe</div><div style="font-size: 20px; font-weight: 600; font-family: 'Source Serif 4', serif">38</div><div style="font-size: 11px; color: #EDEDF2; line-height: 1.4">Neu: Schildwall</div><div style="font-size: 11px; color: #52D892; line-height: 1.4">The Drowned City öffnet</div></div>
+          <div style="background: #141419; border: 1px solid #26262E;  border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px"><div style="font-size: 11px; color: #8A8A98">Stufe</div><div style="font-size: 20px; font-weight: 600; font-family: 'Source Serif 4', serif">39</div><div style="font-size: 11px; color: #8A8A98">–</div></div>
+          <div style="background: #141419; border: 1px solid #26262E; border-color: {{accent}}; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px"><div style="font-size: 11px; color: #8A8A98">Stufe</div><div style="font-size: 20px; font-weight: 600; font-family: 'Source Serif 4', serif">40</div><div style="font-size: 11px; color: #EDEDF2; line-height: 1.4">Neu: Plattenrüstung</div><div style="font-size: 11px; color: #52D892; line-height: 1.4">Reittier</div></div>
+          <div style="background: #141419; border: 1px solid #26262E;  border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px"><div style="font-size: 11px; color: #8A8A98">Stufe</div><div style="font-size: 20px; font-weight: 600; font-family: 'Source Serif 4', serif">41</div><div style="font-size: 11px; color: #8A8A98">–</div></div>
+          <div style="background: #141419; border: 1px solid #26262E;  border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px"><div style="font-size: 11px; color: #8A8A98">Stufe</div><div style="font-size: 20px; font-weight: 600; font-family: 'Source Serif 4', serif">42</div><div style="font-size: 11px; color: #EDEDF2; line-height: 1.4">Neuer Rang: Spott</div><div style="font-size: 11px; color: #52D892; line-height: 1.4">Krol'dok Stronghold</div></div>
+      </div>
+    </section>
   </main>
 </div>
 </x-dc>
