@@ -225,6 +225,10 @@ WeintCodex.Artworks = {
             w = 1024, h = 256, focusX = 0.58,
         },
         bosses = {
+            arugals_voidwalker = {
+                file = ART .. "shadowfang_keep/arugals_voidwalker",
+                w = 512, h = 128, focusX = 0.5,
+            },
             rethilgore = {
                 file = ART .. "shadowfang_keep/rethilgore",
                 w = 512, h = 128, focusX = 0.60,
@@ -578,6 +582,10 @@ WeintCodex.Artworks = {
             w = 1024, h = 256, focusX = 0.58,
         },
         bosses = {
+            obsidian_sentinel = {
+                file = ART .. "uldaman/obsidian_sentinel",
+                w = 512, h = 128, focusX = 0.5,
+            },
             revelosh = {
                 file = ART .. "uldaman/revelosh",
                 w = 512, h = 128, focusX = 0.55,
@@ -616,6 +624,10 @@ WeintCodex.Artworks = {
             w = 1024, h = 256, focusX = 0.58,
         },
         bosses = {
+            hydromancer_velratha = {
+                file = ART .. "zulfarrak/hydromancer_velratha",
+                w = 512, h = 128, focusX = 0.5,
+            },
             antusul = {
                 file = ART .. "zulfarrak/antusul",
                 w = 512, h = 128, focusX = 0.55,
@@ -935,6 +947,10 @@ WeintCodex.Artworks = {
             w = 1024, h = 256, focusX = 0.58,
         },
         bosses = {
+            mor_grayhoof = {
+                file = ART .. "lower_blackrock_spire/mor_grayhoof",
+                w = 512, h = 128, focusX = 0.5,
+            },
             highlord_omokk = {
                 file = ART .. "lower_blackrock_spire/highlord_omokk",
                 w = 512, h = 128, focusX = 0.55,
@@ -1021,6 +1037,10 @@ WeintCodex.Artworks = {
             w = 1024, h = 256, focusX = 0.5,
         },
         bosses = {
+            black_guard_swordsmith = {
+                file = ART .. "stratholme/black_guard_swordsmith",
+                w = 512, h = 128, focusX = 0.5,
+            },
             fras_siabi = {
                 file = ART .. "stratholme/fras_siabi",
                 w = 512, h = 128, focusX = 0.55,
@@ -1106,6 +1126,10 @@ WeintCodex.Artworks = {
             w = 1024, h = 256, focusX = 0.58,
         },
         bosses = {
+            darkreaver = {
+                file = ART .. "scholomance/darkreaver",
+                w = 512, h = 128, focusX = 0.5,
+            },
             blood_steward = {
                 file = ART .. "scholomance/blood_steward",
                 w = 512, h = 128, focusX = 0.55,
@@ -1173,6 +1197,10 @@ WeintCodex.Artworks = {
             w = 1024, h = 256, focusX = 0.58,
         },
         bosses = {
+            pyromancer_braxton = {
+                file = ART .. "drowned_city/pyromancer_braxton",
+                w = 512, h = 128, focusX = 0.5,
+            },
             zulalai = {
                 file = ART .. "drowned_city/zulalai",
                 w = 512, h = 128, focusX = 0.55,
@@ -1321,6 +1349,30 @@ WeintCodex.Artworks = {
             w = 1024, h = 256, focusX = 0.58,
         },
         bosses = {
+            vitrix = {
+                file = ART .. "shapers_terrace/vitrix",
+                w = 512, h = 128, focusX = 0.5,
+            },
+            venomridge = {
+                file = ART .. "shapers_terrace/venomridge",
+                w = 512, h = 128, focusX = 0.5,
+            },
+            titanosaur = {
+                file = ART .. "shapers_terrace/titanosaur",
+                w = 512, h = 128, focusX = 0.5,
+            },
+            thunderhoof = {
+                file = ART .. "shapers_terrace/thunderhoof",
+                w = 512, h = 128, focusX = 0.5,
+            },
+            izharel_and_torrel = {
+                file = ART .. "shapers_terrace/izharel_and_torrel",
+                w = 512, h = 128, focusX = 0.5,
+            },
+            direhorn_matriarch = {
+                file = ART .. "shapers_terrace/direhorn_matriarch",
+                w = 512, h = 128, focusX = 0.5,
+            },
             nanaya = {
                 file = ART .. "shapers_terrace/nanaya",
                 w = 512, h = 128, focusX = 0.5,

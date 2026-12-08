@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.27.0",
+        date    = "08.12.2026",
+        notes   = {
+            "|cff7C6CFFJeder Boss hat ein Bild|r – auch die dreizehn zuletzt hinzugekommenen Bosse zeigen jetzt ihr eigenes Bild auf der Dungeonseite.",
+        },
+    },
+    {
         version = "1.0.26.0",
         date    = "08.12.2026",
         notes   = {

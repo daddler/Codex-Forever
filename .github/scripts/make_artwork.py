@@ -370,6 +370,20 @@ JOBS = [
     ("dungeons/shapers_terrace/snowtalon", "shaper-s_terrace/snowtalon.png", (0, 30, 1252, 313)),
     ("dungeons/shapers_terrace/cinder", "shaper-s_terrace/cinder.png", (0, 25, 1252, 313)),
     ("dungeons/shapers_terrace/bolt", "shaper-s_terrace/bolt.png", (0, 25, 1252, 313)),
+    # 1.0.27.0: die dreizehn letzten Bosse ohne Bild.
+    ("dungeons/shadowfang_keep/arugals_voidwalker", "neue_bilder/arugal-s_voidwalker.png", (0, 320, 1254, 313)),
+    ("dungeons/stratholme/black_guard_swordsmith", "neue_bilder/black_guard_swordsmith.png", (0, 112, 1196, 299)),
+    ("dungeons/scholomance/darkreaver", "neue_bilder/death_knight_darkreaver.png", (0, 44, 1254, 313)),
+    ("dungeons/shapers_terrace/direhorn_matriarch", "neue_bilder/direhorn_matriarch.png", (0, 262, 1671, 417)),
+    ("dungeons/zulfarrak/hydromancer_velratha", "neue_bilder/hydromancer_velratha.png", (0, 56, 1254, 313)),
+    ("dungeons/shapers_terrace/izharel_and_torrel", "neue_bilder/izha-rel_and_tor-rel.png", (0, 262, 1671, 417)),
+    ("dungeons/lower_blackrock_spire/mor_grayhoof", "neue_bilder/mor_grayhoof.png", (0, 178, 1196, 299)),
+    ("dungeons/uldaman/obsidian_sentinel", "neue_bilder/obsidian_sentinel.png", (0, 36, 1448, 362)),
+    ("dungeons/drowned_city/pyromancer_braxton", "neue_bilder/pyromancer_braxton.png", (0, 94, 1254, 313)),
+    ("dungeons/shapers_terrace/thunderhoof", "neue_bilder/thunderhoof.png", (0, 261, 1672, 418)),
+    ("dungeons/shapers_terrace/titanosaur", "neue_bilder/titanosaur.png", (0, 214, 1672, 418)),
+    ("dungeons/shapers_terrace/venomridge", "neue_bilder/venomridge.png", (0, 308, 1672, 418)),
+    ("dungeons/shapers_terrace/vitrix", "neue_bilder/vitrix.png", (0, 73, 1672, 418)),
 ]
 
 TARGET_W, TARGET_H = 1024, 256

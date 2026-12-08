@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.27.0] – 2026-12-08
+
+### Hinzugefügt
+- Eigene Bilder für die dreizehn Bosse ohne Bild (Shaper's Terrace sechs, Drowned City, Stratholme, Burg Schattenfang, Uldaman, Zul'Farrak, Untere Schwarzfelsspitze, Scholomance): 512x128 BLP2/DXT1 ohne Mipmaps (je 32 KB) plus rundes Bild (16 KB), Ausschnitte in `.github/scripts/make_artwork.py`. Damit haben alle 265 Bosse ein Bild; zusammen rund 630 KB.
+
 ## [1.0.26.0] – 2026-12-08
 
 ### Hinzugefügt
