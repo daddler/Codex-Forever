@@ -3,10 +3,16 @@
 --------------------------------------------------
 -- Die Uebersicht beantwortet EINE Frage: "Was mache ich als Naechstes?"
 --
--- Forever ist ein neues Spiel - alle fangen bei Stufe 1 an. Die Seite
--- richtet sich danach: Leveln, Lehrer, Quests, Dungeons. Schlachtzug,
--- Anmeldung, Gildenbank und Companion stehen links in der Spalte, nicht
--- hier.
+-- ZWEI FASSUNGEN (Design 12/2026, Inventur A2 und Teil F1), umgeschaltet
+-- automatisch bei der Hoechststufe (Fireworks.MaxLevel, 60):
+--   * Levelphase (unter 60): Leveln, Lehrer, Quests, Dungeons. Schlachtzug,
+--     Anmeldung, Gildenbank und Companion stehen hier NICHT - sie stehen
+--     links in der Leiste (das galt bis 12/2026 fuer die ganze Seite).
+--   * Ab 60: "Als Naechstes" aus dem Endgame-Fahrplan (Block "Jetzt",
+--     modules/endgame.lua), "Fortschritt" (Tier 0, Tier 0.5, Ruf) und
+--     "Diese Woche" (Raidtage mit eigener Anmeldung, gespeicherte IDs).
+--     Nur echte Daten: was fehlt, wird nicht gezeigt; was der Client
+--     nicht beantwortet, steht als "?" - nie als 0.
 --
 -- Aufbau (seit 6.11.0.2 nach dem Entwurf des Spielers, siehe "Zeichnen"):
 --   * "Als Naechstes": die Stufe, der wichtigste Schritt mit Knopf, die
@@ -572,6 +578,7 @@ local function Go(step)
         end
         return
     end
+    if go.fn then go.fn() return end
     if go.dungeon and WeintCodex.DungeonPages and WeintCodex.DungeonPages.Select then
         WeintCodex.DungeonPages.Select(go.dungeon)
     end
@@ -1466,6 +1473,260 @@ function HM.Fill(f, ctx)
     return steps, path
 end
 
+
+--------------------------------------------------
+-- Ab Stufe 60 (Design 12/2026, Entwurf Main60.dc.html)
+--------------------------------------------------
+
+function HM.MaxLevel()
+    local FW = WeintCodex.Fireworks
+    return (FW and FW.MaxLevel and FW.MaxLevel()) or 60
+end
+
+-- Ab welcher Stufe die zweite Fassung gilt. Ohne Stufe: die Levelphase
+-- (sie sagt selbst ehrlich, dass sie ohne Stufe nichts weiss).
+function HM.IsEndgame(ctx)
+    return type(ctx and ctx.level) == "number" and ctx.level >= HM.MaxLevel()
+end
+
+HM.NOW60 = 3
+
+-- Als Naechstes: die Zeilen unter "Jetzt" im Fahrplan, als Schritte.
+function HM.Now60()
+    local EG, out = WeintCodex.Endgame, {}
+    if not (EG and EG.Plan) then return out end
+    local ok, plan = pcall(EG.Plan)
+    if not ok or type(plan) ~= "table" then return out end
+    local inNow = false
+    for _, l in ipairs(plan) do
+        if l.header then
+            inNow = (l.name == "Jetzt")
+            if not inNow and #out > 0 then break end
+        elseif inNow and l.go and #out < HM.NOW60 then
+            local label = ({ ready = "Abgabebereit", att = "Einstimmung", t05 = "Tier 0.5",
+                tier = "Tier 0", rep = "Ruf" })[l.kind or ""] or (l.run and "Nächster Lauf") or "Fahrplan"
+            out[#out + 1] = { key = "endgame", label = label, title = l.name, sub = l.sub,
+                action = l.go.text, go = { fn = l.go.fn }, color = l.color }
+        end
+    end
+    return out
+end
+
+-- Fortschritt: nur Reihen, zu denen es Bestand gibt.
+function HM.Progress60()
+    local EG, out = WeintCodex.Endgame, {}
+    if not EG then return out end
+    local t = EG.Tier and EG.Tier()
+    if t then
+        out[#out + 1] = { label = "Tier 0", known = t.known, done = t.have, total = #t.items,
+            value = (t.known and tostring(t.have) or "?") .. " von " .. #t.items .. " Teilen" }
+    end
+    local t5 = EG.Tier05 and EG.Tier05()
+    if t5 then
+        out[#out + 1] = { label = "Tier 0.5", known = t5.known, done = t5.done, total = t5.total,
+            value = (t5.known and ("Schritt " .. t5.done) or "?") .. " von " .. t5.total,
+            sub = (t5.next and t5.next.name) and ("Nächster Schritt: " .. t5.next.name) or nil }
+    end
+    local n = 0
+    for _, e in ipairs(EG.Factions and EG.Factions() or {}) do
+        if n >= 2 then break end
+        if (e.total or 0) > 0 then
+            n = n + 1
+            out[#out + 1] = { label = "Ruf: " .. tostring(e.name), known = true, done = e.reach or 0, total = e.total,
+                value = (e.reach or 0) .. " von " .. e.total .. " Belohnungen erhältlich" }
+        end
+    end
+    return out
+end
+
+-- Diese Woche: Raidtage aus der Anmeldung (nur mit Freigabe, nur mit
+-- Datum) und deine gespeicherten IDs.
+function HM.Week60()
+    local out = {}
+    local sd = WeintCodex.SavedData or {}
+    if Can("raids.view") then
+        local me = UnitName and UnitName("player")
+        for _, d in ipairs({ { "raidWednesday", "Mi" }, { "raidThursday", "Do" } }) do
+            local data = sd[d[1]]
+            if type(data) == "table" and type(data.date) == "string" and data.date ~= "" then
+                local mine
+                for _, p in ipairs(data.players or {}) do
+                    if me and p.name and (p.name == me or tostring(p.name):match("^([^%-]+)") == me) then mine = p end
+                end
+                out[#out + 1] = { kind = "raid", day = d[2], date = data.date,
+                    count = data.players and #data.players or 0,
+                    mine = mine and ((mine.role and ("Du: " .. tostring(mine.role))) or "Du bist angemeldet") or nil }
+            end
+        end
+    end
+    local ET = WeintCodex.EncounterTracking
+    local ok, locks = pcall(function() return ET and ET.SavedLockouts and ET.SavedLockouts() end)
+    if ok and type(locks) == "table" then
+        for _, l in pairs(locks) do
+            out[#out + 1] = { kind = "id", name = l.name, encounters = l.encounters, reset = l.reset }
+        end
+    end
+    return out
+end
+
+local function Bar(parent)
+    local bg = Square(parent, 1, "surface3", "ARTWORK")
+    bg:SetHeight(4)
+    local fg = Square(parent, 1, "accent", "ARTWORK", 1)
+    fg:SetHeight(4)
+    fg:SetPoint("TOPLEFT", bg, "TOPLEFT", 0, 0)
+    return bg, fg
+end
+
+local page60
+local ROW60 = 58
+
+local function Build60()
+    local M = WeintCodex.Metrics
+    local f = CreateFrame("Frame", nil, WeintCodex.ContentPanel)
+    f:SetAllPoints(WeintCodex.ContentPanel)
+    f.inner = CreateFrame("Frame", nil, f)
+    f.inner:SetPoint("TOP", f, "TOP", 0, -HM.TOP)
+    f.inner:SetPoint("BOTTOM", f, "BOTTOM", 0, M.PAD_Y)
+    f.inner:SetWidth(HM.InnerWidth(Plain(f:GetWidth())))
+    f:HookScript("OnSizeChanged", function() f.inner:SetWidth(HM.InnerWidth(Plain(f:GetWidth()))) end)
+
+    f.eyebrow = Label(f.inner, 13, "textDim")
+    f.eyebrow:SetPoint("TOPLEFT", f.inner, "TOPLEFT", 0, 0)
+    f.title = Label(f.inner, 28, "textBright", true)
+    f.title:SetPoint("TOPLEFT", f.eyebrow, "BOTTOMLEFT", 0, -6)
+    f.stats = Label(f.inner, 13, "textMuted")
+    f.stats:SetPoint("TOPRIGHT", f.inner, "TOPRIGHT", 0, -4)
+    OneLine(f.stats, "RIGHT")
+
+    -- Als Naechstes
+    f.more = CreateFrame("Frame", nil, f.inner)
+    f.more:SetPoint("TOPLEFT",  f.inner, "TOPLEFT",  0, -70)
+    f.more:SetPoint("TOPRIGHT", f.inner, "TOPRIGHT", 0, -70)
+    f.more:SetHeight(HM.HEAD + HM.HEAD_GAP + HM.NOW60 * HM.CARD_H + (HM.NOW60 - 1) * HM.CARD_GAP)
+    f.more.head = Label(f.more, 15, "textNormal", true)
+    f.more.head:SetPoint("TOPLEFT", f.more, "TOPLEFT", 0, 0)
+    f.more.head:SetText("Als Nächstes · aus deinem Fahrplan")
+    f.more.empty = Label(f.more, 13, "textDim")
+    f.more.empty:SetPoint("TOPLEFT", f.more.head, "BOTTOMLEFT", 0, -HM.HEAD_GAP)
+    f.cards = {}
+    for i = 1, HM.NOW60 do f.cards[i] = BuildCard(f.more, i) end
+
+    -- Fortschritt | Diese Woche
+    local function Panel(title, link, linkTab)
+        local b = HM.Box(f.inner, { radius = 12, fill = "surface2", border = "border", backdrop = "bgDark" })
+        b.head = Label(b, 15, "textNormal", true)
+        b.head:SetPoint("TOPLEFT", b, "TOPLEFT", 20, -18)
+        b.head:SetText(title)
+        b.link = WeintCodex.CreateButton(b, { text = link, kind = "secondary", height = 26, backdrop = "surface2",
+            onClick = function() local nav = WeintCodex.Navigation if nav then nav.GoToTab(linkTab) end end })
+        b.link:SetPoint("TOPRIGHT", b, "TOPRIGHT", -16, -12)
+        b.rows = {}
+        return b
+    end
+    f.prog = Panel("Fortschritt", "Zum Endgame", "endgame")
+    f.week = Panel("Diese Woche", "Schlachtzüge", "raids")
+    f.prog:SetPoint("TOPLEFT", f.more, "BOTTOMLEFT", 0, -HM.GAP)
+    f.prog:SetPoint("BOTTOMLEFT", f.inner, "BOTTOMLEFT", 0, 0)
+    f.week:SetPoint("TOPRIGHT", f.more, "BOTTOMRIGHT", 0, -HM.GAP)
+    f.week:SetPoint("BOTTOMRIGHT", f.inner, "BOTTOMRIGHT", 0, 0)
+    f.prog:SetPoint("RIGHT", f.inner, "CENTER", -10, 0)
+    f.week:SetPoint("LEFT", f.inner, "CENTER", 10, 0)
+    return f
+end
+
+local function Row60(panel, i)
+    local r = panel.rows[i]
+    if r then return r end
+    r = CreateFrame("Frame", nil, panel)
+    r:SetHeight(ROW60)
+    r:SetPoint("TOPLEFT",  panel, "TOPLEFT",  20, -54 - (i - 1) * ROW60)
+    r:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -20, -54 - (i - 1) * ROW60)
+    r.label = Label(r, 14, "textNormal")
+    r.label:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
+    r.value = Label(r, 13, "textMuted")
+    r.value:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, 0)
+    OneLine(r.value, "RIGHT")
+    r.bar, r.fill = Bar(r)
+    r.bar:SetPoint("TOPLEFT",  r, "TOPLEFT",  0, -22)
+    r.bar:SetPoint("TOPRIGHT", r, "TOPRIGHT", 0, -22)
+    r.sub = Label(r, 12, "textDim")
+    r.sub:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -32)
+    r.sub:SetPoint("RIGHT", r, "RIGHT", 0, 0)
+    OneLine(r.sub)
+    panel.rows[i] = r
+    return r
+end
+
+function HM.Fill60(f, ctx)
+    local now, prog, week = HM.Now60(), HM.Progress60(), HM.Week60()
+    f.eyebrow:SetText("Endgame")
+    local who = UnitName and UnitName("player")
+    f.title:SetText(who and ("Stufe " .. ctx.level .. " · " .. who) or ("Stufe " .. ctx.level))
+    local EG = WeintCodex.Endgame
+    local wk = 0
+    if EG and EG.Lines then
+        local ok, lines = pcall(EG.Lines, "week")
+        if ok and type(lines) == "table" then for _, l in ipairs(lines) do if l.week then wk = wk + 1 end end end
+    end
+    f.stats:SetText(wk > 0 and (wk == 1 and "1 Wochenquest" or (wk .. " Wochenquests")) or "")
+
+    for i, c in ipairs(f.cards) do FillCard(c, now[i]) end
+    if #now == 0 then
+        f.more.empty:SetText("Gerade nichts Dringendes im Fahrplan – sieh dir unter Endgame die Meilensteine an.")
+        f.more.empty:Show()
+        f.more:SetHeight(HM.HEAD + HM.HEAD_GAP + 20)
+    else
+        f.more.empty:Hide()
+        f.more:SetHeight(HM.HEAD + HM.HEAD_GAP + #now * HM.CARD_H + (#now - 1) * HM.CARD_GAP)
+    end
+
+    for _, r in ipairs(f.prog.rows) do r:Hide() end
+    for i, p in ipairs(prog) do
+        local r = Row60(f.prog, i)
+        r.label:SetText(p.label)
+        r.value:SetText(p.value)
+        r.sub:SetText(p.sub or "")
+        local w = Plain(r.bar:GetWidth()) or 0
+        if p.known and (p.total or 0) > 0 and w > 0 then
+            r.fill:SetWidth(math.max(1, w * math.min(1, (p.done or 0) / p.total)))
+            r.fill:Show()
+        else
+            r.fill:Hide()   -- unbekannt ist kein leerer Balken
+        end
+        r.bar:SetShown(p.known and true or false)
+        r:Show()
+    end
+    f.prog:SetShown(#prog > 0)
+
+    for _, r in ipairs(f.week.rows) do r:Hide() end
+    for i, w in ipairs(week) do
+        local r = Row60(f.week, i)
+        r.bar:Hide() r.fill:Hide()
+        if w.kind == "raid" then
+            r.label:SetText(w.day .. " " .. w.date .. " · Raid")
+            r.sub:SetText(w.count .. " angemeldet")
+            r.value:SetText(w.mine or "")
+            SetColor(r.value, w.mine and "successBright" or "textMuted")
+        else
+            r.label:SetText("Gespeicherte ID: " .. tostring(w.name))
+            r.sub:SetText(w.encounters and (w.encounters .. " Bosse in der ID") or "")
+            local d = EG and EG.Duration and w.reset and EG.Duration(w.reset)
+            r.value:SetText(d and ("noch " .. d) or "")
+            SetColor(r.value, "textMuted")
+        end
+        r:Show()
+    end
+    f.week:SetShown(#week > 0)
+    if #prog == 0 and #week > 0 then
+        f.week:ClearAllPoints()
+        f.week:SetPoint("TOPLEFT", f.more, "BOTTOMLEFT", 0, -HM.GAP)
+        f.week:SetPoint("BOTTOMRIGHT", f.inner, "BOTTOMRIGHT", 0, 0)
+    end
+    HM.last60 = { now = now, progress = prog, week = week }
+    return now, prog, week
+end
+
 -- Punkte und Zahlen in der Spalte links, aus echtem Zustand.
 local function Badges(ctx)
     local nav = WeintCodex.Navigation
@@ -1505,12 +1766,25 @@ function HM.Show()
         if nav.RefreshAccount then nav.RefreshAccount() end
     end
     if WeintCodex.SetBreadcrumb then WeintCodex.SetBreadcrumb("Übersicht") end
-    page = page or Build()
     local ctx = HM.Context()
-    HM.Fill(page, ctx)
+    -- Umgeschaltet wird bei der Hoechststufe (Design 12/2026).
+    if HM.IsEndgame(ctx) then
+        if page then page:Hide() end
+        page60 = page60 or Build60()
+        HM.Fill60(page60, ctx)
+        HM.mode = "endgame"
+        page60:Show()
+    else
+        if page60 then page60:Hide() end
+        page = page or Build()
+        HM.Fill(page, ctx)
+        HM.mode = "level"
+        page:Show()
+    end
     Badges(ctx)
-    page:Show()
 end
+
+function HM.Page60() return page60 end
 
 function HM.Page() return page end
 WeintCodex.ShowHome = HM.Show
@@ -1530,17 +1804,16 @@ do
             local TR = WeintCodex.Trainer
             if not (TR and TR.pending and TR.pending[id]) then return end
         end
-        if queued or not (page and page:IsShown()) then return end
+        local shown = (page and page:IsShown()) or (page60 and page60:IsShown())
+        if queued or not shown then return end
         local main = WeintCodex.MainFrame
         if type(main) == "table" and main.IsShown and not main:IsShown() then return end
         queued = true
         local function run()
             queued = false
-            if page and page:IsShown() then
-                local ctx = HM.Context()
-                HM.Fill(page, ctx)
-                Badges(ctx)
-            end
+            -- Ueber HM.Show: so wechselt die Seite mit dem Aufstieg auf 60
+            -- von selbst in die zweite Fassung.
+            if (page and page:IsShown()) or (page60 and page60:IsShown()) then HM.Show() end
         end
         if C_Timer and C_Timer.After then C_Timer.After(0.5, run) else run() end
     end))

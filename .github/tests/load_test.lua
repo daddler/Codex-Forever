@@ -20955,10 +20955,31 @@ do
         local budget = WeintCodex.DungeonPages.PageBudget()
         assert(HM.PageHeight() <= budget, "Startseite " .. HM.PageHeight() .. " > " .. budget)
 
-        -- Die Seite: einmal gebaut, danach nur gefuellt.
+        -- Design 12/2026: ab Stufe 60 die zweite Fassung (Fahrplan,
+        -- Fortschritt, Diese Woche); darunter die Levelphase.
+        local savedLevel = _G.UnitLevel
         WeintCodex.Navigation.SwitchTo("uebersicht")
+        assert(HM.mode == "endgame" and HM.Page60() and HM.Page60():IsShown(), "Stufe 60: keine Endgame-Fassung")
+        assert(not (HM.Page() and HM.Page():IsShown()), "Stufe 60: Levelphase sichtbar")
+        assert(type(HM.last60) == "table" and #HM.last60.now <= HM.NOW60, "Stufe 60: Als Naechstes")
+        for _, p in ipairs(HM.last60.progress) do
+            assert(p.known or p.value:find("?", 1, true), "Fortschritt unbekannt als Zahl: " .. p.value)
+        end
+        local savedSD = WeintCodex.SavedData.raidWednesday
+        WeintCodex.SavedData.raidWednesday = { date = "09.12.2026", players = { { name = UnitName("player"), role = "Tank" } } }
+        local wk = HM.Week60()
+        assert(wk[1] and wk[1].kind == "raid" and wk[1].mine == "Du: Tank" and wk[1].count == 1, "Diese Woche: eigene Anmeldung")
+        WeintCodex.SavedData.raidWednesday = { date = "", players = {} }
+        for _, w in ipairs(HM.Week60()) do assert(w.kind ~= "raid", "Raidtag ohne Datum gezeigt") end
+        WeintCodex.SavedData.raidWednesday = savedSD
+        _G.UnitLevel = function() return 30 end
+        HM.Show()
+        _G.UnitLevel = savedLevel
+        -- Die Seite: einmal gebaut, danach nur gefuellt.
         local f = HM.Page()
-        assert(f and f:IsShown(), "Startseite nicht offen")
+        assert(f and f:IsShown() and HM.mode == "level", "Startseite nicht offen")
+        assert(not HM.Page60():IsShown(), "Levelphase: Endgame-Fassung sichtbar")
+        _G.UnitLevel = function() return 30 end
         local nav = WeintCodex.Navigation
         local badges, counts = {}, {}
         local oldB, oldC = nav.SetTabBadge, nav.SetTabCount
@@ -20973,6 +20994,7 @@ do
         assert(badges.charakter == false, "leere Plaetze setzen den Punkt am Charakter")
         assert(badges.import == nil and badges.companion ~= nil, "Punkt der Companion-Warteschlange nicht an Companion")
         assert(counts.raids == false, "Schlachtzuege tragen auf der Startseite eine Zahl")
+        _G.UnitLevel = savedLevel
 
         -- 6.11.0.2: "AUßERDEM" im Spiel - ß wird SS.
         assert(WeintCodex.Upper("Außerdem") == "AUSSERDEM" and WeintCodex.Upper("Größe") == "GRÖSSE",
