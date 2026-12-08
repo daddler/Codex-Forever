@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.30.2",
+        date    = "08.12.2026",
+        notes   = {
+            "|cff7C6CFFAbklingzeitmanager sagt, wenn etwas nicht klappt|r – lässt sich eine Fähigkeit nicht verschieben oder ausblenden, steht der Grund jetzt im Chat.",
+        },
+    },
+    {
         version = "1.0.30.1",
         date    = "08.12.2026",
         notes   = {

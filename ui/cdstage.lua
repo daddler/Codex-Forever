@@ -316,6 +316,22 @@ function ST.Track(stage)
     if stage.pool then stage.pool.hot:SetShown(slot == "off") end
 end
 
+-- Umsetzen und pruefen, ob es steht; sonst den Grund in den Chat
+-- (1.0.30.2: im Spiel "passiert einfach nichts", im Test steht es).
+function ST.PlaceSay(key, slot, before)
+    local ok, why = OC.Place(key, slot, before)
+    if ok then
+        local e = ST.EntryByKey(key)
+        if e and OC.Slot(e) ~= slot then
+            ok, why = false, "gespeichert, aber gelesen wird " .. tostring(OC.Slot(e))
+        end
+    end
+    if not ok then Say("Abklingzeitmanager: konnte nicht umsetzen – " .. tostring(why or "?") .. ".") end
+    local stage = ST.current
+    if stage and stage:IsVisible() and stage.Sync then pcall(stage.Sync) end
+    return ok
+end
+
 function ST.Finish()
     local stage, key, track = drag.stage, drag.key, drag.track
     drag.key, drag.stage, drag.track = nil, nil, false
@@ -329,7 +345,7 @@ function ST.Finish()
     if track then
         OC.PlaceTrack(key, slot, before)
     else
-        OC.Place(key, slot, before)
+        ST.PlaceSay(key, slot, before)
     end
     OC.Relayout()
     ST.Select("entry", key)
@@ -692,7 +708,7 @@ local function EntryCells()
               return out
           end,
           get = function() local x = e() return x and OC.Slot(x) end,
-          set = function(v) local x = e() if x then OC.Place(x.key, v, nil) Refresh() end end },
+          set = function(v) local x = e() if x then ST.PlaceSay(x.key, v, nil) Refresh() else Say("Keine Fähigkeit ausgewählt.") end end },
         { type = "dropdown", label = "Darstellung in der Reihe",
           items = { { value = "icon", text = "Symbol mit Uhr" }, { value = "bar", text = "Balken (Wirkung, dann Abklingzeit)" } },
           get = function() local x = e() return x and OC.Display(x) end,

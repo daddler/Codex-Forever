@@ -2708,10 +2708,11 @@ end
 -- Zauber "key" in Spalte "slot" setzen, vor "beforeKey" (nil = ans Ende).
 function OC.Place(key, slot, beforeKey)
     local m = Mem()
-    if not m then return false end
+    -- 1.0.30.2: der Grund geht mit (Spieler: "passiert einfach nichts").
+    if not m then return false, "kein Speicher für diesen Charakter" end
     local e
     for _, o in ipairs(OC.known) do if o.key == key then e = o break end end
-    if not e then return false end
+    if not e then return false, "Fähigkeit nicht in der Liste (" .. tostring(key) .. ")" end
     if OC.Slot(e) ~= slot then
         m.spells[e.key] = (slot ~= e.preset) and slot or nil
     end

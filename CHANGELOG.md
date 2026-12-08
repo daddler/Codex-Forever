@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.30.2] – 2026-12-08
+
+### Geändert
+- Abklingzeitmanager: `OC.Place` liefert den Grund eines Fehlschlags; `ST.PlaceSay` (Ziehen und Auswahl „Steht in Reihe“) prüft danach, ob die Reihe gelesen wird, meldet sonst im Chat und zeichnet die Bühne sofort neu. Im Spiel bewegte sich nichts, im Test schon – die Meldung soll die Ursache zeigen.
+
 ## [1.0.30.1] – 2026-12-08
 
 ### Behoben
