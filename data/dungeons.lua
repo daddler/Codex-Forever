@@ -579,6 +579,11 @@ WeintCodex_Dungeons = {
         -- Seit 1.4.0.0 vier Namen (Abgleich vom 27.10.2026), ohne
         -- NPC-Nummern, Dungeon in der Beta geschlossen: `community`,
         -- nicht vollständig, keine Reihenfolge.
+        -- 1.0.24.0 (Update_08_12): sechs weitere, die ForeverDungeonJournal
+        -- 3.0.4 und Naowh Forever 1.9.0 beide als Boss mit derselben
+        -- NPC-Nummer führen (Naowh mit Begegnungsnummer). Der seltene
+        -- King Op (beide: selten) bleibt draussen. Weiter nicht als
+        -- vollständig markiert: Reihenfolge und Flügel nennt keine Quelle.
         bossSource     = SRC.COMMUNITY,
         bossesComplete = false,
         orderKnown     = false,
@@ -587,6 +592,12 @@ WeintCodex_Dungeons = {
             { id = "snowtalon", name = "Snowtalon" },
             { id = "cinder",    name = "Cinder" },
             { id = "bolt",      name = "Bolt" },
+            { id = "titanosaur",         name = "Titanosaur" },
+            { id = "venomridge",         name = "Venomridge" },
+            { id = "thunderhoof",        name = "Thunderhoof" },
+            { id = "direhorn_matriarch", name = "Direhorn Matriarch" },
+            { id = "vitrix",             name = "Vitrix" },
+            { id = "izharel_and_torrel", name = "Izha'Rel and Tor'Rel" },
         },
     },
 

@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.24.0] – 2026-12-08
+
+### Hinzugefügt
+- Shaper's Terrace: sechs weitere Bosse (Titanosaur, Venomridge, Thunderhoof, Direhorn Matriarch, Vitrix, Izha'Rel and Tor'Rel) – ForeverDungeonJournal 3.0.4 und Naowh 1.9.0 führen sie beide als Boss mit derselben NPC-Nummer (`community`, weiter nicht vollständig, ohne Reihenfolge). Ihre Beute steht jetzt am Boss statt unter „weitere Beute“; noch ohne Bild.
+
 ## [1.0.23.0] – 2026-12-08
 
 ### Geändert

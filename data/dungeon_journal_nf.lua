@@ -1360,6 +1360,16 @@ J.NF_LOOT = {
             { 280028, "Heartflame Gauntlets", "Hände, Platte", 3, chance = 49 },
             { 280029, "Cinderedge Crescent", "Einhändig, Axt", 3, chance = 49 },
         },
+        direhorn_matriarch = {
+            { 280022, nil, nil, nil, chance = 34 },
+            { 280021, nil, nil, nil, chance = 33 },
+            { 280045, nil, nil, nil, chance = 29 },
+        },
+        izharel_and_torrel = {
+            { 280014, nil, nil, nil },
+            { 280013, nil, nil, nil },
+            { 280012, nil, nil, nil },
+        },
         nanaya = {
             { 280023, "Nanaya's Control Spire", "Zweihändig, Stab", 3, chance = 39 },
             { 280025, "Leggings of Curation", "Beine, Stoff", 3, chance = 29 },
@@ -1369,6 +1379,29 @@ J.NF_LOOT = {
         snowtalon = {
             { 280026, "Albinofur Grips", "Hände, Kette", 3, chance = 48 },
             { 280027, "Crownroar Chestplate", "Brust, Platte", 3, chance = 51 },
+        },
+        thunderhoof = {
+            { 280018, nil, nil, nil, chance = 32 },
+            { 280019, nil, nil, nil, chance = 31 },
+            { 280020, nil, nil, nil, chance = 31 },
+        },
+        titanosaur = {
+            { 280009, nil, nil, nil, chance = 53 },
+            { 280011, nil, nil, nil, chance = 53 },
+            { 280010, nil, nil, nil, chance = 46 },
+        },
+        venomridge = {
+            { 280015, nil, nil, nil, chance = 33 },
+            { 280017, nil, nil, nil, chance = 32 },
+            { 280016, nil, nil, nil, chance = 28 },
+        },
+        vitrix = {
+            { 280029, "Cinderedge Crescent", "Einhändig, Axt", 3, chance = 20 },
+            { 280031, "Sparklance Wand", "Distanz, Zauberstab", 3, chance = 18 },
+            { 280032, "Bolt's Charged Eyeball", "Schmuck", 3, chance = 18 },
+            { 280028, "Heartflame Gauntlets", "Hände, Platte", 3, chance = 14 },
+            { 280026, "Albinofur Grips", "Hände, Kette", 3, chance = 15 },
+            { 280027, "Crownroar Chestplate", "Brust, Platte", 3, chance = 15 },
         },
     },
     stratholme = {
@@ -2515,39 +2548,6 @@ J.NF_OTHERS = {
         } },
     },
     shapers_terrace = {
-        { name = "Titanosaur", items = {
-            { 280009, nil, nil, nil, chance = 53 },
-            { 280011, nil, nil, nil, chance = 53 },
-            { 280010, nil, nil, nil, chance = 46 },
-        } },
-        { name = "Venomridge", items = {
-            { 280015, nil, nil, nil, chance = 33 },
-            { 280017, nil, nil, nil, chance = 32 },
-            { 280016, nil, nil, nil, chance = 28 },
-        } },
-        { name = "Thunderhoof", items = {
-            { 280018, nil, nil, nil, chance = 32 },
-            { 280019, nil, nil, nil, chance = 31 },
-            { 280020, nil, nil, nil, chance = 31 },
-        } },
-        { name = "Direhorn Matriarch", items = {
-            { 280022, nil, nil, nil, chance = 34 },
-            { 280021, nil, nil, nil, chance = 33 },
-            { 280045, nil, nil, nil, chance = 29 },
-        } },
-        { name = "Vitrix", items = {
-            { 280029, "Cinderedge Crescent", "Einhändig, Axt", 3, chance = 20 },
-            { 280031, "Sparklance Wand", "Distanz, Zauberstab", 3, chance = 18 },
-            { 280032, "Bolt's Charged Eyeball", "Schmuck", 3, chance = 18 },
-            { 280028, "Heartflame Gauntlets", "Hände, Platte", 3, chance = 14 },
-            { 280026, "Albinofur Grips", "Hände, Kette", 3, chance = 15 },
-            { 280027, "Crownroar Chestplate", "Brust, Platte", 3, chance = 15 },
-        } },
-        { name = "Izha'Rel and Tor'Rel", items = {
-            { 280014, nil, nil, nil },
-            { 280013, nil, nil, nil },
-            { 280012, nil, nil, nil },
-        } },
         { name = "King Op", note = "Seltener Gegner", items = {
             { 280026, "Albinofur Grips", "Hände, Kette", 3, chance = 45 },
             { 280027, "Crownroar Chestplate", "Brust, Platte", 3, chance = 55 },
@@ -2818,7 +2818,7 @@ J.BOSS_ABILITIES = {
     scarlet_monastery = { arcanist_doan = { 8988, 9433, 9435, 9438, 13323 }, azshir = { 5137, 7399, 9373 }, bloodmage_thalnos = { 8053, 8814, 9613, 12470 }, fallen_champion = { 7366, 15496, 403233, 5308 }, herod = { 8260, 8269, 8989, 22540 }, high_inquisitor_fairbanks = { 8282, 8399, 11647, 12039, 12096, 15090 }, houndmaster_loksey = { 6192, 6742 }, interrogator_vishas = { 2767, 9034 }, ironspine = { 3815, 21007 }, mograine = { 1020, 5589, 8990, 9257, 14518, 25771 }, whitemane = { 9232, 9256, 9481, 12039, 14515, 22187, 770, 10458 } },
     scholomance = { darkmaster_gandling = { 12040, 17950, 18702, 15791 }, instructor_malicia = { 8362, 13747, 15586, 17831, 17843, 18376 }, jandice_barov = { 16098 }, kirtonos = { 6016, 8379, 12882, 12889, 14515, 16467, 17228, 18144, 2974, 14325 }, lady_illucia_barov = { 12528, 12542, 14515, 17289, 18671, 19755 }, lord_alexei_barov = { 15570, 17467, 17820 }, lorekeeper_polkelt = { 8245 }, marduk_blackpool = { 17697, 12040, 15754, 17228 }, ras_frostwhisper = { 8398, 11130, 12096, 18099, 18100, 18101, 18763 }, rattlegore = { 16727, 10101, 18368 }, the_ravenian = { 15550, 15584, 17963, 18670 }, theolen_krastinov = { 8269, 16509, 18103 }, vectus = { 16046, 18399, 13376 } },
     shadowfang_keep = { archmage_arugal = { 6547, 7588, 7621, 7803, 13797, 99, 770, 1978, 2974, 3355, 5211, 5246, 8050, 8198, 14323, 19675, 20184, 20185, 20188, 20232, 412609, 1280353, 1291663, 1328617, 19974 }, baron_silverlaine = { 7068 }, commander_springvale = { 642, 1026, 5588, 25771 }, deathsworn_captain = { 5532, 7165, 9080 }, fenrus = { 7125 }, odo = { 7481 }, rethilgore = { 7295 }, wolf_master_nandos = { 7487, 7488, 7489 } },
-    shapers_terrace = { bolt = { 15588, 1310513 }, cinder = { 1310251, 1310267, 1310512 }, nanaya = { 1290463, 1290464, 1290508, 1290512, 1291274, 1291301, 1291380 }, snowtalon = { 1310354, 1310514 } },
+    shapers_terrace = { bolt = { 15588, 1310513 }, cinder = { 1310251, 1310267, 1310512 }, direhorn_matriarch = { 1287872, 1287876, 1287886 }, izharel_and_torrel = { 6136, 15089 }, nanaya = { 1290463, 1290464, 1290508, 1290512, 1291274, 1291301, 1291380 }, snowtalon = { 1310354, 1310514 }, thunderhoof = { 6535, 8078, 12553, 1310513 }, titanosaur = { 1294313 }, venomridge = { 3604, 1310365 }, vitrix = { 1312869, 1312870 } },
     stratholme = { archivist_galford = { 17274, 17293, 17366 }, balnazzar = { 12098, 13704, 17281, 17284, 17286, 17287, 17399, 17405, 18647, 2974, 13553, 13810, 14308 }, baron_rivendare = { 15708, 15754, 17393, 17467 }, baroness_anastari = { 16867, 8053, 10893, 16565, 17244, 18327, 19755, 402791 }, black_guard_swordsmith = { 1604 }, cannon_master_willey = { 10101, 15615, 16496, 17279 }, crimson_hammersmith = { 17445, 1604 }, hearthsinger_forresten = { 14443, 16100, 16244, 16798 }, magistrate_barthilas = { 10887, 14099, 16791, 16793 }, maleki_the_pallid = { 6136, 16869, 17238, 17243, 17503 }, malor_the_zealous = { 12734, 15493, 16172, 17233 }, nerubenkan = { 4962, 6016, 16795, 17235 }, postmaster_malown = { 12741, 6253, 12542, 13338 }, ramstein = { 5568, 17307, 17687 }, skul = { 6136, 12544, 15230, 15499, 16799 }, stonespine = { 14331 }, the_unforgiven = { 6136, 14907 }, timmy_the_cruel = { 8599, 17470 } },
     sunken_temple = { atalalarion = { 6524, 12887 }, dreamscythe = { 12882, 12884 }, eranikus = { 3391, 11876, 12890, 12891 }, hazzas = { 12882, 12884 }, jammalan = { 8376, 12468, 12480, 12492, 14314, 770 }, morphaz = { 12882, 12884 }, ogom = { 11639, 12471, 12493 }, weaver = { 12882, 12884 } },
     the_deadmines = { captain_greenskin = { 5208, 5532 }, cookie = { 5174, 6306 }, edwin_vancleef = { 3391, 5200 }, gilnid = { 5213 }, mr_smite = { 3391, 6264, 6432, 6435 }, rhahkzor = { 6304 }, sneeds_shredder = { 3603, 5141, 7399, 6713 } },

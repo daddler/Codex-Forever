@@ -4,7 +4,7 @@
 -- ERZEUGT von .github/scripts/make_boss_npcs.py - nicht von Hand aendern.
 -- Zuordnung ueber gleiche Beute (data/loot.lua <-> Journal), kein Name
 -- verglichen. B[npc] = { Dungeon, Boss, deutscher Name, englischer Name[, Name im Client] }.
--- 242 Bosse mit Nummer, 9 ohne (keine eindeutige Beute).
+-- 248 Bosse mit Nummer, 9 ohne (keine eindeutige Beute).
 --------------------------------------------------
 
 WeintCodex = WeintCodex or {}
@@ -177,8 +177,14 @@ WeintCodex.BossNpcs = {
     [3927] = { "shadowfang_keep", "wolf_master_nandos", "Wolfmeister Nandos", "Wolf Master Nandos" },
     [262081] = { "shapers_terrace", "bolt", "Bolt", "Bolt" },
     [261974] = { "shapers_terrace", "cinder", "Cinder", "Cinder" },
+    [262127] = { "shapers_terrace", "direhorn_matriarch", "Direhorn Matriarch", "Direhorn Matriarch" },
+    [253218] = { "shapers_terrace", "izharel_and_torrel", "Izha'Rel and Tor'Rel", "Izha'Rel and Tor'Rel" },
     [261809] = { "shapers_terrace", "nanaya", "Nanaya", "Nanaya" },
     [262297] = { "shapers_terrace", "snowtalon", "Snowtalon", "Snowtalon" },
+    [261812] = { "shapers_terrace", "thunderhoof", "Thunderhoof", "Thunderhoof" },
+    [253201] = { "shapers_terrace", "titanosaur", "Titanosaur", "Titanosaur" },
+    [261813] = { "shapers_terrace", "venomridge", "Venomridge", "Venomridge" },
+    [272561] = { "shapers_terrace", "vitrix", "Vitrix", "Vitrix" },
     [10811] = { "stratholme", "archivist_galford", "Archivar Galford", "Archivist Galford" },
     [10812] = { "stratholme", "balnazzar", "Balnazzar", "Grand Crusader Dathrohan", "Oberster Kreuzzügler Dathrohan" },
     [10440] = { "stratholme", "baron_rivendare", "Baron Totenschwur", "Baron Rivendare" },

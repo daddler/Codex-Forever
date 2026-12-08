@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.24.0",
+        date    = "08.12.2026",
+        notes   = {
+            "|cff7C6CFFTerrasse des Formers|r – sechs weitere Bosse mit ihrer Beute, von Spielern gesammelt. Bilder dazu folgen.",
+        },
+    },
+    {
         version = "1.0.23.0",
         date    = "08.12.2026",
         notes   = {
