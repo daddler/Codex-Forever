@@ -9,6 +9,143 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.0.0] – 2026-12-08
+
+Sammelfassung aller Änderungen seit 1.0.17.6: neues gemeinsames Einstellungsfenster, neue Navigation, einheitliche Dungeonseiten mit Karte, alle 265 Bossbilder, Stufe-60-Übersicht, Abklingzeitmanager und viele Korrekturen.
+
+### Aus 1.0.30.2
+
+#### Geändert
+- Abklingzeitmanager: `OC.Place` liefert den Grund eines Fehlschlags; `ST.PlaceSay` (Ziehen und Auswahl „Steht in Reihe“) prüft danach, ob die Reihe gelesen wird, meldet sonst im Chat und zeichnet die Bühne sofort neu. Im Spiel bewegte sich nichts, im Test schon – die Meldung soll die Ursache zeigen.
+
+### Aus 1.0.30.1
+
+#### Behoben
+- Klickzauber „Menü“: `CC.MenuWhich` wählt wie das Spiel (SELF, PET, RAID_PLAYER, PARTY, PLAYER, ENEMY_PLAYER) – vorher bekamen Ziel/Fokus-Spieler „TARGET“, das kurze NPC-Menü.
+- Dungeonkarte von außerhalb: `DM.PlacePlayer` misst die Position (über Super-Tracking) nur noch in der gezeigten Instanz – vorher blinkte der Pfeil an der Minikarte.
+- Rangabzeichen (`EnsureBadge`) an der Beschriftung des Companion-Eintrags verankert statt über „Lieferung“.
+- Test: Abklingzeitmanager – Zauber per `OC.Place` und über die Auswahl „Steht in Reihe“ in den Vorrat und zurück.
+
+### Aus 1.0.30.0
+
+#### Geändert
+- Übersicht ab Stufe 60 im Aufbau der Levelansicht (`Build60`/`HM.Fill60` neu): große Karte „Als Nächstes“ mit Kachel Stufe/Klasse, erstem Schritt aus dem Fahrplan (`HM.Now60`) und Knopf; statt Erfahrung die erste Fortschrittsreihe mit bekanntem Stand (nie 0 % für unbekannt). „Außerdem“ (`HM.More60`): weitere Fahrplanschritte, Wochenquests, Raidtage, gespeicherte IDs. Statt „Dein Weg“ die Leiste „Dein Endgame“ (Tier 0, Tier 0.5, Ruf; bis 4 Spalten, `HM.END_COLS`). Gleiche Höhen wie die Levelseite – nichts scrollt.
+
+### Aus 1.0.29.0
+
+#### Geändert
+- Dungeonseite immer in voller Breite (kein Detailbereich rechts mehr): Hall of Thanes und Wailing Caverns sehen gleich aus. Herkunft steht weiter rechts an der Reiterleiste.
+- Reiter Bosse/Quests/Beute/Karte als Segmentleiste (`CreateSegmentedControl`) statt Text mit Strich; `TAB_H` 38, Abstand darunter 1 (Scholomance 716 von 716 px).
+- „Dungeonkarte öffnen“ öffnet die Weltkarte mit der Dungeonkarte darüber (`DM.ShowDungeon`, `DM.InstOf` über Bosspunkte, sonst Kartenname); vorher sprang es nur auf die Seite im Kompendium. Alle Dungeons finden ihre Karte.
+- Quests mit Vorquests: Anfang der Reihe mit Geber, Gebiet, Mindeststufe, Beruf/weitere Bedingung und „Pfeil zum Anfang“ (`QH.ChainStart`, Questhilfe-Bestand, `community`).
+- Berufe links als Liste (deine mit Fertigkeit, dann die übrigen) statt Reiterreihe oben – wie Dungeons und Entdecken.
+- Schnellstart: drei Stufen als Karten in einer Zeile, gewählte mit Akzentrahmen.
+- Rangmarke („OFFIZIER“) sitzt rechts im Companion-Eintrag statt fest 68 px über dem Fuß (lag seit 1.0.18.0 auf dem Eintrag).
+- Herkunft: „Von Spielern gesammelt · von Spielern gesammelt“ nur noch einmal (`S.Label`).
+
+#### Korrigiert
+- Buch „Necromancy 101“: Fundort 69,2 / 72,3, 1. Etage der Burg (im Spiel nachgemessen; `BOOK_FIX` in `import_foreverguide.py`, neues Feld „Genau“).
+
+### Aus 1.0.28.0
+
+#### Geändert
+- Einstellungen: Rubriken nach Spielsituation sortiert (Aussehen, Rahmen & Plaketten, Aktionsleisten – Kampf & Ruhe, Klasse & Gruppe – Karte & Quests, Taschen & Handel, Chat & Soziales – System). Nur Anzeige, kein Schlüssel ändert sich.
+- Kopf jeder Einstellungsseite zeigt das aktive Profil („· Profil: Standard“), Klick führt zu den Profilen.
+- Schnellstart: „Am häufigsten geändert“ heißt „Von dir oft geändert“ – gezählt werden nur die eigenen Änderungen, lokal.
+- Schnellstart: bei eigener Auswahl fragt ein Klick auf eine Stufe nach (`O.ChooseLevel`), statt still Module umzuschalten.
+
+### Aus 1.0.27.0
+
+#### Hinzugefügt
+- Eigene Bilder für die dreizehn Bosse ohne Bild (Shaper's Terrace sechs, Drowned City, Stratholme, Burg Schattenfang, Uldaman, Zul'Farrak, Untere Schwarzfelsspitze, Scholomance): 512x128 BLP2/DXT1 ohne Mipmaps (je 32 KB) plus rundes Bild (16 KB), Ausschnitte in `.github/scripts/make_artwork.py`. Damit haben alle 265 Bosse ein Bild; zusammen rund 630 KB.
+
+### Aus 1.0.26.0
+
+#### Hinzugefügt
+- Ausmisten bei vollen Taschen: schützt zusätzlich Schlüssel und Gegenstände, die zu einer noch nicht erledigten Quest gehören oder sie ausgeben (`BT.QuestItemNeeded`, `data/questitems.lua`: 2658 Gegenstände, 64 Schlüssel). Erzeugt von `.github/scripts/import_questitems.py` aus QuestItemCleanerForever 0.5.8, `Data/QuestProviders.lua` (ALL THE THINGS, MIT); nur Daten, eigener Code. Antwortet der Client nicht, gilt die Quest als offen.
+
+### Aus 1.0.25.0
+
+#### Hinzugefügt
+- Fünf Bosse, die ForeverDungeonJournal 3.0.4 und Naowh 1.9.0 beide als Boss führen (`community`, `optional`, ohne Platz in der Reihenfolge, ohne Beschwörungstext – keine Quelle nennt einen): Arugal's Voidwalker (Burg Schattenfang), Obsidian Sentinel (Uldaman), Hydromancer Velratha (Zul'Farrak), Mor Grayhoof (Untere Schwarzfelsspitze), Death Knight Darkreaver (Scholomance). Beute steht jetzt am Boss; noch ohne Bild.
+
+#### Nicht übernommen
+- Balnazzar (= Grand Crusader Dathrohan), Ruuzlu (Kampf von Ukorz), Gyth (Kampf von Rend), Cho'Rush (Kampf von König Gordok): stehen schon als Teil eines Bosses im Kompendium.
+- Kormok (Scholomance): die Seite hätte 769 von 716 px gebraucht („Nichts muss scrollen“); Beute weiter unter „weitere Beute“.
+
+#### Tests
+- Bosskampf-Test nutzt einen erfundenen Boss statt Gyth (der jetzt im Kompendium steht).
+
+### Aus 1.0.24.0
+
+#### Hinzugefügt
+- Shaper's Terrace: sechs weitere Bosse (Titanosaur, Venomridge, Thunderhoof, Direhorn Matriarch, Vitrix, Izha'Rel and Tor'Rel) – ForeverDungeonJournal 3.0.4 und Naowh 1.9.0 führen sie beide als Boss mit derselben NPC-Nummer (`community`, weiter nicht vollständig, ohne Reihenfolge). Ihre Beute steht jetzt am Boss statt unter „weitere Beute“; noch ohne Bild.
+
+### Aus 1.0.23.0
+
+#### Geändert
+- Importe gegen Update_08_12: OneForAll 6.11.0, Naowh 1.9.0, CraftersJournal 0.77.0, AtlasLoot 1.6.3, MapUtils 1.10.16.
+  - OneForAll: Vorquests der Schamanen-Klassenquests „Call of Earth“ je Volk, eine Lage eines Questgebers (Alaana Stormwalker) genauer, neue verpassbare Quests (`data/questmissable.lua`).
+  - AtlasLoot: je ein Gegenstand mehr bei Durgen Dirgehammer und Shade of the Archmage.
+  - Naowh, Crafter's Journal, MapUtils: gegenüber Update_07_12 keine geänderten Daten.
+- Importskripte: Naowh-Berufsdaten werden aus `NaowhForever_ProfessionsData` gelesen (`nf_prof_dump.lua` nimmt mehrere Ordner, `import_naowh_proftrainers.lua` sucht dort); OneForAll teilt Stratholme in „Living“/„Undead“ – beide Hälften gehen in die eine Instanz `stratholme` (sonst fielen Stratholme-Quests, -Beute und -Bossnummern weg).
+
+#### Nicht übernommen
+- ForeverDungeonJournal 3.0.4: ohne Importskript und ohne Vergleichsstand 3.0.1 – nicht abgeglichen. ProfessionMaster, BigWigs, DBM, QuestItemCleaner, AtlasBIStooltips: Codex liest davon keine Daten.
+
+### Aus 1.0.22.0
+
+#### Geändert
+- Namensplaketten: Reiter „Bedrohung & Farben“ heißt „Aggro & Farben“; die Reiterleiste passt damit in eine Zeile (vorher zwei), beide Teile des Namens bleiben. Schlüssel `farben` und Hilfe-Pfad bleiben. Der Test verlangt wieder für jede Leiste eine Zeile.
+
+### Aus 1.0.21.0
+
+Neues Design: Einstellungsrubriken genau nach Tabelle C2 der Funktionsinventur.
+
+#### Geändert
+- Taschen & Handel: „Bequem“ und die Schalter des Inventars (eigene Seite „Inventar“ im Komfort).
+- Kampf & Ruhe: Erinnerungen; Klasse & Gruppe: Abklingzeitmanager, Gruppenwerkzeuge, Seelensplitter (Seite „Helfer“); Chat & Soziales: Farben je NPC. Module werden dafür in Ansichten geteilt (`O.PLACE` je Seite), Schlüssel und Befehle bleiben.
+
+#### Behoben
+- Seelensplitter hängen sich erst beim Login an die Seite „Helfer“ (die lädt später).
+
+#### Bekannt
+- Die Reiterleiste der Plaketten bricht weiter in zwei Zeilen um (vorher 8, jetzt 7 Reiter); der Test hält sie bei höchstens zwei.
+
+### Aus 1.0.20.0
+
+Neues Design, Rest von Etappe 5 (`docs/design/2026-12/umsetzungsbericht.md`).
+
+#### Geändert
+- Navigation: Muster „Reiter oben, Liste links, Detail rechts“ (`Navigation.BuildSidebar(title, items, { tabs = … })`); kompakt stehen die Reiter am Ende des Menüs, die Nummern der Einträge bleiben.
+- Berufe: eigene Berufe als Reiter (mit Fertigkeit), „Weitere Berufe …“ als letzter Reiter mit der Liste der übrigen links (`PRO.Tabs`); ohne eigenen Beruf nur die Liste.
+- Beute: Rubriken als Reiterleiste oben, Zahl der Wünsche im Reiter (`LB.TabLabel`); Bereiche links in der Seite, Beute rechts wie bisher.
+- Raidplanung: Anmeldung | Kalender als Reiter, Tage bzw. Ansichten links; je Reiter weiter mit eigener Freigabe (`Navigation.planTab`).
+
+### Aus 1.0.19.0
+
+Neues Design, Etappe 6 (`docs/design/2026-12/umsetzungsbericht.md`).
+
+#### Geändert
+- Ein Einstellungsfenster für Codex und Oberfläche (`ui/options.lua`): Schnellstart + zwölf Rubriken (`O.CATEGORIES`, Zuordnung je Modul/Seite in `O.PLACE`, Ansichten über `O.Views`). Module, Seiten, gespeicherte Schlüssel (auch `store`) und alle `/wc`- und `/wcui`-Befehle unverändert.
+- Komfort › Anzeigen zeilenweise verteilt: Hinweise → Kampf & Ruhe, Würfe → Klasse & Gruppe, Stufenaufstieg → Aktionsleisten, Koordinaten → Karte & Quests (Seite Karte), Codex-Verweise → Codex-Fenster, Fehler → Diagnose.
+- Codex-Einstellungen (Fenster & Ansicht, Zugriff & Daten, Diagnose) zeichnen im Fenster (`Settings.RenderInto`, für die Suche `Settings.Record`); die Ansicht „Oberfläche“ entfällt, der Eintrag „Einstellungen“ im Codex öffnet das Fenster.
+- Schnellstart: Stufen Nur der Codex / Ausgewogen / Alles (nur Modulschalter, `O.SetLevel`; ohne `OPT_IN` der Hinweis), „Am häufigsten geändert“ (höchstens 6, Zähler `SavedData.optChanges`), Assistent, „Was ist aus?“.
+- Suche springt zur Zeile (`O.ScrollToLabel`); Marke „Neu laden“ an Einstellungen mit `reload`, Leiste „X Änderungen werden nach dem Neuladen aktiv · Später · Jetzt neu laden“ (`K.ReloadCount`, `K.ReloadLater`).
+- Schalter von Seiten (Inventar, Boss-Fenster beim Anvisieren, Einstimmungen) zusätzlich unter Codex-Fenster › Verweise & Seiten, an denselben Werten.
+
+### Aus 1.0.18.0
+
+Neues Design, Etappen 1–4 und ein Teil von Etappe 5 (`docs/design/2026-12/umsetzungsbericht.md`).
+
+#### Geändert
+- Navigationsleiste neu gruppiert (Heute, Fortschritt, Instanzen, Gruppe & Gilde); Companion (mit Lieferstand, ersetzt die Kontozeile) und Einstellungen unten angeheftet. Beschriftung „Taschen“ → Inventar, „Materialien“ → Gildenbank; IDs, SUBTABS und Befehle unverändert, alte Namen bleiben in der Suche.
+- Suchfeld oben in der Leiste (kompakt in der Titelzeile), Taste `/` neben Strg+K; Pfad klickbar (erster Teil → Anfang des Bereichs); Zähler auch in der Symbolleiste.
+- Übersicht in zwei Fassungen: unter 60 wie bisher, ab 60 Fahrplan „Jetzt“, Fortschritt, Diese Woche (`HM.Now60`, `HM.Progress60`, `HM.Week60`).
+- Dungeonkompendium mit Reitern Bosse · Quests · Beute · Karte (`DP.Tabs`, `DP.SetTab`), Herkunft in der Reiterleiste, Kopfknöpfe in der Titelzeile, Wunschliste per Rechtsklick an jeder Beutezeile.
+- Dungeonliste nach Passt jetzt · Bald · Später · Hinter dir (`DP.FitGroups`, Rückfall auf `D.Brackets`).
+- Berufe: Reagenzien mit vorhanden/benötigt und Sprung ins Inventar (`Bags.SearchFor`); Knopf „Aufträge (n)“ im Reiter Gilde (`CraftOrders.OpenCount`).
+
 ## [1.0.30.2] – 2026-12-08
 
 ### Geändert

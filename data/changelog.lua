@@ -22,6 +22,17 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.0.0",
+        date    = "08.12.2026",
+        notes   = {
+            "|cff7C6CFFEin Fenster für alle Einstellungen|r – Codex und Oberfläche gemeinsam, mit Schnellstart, Rubriken und Suche.",
+            "|cff7C6CFFNeue Navigation|r – nach Heute, Fortschritt, Instanzen und Gruppe & Gilde geordnet, mit Suchfeld oben.",
+            "|cff7C6CFFDungeonseiten einheitlich|r – Reiter oben, Karte direkt aus dem Kompendium, Bilder für alle 265 Bosse.",
+            "|cff7C6CFFÜbersicht auf Stufe 60|r – nächster Schritt, Wochenquests, Raidtermine und „Dein Endgame“ auf einen Blick.",
+            "Dazu viele Korrekturen – die einzelnen Punkte stehen darunter.",
+        },
+    },
+    {
         version = "1.0.30.2",
         date    = "08.12.2026",
         notes   = {
