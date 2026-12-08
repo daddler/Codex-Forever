@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.30.1",
+        date    = "08.12.2026",
+        notes   = {
+            "|cff7C6CFFVolles Spielermenü auf Klick|r – das Einheitenmenü über Klickzauber zeigt bei Spielern jetzt das Menü des Spiels für Spieler, Gruppe und Schlachtzug statt des kurzen.",
+            "|cff7C6CFFKein blinkender Pfeil mehr|r – die Dungeonkarte von außerhalb lässt den Pfeil an der Minikarte in Ruhe; deine Position wird nur in der Instanz gesucht.",
+            "|cff7C6CFFRangabzeichen|r steht jetzt in der Zeile des Companion-Eintrags und überdeckt nichts mehr.",
+        },
+    },
+    {
         version = "1.0.30.0",
         date    = "08.12.2026",
         notes   = {

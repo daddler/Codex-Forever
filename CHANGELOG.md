@@ -9,6 +9,14 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.30.1] – 2026-12-08
+
+### Behoben
+- Klickzauber „Menü“: `CC.MenuWhich` wählt wie das Spiel (SELF, PET, RAID_PLAYER, PARTY, PLAYER, ENEMY_PLAYER) – vorher bekamen Ziel/Fokus-Spieler „TARGET“, das kurze NPC-Menü.
+- Dungeonkarte von außerhalb: `DM.PlacePlayer` misst die Position (über Super-Tracking) nur noch in der gezeigten Instanz – vorher blinkte der Pfeil an der Minikarte.
+- Rangabzeichen (`EnsureBadge`) an der Beschriftung des Companion-Eintrags verankert statt über „Lieferung“.
+- Test: Abklingzeitmanager – Zauber per `OC.Place` und über die Auswahl „Steht in Reihe“ in den Vorrat und zurück.
+
 ## [1.0.30.0] – 2026-12-08
 
 ### Geändert

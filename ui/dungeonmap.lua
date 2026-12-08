@@ -433,7 +433,11 @@ function DM.PlacePlayer()
     local mark = view.me
     local MMm = WeintCodex.UIDungeonMM
     local onPlan = view.floor == 0 and MMm ~= nil
-    local want = DM.PosWanted() and view:IsShown() and DPm
+    -- 1.0.30.1 (Spieler: "von aussen geoeffnet blinkt an der Minikarte ein
+    -- Pfeil"): die eigene Lage misst ueber Wegpunkte - nur in DIESER
+    -- Instanz, nie wenn die Karte von aussen angesehen wird.
+    local _, here = DM.Current()
+    local want = DM.PosWanted() and view:IsShown() and DPm and here == view.inst
         and (onPlan or DPm.Bounds(view.inst, view.floor) ~= nil)
     if not want then
         if DPm then DPm.Release("map") end

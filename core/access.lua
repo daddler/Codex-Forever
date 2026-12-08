@@ -664,7 +664,10 @@ local function EnsureBadge()
         badge:SetFrameLevel(host:GetFrameLevel() + 2)
         badge:SetHeight(16)
         badge:SetWidth(64)
-        badge:SetPoint("RIGHT", host, "RIGHT", -22, 0)   -- rechts davon der Punkt
+        -- 1.0.30.1: auf Hoehe der Zeile "Companion", nicht mittig - mittig
+        -- lag sie noch auf "LIEFERUNG 1.0.11" darunter.
+        local lbl = host._label
+        if lbl then badge:SetPoint("LEFT", lbl, "LEFT", 82, 0) else badge:SetPoint("TOPRIGHT", host, "TOPRIGHT", -22, -4) end
     else
         badge:SetPoint("BOTTOMLEFT",  WeintCodex.IconRail, "BOTTOMLEFT",  12, 68)
         badge:SetPoint("BOTTOMRIGHT", WeintCodex.IconRail, "BOTTOMRIGHT", -12, 68)

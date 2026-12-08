@@ -354,6 +354,29 @@ end
 -- Das Menue einer Einheit, wie ein Rechtsklick des Spiels. Gibt zurueck,
 -- welcher Weg ging (fuer /wcui klick), oder nil.
 CC.MENU_WHICH = { player = "SELF", target = "TARGET", focus = "FOCUS", pet = "PET" }
+-- 1.0.30.1 (Meldung: Alt+Rechtsklick auf eine Spielerin zeigte das kurze
+-- Menue ohne "Interagieren"): wie das Spiel waehlt - eigene Einheit, Begleiter,
+-- sonst nach Spieler und Gruppe; "TARGET" nur fuer NPCs.
+local function Yes(fn, ...)
+    if type(fn) ~= "function" then return false end
+    local ok, v = pcall(fn, ...)
+    return ok and K.Bool(v, false) or false
+end
+function CC.MenuWhich(unit)
+    if Yes(_G.UnitIsUnit, unit, "player") then return "SELF" end
+    if Yes(_G.UnitIsUnit, unit, "pet") then return "PET" end
+    if CC.MENU_WHICH[unit] and unit ~= "target" and unit ~= "focus" then return CC.MENU_WHICH[unit] end
+    if Yes(_G.UnitIsPlayer, unit) then
+        if Yes(_G.UnitInRaid, unit) then return "RAID_PLAYER" end
+        if Yes(_G.UnitInParty, unit) then return "PARTY" end
+        if Yes(_G.UnitCanCooperate, "player", unit) then return "PLAYER" end
+        return "ENEMY_PLAYER"
+    end
+    if unit:find("^raid") then return "RAID_PLAYER" end
+    if unit:find("^party") then return "PARTY" end
+    return CC.MENU_WHICH[unit] or "TARGET"
+end
+
 function CC.OpenUnitMenu(f)
     local unit = f and f.GetAttribute and f:GetAttribute("unit")
     unit = K.Plain(unit)
@@ -367,10 +390,7 @@ function CC.OpenUnitMenu(f)
     if f.OpenMenu and pcall(f.OpenMenu, f) then CC.menuVia = "OpenMenu" return CC.menuVia end
     local open = _G.UnitPopup_OpenMenu
     if type(open) == "function" then
-        local which = CC.MENU_WHICH[unit]
-        if not which then
-            which = (unit:find("^raid") and "RAID_PLAYER") or (unit:find("^party") and "PARTY") or "TARGET"
-        end
+        local which = CC.MenuWhich(unit)
         local name, server = _G.UnitName(unit)
         if pcall(open, which, { unit = unit, name = K.Plain(name), server = K.Plain(server) }) then
             CC.menuVia = "UnitPopup_OpenMenu" return CC.menuVia

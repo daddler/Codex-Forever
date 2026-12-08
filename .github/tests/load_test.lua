@@ -25784,6 +25784,23 @@ do
         OC.SetSlot(e, "small") assert(OC.Slot(e) == "small", "Wahl je Zauber nicht gemerkt")
         OC.ResetPreset() assert(OC.Slot(e) == "big", "Voreinstellung nicht wiederhergestellt")
         OC.Update()
+        -- 1.0.30.1 (Spieler: "laesst sich nicht bewegen"): in den Vorrat
+        -- und ueber die Auswahl "Steht in Reihe" umsetzen.
+        local fake = { key = "s:999001", preset = "big", id = 999001, name = "Probe", tex = 1 }
+        table.insert(OC.known, fake)
+        assert(OC.Place(fake.key, "off", nil), "Place in den Vorrat abgelehnt")
+        assert(OC.Slot(fake) == "off", "nicht im Vorrat: " .. tostring(OC.Slot(fake)))
+        assert(OC.Place(fake.key, "small", nil) and OC.Slot(fake) == "small", "nicht zurueck in eine Reihe")
+        local ST = WeintCodex.UICooldownStage
+        if ST and ST.EntryCells and ST.Select then
+            ST.Select("entry", fake.key)
+            for _, c in ipairs(ST.EntryCells()) do
+                if c.label == "Steht in Reihe" then c.set("off") end
+            end
+            assert(OC.Slot(fake) == "off", "Auswahl 'Nicht zeigen' wirkt nicht: " .. tostring(OC.Slot(fake)))
+        end
+        for i = #OC.known, 1, -1 do if OC.known[i] == fake then table.remove(OC.known, i) end end
+        OC.ResetPreset()
     end)
     Check(ok, "Eigener Abklingzeitmanager: Wahl je Charakter, Anzeige des Spiels gemerkt und zurück, Voreinstellung je Klasse"
         .. (ok and "" or (": " .. tostring(err))))
