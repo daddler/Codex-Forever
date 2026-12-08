@@ -139,7 +139,11 @@ P["reminders/abklingzeitmanager"] = { title = "Erinnerungen · Abklingzeitmanage
 P["comfort/automatik"] = { title = "Komfort · Automatik",
     text = "Kleine Arbeiten von selbst: reparieren (auch aus der Gildenbank), graue Gegenstände verkaufen, schneller plündern, Filmsequenzen überspringen. Jeder Schalter einzeln.",
     words = "reparieren verkaufen grau schrott automatisch auto" }
-P["comfort/anzeigen"] = { title = "Komfort · Anzeigen", text = "Zusätzliche Hinweise: Kampfbeginn, Bildrate und Latenz, Haltbarkeit, Würfe in der Gruppe, Neues beim Lehrer.", words = "anzeige" }
+P["comfort/anzeigen"] = { title = "Kampf & Ruhe · Hinweise", text = "Zusätzliche Hinweise: Kampfbeginn, Bildrate und Latenz, schwebende Zahlen, Haltbarkeit.", words = "anzeige kampfhinweis fps latenz haltbarkeit" }
+P["comfort/wuerfe"] = { title = "Klasse & Gruppe · Würfe", text = "Ein kleines Fenster im Dungeon: wer auf welchen Gegenstand Bedarf, Gier oder Passen gewählt hat.", words = "würfe wurf bedarf gier passen beute" }
+P["comfort/stufenaufstieg"] = { title = "Aktionsleisten · Stufenaufstieg", text = "Nach dem Aufstieg: was der Lehrer Neues hat, und alte Ränge in der Leiste.", words = "stufe aufstieg lehrer rang zauber" }
+P["comfort/verweise"] = { title = "Codex-Fenster · Verweise & Seiten", text = "Knöpfe zu Codex an Fenstern des Spiels, und die Schalter der Seiten Inventar und Kompendium.", words = "verweis knopf inventar tooltip bestand boss tipp einstimmung" }
+P["comfort/fehler"] = { title = "Diagnose · Fehler", text = "Fehler zum Kopieren zeigen und die gespeicherten Fehler.", words = "fehler bug melden kopieren" }
 P["comfort/zeiger"] = { title = "Komfort · Maus & Pfeil",
     text = "Ring oder Schein um den Mauszeiger (Farbe, Größe, nur im Kampf), Größe des Zeigers selbst, und ein eigener großer, farbiger Spielerpfeil auf der Minikarte.",
     words = "maus mauszeiger cursor zeiger finden spielerpfeil minikarte pfeil kreis ring" }

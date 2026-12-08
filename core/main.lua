@@ -12,7 +12,7 @@ WeintCodex = WeintCodex or {}
 -- "v" plus diese Zahl sein. Die CI prueft alle vier gegeneinander und
 -- bricht sonst ab - siehe .github/scripts/release_notes.py und
 -- docs/development/releases.md.
-WeintCodex.Version = "1.0.18.0"
+WeintCodex.Version = "1.0.19.0"
 
 -- /wcui speicher (1.0.5.43): Messhuelle fuer Teile, die vor ui/kit.lua
 -- laden (core, modules) oder bisher ohne Messung liefen. Kostet ohne
@@ -227,7 +227,12 @@ local function SlashCodex(msg)
     -- einzige, den man sich merken muesste.
     if verb == "einstellungen" or verb == "optionen" or verb == "settings"
        or verb == "config" then
-        Open("settings")
+        -- Etappe 6 (Design 12/2026): ein Fenster fuer Codex und Oberflaeche.
+        if WeintCodex.Settings and WeintCodex.Settings.Open then
+            WeintCodex.Settings.Open()
+        else
+            Open("settings")
+        end
         return
     end
 

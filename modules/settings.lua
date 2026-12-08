@@ -71,6 +71,9 @@ end
 
 local widgets    = {}
 local toggleRows = {}
+-- Design 12/2026 (Etappe 6): Mitschreiber fuer die Suche des gemeinsamen
+-- Einstellungsfensters (S.Record) - nil, solange nicht gesucht wird.
+local rec = nil
 
 local function Track(w)
     widgets[#widgets + 1] = w
@@ -122,6 +125,7 @@ local function Group(y, title, subtitle)
 end
 
 local function Toggle(y, opts)
+    if rec then rec(opts.label, opts.description) end
     opts.width = ROW_W_MAX
     local row = WeintCodex.CreateToggle(body, opts)
     row:SetPoint("TOPLEFT", body, "TOPLEFT", 0, y)
@@ -133,6 +137,7 @@ end
 -- Gibt zusaetzlich das Widget zurueck: eine Schaltflaeche daneben kann den
 -- Wert aendern ("Groesse zuruecksetzen"), und der Regler muss das mitbekommen.
 local function Slider(y, opts)
+    if rec then rec(opts.label, opts.description) end
     local row = WeintCodex.CreateSlider(body, opts)
     row:SetWidth(ROW_W_MAX)
     row:SetPoint("TOPLEFT", body, "TOPLEFT", 0, y)
@@ -146,6 +151,7 @@ end
 local function Buttons(y, defs)
     local x, lineH = 0, 0
     for _, def in ipairs(defs) do
+        if rec then rec(def.text, def.tooltip) end
         local b
         if def.reload and WeintCodex.UIKit then
             -- Neuladen ist auf Forever geschuetzt; der Knopf fuehrt
@@ -569,87 +575,6 @@ local function ViewAccess(y)
 end
 
 --------------------------------------------------
--- Abschnitt: Oberflaeche (ui/)
---------------------------------------------------
--- Die optionale Oberflaeche hat ihr eigenes Fenster (ui/options.lua) -
--- wer an Namensplaketten dreht, will die Spielwelt dabei sehen. Diese
--- Ansicht ist der Ort, an dem man erfaehrt, DASS es sie gibt: der
--- Hauptschalter, der Questpfeil und der Weg ins Fenster.
-
-local function ViewInterface(y)
-    local K = WeintCodex.UIKit
-
-    if K.OPT_IN then
-        y = Group(y, "WeintCodex-Oberfläche",
-            "Ein eigenes, schlichtes Interface: Plaketten, Rahmen, Leisten,"
-            .. " Karte, Chat, Taschen und die Fenster des Spiels — ganz"
-            .. " freiwillig. Solange es aus ist, zeigt das Spiel seine eigenen,"
-            .. " und WeintCodex fasst keinen Blizzard-Rahmen an. Eingeschaltet"
-            .. " bekommt es ein eigenes Layout; deins bleibt unverändert und ist"
-            .. " nach dem Ausschalten wieder aktiv.")
-
-        y = Toggle(y, {
-            label = "WeintCodex-Oberfläche verwenden",
-            description = "Wirkt nach dem Neuladen (/reload).",
-            get = function() return K.UIEnabled() end,
-            set = function(on) K.SetUIEnabled(on) end,
-        })
-    else
-        -- Hauptschalter ausgesetzt (UIKit.OPT_IN, ui/kit.lua): der Client
-        -- speichert keine Einstellungen, also ist die Oberflaeche an.
-        y = Group(y, "WeintCodex-Oberfläche",
-            "Plaketten, Einheiten- und Gruppenrahmen, Aktionsleisten,"
-            .. " Minikarte, Chat, Taschen und Schadensanzeige im Stil von"
-            .. " WeintCodex.")
-        y = Note(y, "Die Oberfläche ist derzeit für alle eingeschaltet. Der"
-            .. " Forever-Beta-Client speichert Addon-Einstellungen nicht über"
-            .. " ein Neuladen hinweg — eine Wahl „an“ oder „aus“ wäre nach"
-            .. " jedem /reload vergessen. Sobald der Client wieder speichert,"
-            .. " kommt der Schalter zurück.", "textMuted")
-    end
-
-    y = Spacer(y, 8)
-    y = Group(y, "Komfort",
-        "Diese Funktionen hängen nicht an der Oberfläche — du kannst sie"
-        .. " auch ohne sie benutzen.")
-
-    y = Toggle(y, {
-        label = "Questpfeil",
-        description = "Zeigt zur ausgewählten Quest oder Kartenmarkierung, mit Entfernung.",
-        get = function() return K.ModuleEnabled("questarrow") end,
-        set = function(on) K.SetModuleEnabled("questarrow", on) end,
-    })
-    y = Toggle(y, {
-        label = "Schadensanzeige",
-        description = "Schaden, Heilung und mehr je Spieler – die Zahlen des Spiels. Wirkt nach dem Neuladen.",
-        get = function() return K.ModuleEnabled("damagemeter") end,
-        set = function(on) K.SetModuleEnabled("damagemeter", on) end,
-    })
-    y = Toggle(y, {
-        label = "Erinnerungen",
-        description = "Fehlende Buffs, Waffe, Begleiter, Munition; Procs und Abklingzeiten. Wirkt nach dem Neuladen.",
-        get = function() return K.ModuleEnabled("reminders") end,
-        set = function(on) K.SetModuleEnabled("reminders", on) end,
-    })
-
-    y = Buttons(y, {
-        { text = "Einstellungen der Oberfläche öffnen", kind = "primary",
-          tooltip = "Namensplaketten, Einheitenrahmen, Schadensanzeige, Questpfeil,"
-              .. " Klickzauber, Makro-Helfer und alle Komfortfunktionen (/wcui).",
-          onClick = function() WeintCodex.UIOptions.Show() end },
-    })
-
-    if K.ReloadPending() then
-        y = Note(y, "Eine Änderung wartet auf das Neuladen der Oberfläche.", "warningBright")
-        y = Buttons(y, {
-            { text = "Jetzt neu laden", reload = true },
-        })
-    end
-
-    return y
-end
-
---------------------------------------------------
 -- Seitenaufbau
 --------------------------------------------------
 
@@ -663,9 +588,6 @@ local VIEWS = {
     { key = "zugriff",  label = "Zugriff & Daten",   title = "Zugriff & Daten",
       sub = "Zugriffsprofil und Zustand der Companion-Brücke.",
       render = ViewAccess },
-    { key = "oberflaeche", label = "Oberfläche",     title = "Oberfläche & Komfort",
-      sub = "Das optionale Interface von WeintCodex und die Komfortfunktionen.",
-      render = ViewInterface },
 }
 
 local function ViewByKey(key)
@@ -721,86 +643,92 @@ local function EnsurePage()
     scroller, body = sf, inner
 end
 
-local function Render()
-    EnsurePage()
-    if not (pageFrame and body) then return end
-
-    local view = ViewByKey(currentView)
-
-    -- Jeder Neuaufbau entschaerft die Bestaetigung wieder. Ohne das bliebe
-    -- `resetArmed` ueber einen Reiterwechsel hinweg stehen, und der frisch
-    -- gezeichnete Knopf - der wieder "Verknuepfung aufheben" liest - wuerde
-    -- beim ERSTEN Klick loeschen.
-    resetArmed = false
-
-    ClearBody()
-    pageFrame:Show()
-    scroller:SetVerticalScroll(0)
-
-    WeintCodex.SetBreadcrumb("Einstellungen", view.label)
-    pageHead.Title:SetText(view.title)
-    pageHead.Sub:SetText(view.sub or "")
-
-    local endY = view.render(-4)
-    local needed = math.max(1, -endY + 20)
-    body:SetHeight(needed)
-
-    -- Eine Leiste ohne Bildlauf ist ein Bedienelement, das nichts tut
-    -- (dieselbe Regel wie in core/onboarding.lua).
-    local bar = scroller.WCScrollBar
-    if bar then
-        if needed > (scroller:GetHeight() or 0) then bar:Show() else bar:Hide() end
-    end
-end
-
 --------------------------------------------------
 -- Einstieg
 --------------------------------------------------
 
-function WeintCodex.Settings.Show()
+-- Design 12/2026 (Etappe 6, Funktionsinventur Teil C): EIN Fenster fuer
+-- die Einstellungen von Codex und Oberflaeche - das Einstellungsfenster
+-- (ui/options.lua, /wcui). Die Ansichten dieser Datei zeichnen dort als
+-- Seiten ihrer Rubrik (Codex-Fenster, Companion & Zugriff, Diagnose); die
+-- Ansicht "Oberflaeche" gibt es nicht mehr - ihr Inhalt steht im
+-- Schnellstart. Der Eintrag "Einstellungen" im Codex oeffnet das Fenster.
+S.CATEGORY = { fenster = "codex_fenster", zugriff = "codex_zugriff", diagnose = "codex_diagnose" }
+
+local hosted = {}   -- [Ansicht] = { widgets, toggleRows } im Einstellungsfenster
+
+-- Eine Ansicht in `parent` zeichnen, ab y. Gibt die belegte Hoehe zurueck.
+function S.RenderInto(viewKey, parent, y)
+    local view = ViewByKey(viewKey)
+    local h = hosted[view.key]
+    if h then for _, w in ipairs(h.widgets) do w:Hide() end end
+    h = { widgets = {}, toggleRows = {} }
+    hosted[view.key] = h
+    local oldBody, oldW, oldT = body, widgets, toggleRows
+    body, widgets, toggleRows = parent, h.widgets, h.toggleRows
     resetArmed = false
-
-    local items, index = {}, 1
-    for i, v in ipairs(VIEWS) do
-        items[i] = {
-            label = v.label,
-            onClick = function()
-                currentView = v.key
-                Render()
-            end,
-        }
-        if v.key == currentView then index = i end
+    local ok, endY = pcall(view.render, y or -4)
+    body, widgets, toggleRows = oldBody, oldW, oldT
+    if not ok then
+        local K = WeintCodex.UIKit
+        if K and K.Report then K.Report("settings", endY) end
+        return 20
     end
-
-    WeintCodex.Navigation.BuildSidebar("Einstellungen", items)
-
-    -- Die zuletzt gewaehlte Seite wieder oeffnen statt der ersten: wer
-    -- gerade am Alarm schraubt und zwischendurch woanders nachsieht, ist
-    -- beim Zurueckkommen wieder dort gemeint.
-    WeintCodex.Navigation.ActivateIndex(index)
+    return math.max(1, (y or -4) - endY)
 end
 
--- Die Einstellungen mit einer bestimmten Ansicht oeffnen (etwa
--- "oberflaeche" aus der Frage beim Einloggen, ui/welcome.lua).
+-- Was eine Ansicht zeigt, ohne es sichtbar zu bauen: fuer die Suche.
+function S.Record(viewKey, fn, parent)
+    rec = fn
+    local scratch = parent or CreateFrame("Frame", nil, UIParent)
+    scratch:Hide()
+    S.RenderInto(viewKey, scratch, -4)
+    rec = nil
+    local h = hosted[ViewByKey(viewKey).key]
+    if h then for _, w in ipairs(h.widgets) do w:Hide() end end
+    hosted[ViewByKey(viewKey).key] = nil
+end
+
+function S.Views() return VIEWS end
+
+-- Der Eintrag "Einstellungen" im Codex: das gemeinsame Fenster, dazu ein
+-- Hinweis in der Seite, damit der Klick sichtbar etwas tut.
+function WeintCodex.Settings.Show()
+    EnsurePage()
+    if pageFrame and body then
+        ClearBody()
+        pageFrame:Show()
+        WeintCodex.SetBreadcrumb("Einstellungen")
+        pageHead.Title:SetText("Einstellungen")
+        pageHead.Sub:SetText("Codex und Oberfläche teilen sich ein Fenster.")
+        local y = Note(-4, "Alle Einstellungen – Codex-Fenster, Aussehen, Rahmen, Leisten, Karte, Kampf, Taschen, Chat, Klasse & Gruppe, Profile, Companion und Diagnose – stehen im Einstellungsfenster. Es ist jetzt offen; /wc einstellungen und /wcui öffnen es auch.")
+        y = Buttons(y, {
+            { text = "Einstellungen öffnen", kind = "primary",
+              onClick = function() WeintCodex.Settings.Open(currentView) end },
+        })
+        body:SetHeight(math.max(1, -y + 20))
+    end
+    WeintCodex.Settings.Open(currentView)
+end
+
+-- Die Einstellungen mit einer bestimmten Ansicht oeffnen.
 function WeintCodex.Settings.Open(viewKey)
-    if viewKey then currentView = ViewByKey(viewKey).key end
-    local main = WeintCodex.MainFrame
-    if main and not main:IsShown() then main:Show() end
-    if WeintCodex.Navigation and WeintCodex.Navigation.GoToTab then
-        WeintCodex.Navigation.GoToTab("settings")
-    end
+    if viewKey and S.CATEGORY[viewKey] then currentView = viewKey end
+    local O = WeintCodex.UIOptions
+    if not (O and O.Show) then return end
+    if viewKey == "oberflaeche" then return O.Show("start") end
+    O.Show(viewKey and S.CATEGORY[viewKey] or "start")
 end
 
--- Neu zeichnen, ohne die Reiterleiste anzufassen: eine Schaltflaeche, deren
--- Beschriftung von einem Zustand abhaengt ("Weggeklicktes vergessen (3)",
--- "Helfer schliessen"), muss nach dem Klick neu gesetzt werden.
+-- Neu zeichnen nach einer Aenderung von aussen: die offene Seite im
+-- Einstellungsfenster, wenn sie eine dieser Ansichten ist.
 function WeintCodex.Settings.Refresh()
     if suppressRefresh then return end
-    if WeintCodex.Navigation.CurrentTab
-       and WeintCodex.Navigation.CurrentTab() ~= "settings" then
-        return
+    local O = WeintCodex.UIOptions
+    local where = O and O.Where and O.Where()
+    if where and type(where.module) == "string" and where.module:find("^codex_") and O.Rebuild then
+        O.Rebuild()
     end
-    Render()
 end
 
 -- /wcui speicher: interne Tabellen dieser Datei (1.0.8.27).

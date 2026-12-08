@@ -660,7 +660,10 @@ K.Register({
                   { type = "toggle", label = "Fehlermeldungen im Kampf ausblenden", key = "hideErrorsInCombat", feature = true,
                     description = "„Außer Reichweite“ und Co. — außerhalb des Kampfes kommen sie wieder." })
         end },
-        { key = "anzeigen", label = "Anzeigen", build = function(B)
+        -- Design 12/2026 (Etappe 6): "Anzeigen" Zeile fuer Zeile in die
+        -- Rubriken des Einstellungsfensters verteilt (ui/options.lua,
+        -- O.PLACE). Gespeichert wird weiter beim Komfort - dieselben Schluessel.
+        { key = "anzeigen", label = "Hinweise", build = function(B)
             B:Section("Hinweise")
             B:Row({ type = "toggle", label = "Kampfhinweis", key = "combatAlert",
                     description = "„+ Kampf“ und „− Kampf“ kurz in der Bildschirmmitte." },
@@ -671,25 +674,47 @@ K.Register({
                   { type = "slider", label = "Warnen ab", key = "durabilityThreshold", min = 5, max = 50, step = 5,
                     format = function(v) return string.format("%d %%", v) end,
                     disabled = function() return not K.Get(KEY, "durability") end })
+            B:Note("Kampfhinweis, Bildrate und Haltbarkeitswarnung verschiebst du im Gestaltungsmodus.")
+        end },
+        { key = "wuerfe", label = "Würfe", build = function(B)
+            B:Section("Würfe in der Gruppe")
             B:Row(Row2({ type = "toggle", label = "Würfe in der Gruppe zeigen", key = "rollWatch",
                          description = "In Dungeons ein kleines Fenster: wer auf welchen Gegenstand Bedarf, Gier oder Passen gewählt hat, mit Wurf und Gewinner – so siehst du, ob jemand ein Teil braucht, ohne zu fragen." }))
+        end },
+        { key = "stufenaufstieg", label = "Stufenaufstieg", build = function(B)
             B:Section("Stufenaufstieg")
             B:Row({ type = "toggle", label = "Neues beim Lehrer zeigen", key = "levelUpPopup",
                     description = "Nach dem Aufstieg ein Fenster mit den Zaubern, die du jetzt lernen kannst, und was sie kosten. Ihre Zahl steht am Symbol an der Minikarte." },
                   { type = "toggle", label = "Neuer Rang, alter in der Leiste", key = "rankCheck",
                     description = "Erinnert, wenn in der Leiste noch ein niedrigerer Rang liegt – mit „Ersetzen“ und „Verstanden – so lassen“ für alle, die bewusst sparen." })
-            B:Section("Karte")
-            B:Row(Row2({ type = "toggle", label = "Koordinaten auf der Weltkarte", key = "mapCoords",
-                         description = "Deine Position und die des Mauszeigers. Zeigt die Karte schon eigene Koordinaten, bleibt diese Zeile weg." }))
-            B:Section("Codex")
+        end },
+        { key = "verweise", label = "Verweise & Seiten", build = function(B)
+            B:Section("Codex an Fenstern des Spiels")
             B:Row(Row2({ type = "toggle", label = "Verweise zu Codex an Fenstern des Spiels", key = "codexLinks",
                          description = "Unter Berufen, Lehrer, Charakter, Zauberbuch, Talenten, Ruf, Bank, Taschen, Auktionshaus, Gruppensuche und Kompendium ein Knopf, der Codex oder den passenden Helfer genau dort öffnet – beim Beruf mit dem offenen Beruf, im Dungeon mit diesem Dungeon." }))
+            -- Schalter, die auch auf Seiten des Codex stehen - derselbe Wert.
+            B:Section("Inventar")
+            B:Row({ type = "toggle", label = "Bestand im Tooltip zeigen", key = "invTooltip",
+                    description = "Wie viele deine Charaktere von einem Gegenstand haben – auch auf der Seite Inventar." },
+                  { type = "toggle", label = "Charaktere anderer Realms", key = "invAllRealms" })
+            B:Row({ type = "toggle", label = "Charaktere der anderen Fraktion", key = "invOtherFaction" }, { type = "empty" })
+            B:Section("Kompendium")
+            B:Row({ type = "toggle", label = "Fenster mit Boss-Tipp beim Anvisieren",
+                    get = function() local BT = WeintCodex.UIBossTarget return BT and BT.Enabled() or false end,
+                    set = function(v) local BT = WeintCodex.UIBossTarget if BT then BT.SetEnabled(v) end end,
+                    description = "Ein kleines Fenster mit dem gesammelten Tipp, wenn du einen Boss als Ziel nimmst – derselbe Schalter wie auf der Bossseite." },
+                  { type = "toggle", label = "Einstimmungen verfolgen",
+                    get = function() local OC = WeintCodex.UIOwnCooldowns return OC and OC.Get and OC.Get("attuneTracker") and true or false end,
+                    set = function(v) local OC = WeintCodex.UIOwnCooldowns if OC and OC.Set then OC.Set("attuneTracker", v and true or false) end
+                        local AT = WeintCodex.UIAttunements if AT and AT.Update then AT.Update() end end,
+                    description = "Schlüssel und Einstimmungen: der nächste Schritt der Questkette – derselbe Schalter wie bei den Erinnerungen." })
+        end },
+        { key = "fehler", label = "Fehler", build = function(B)
             B:Section("Fehler")
             B:Row({ type = "toggle", label = "Fehler zum Kopieren zeigen", key = "errorCatch",
                     description = "Geht in WeintCodex etwas schief, öffnet sich ein Fenster mit allem, was zum Beheben nötig ist – markiert, Strg+C, an den Entwickler." },
                   { type = "button", label = "Gespeicherte Fehler", text = "Alle zeigen (/wcui fehler)",
                     onClick = function() WeintCodex.UIErrors.ShowAll() end })
-            B:Note("Kampfhinweis, Bildrate und Haltbarkeitswarnung verschiebst du im Gestaltungsmodus.")
         end },
     },
 })
@@ -720,34 +745,17 @@ end
 --   Welt und Karte    Karte, Sammeln, Seltene Gegner
 --   Handel, Gespraeche Auktionshaus, Fluestern, Gespraeche
 QoL.PAGE_ORDER = {
-    automatik = 1, anzeigen = 2,
+    automatik = 1, anzeigen = 2, wuerfe = 2.1, stufenaufstieg = 2.2, verweise = 2.3, fehler = 2.4,
     rausda = 10, automark = 11, klickzauber = 12, entfluchen = 12.5, makros = 13, helfer = 13.5,
     karte = 20, questhilfe = 20.5, sammeln = 21, glitzern = 22, selten = 23,
     auktion = 30, fluestern = 31, gespraeche = 32,
 }
 K.Module(KEY).pageOrder = QoL.PAGE_ORDER
 
--- 6.103.0.0 (Rueckmeldung: "17 Komfortfunktionen, sehr ueberwaeltigend"):
--- im Einstellungsfenster ist Komfort kein Eintrag mit 17 Reitern mehr,
--- sondern vier Eintraege nach Thema (ui/options.lua, O.Views). Was wohin
--- gehoert, sagt der Rang der Seite (pageOrder): bis unter `upTo`. Eine
--- neue Seite ohne Rang landet im letzten Thema - nie nirgends.
--- Gespeichert wird weiter alles beim Modul "comfort"; ein Schalter.
-QoL.THEMES = {
-    { key = "komfort_alltag", title = "Alltag", upTo = 10,
-      description = "Was WeintCodex dir abnimmt: reparieren, Schrott verkaufen, Beute, Hinweise auf dem Bildschirm." },
-    { key = "komfort_kampf", title = "Kampf & Gruppe", upTo = 16,
-      description = "Hilfen in Kampf und Gruppe: Warnungen, Markieren, Klickzauber, Makros, Ringe, PvP – und für Paladine die Segen." },
-    -- 1.10.9.0 (Wunsch): Bosskaempfe als eigene Rubrik, vier Reiter
-    -- (ui/bossmod.lua, Raenge 16 bis 16.3).
-    { key = "komfort_boss", title = "Bosskämpfe", upTo = 20,
-      description = "Timer und Warnungen im Bosskampf: Pull und Pause, Leisten und Zeitleiste, Töne je Anlass – und je Boss, wann seine Fähigkeiten kommen." },
-    { key = "komfort_welt", title = "Welt & Karte", upTo = 30,
-      description = "Unterwegs: Karte, Quests, Sammeln, seltene Gegner und die Flugspiele." },
-    { key = "komfort_handel", title = "Handel & Gespräche", upTo = math.huge,
-      description = "Mit anderen: Auktionshaus, Flüstern, Danke für Buffs und Gespräche mit NPCs." },
-}
-K.Module(KEY).themes = QoL.THEMES
+-- Seit 1.0.19.0 (Design 12/2026, Etappe 6) verteilt das Einstellungsfenster
+-- die Seiten auf seine Rubriken (ui/options.lua, O.PLACE); die Themen von
+-- 6.103.0.0 bis 1.0.18.0 sind darin aufgegangen. Gespeichert wird weiter
+-- alles beim Modul "comfort"; ein Schalter.
 
 -- Nach dem Einschalten (K.Activate setzt _active erst nach Enable) die
 -- Ereignisse einmal nach Lage verteilen.

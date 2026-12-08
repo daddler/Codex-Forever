@@ -1,8 +1,9 @@
 --------------------------------------------------
 -- WeintCodex :: Oberflaeche - Einstellungsfenster
 --------------------------------------------------
--- Ein eigenes Fenster (/wcui), aufgebaut wie das der Vorlage
--- (EllesmereUI): links die Module in Gruppen, oben Titel, Beschreibung
+-- Ein eigenes Fenster (/wcui, seit 1.0.19.0 auch /wc einstellungen - das
+-- eine Fenster fuer Codex und Oberflaeche), aufgebaut wie das der Vorlage
+-- (EllesmereUI): links Schnellstart und Rubriken, oben Titel, Beschreibung
 -- und der Schalter des Moduls, darunter Reiter, dann die Einstellungen
 -- in zwei Spalten, unten eine Fussleiste mit "Rahmen entsperren" und
 -- "Neu laden".
@@ -54,11 +55,91 @@ local CELL_W    = math.floor((CONTENT_W - GAP) / 2)
 O.CONTENT_W, O.CELL_W = CONTENT_W, CELL_W
 O.HEIGHT = H
 
-local GROUPS = {
-    { key = "general", label = "Allgemein" },
-    { key = "ui",      label = "Oberfläche" },
-    { key = "qol",     label = "Komfort" },
+
+--------------------------------------------------
+-- RUBRIKEN (Design 12/2026, Etappe 6; Funktionsinventur Teil C2)
+--------------------------------------------------
+-- Ein Fenster fuer Codex und Oberflaeche. Links stehen der Schnellstart
+-- und zwoelf Rubriken; die gewaehlte klappt ihre Eintraege darunter auf
+-- (Module, Teile von Modulen, Codex-Ansichten). Ein Eintrag hat seine
+-- Reiter wie bisher. Gespeichert wird, wo es immer lag - die Zuordnung
+-- unten ist nur Anzeige: kein Schluessel, kein Modul und kein Befehl
+-- aendert sich. Ein Modul, dessen Seiten in mehrere Rubriken gehoeren
+-- (Komfort, Allgemein), zeigt sich als mehrere Eintraege (O.Views).
+O.CATEGORIES = {
+    { key = "cat_codex",     title = "Codex-Fenster",      description = "Das WeintCodex-Fenster selbst, seine Verweise an Fenstern des Spiels und die Schalter, die auch auf Seiten des Codex stehen." },
+    { key = "cat_aussehen",  title = "Aussehen",           description = "Design, Schrift, Glanz, Tooltip und Mauszeiger." },
+    { key = "cat_rahmen",    title = "Rahmen & Plaketten", description = "Namensplaketten, Einheiten- und Gruppenrahmen." },
+    { key = "cat_leisten",   title = "Aktionsleisten",     description = "Leisten, Erfahrung, Makros und was nach dem Stufenaufstieg neu ist." },
+    { key = "cat_karte",     title = "Karte & Quests",     description = "Minikarte, Weltkarte, Questpfeil, Questliste, Sammeln und Unterwegs." },
+    { key = "cat_kampf",     title = "Kampf & Ruhe",       description = "Ruhe und Kampf, Hinweise, Warnungen, Schadensanzeige und Bosskämpfe." },
+    { key = "cat_taschen",   title = "Taschen & Handel",   description = "Taschen, Händler, Auktionshaus und Post." },
+    { key = "cat_chat",      title = "Chat & Soziales",    description = "Chat, Flüstern, Gespräche und Danke." },
+    { key = "cat_klasse",    title = "Klasse & Gruppe",    description = "Erinnerungen, Klickzauber, Markieren, Segen, PvP und Hilfen in der Gruppe." },
+    { key = "cat_profile",   title = "Profile",            description = "Einstellungen je Charakter." },
+    { key = "cat_companion", title = "Companion & Zugriff", description = "Zugriffsprofil und die Brücke zur Companion." },
+    { key = "cat_diagnose",  title = "Diagnose",           description = "Fehler, Speicherzustand und was WeintCodex über Forever weiß." },
 }
+O.CAT = {}
+for i, c in ipairs(O.CATEGORIES) do c.order = i O.CAT[c.key] = c end
+
+-- Wo ein Modul steht: eine Rubrik, oder je Seite ("_" = alle uebrigen).
+-- Ein Wert "rubrik.teil" teilt eine Rubrik in mehrere Eintraege desselben
+-- Moduls (damit keine Reiterleiste umbricht).
+O.PLACE = {
+    general = { allgemein = "cat_aussehen", glanz = "cat_aussehen", tooltip = "cat_aussehen",
+                ruhe = "cat_kampf", profile = "cat_profile", _ = "cat_aussehen" },
+    nameplates = "cat_rahmen", unitframes = "cat_rahmen", groupframes = "cat_rahmen",
+    actionbars = "cat_leisten",
+    minimap = "cat_karte", questarrow = "cat_karte", questtracker = "cat_karte",
+    chat = "cat_chat",
+    bags = "cat_taschen",
+    damagemeter = "cat_kampf",
+    reminders = "cat_klasse",
+    comfort = {
+        automatik = "cat_taschen", auktion = "cat_taschen", post = "cat_taschen",
+        anzeigen = "cat_kampf", rausda = "cat_kampf",
+        boss = "cat_kampf.boss", boss_bars = "cat_kampf.boss", boss_sounds = "cat_kampf.boss", boss_bosses = "cat_kampf.boss",
+        wuerfe = "cat_klasse", automark = "cat_klasse", helfer = "cat_klasse", ringe = "cat_klasse", segen = "cat_klasse",
+        klickzauber = "cat_klasse.klick", entfluchen = "cat_klasse.klick", pvp = "cat_klasse.klick",
+        stufenaufstieg = "cat_leisten", makros = "cat_leisten",
+        karte = "cat_karte", questhilfe = "cat_karte", bequem = "cat_karte",
+        sammeln = "cat_karte.weg", glitzern = "cat_karte.weg", selten = "cat_karte.weg", flugspiele = "cat_karte.weg",
+        fluestern = "cat_chat", gespraeche = "cat_chat", danke = "cat_chat",
+        zeiger = "cat_aussehen",
+        verweise = "cat_codex",
+        fehler = "cat_diagnose",
+        _ = "cat_karte.weg",
+    },
+}
+-- Namen der Teil-Eintraege (sonst der Titel des Moduls).
+O.VIEW_TITLES = {
+    ["general@cat_aussehen"]      = { "Allgemein", "Hauptschalter, Design, Schrift, Glanz, Tooltip und Fenster." },
+    ["general@cat_kampf"]         = { "Ruhe und Kampf", "Was außerhalb des Kampfes zurücktritt und im Kampf wiederkommt." },
+    ["general@cat_profile"]       = { "Profile", "Einstellungen je Charakter – fest bis zum Neuladen." },
+    ["comfort@cat_taschen"]       = { "Händler, Auktion, Post", "Reparieren, Schrott verkaufen, Auktionshaus und Post." },
+    ["comfort@cat_kampf"]         = { "Hinweise & Warnungen", "Kampfhinweis, Bildrate, schwebende Zahlen, Haltbarkeit und „Raus da!“." },
+    ["comfort@cat_kampf.boss"]    = { "Bosskämpfe", "Timer und Warnungen im Bosskampf: Pull und Pause, Leisten und Zeitleiste, Töne je Anlass – und je Boss, wann seine Fähigkeiten kommen." },
+    ["comfort@cat_klasse"]        = { "Gruppenhilfen", "Würfe, Markieren, Helfer, Ringe und – für Paladine – die Segen." },
+    ["comfort@cat_klasse.klick"]  = { "Klickzauber & PvP", "Klickzauber, Entfluchen auf Klick und Hilfen im PvP." },
+    ["comfort@cat_leisten"]       = { "Stufenaufstieg & Makros", "Was nach dem Aufstieg neu ist, alte Ränge in der Leiste und der Makro-Helfer." },
+    ["comfort@cat_karte"]         = { "Karte & Quests", "Weltkarte, Koordinaten, Questhilfe und Bequemes unterwegs." },
+    ["comfort@cat_karte.weg"]     = { "Sammeln & Unterwegs", "Sammeln, Glitzern, seltene Gegner und die Flugspiele." },
+    ["comfort@cat_chat"]          = { "Flüstern & Gespräche", "Flüstern als Messenger, Gespräche mit NPCs und Danke für Buffs." },
+    ["comfort@cat_aussehen"]      = { "Maus & Pfeil", "Mauszeiger und Zeiger auf dem Bildschirm." },
+    ["comfort@cat_codex"]         = { "Verweise & Seiten", "Knöpfe zu Codex an Fenstern des Spiels und die Schalter, die auch auf Seiten des Codex stehen." },
+    ["comfort@cat_diagnose"]      = { "Fehler", "Fehler zum Kopieren und die gespeicherten Fehler." },
+}
+
+-- Rubrik eines Eintrags (Modul, Teil eines Moduls oder eigene Ansicht).
+function O.CategoryOf(key)
+    local v = O.VIEWS and O.VIEWS[key]
+    if v and v.cat then return v.cat end
+    local p = O.PLACE[key]
+    if type(p) == "string" then return (p:match("^[^.]+")) end
+    if type(p) == "table" then return ((p._ or "cat_karte"):match("^[^.]+")) end
+    return "cat_karte"   -- ein neues Modul ohne Platz: sichtbar, nie nirgends
+end
 
 --------------------------------------------------
 -- Modul "Allgemein" (Hauptschalter, Schrift, Balken)
@@ -446,6 +527,12 @@ function Builder:Note(text)
 end
 
 -- Eine Zelle nach ihrer Beschreibung bauen. Liefert den Rahmen oder nil.
+function O.ReloadText(n)
+    if n == 1 then return "1 Änderung wird nach dem Neuladen aktiv" end
+    return string.format("%d Änderungen werden nach dem Neuladen aktiv", n or 0)
+end
+O.RELOAD_TAG = "Neu laden"
+
 function Builder:Cell(spec)
     local mod, parent = self.mod, self.parent
     local key = spec.key
@@ -470,6 +557,11 @@ function Builder:Cell(spec)
         if spec.reload and (t == "color" or t == "button" or get() ~= before) then K.MarkReload() end
     end
     local disabled = spec.disabled
+    -- Etappe 6: mit Marke "Neu laden" braucht die Erlaeuterung den Satz nicht.
+    if spec.reload and type(spec.description) == "string" then
+        local d = spec.description:gsub("%s*Wirkt nach dem Neuladen%.", ""):gsub("%s*Gilt nach dem Neuladen%.", "")
+        spec = setmetatable({ description = d ~= "" and d or false }, { __index = spec })
+    end
 
     local w
     if t == "toggle" then
@@ -574,7 +666,19 @@ function Builder:Cell(spec)
             if w.Sync then w.Sync() end
         end
     end
-    if w then self.widgets[#self.widgets + 1] = w end
+    if w then
+        self.widgets[#self.widgets + 1] = w
+        w._wcLabel = spec.label
+        -- Etappe 6: "Neu laden" als Marke statt als Satz in der Erlaeuterung.
+        if spec.reload and t ~= "custom" then
+            local tag = K.NewText(w)
+            tag:SetFont(F.sansSemi, 9, "")
+            tag:SetTextColor(unpack(C.warningBright))
+            tag:SetText(WeintCodex.Upper(O.RELOAD_TAG))
+            tag:SetPoint("TOPRIGHT", w, "TOPRIGHT", 0, -2)
+            w._reloadTag = tag
+        end
+    end
     return w
 end
 
@@ -604,6 +708,8 @@ function Builder:Row(a, b, ...)
         wb:SetPoint("TOPLEFT", self.parent, "TOPLEFT", CELL_W + GAP, self.y)
         h = math.max(h, wb:GetHeight() or 0)
     end
+    if wa then wa._wcY = self.y end   -- Etappe 6: die Suche springt zur Zeile
+    if wb then wb._wcY = self.y end
     self.y = self.y - h - 10
 end
 
@@ -637,7 +743,8 @@ O.NewBuilder = NewBuilder   -- fuer den Prueflauf
 
 local frame, sidebar, head, tabsHost, previewHost, scroller, inner, footer
 local sideRows = {}
-local current = { module = "general", page = 1 }
+local catRows = {}
+local current = { module = "start", page = 1 }
 local built = {}       -- [modul] = { tabs = , preview = , pages = { [i] = { frame, height, widgets } } }
 O.built = built        -- fuer den Prueflauf
 
@@ -651,7 +758,7 @@ end
 
 local Layout     -- unten; ShowPage braucht sie fuer die Vorschau je Seite
 local headToggle, headEyebrow, headTitle, headDesc
-local unlockBtn, resetBtn, reloadBtn, reloadNote
+local unlockBtn, resetBtn, reloadBtn, reloadNote, laterBtn
 
 local function SyncChrome()
     if not frame then return end
@@ -672,14 +779,23 @@ local function SyncChrome()
         row.strip:SetShown(active)
         row.label:SetTextColor(unpack(active and C.textBright or C.textMuted))
     end
+    for key, row in pairs(catRows) do
+        local active = (key == current.module) or (key == current.cat)
+        row.bg:SetColorTexture(unpack((key == current.module) and C.surface3 or C.bgPanel))
+        row.strip:SetShown(key == current.module)
+        row.label:SetTextColor(unpack(active and C.textBright or C.textMuted))
+    end
     if headToggle then headToggle:Sync() end
     unlockBtn:SetText(K.IsUnlocked() and "Gestaltung beenden" or "Gestaltungsmodus")
-    if K.ReloadPending() then
+    if K.ReloadPending() and not K.ReloadLater() then
+        reloadNote:SetText(O.ReloadText(K.ReloadCount()))
         reloadBtn:Show()
         reloadNote:Show()
+        laterBtn:Show()
     else
         reloadBtn:Hide()
         reloadNote:Hide()
+        laterBtn:Hide()
     end
     local b = built[current.module]
     local page = b and b.pages[current.page]
@@ -865,38 +981,220 @@ end
 -- bekommt oder verliert.
 O.VIEWS = {}
 local viewsOf = {}     -- [Modul] = { Ansichten in Reihenfolge }
+-- Design 12/2026 (Etappe 6): die Ansichten kommen aus der Zuordnung je
+-- Seite (O.PLACE), nicht mehr aus den Themen des Komforts. Wie bisher:
+-- gespeichert wird beim Modul (`proxy`), O.Locate findet zu Modul +
+-- Seitennummer die Ansicht.
 function O.Views(key)
     local m = K.Module(key)
-    if not (m and m.themes) then return nil end
+    local place = O.PLACE[key]
+    if not (m and type(place) == "table") then return nil end
     O.SortPages(m)
     local v = viewsOf[key]
     if v and v._for == #m.pages then return v end
     v = { _for = #m.pages }
-    for i, t in ipairs(m.themes) do
-        local view = O.VIEWS[t.key] or {}
-        view.key, view.title, view.description = t.key, t.title, t.description
-        view.group, view.order, view.proxy = m.group, (m.order or 100) + i / 100, key
-        view.pages = {}
-        v[i] = view
-        O.VIEWS[t.key] = view
-        if built and built[t.key] then
-            for _, p in pairs(built[t.key].pages) do p.frame:Hide() end
-            if built[t.key].tabs then built[t.key].tabs:Hide() end
-            built[t.key] = nil
-        end
-    end
+    local byKey = {}
     for _, p in ipairs(m.pages) do
-        local rank = (m.pageOrder and m.pageOrder[p.key]) or 999
-        local into = v[#v]
-        for i, t in ipairs(m.themes) do
-            if rank < t.upTo then into = v[i] break end
+        local where = place[p.key] or place._ or "cat_karte"
+        local vk = key .. "@" .. where
+        local view = byKey[vk]
+        if not view then
+            view = O.VIEWS[vk] or {}
+            local t = O.VIEW_TITLES[vk]
+            view.key = vk
+            view.title = t and t[1] or m.title
+            view.description = t and t[2] or m.description
+            view.group, view.order, view.proxy = m.group, (m.order or 100) + (#v + 1) / 100, key
+            view.cat = where:match("^[^.]+")
+            view.pages = {}
+            v[#v + 1] = view
+            byKey[vk] = view
+            O.VIEWS[vk] = view
+            if built and built[vk] then
+                for _, bp in pairs(built[vk].pages) do bp.frame:Hide() end
+                if built[vk].tabs then built[vk].tabs:Hide() end
+                built[vk] = nil
+            end
         end
-        into.pages[#into.pages + 1] = p
+        view.pages[#view.pages + 1] = p
     end
-    -- Ein Thema ohne Seiten (Klasse ohne eigene Seite ...) zeigt sich nicht.
-    for i = #v, 1, -1 do if #v[i].pages == 0 then table.remove(v, i) end end
     viewsOf[key] = v
     return v
+end
+
+-- Eigene Ansichten ohne Modul (Etappe 6): Schnellstart und die
+-- Einstellungen des Codex (modules/settings.lua zeichnet sie hier).
+local function CodexPage(viewKey)
+    return function(B)
+        local S = WeintCodex.Settings
+        if not (S and S.RenderInto) then return end
+        if B.out then
+            -- Mitschreiben fuer die Suche.
+            S.Record(viewKey, function(label, description) B:Add(label, description) end, B.parent)
+            return
+        end
+        local h = S.RenderInto(viewKey, B.parent, B.y)
+        B.y = B.y - h
+    end
+end
+O.EXTRA = {
+    { key = "codex_fenster", cat = "cat_codex", title = "Fenster & Ansicht",
+      description = "Wie sich das Codex-Fenster verhält, bevor es irgendetwas anzeigt.",
+      pages = { { key = "fenster", label = "Fenster & Ansicht", build = CodexPage("fenster") } } },
+    { key = "codex_zugriff", cat = "cat_companion", title = "Zugriff & Daten",
+      description = "Zugriffsprofil und Zustand der Companion-Brücke.",
+      pages = { { key = "zugriff", label = "Zugriff & Daten", build = CodexPage("zugriff") } } },
+    { key = "codex_diagnose", cat = "cat_diagnose", title = "Codex-Diagnose",
+      description = "Ausgaben für Fehlermeldungen, und was das Addon über Forever weiß.",
+      pages = { { key = "diagnose", label = "Diagnose", build = CodexPage("diagnose") } } },
+}
+for _, v in ipairs(O.EXTRA) do v.noToggle = true O.VIEWS[v.key] = v end
+O.VIEWS.start = { key = "start", title = "Schnellstart", noToggle = true,
+    description = "Wie viel WeintCodex tun soll, was du zuletzt oft geändert hast und was gerade aus ist.",
+    pages = { { key = "start", label = "Schnellstart", build = function(B) return O.BuildStart(B) end } } }
+
+--------------------------------------------------
+-- SCHNELLSTART (Etappe 6)
+--------------------------------------------------
+-- Drei Stufen, die nur Schalter setzen, die es schon gibt: den
+-- Hauptschalter (K.SetUIEnabled) und "an" der Module. Keine Einstellung
+-- eines Moduls wird dabei veraendert - wer zurueckschaltet, hat alles wie
+-- vorher. Was genau eine Stufe tut, steht an ihrem Knopf.
+O.QOL_MODULES = { "questarrow", "damagemeter", "reminders", "comfort" }
+O.LEVELS = {
+    { key = "codex", label = "Nur der Codex",
+      tooltip = "Oberfläche aus, Questpfeil, Schadensanzeige, Erinnerungen und Komfort aus. Es bleibt das Codex-Fenster. Deine Einstellungen bleiben gespeichert." },
+    { key = "balanced", label = "Ausgewogen",
+      tooltip = "Oberfläche aus – das Spiel zeigt seine Rahmen –, Questpfeil, Schadensanzeige, Erinnerungen und Komfort an." },
+    { key = "all", label = "Alles",
+      tooltip = "Oberfläche an mit allen Modulen, dazu Questpfeil, Schadensanzeige, Erinnerungen und Komfort. Dein Layout bleibt gemerkt." },
+}
+local function AllOn(list) for _, k in ipairs(list) do if not K.ModuleEnabled(k) then return false end end return true end
+local function AllOff(list) for _, k in ipairs(list) do if K.ModuleEnabled(k) then return false end end return true end
+local function UIModules()
+    local out = {}
+    for _, key in ipairs(K.order) do if K.Module(key).group == "ui" then out[#out + 1] = key end end
+    return out
+end
+-- Die Stufe, die gerade gilt - nil, wenn es eine eigene Auswahl ist.
+function O.Level()
+    local ui = K.UIEnabled()
+    if not ui and AllOff(O.QOL_MODULES) then return "codex" end
+    if not ui and AllOn(O.QOL_MODULES) then return "balanced" end
+    if ui and AllOn(O.QOL_MODULES) and AllOn(UIModules()) then return "all" end
+    return nil
+end
+function O.SetLevel(level)
+    if not K.OPT_IN then return false end
+    if level == "codex" then
+        K.SetUIEnabled(false)
+        for _, k in ipairs(O.QOL_MODULES) do K.SetModuleEnabled(k, false) end
+    elseif level == "balanced" then
+        K.SetUIEnabled(false)
+        for _, k in ipairs(O.QOL_MODULES) do K.SetModuleEnabled(k, true) end
+    elseif level == "all" then
+        K.SetUIEnabled(true)
+        for _, k in ipairs(UIModules()) do K.SetModuleEnabled(k, true) end
+        for _, k in ipairs(O.QOL_MODULES) do K.SetModuleEnabled(k, true) end
+    else
+        return false
+    end
+    return true
+end
+
+-- Am haeufigsten geaendert: gezaehlt je Modul und Schluessel, gespeichert
+-- in SavedData.optChanges (neu in 1.0.19.0, nur Zaehler).
+function O.CountChange(mod, key)
+    local sd = WeintCodex.SavedData
+    if type(sd) ~= "table" or type(mod) ~= "string" or type(key) ~= "string" or key == "*" then return end
+    sd.optChanges = sd.optChanges or {}
+    local k = mod .. "/" .. key
+    sd.optChanges[k] = (sd.optChanges[k] or 0) + 1
+end
+K.Listen(function(kind, mod, key)
+    if kind == "setting" then O.CountChange(mod, key) end
+end)
+O.TOP_MAX = 6
+function O.TopChanged()
+    local sd = WeintCodex.SavedData
+    local list = {}
+    if type(sd) ~= "table" or type(sd.optChanges) ~= "table" then return list end
+    for k, n in pairs(sd.optChanges) do list[#list + 1] = { key = k, n = n } end
+    table.sort(list, function(a, b) if a.n ~= b.n then return a.n > b.n end return a.key < b.key end)
+    local out = {}
+    for _, c in ipairs(list) do
+        local mod, key = c.key:match("^([^/]+)/(.+)$")
+        local hit
+        if key == "enabled" and K.Module(mod) then
+            hit = { module = mod, page = 1, label = (K.Module(mod).title or mod) .. " an/aus" }
+        else
+            for _, e in ipairs(O.SearchIndex()) do
+                if e.store == mod and type(e.spec) == "table" and e.spec.key == key then hit = e break end
+            end
+        end
+        if hit then out[#out + 1] = hit end
+        if #out >= O.TOP_MAX then break end
+    end
+    return out
+end
+
+function O.BuildStart(B)
+    if B.out then return end   -- die Suche findet die Seiten selbst
+    B:Section("Wie viel WeintCodex tun soll")
+    if K.OPT_IN then
+        local cells = {}
+        for _, l in ipairs(O.LEVELS) do
+            cells[#cells + 1] = { type = "button", label = l.label, tooltip = l.tooltip,
+                kind = "secondary",
+                text = function() return O.Level() == l.key and "Gewählt" or "Wählen" end,
+                onClick = function() O.SetLevel(l.key) if O.SyncChrome then O.SyncChrome() end end }
+        end
+        cells[#cells + 1] = { type = "empty" }
+        B:Row(unpack(cells))
+        B:Note("Die Stufen schalten nur ganze Module an oder aus – keine Einstellung darin ändert sich. Steht keine auf „Gewählt“, ist es deine eigene Auswahl.")
+    else
+        B:Note("Die WeintCodex-Oberfläche ist derzeit für alle eingeschaltet. Der Forever-Beta-Client speichert Addon-Einstellungen nicht über ein Neuladen hinweg – eine Wahl „an“ oder „aus“ wäre nach jedem /reload vergessen. Sobald der Client wieder speichert, kommen Hauptschalter und Stufen zurück.")
+    end
+
+    B:Section("Am häufigsten geändert")
+    local top = O.TopChanged()
+    if #top == 0 then
+        B:Note("Noch nichts – was du oft umstellst, steht hier, mit einem Klick dorthin.")
+    else
+        local cells = {}
+        for _, e in ipairs(top) do
+            local m = Mod((O.Locate(e.module, e.page)))
+            cells[#cells + 1] = { type = "button", label = e.label, text = "Öffnen",
+                tooltip = m and m.title or nil,
+                onClick = function() O.OpenHit(e) end }
+        end
+        if #cells % 2 == 1 then cells[#cells + 1] = { type = "empty" } end
+        B:Row(unpack(cells))
+    end
+
+    B:Section("Mehr")
+    B:Row({ type = "button", label = "Willkommen", text = "Assistenten zeigen",
+            tooltip = "Der Rundgang vom ersten Mal: Aussehen, Helfer, übernehmen (/wcui willkommen).",
+            onClick = function() WeintCodex.UIWelcome.Ask() end },
+          { type = "button", label = "Was ist aus?", text = "Ausgeschaltetes zeigen",
+            tooltip = "Alle Module und Funktionen, die gerade aus sind – mit Knopf zum Einschalten (/wcui aus).",
+            onClick = function() WeintCodex.UIOffList.Show() end })
+end
+
+-- Die Eintraege einer Rubrik, in Reihenfolge: eigene Ansichten zuerst,
+-- dann die Module nach K.order (geteilte als ihre Teile).
+function O.Members(cat)
+    local out = {}
+    for _, v in ipairs(O.EXTRA) do if v.cat == cat then out[#out + 1] = v.key end end
+    for _, key in ipairs(K.order) do
+        local views = O.Views(key)
+        if views then
+            for _, v in ipairs(views) do if v.cat == cat then out[#out + 1] = v.key end end
+        elseif O.CategoryOf(key) == cat then
+            out[#out + 1] = key
+        end
+    end
+    return out
 end
 
 -- Modul oder Ansicht.
@@ -909,6 +1207,12 @@ O.Mod = Mod
 
 -- Modul + Seitennummer -> Ansicht + Seitennummer darin.
 function O.Locate(key, pageIndex)
+    -- Eine Rubrik: ihr erster Eintrag.
+    if O.CAT[key] then
+        local first = O.Members(key)[1]
+        if first then return O.Locate(first, pageIndex) end
+        return "start", 1
+    end
     local views = O.Views(key)
     if not views then return key, pageIndex end
     local m = K.Module(key)
@@ -970,10 +1274,10 @@ function O.Select(key, pageIndex)
     if built[key].tabs then built[key].tabs:Select(current.page) end
 
     -- Kopf
-    local groupLabel = ""
-    for _, g in ipairs(GROUPS) do if g.key == m.group then groupLabel = g.label end end
-    if m.proxy then groupLabel = (K.Module(m.proxy).title or groupLabel) end
-    headEyebrow:SetText(WeintCodex.Upper(groupLabel))
+    -- Etappe 6: die Rubrik ueber dem Titel (Schnellstart: "Einstellungen").
+    local cat = key ~= "start" and O.CAT[O.CategoryOf(key)]
+    current.cat = cat and cat.key or nil
+    headEyebrow:SetText(WeintCodex.Upper(cat and cat.title or "Einstellungen"))
     headTitle:SetText(m.title or key)
     headDesc:SetText(m.description or "")
 
@@ -981,6 +1285,12 @@ function O.Select(key, pageIndex)
     headToggle = O.HeadToggle(key)
     if headToggle then headToggle:Show() end
 
+    if sidebar then O.LayoutSidebar(current.cat) end
+    -- Der Schnellstart liest Zaehler und Stufe beim Bau: jedes Mal frisch.
+    if key == "start" then
+        for _, p in pairs(built[key].pages) do p.frame:Hide() end
+        wipe(built[key].pages)
+    end
     Layout()
     ShowPage()
     return true
@@ -991,7 +1301,17 @@ local headToggles = {}
 function O.HeadToggle(key)
     if headToggles[key] ~= nil then return headToggles[key] or nil end
     local m = Mod(key)
+    if m and m.proxy == "general" then
+        -- Teile von "Allgemein" teilen den Hauptschalter.
+        local t = O.HeadToggle("general")
+        headToggles[key] = t or false
+        return t
+    end
     local opts
+    if m.noToggle then
+        headToggles[key] = false
+        return nil
+    end
     if m.proxy then
         -- Ein Schalter fuer alle Themen des Moduls - jede Ansicht zeigt ihn.
         local src = m.proxy
@@ -1042,6 +1362,78 @@ function O.HeadToggle(key)
     return t
 end
 
+-- Seitenleiste (Etappe 6): Schnellstart, zwoelf Rubriken, die gewaehlte
+-- klappt ihre Eintraege eingerueckt darunter auf - dieselbe Antwort auf
+-- "wo bin ich" wie die Unterleiste der Schlachtzuege im Codex.
+local CAT_ROW_H, CAT_ROW_STEP = 26, 28
+local SIDE_TOP = 84
+
+local function SideRow(key, label, indent)
+    local row = CreateFrame("Button", nil, sidebar)
+    row:SetSize(SIDE_W - 16 - (indent and 12 or 0), indent and SIDE_ROW_H or CAT_ROW_H)
+    row.bg = row:CreateTexture(nil, "BACKGROUND")
+    row.bg:SetAllPoints(row)
+    row.strip = row:CreateTexture(nil, "ARTWORK")
+    row.strip:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -7)
+    row.strip:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 7)
+    row.strip:SetWidth(3)
+    row.strip:SetColorTexture(unpack(C.accent))
+    -- 6.48.0.0: Auswahl als abgerundete Flaeche.
+    WeintCodex.CutCorners(row, 8, "bgPanel", "ARTWORK", 7)
+    row.label = Label(row, indent and F.sans or F.sansSemi, indent and 12 or 13, "textMuted")
+    row.label:SetPoint("LEFT", row, "LEFT", 14, 0)
+    row.label:SetText(label)
+    row.dot = row:CreateTexture(nil, "ARTWORK")
+    row.dot:SetSize(7, 7)
+    row.dot:SetPoint("RIGHT", row, "RIGHT", -12, 0)
+    row.dot:SetTexture(K.MEDIA .. "disc")
+    row.dot:Hide()
+    row.status = Label(row, F.sans, 10, "textDim")
+    row.status:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -2)
+    row.status:SetWidth(SIDE_W - 72)
+    row.status:SetWordWrap(false)
+    row:SetScript("OnClick", function() O.Select(key) end)
+    -- Der Zustand in Worten, wenn nur der Punkt steht.
+    row:SetScript("OnEnter", function(self)
+        local t = self.status._full
+        if not t or t == "" or not _G.GameTooltip then return end
+        _G.GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        _G.GameTooltip:SetText(self.label:GetText() or "", 1, 1, 1)
+        _G.GameTooltip:AddLine(t, 0.8, 0.8, 0.8)
+        _G.GameTooltip:Show()
+    end)
+    row:SetScript("OnLeave", function() if _G.GameTooltip then _G.GameTooltip:Hide() end end)
+    return row
+end
+
+-- Die Leiste neu legen: gewaehlte Rubrik offen. Gibt die belegte Hoehe.
+function O.LayoutSidebar(openCat)
+    if not sidebar then return 0 end
+    local y = -SIDE_TOP
+    local function place(row, x, h, step)
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", sidebar, "TOPLEFT", x, y)
+        row:Show()
+        y = y - step
+    end
+    catRows.start = catRows.start or SideRow("start", "Schnellstart")
+    place(catRows.start, 8, CAT_ROW_H, CAT_ROW_STEP + 6)
+    for _, row in pairs(sideRows) do row:Hide() end
+    for _, c in ipairs(O.CATEGORIES) do
+        catRows[c.key] = catRows[c.key] or SideRow(c.key, c.title)
+        place(catRows[c.key], 8, CAT_ROW_H, CAT_ROW_STEP)
+        if c.key == openCat then
+            for _, key in ipairs(O.Members(c.key)) do
+                local m = Mod(key)
+                sideRows[key] = sideRows[key] or SideRow(key, (m and m.title) or key, true)
+                place(sideRows[key], 20, SIDE_ROW_H, SIDE_ROW_STEP)
+            end
+            y = y - 4
+        end
+    end
+    return -y
+end
+
 local function BuildSidebar()
     local y = -22
     -- Das Logo der Oberflaeche (6.9.0.2) vor dem Namen.
@@ -1054,73 +1446,16 @@ local function BuildSidebar()
     brand:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 14 + LOGO + 8, y)
     brand:SetText("WeintCodex")
     local sub = Label(sidebar, F.sans, 11, "textDim")
-    sub:SetText("Oberfläche")
+    sub:SetText("Einstellungen")
     sub:SetPoint("TOPLEFT", brand, "BOTTOMLEFT", 1, -4)
-    y = y - 62
 
-    for _, g in ipairs(GROUPS) do
-        local members = {}
-        for _, key in ipairs(K.order) do
-            if K.Module(key).group == g.key then
-                local views = O.Views(key)
-                if views then
-                    for _, v in ipairs(views) do members[#members + 1] = v.key end
-                else
-                    members[#members + 1] = key
-                end
-            end
-        end
-        if #members > 0 then
-            if g.key ~= "general" then
-                local gh = Label(sidebar, F.sansSemi, 10, "textFaint")
-                gh:SetText(WeintCodex.Upper(g.label))
-                gh:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 20, y - 12)
-                y = y - 30
-            end
-            for _, key in ipairs(members) do
-                local m = Mod(key)
-                local row = CreateFrame("Button", nil, sidebar)
-                row:SetPoint("TOPLEFT", sidebar, "TOPLEFT", 8, y)
-                row:SetSize(SIDE_W - 16, SIDE_ROW_H)
-                row.bg = row:CreateTexture(nil, "BACKGROUND")
-                row.bg:SetAllPoints(row)
-                row.strip = row:CreateTexture(nil, "ARTWORK")
-                row.strip:SetPoint("TOPLEFT", row, "TOPLEFT", 0, -8)
-                row.strip:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 8)
-                row.strip:SetWidth(3)
-                row.strip:SetColorTexture(unpack(C.accent))
-                -- 6.48.0.0: Auswahl als abgerundete Flaeche.
-                WeintCodex.CutCorners(row, 8, "bgPanel", "ARTWORK", 7)
-                row.label = Label(row, F.sansSemi, 13, "textMuted")
-                row.label:SetPoint("LEFT", row, "LEFT", 14, 0)
-                row.label:SetText(key == "general" and "Allgemein" or m.title)
-                -- 6.45.0.0: Zustand als Punkt rechts (an: gruen, aus: matt);
-                -- in Worten nur, wenn etwas zu tun ist (Neu laden).
-                row.dot = row:CreateTexture(nil, "ARTWORK")
-                row.dot:SetSize(7, 7)
-                row.dot:SetPoint("RIGHT", row, "RIGHT", -12, 0)
-                row.dot:SetTexture(K.MEDIA .. "disc")
-                row.status = Label(row, F.sans, 10, "textDim")
-                row.status:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -2)
-                row.status:SetWidth(SIDE_W - 60)
-                row.status:SetWordWrap(false)
-                row:SetScript("OnClick", function() O.Select(key) end)
-                -- Der Zustand in Worten, wenn nur der Punkt steht.
-                row:SetScript("OnEnter", function(self)
-                    local t = self.status._full
-                    if not t or t == "" or not _G.GameTooltip then return end
-                    _G.GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                    _G.GameTooltip:SetText(self.label:GetText() or "", 1, 1, 1)
-                    _G.GameTooltip:AddLine(t, 0.8, 0.8, 0.8)
-                    _G.GameTooltip:Show()
-                end)
-                row:SetScript("OnLeave", function() if _G.GameTooltip then _G.GameTooltip:Hide() end end)
-                sideRows[key] = row
-                y = y - SIDE_ROW_STEP
-            end
-        end
+    -- Die Leiste rollt nie: gerechnet wird die groesste Rubrik offen.
+    local worst = 0
+    for _, c in ipairs(O.CATEGORIES) do
+        worst = math.max(worst, O.LayoutSidebar(c.key))
     end
-    O._sidebarUsed = -y
+    O._sidebarUsed = worst
+    O.LayoutSidebar(nil)
 end
 
 -- Das Suchfeld (weiter unten, "Suche").
@@ -1273,9 +1608,18 @@ function O.Build()
         text = "Jetzt neu laden", height = 30, size = 11, backdrop = "surface1",
     })
     reloadBtn:SetPoint("RIGHT", footer, "RIGHT", -PAD, 0)
+    -- Etappe 6: "X Aenderungen werden nach dem Neuladen aktiv · Spaeter ·
+    -- Jetzt neu laden". Neu geladen wird nur ueber den Makroknopf
+    -- (WeintCodex.AttachReload in K.ReloadButton).
+    laterBtn = WeintCodex.CreateButton(footer, {
+        text = "Später", kind = "ghost", height = 30, size = 11, backdrop = "surface1",
+        tooltip = "Blendet den Hinweis aus. Die Änderungen wirken trotzdem erst nach dem Neuladen.",
+        onClick = function() K.ReloadLater(true) SyncChrome() end,
+    })
+    laterBtn:SetPoint("RIGHT", reloadBtn, "LEFT", -8, 0)
     reloadNote = Label(footer, F.sans, 11, "warningBright")
-    reloadNote:SetPoint("RIGHT", reloadBtn, "LEFT", -12, 0)
-    reloadNote:SetText("Wirkt nach dem Neuladen.")
+    reloadNote:SetPoint("RIGHT", laterBtn, "LEFT", -12, 0)
+    reloadNote:SetText(O.ReloadText(1))
 
     BuildSidebar()
 
@@ -1504,7 +1848,35 @@ function O.SearchIndex()
             end
         end
     end
+    -- Etappe 6: auch die Einstellungen des Codex (modules/settings.lua).
+    for _, v in ipairs(O.EXTRA) do
+        for i, def in ipairs(v.pages) do
+            local R = setmetatable({ out = index, module = v.key, page = i, pageLabel = def.label, pageKey = def.key,
+                                     storeMod = v.key, parent = scratch, y = -4, widgets = {} }, Recorder)
+            pcall(def.build, R)
+        end
+    end
     return index
+end
+
+-- Zur Zeile mit dieser Beschriftung rollen (Etappe 6: "springt zur Zeile").
+-- Gibt zurueck, ob sie gefunden wurde.
+function O.ScrollToLabel(label)
+    if not (label and scroller) then return false end
+    local b = built[current.module]
+    local page = b and b.pages[current.page]
+    if not page then return false end
+    for _, w in ipairs(page.widgets) do
+        if w._wcLabel == label and type(w._wcY) == "number" then
+            local maxScroll = math.max(0, (inner:GetHeight() or 0) - (scroller:GetHeight() or 0))
+            local target = math.max(0, math.min(maxScroll, -w._wcY - 24))
+            scroller:SetVerticalScroll(target)
+            O.lastJump = { label = label, y = w._wcY, scroll = target }
+            if WeintCodex.FadeIn then WeintCodex.FadeIn(w) end
+            return true
+        end
+    end
+    return false
 end
 
 -- 1.0.5.5 (Spieler: "minutenlang durch die Einstellungen gesucht"): jedes
@@ -1565,6 +1937,7 @@ local function OpenHit(e)
     if searchBox then searchBox:SetText("") searchBox:ClearFocus() end
     if results then results:Hide() end
     O.Show(e.module, e.page)
+    O.ScrollToLabel(e.label)
 end
 O.OpenHit = OpenHit
 

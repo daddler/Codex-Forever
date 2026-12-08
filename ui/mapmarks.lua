@@ -867,7 +867,10 @@ function MK.BuildRows(B)
             description = "Kleine Punkte für Händler, Reparieren, Lehrer, Bank, Auktionshaus, Gasthaus – Briefkästen in eigener Farbe. Maus darauf: was es ist." })
     B:Row({ type = "toggle", label = "Städte auch auf der Minikarte", key = "mapTownMinimap",
             description = "Bank, Auktionshaus, Briefkasten, Gasthaus und Reparieren in deiner Nähe; dicht beieinander mit Zahl. Maus darauf: was es ist.",
-            disabled = function() return not K.Get(KEY, "mapTown") end })
+            disabled = function() return not K.Get(KEY, "mapTown") end },
+          -- Design 12/2026 (Etappe 6): von "Anzeigen" hierher, derselbe Schluessel.
+          { type = "toggle", label = "Koordinaten auf der Weltkarte", key = "mapCoords",
+            description = "Deine Position und die des Mauszeigers. Zeigt die Karte schon eigene Koordinaten, bleibt diese Zeile weg." })
     B:EndAdvanced()
 end
 

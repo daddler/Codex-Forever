@@ -3225,7 +3225,7 @@ if mod then
         if mod.defaults[k] == nil then mod.defaults[k] = v end
     end
     -- 1.10.9.0 (Wunsch: "eigene Rubrik links, eine Registerkarte genuegt
-    -- nicht"): vier Reiter im eigenen Thema "Bosskaempfe" (QoL.THEMES).
+    -- nicht"): vier Reiter im eigenen Eintrag "Bosskaempfe" (seit 1.0.19.0 O.PLACE).
     local pages = {
         { key = "boss",        label = "Allgemein", build = BuildGeneral, rank = 16 },
         { key = "boss_bars",   label = "Leisten",   build = BuildBars,    rank = 16.1 },

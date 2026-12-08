@@ -9,6 +9,18 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.19.0] – 2026-12-08
+
+Neues Design, Etappe 6 (`docs/design/2026-12/umsetzungsbericht.md`).
+
+### Geändert
+- Ein Einstellungsfenster für Codex und Oberfläche (`ui/options.lua`): Schnellstart + zwölf Rubriken (`O.CATEGORIES`, Zuordnung je Modul/Seite in `O.PLACE`, Ansichten über `O.Views`). Module, Seiten, gespeicherte Schlüssel (auch `store`) und alle `/wc`- und `/wcui`-Befehle unverändert.
+- Komfort › Anzeigen zeilenweise verteilt: Hinweise → Kampf & Ruhe, Würfe → Klasse & Gruppe, Stufenaufstieg → Aktionsleisten, Koordinaten → Karte & Quests (Seite Karte), Codex-Verweise → Codex-Fenster, Fehler → Diagnose.
+- Codex-Einstellungen (Fenster & Ansicht, Zugriff & Daten, Diagnose) zeichnen im Fenster (`Settings.RenderInto`, für die Suche `Settings.Record`); die Ansicht „Oberfläche“ entfällt, der Eintrag „Einstellungen“ im Codex öffnet das Fenster.
+- Schnellstart: Stufen Nur der Codex / Ausgewogen / Alles (nur Modulschalter, `O.SetLevel`; ohne `OPT_IN` der Hinweis), „Am häufigsten geändert“ (höchstens 6, Zähler `SavedData.optChanges`), Assistent, „Was ist aus?“.
+- Suche springt zur Zeile (`O.ScrollToLabel`); Marke „Neu laden“ an Einstellungen mit `reload`, Leiste „X Änderungen werden nach dem Neuladen aktiv · Später · Jetzt neu laden“ (`K.ReloadCount`, `K.ReloadLater`).
+- Schalter von Seiten (Inventar, Boss-Fenster beim Anvisieren, Einstimmungen) zusätzlich unter Codex-Fenster › Verweise & Seiten, an denselben Werten.
+
 ## [1.0.18.0] – 2026-12-08
 
 Neues Design, Etappen 1–4 und ein Teil von Etappe 5 (`docs/design/2026-12/umsetzungsbericht.md`).

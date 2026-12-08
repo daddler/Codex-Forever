@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.19.0",
+        date    = "08.12.2026",
+        notes   = {
+            "|cff7C6CFFEin Fenster für alle Einstellungen|r – Codex und Oberfläche teilen sich jetzt das Einstellungsfenster. /wc einstellungen und /wcui öffnen es; links stehen der Schnellstart und zwölf Rubriken von Codex-Fenster bis Diagnose.",
+            "|cff7C6CFFSchnellstart|r – Nur der Codex, Ausgewogen oder Alles mit einem Klick, darunter, was du am häufigsten umstellst, der Assistent und „Was ist aus?“.",
+            "|cff7C6CFFSuche springt zur Zeile|r – ein Treffer öffnet die Seite und rollt zur Einstellung, auch bei den Einstellungen des Codex. Was erst nach dem Neuladen wirkt, trägt die Marke „Neu laden“; unten steht, wie viele Änderungen warten.",
+        },
+    },
+    {
         version = "1.0.18.0",
         date    = "08.12.2026",
         notes   = {

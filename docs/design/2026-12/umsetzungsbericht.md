@@ -1,11 +1,11 @@
 # Umsetzungsbericht – neues Design (Dezember 2026)
 
-Stand: 8. Dezember 2026 · Fassung 1.0.18.0 · Zweig `claude/busy-goodall-m93qhz`
+Stand: 8. Dezember 2026 · Fassung 1.0.19.0 (Etappe 6), davor 1.0.18.0 · Zweig `claude/busy-goodall-m93qhz`
 
-**Kurz:** Die Etappen 1 bis 4 sind umgesetzt und geprüft. Etappe 5 ist **zum Teil**
-umgesetzt, Etappe 6 (vereinte Einstellungen) **nicht begonnen**. Wie im Auftrag
-vorgegeben, habe ich angehalten, statt auf einem halbfertigen Stand weiterzubauen.
-Die Gründe stehen unten unter „Warum hier angehalten“.
+**Kurz:** Die Etappen 1 bis 4 und 6 sind umgesetzt und geprüft. Etappe 5 ist
+**zum Teil** umgesetzt; der Rest ist offen (Gründe unter „Warum hier angehalten“).
+Etappe 6 folgt der Entscheidung des Besitzers: das Oberflächenfenster
+(`ui/options.lua`, `/wcui`) ist das gemeinsame Fenster.
 
 Jede Etappe ist einzeln committet. Nach jeder Etappe liefen `luac5.1 -p`,
 `load_test.lua` und `data_test.lua` grün. Grün heißt „lädt und hält die
@@ -82,6 +82,54 @@ Prüfungen ein“, nicht „im Spiel gesehen“. Deshalb steht am Ende die Testl
   - Knopf **Aufträge (n)** im Reiter Gilde.
 - Querverweise Kompendium → Gruppencheck und → Wunschliste: erledigt (Etappe 4).
 
+### Etappe 6 – Ein Einstellungsfenster · Commit „Design 6/6“
+- **Fenster:** `ui/options.lua` für Codex und Oberfläche. `/wc einstellungen`,
+  `/wcui` und der Eintrag „Einstellungen“ im Codex öffnen es. Alle
+  `/wcui`-Unterbefehle landen über `O.Locate` in ihrer Rubrik.
+- **Rubriken (C2):** Schnellstart + Codex-Fenster, Aussehen, Rahmen & Plaketten,
+  Aktionsleisten, Karte & Quests, Kampf & Ruhe, Taschen & Handel, Chat & Soziales,
+  Klasse & Gruppe, Profile, Companion & Zugriff, Diagnose (`O.CATEGORIES`).
+  Die gewählte Rubrik klappt ihre Einträge eingerückt auf.
+  - Die Zuordnung je Modul oder je Seite steht in `O.PLACE`. Sie ist reine
+    Anzeige: Module, Seiten, Schlüssel und `store` sind unverändert.
+  - Module, deren Seiten in mehrere Rubriken gehören (Allgemein, Komfort),
+    erscheinen als Teil-Einträge (`O.Views`, Titel `O.VIEW_TITLES`).
+- **Komfort › Anzeigen** ist Zeile für Zeile verteilt:
+  - Hinweise (Kampfhinweis, FPS/Latenz, schwebende Zahlen, Haltbarkeit) →
+    Kampf & Ruhe
+  - Würfe → Klasse & Gruppe
+  - Lehrer-Neues und Neuer Rang → Aktionsleisten (Seite „Stufenaufstieg“)
+  - Koordinaten → Karte & Quests (Seite Karte, Feineinstellungen)
+  - Codex-Verweise → Codex-Fenster
+  - Fehler zum Kopieren → Diagnose
+- **Codex-Einstellungen:** Fenster & Ansicht, Zugriff & Daten und Diagnose
+  zeichnen als Seiten im Fenster (`Settings.RenderInto`). Die Suche liest sie
+  über `Settings.Record`. Die Ansicht „Oberfläche“ entfällt; Hauptschalter und
+  Stufen stehen im Schnellstart.
+- **Schnellstart:**
+  - Stufen Nur der Codex / Ausgewogen / Alles. Sie schalten nur ganze Module
+    (siehe Abweichungen). Ohne `OPT_IN` steht stattdessen der heutige Hinweis.
+  - „Am häufigsten geändert“, höchstens 6 Einträge (Zähler `SavedData.optChanges`).
+  - Knopf für den Assistenten und „Was ist aus?“.
+- **Suche:** Bezeichnung und Erläuterung aller Einstellungen, auch der
+  Feineinstellungen und der Codex-Einstellungen. Ein Treffer rollt zur Zeile
+  (`O.ScrollToLabel`).
+- **Neu laden:** Einstellungen mit `reload` tragen die Marke „NEU LADEN“, der
+  Satz „Wirkt/Gilt nach dem Neuladen.“ fällt dort weg. Fußleiste: „X Änderungen
+  werden nach dem Neuladen aktiv · Später · Jetzt neu laden“ (`K.ReloadCount`,
+  `K.ReloadLater`; neu geladen wird nur über `K.ReloadButton`/`AttachReload`).
+- **Schalter von Seiten** (Inventar: Tooltip/Realms/Fraktion, Boss-Fenster beim
+  Anvisieren, Einstimmungen) stehen zusätzlich unter Codex-Fenster › Verweise &
+  Seiten. Es sind dieselben gespeicherten Werte.
+- **Geblieben:** Feineinstellungen (`B:Advanced()`), Abhängigkeiten, Vorschau,
+  Modulstatus (Punkt je Eintrag), Gestaltungsmodus, Standard, Größe und
+  Skalierung des Fensters.
+- **Prüflauf:** neuer Abschnitt „Etappe 6“:
+  - Zwölf Rubriken, jede Seite steht in genau einer Rubrik.
+  - Befehle, Suche springt zur Zeile, Neuladetext, häufige Änderungen.
+  - Die Seitenleiste wird mit der größten offenen Rubrik gerechnet (608 von
+    680 px).
+
 ---
 
 ## Was umgezogen ist
@@ -95,6 +143,10 @@ Prüfungen ein“, nicht „im Spiel gesehen“. Deshalb steht am Ende die Testl
 | Weitere Beute | Unter den Quests | Reiter „Beute“ |
 | Eingänge, Schlüssel | Unter der Aufstellung | Reiter „Karte“ |
 | Herkunft der Bossliste | Rubrikzeile „Bosse“ | Rechts in der Reiterleiste (Tooltip unverändert) |
+| Codex-Einstellungen | Codex-Seite „Einstellungen“ (vier Ansichten) | Einstellungsfenster: Codex-Fenster, Companion & Zugriff, Diagnose |
+| Codex-Seite „Oberfläche“ | Einstellungen › Oberfläche | entfällt; Inhalt im Schnellstart bzw. am Kopf jedes Moduls |
+| Komfort-Themen (Alltag, Kampf & Gruppe, …) | Seitenleiste des Fensters | Teil-Einträge in den zwölf Rubriken |
+| Komfort › Anzeigen | eine Seite | sechs Ziele, siehe Etappe 6 |
 
 ## Was jetzt anders heißt
 - Taschen → **Inventar** (ID `taschen`)
@@ -122,6 +174,25 @@ Prüfungen ein“, nicht „im Spiel gesehen“. Deshalb steht am Ende die Testl
    Tooltip) ist sie im kompakten Codex, wie bisher.
 6. **Schlachtzüge** haben das Reitermuster noch nicht bekommen (Baum Schlachtzug
    → Bosse unverändert).
+7. **Stufen im Schnellstart:** Der Entwurf sagt nicht, was „Ausgewogen“ genau
+   einschaltet. Ich habe es so gebaut, dass die Stufen nur Modulschalter setzen
+   und nichts darin ändern:
+   - Nur der Codex: Oberfläche und die vier Komfortmodule aus.
+   - Ausgewogen: Oberfläche aus, Komfortmodule an.
+   - Alles: Oberfläche und alle Module an.
+   Wer etwas anderes will, sagt es; die Definition steht an einer Stelle
+   (`O.SetLevel`).
+8. **Anzeigen „zeilenweise“:** Die Zeilen stehen als eigene kleine Seiten in der
+   Zielrubrik, nicht in fremden Modulseiten. Sonst hätten sich gespeicherte
+   Schlüssel und `store` ändern müssen.
+   - Einzige Ausnahme: Koordinaten. Sie stehen auf der Seite Karte, die
+     ebenfalls beim Komfort speichert, unter den Feineinstellungen, weil die
+     Seite sonst über 15 sichtbare Einstellungen käme.
+9. **Seitenschalter im Fenster** stehen gesammelt unter Codex-Fenster und nicht
+   jeweils in der fachlich nächsten Rubrik. So findet man sie an einer Stelle,
+   und die Suche findet sie ohnehin.
+10. **`/wcui` ohne Wort** öffnet, wo man zuletzt war (wie bisher). Nur beim
+    ersten Öffnen ist das der Schnellstart.
 
 ## Bestätigung
 Keine Funktion ist entfallen:
@@ -140,16 +211,7 @@ Keine Funktion ist entfallen:
   - Das sind zwölf Seiten mit eigenem, gemessenem Aufbau.
   - Ohne Spiel kann ich nur prüfen, dass sie laden, nicht dass sie gut aussehen.
   - Ein halber Umbau je Seite wäre schlechter als der heutige Stand.
-- **Etappe 6 (vereinte Einstellungen):** Zwei Einstellungssysteme
-  (`modules/settings.lua` und `ui/options.lua` mit rund 340 Einstellungen,
-  Feineinstellungen, Abhängigkeiten, Vorschau, Modulstatus) werden zu einem
-  Fenster mit neuer Kategorie-Zuordnung (C2) zusammengelegt. Dazu kommen die
-  zeilenweise Aufteilung von Komfort › Anzeigen und die Volltextsuche.
-  - Das ist ein eigener großer Umbau, der in einer Sitzung nicht sauber fertig wird.
-  - Er braucht vorher eine Entscheidung: Bleibt `ui/options.lua` das Fenster und
-    bekommt nur neue Kategorien? Oder wird `modules/settings.lua` zur Hülle? Ich
-    empfehle die erste Variante, weil dort Suche, Feineinstellungen und Status
-    schon leben.
+- **Etappe 6** ist inzwischen umgesetzt (siehe oben).
 
 ## Testliste im Spiel
 
@@ -197,5 +259,23 @@ Keine Funktion ist entfallen:
 **Befehle (Stichprobe)**
 - [ ] `/wc taschen`, `/wc materialien`, `/wc import`, `/wc kalender`, `/wc kq`,
       `/wc tour`.
-- [ ] `/wcui` öffnet weiter das Oberflächenfenster (Etappe 6 noch nicht umgesetzt).
+
+**Einstellungen (Etappe 6)**
+- [ ] `/wcui`, `/wc einstellungen` und „Einstellungen“ unten in der Leiste öffnen
+      dasselbe Fenster.
+- [ ] Links: Schnellstart und zwölf Rubriken. Ein Klick klappt die Rubrik auf.
+      Die Leiste läuft im kleinsten Fenster nicht unten heraus.
+- [ ] `/wcui erinnerungen`, `/wcui abklingzeiten`, `/wcui sammeln`,
+      `/wcui flüstern` landen in der richtigen Rubrik.
+- [ ] Schnellstart: eine Stufe wählen → „Gewählt“. Fußleiste „N Änderungen …“,
+      „Später“ blendet aus, „Jetzt neu laden“ lädt neu.
+- [ ] Zwei-, dreimal etwas umstellen, Schnellstart öffnen: „Am häufigsten
+      geändert“ zeigt es, „Öffnen“ springt hin.
+- [ ] Suche „Koordinaten“ → Karte & Quests › Karte, die Zeile ist im Blick.
+- [ ] Suche „Fensterposition“ oder „Zugriffsprofil“ → Codex-Einstellungen.
+- [ ] Codex-Fenster › Fenster & Ansicht: Schalter wirken wie vorher auf der
+      Codex-Seite.
+- [ ] Diagnose: Speicherzustand, Fehler zum Kopieren.
+- [ ] Inventar-Schalter im Fenster und auf der Seite Inventar zeigen denselben
+      Zustand.
 - [ ] `/wc tour`: Seite „So ist das Fenster aufgebaut“ nennt die neuen Gruppen.

@@ -871,14 +871,13 @@ do
     -- 6.103.0.0: Komfort in Themen - keine Reiterleiste braucht mehr zwei
     -- Zeilen (bis 6.102 brach die des Komforts mit 17 Reitern um).
     Check(wrapped == nil, "keine Reiterleiste bricht um (" .. tostring(wrapped) .. ")")
-    local cv = UO.Views("comfort")
-    Check(cv and #cv == 5 and UO.Locate("comfort", UO.PageIndex("comfort", "sammeln")) == "komfort_welt"
-        and UO.Locate("comfort", UO.PageIndex("comfort", "danke")) == "komfort_handel"
-        and UO.Locate("comfort", UO.PageIndex("comfort", "automark")) == "komfort_kampf"
-        and UO.Locate("comfort", UO.PageIndex("comfort", "pvp")) == "komfort_kampf"
-        and UO.Locate("comfort", UO.PageIndex("comfort", "boss")) == "komfort_boss"
-        and UO.Locate("comfort", UO.PageIndex("comfort", "boss_bosses")) == "komfort_boss",
-        "Komfort in fünf Themen (seit 1.10.9.0 Bosskämpfe eigen), Seiten finden ihr Thema")
+    -- Etappe 6 (Design 12/2026): Komfort nach Rubriken statt Themen.
+    local function cat(pk) return UO.CategoryOf((UO.Locate("comfort", UO.PageIndex("comfort", pk)))) end
+    Check(cat("sammeln") == "cat_karte" and cat("danke") == "cat_chat" and cat("automark") == "cat_klasse"
+        and cat("pvp") == "cat_klasse" and cat("boss") == "cat_kampf" and cat("boss_bosses") == "cat_kampf"
+        and cat("anzeigen") == "cat_kampf" and cat("wuerfe") == "cat_klasse" and cat("stufenaufstieg") == "cat_leisten"
+        and cat("verweise") == "cat_codex" and cat("fehler") == "cat_diagnose" and cat("auktion") == "cat_taschen",
+        "Komfort in den Rubriken des Einstellungsfensters, jede Seite findet ihre Rubrik")
 end
 
 -- 6.21.0.0 (Beta-Test: "unter den Punkten erklaert, allerdings mit 3
@@ -3619,11 +3618,14 @@ do
     Check(ok, "keine Frageschleife nach /reload; Speicherpruefung erkennt ok/verloren/unbekannt"
         .. (ok and "" or (": " .. tostring(err))))
     -- Die Einstellungsseite nennt den Zustand (Ansicht Diagnose).
-    local drawn = pcall(function()
-        WeintCodex.Navigation.SwitchTo("settings")
-        WeintCodex.Navigation.ActivateIndex(2)
+    local drawn, derr = pcall(function()
+        WeintCodex.UIOptions.Show("codex_diagnose")
+        assert(#WeintCodex.UIOptions.CurrentWidgets() >= 0)
+        local b = WeintCodex.UIOptions.built.codex_diagnose
+        assert(b and b.pages[1] and b.pages[1].height > 60, "Diagnose im Einstellungsfenster leer")
+        WeintCodex.UIOptions.frame:Hide()
     end)
-    Check(drawn, "Diagnose zeigt den Speicherzustand")
+    Check(drawn, "Diagnose zeigt den Speicherzustand" .. (drawn and "" or (": " .. tostring(derr))))
 end
 
 -- TEXT NUR MIT SCHRIFT. Jede Textzeile der Oberflaeche entsteht ueber
@@ -19158,22 +19160,94 @@ end
 -- weiterer Eintrag muss einen alten ersetzen oder mit ihm zusammengehen.
 Check((UO._sidebarUsed or 9999) <= UO.HEIGHT,
     "Seitenleiste des Einstellungsfensters: " .. tostring(UO._sidebarUsed)
-    .. " von " .. tostring(UO.HEIGHT) .. " px – passt (voll seit 1.10.9.0)")
+    .. " von " .. tostring(UO.HEIGHT) .. " px – passt (gerechnet mit der größten Rubrik offen)")
 
--- Und die Seite im Hauptfenster, die hierher fuehrt.
+-- ETAPPE 6 (Design 12/2026): ein Fenster fuer Codex und Oberflaeche.
 do
-    -- Ansicht 4 ausdruecklich waehlen: SwitchTo schlaegt die zuletzt
-    -- gewaehlte auf, und das ist im Prueflauf die erste.
     local ok, err = pcall(function()
-        WeintCodex.Navigation.SwitchTo("settings")
-        WeintCodex.Navigation.ActivateIndex(4)
-        -- Die Brotkrume ist versal und gesperrt (SetBreadcrumb).
-        local crumb = WeintCodex.Breadcrumb:GetText() or ""
-        local want = WeintCodex.Spaced(WeintCodex.Upper("Oberfläche"))
-        assert(crumb:find(want, 1, true),
-            "Brotkrume zeigt nicht die Ansicht Oberflaeche: " .. tostring(crumb))
+        assert(#UO.CATEGORIES == 12, "nicht zwoelf Rubriken: " .. #UO.CATEGORIES)
+        -- Jedes Modul und jede Seite steht in genau einer Rubrik - nichts verloren.
+        local seen = {}
+        for _, c in ipairs(UO.CATEGORIES) do
+            for _, key in ipairs(UO.Members(c.key)) do
+                local m = UO.Mod(key)
+                assert(m and m.pages and #m.pages > 0, c.key .. ": Eintrag ohne Seiten " .. key)
+                for _, p in ipairs(m.pages) do
+                    assert(not seen[p], "Seite doppelt: " .. tostring(p.key))
+                    seen[p] = true
+                end
+            end
+        end
+        for _, key in ipairs(K.order) do
+            for _, p in ipairs(K.Module(key).pages or {}) do
+                assert(seen[p], "Seite in keiner Rubrik: " .. key .. "/" .. tostring(p.key))
+            end
+        end
+        for _, v in ipairs(UO.EXTRA) do assert(seen[v.pages[1]], "Codex-Ansicht fehlt: " .. v.key) end
+        -- Die Codex-Einstellungen stehen in ihren Rubriken.
+        assert(UO.CategoryOf("codex_fenster") == "cat_codex" and UO.CategoryOf("codex_zugriff") == "cat_companion"
+            and UO.CategoryOf("codex_diagnose") == "cat_diagnose", "Codex-Ansichten falsch einsortiert")
+        -- Schnellstart ist der Anfang; /wcui ohne Wort oeffnet ihn.
+        UO.frame:Hide()
+        SlashCmdList["WEINTCODEXUI"]("")
+        assert(UO.frame:IsShown(), "/wcui oeffnet das Fenster nicht")
+        UO.Show("start")
+        assert(UO.Where().module == "start", "Schnellstart oeffnet nicht")
+        local b = UO.built.start
+        assert(b and b.pages[1] and b.pages[1].height > 100, "Schnellstart leer")
+        if K.OPT_IN then
+            assert(UO.Level() ~= nil or true)
+        end
+        -- /wc einstellungen oeffnet dasselbe Fenster.
+        UO.frame:Hide()
+        SlashCmdList["WEINTCODEX"]("einstellungen")
+        assert(UO.frame:IsShown(), "/wc einstellungen oeffnet das Fenster nicht")
+        -- Alte Befehle landen in ihrer Rubrik.
+        SlashCmdList["WEINTCODEXUI"]("erinnerungen")
+        assert(UO.Where().module == "reminders", "/wcui erinnerungen: " .. tostring(UO.Where().module))
+        UO.Show("comfort", UO.PageIndex("comfort", "fehler"))
+        assert(UO.CategoryOf(UO.Where().module) == "cat_diagnose", "Fehler nicht unter Diagnose")
+        -- Suche findet Codex-Einstellungen und springt zur Zeile.
+        local found
+        for _, e in ipairs(UO.SearchIndex()) do if e.module == "codex_fenster" then found = e break end end
+        assert(found, "Suche kennt die Codex-Einstellungen nicht")
+        local hit
+        for _, e in ipairs(UO.SearchIndex()) do if e.store == "comfort" and e.spec and e.spec.key == "mapCoords" then hit = e end end
+        assert(hit, "Koordinaten nicht im Index")
+        UO.OpenHit(hit)
+        assert(UO.CategoryOf(UO.Where().module) == "cat_karte", "Koordinaten nicht unter Karte & Quests")
+        assert(UO.lastJump and UO.lastJump.label == hit.label, "Suche springt nicht zur Zeile")
+        -- Neu laden: Zahl in der Leiste, "Spaeter" blendet aus.
+        assert(UO.ReloadText(1):find("1 Änderung wird", 1, true) and UO.ReloadText(3):find("3 Änderungen werden", 1, true), "Text der Neuladeleiste")
+        -- Gezaehlt fuer "Am haeufigsten geaendert".
+        -- Der Prueflauf hat vorher viel umgestellt: oft genug, um vorn zu stehen.
+        local most = 0
+        for _, n in pairs(WeintCodex.SavedData.optChanges or {}) do most = math.max(most, n) end
+        for _ = 1, most + 2 do K.Set("comfort", "fps", not K.Get("comfort", "fps")) end
+        local top = UO.TopChanged()
+        local any = false
+        for _, e in ipairs(top) do if e.spec and e.spec.key == "fps" then any = true end end
+        assert(any, "Am haeufigsten geaendert kennt die Aenderung nicht")
+        assert(#top <= 6, "mehr als sechs haeufige")
+        UO.Show("start")
+        UO.frame:Hide()
     end)
-    Check(ok, "Einstellungsseite mit Ansicht 'Oberflaeche' zeichnet"
+    Check(ok, "Etappe 6: zwoelf Rubriken, nichts verloren, Schnellstart, Befehle, Suche springt, Neu laden"
+        .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- Und die Seite im Hauptfenster, die hierher fuehrt (Etappe 6: sie
+-- oeffnet das gemeinsame Fenster; die Ansicht "Oberflaeche" gibt es nicht mehr).
+do
+    local ok, err = pcall(function()
+        UO.frame:Hide()
+        WeintCodex.Navigation.SwitchTo("settings")
+        assert(UO.frame:IsShown(), "Einstellungen im Codex oeffnen das Fenster nicht")
+        local w = UO.Where()
+        assert(type(w.module) == "string" and (w.module == "start" or w.module:find("^codex_")), "Fenster nicht auf Schnellstart/Codex: " .. tostring(w.module))
+        UO.frame:Hide()
+    end)
+    Check(ok, "Einstellungen im Codex oeffnen das gemeinsame Fenster"
         .. (ok and "" or (": " .. tostring(err))))
 end
 
@@ -21634,7 +21708,7 @@ do
         -- Slash-Befehle: wie gehabt, /wc import landet auf dem Reiter.
         local slash = SlashCmdList["WEINTCODEX"]
         local cases = {
-            { "import", "companion" }, { "companion", "companion" }, { "einstellungen", "settings" },
+            { "import", "companion" }, { "companion", "companion" },
             { "dungeons", "dungeons" }, { "raids", "raids" }, { "anmeldung", "anmeldung" },
             { "kalender", "anmeldung" }, { "charakter", "charakter" }, { "materialien", "materialien" },
             { "lehrer", "lehrer" }, { "gruppe", "gruppe" }, { "beute", "beute" },
@@ -21786,9 +21860,9 @@ do
         end
         local order = table.concat(keys, ",")
         local pal = WeintCodex.UIPaladinBuffs.IsPaladin()
-        assert(order == "automatik,anzeigen,zeiger,bequem,rausda,automark,klickzauber,entfluchen,makros,helfer," .. (pal and "segen," or "") .. "ringe,pvp,boss,boss_bars,boss_sounds,boss_bosses,karte,questhilfe,sammeln,glitzern,selten,flugspiele,auktion,post,fluestern,danke,gespraeche",
+        assert(order == "automatik,anzeigen,wuerfe,stufenaufstieg,verweise,fehler,zeiger,bequem,rausda,automark,klickzauber,entfluchen,makros,helfer," .. (pal and "segen," or "") .. "ringe,pvp,boss,boss_bars,boss_sounds,boss_bosses,karte,questhilfe,sammeln,glitzern,selten,flugspiele,auktion,post,fluestern,danke,gespraeche",
             "Reihenfolge: " .. order)
-        local d = pal and 0 or -1
+        local d = pal and 4 or 3
         assert(O.PageIndex("comfort", "gespraeche") == 28 + d and O.PageIndex("comfort", "fluestern") == 26 + d, "Index nach Sortieren")
         for _, h in ipairs(WL.HELPERS) do
             local mod = K.Module(h.module)

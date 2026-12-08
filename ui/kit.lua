@@ -786,9 +786,15 @@ function K.WantsActive(moduleKey)
     return K.ModuleEnabled(moduleKey)
 end
 
-local reloadPending = false
-function K.MarkReload() reloadPending = true K.Fire("reload") end
+local reloadPending, reloadCount, reloadLater = false, 0, false
+-- Etappe 6 (Design 12/2026): mitgezaehlt fuer die Leiste "X Aenderungen
+-- werden nach dem Neuladen aktiv" im Einstellungsfenster.
+function K.MarkReload() reloadPending, reloadLater = true, false reloadCount = reloadCount + 1 K.Fire("reload") end
 function K.ReloadPending() return reloadPending end
+function K.ReloadCount() return reloadPending and math.max(1, reloadCount) or 0 end
+-- "Spaeter": die Leiste verschwindet bis zur naechsten Aenderung; wirksam
+-- wird alles trotzdem erst nach dem Neuladen.
+function K.ReloadLater(on) if on ~= nil then reloadLater = on and true or false end return reloadLater end
 
 function K.SetModuleEnabled(moduleKey, on)
     local m = modules[moduleKey]
