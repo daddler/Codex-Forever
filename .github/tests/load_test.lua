@@ -863,11 +863,9 @@ do
                 if UO.tabsBottom ~= 96 + (tabs:GetHeight() or 0) + 10 then
                     over[#over + 1] = key .. ": Inhalt bei " .. tostring(UO.tabsBottom) .. ", Leiste " .. tostring(tabs:GetHeight())
                 end
-                -- Plaketten brachen schon vor C2 um (8 Reiter, 2 Zeilen; gemessen
-                -- 1.0.21.0) - geprueft wird nur, dass es nicht mehr wird.
-                if key == "nameplates@cat_rahmen" then
-                    if (tabs.rows or 1) > 2 then wrapped = key end
-                elseif (tabs.rows or 1) > 1 and UO.VIEWS[key] then wrapped = key end
+                -- 1.0.22.0: auch die Plaketten in einer Zeile („Bedrohung“ statt
+                -- „Bedrohung & Farben“; vorher zwei Zeilen).
+                if (tabs.rows or 1) > 1 and UO.VIEWS[key] then wrapped = key end
             end
         end
     end
@@ -20201,7 +20199,7 @@ do
         assert(sheen and sheen.module == "nameplates" and sheen.page == 1 and sheen.advanced
             and sheen.section == "Bewegung einzeln", "Eintrag unter 'Erweitert' fehlt oder falsch einsortiert")
         local bar = Find("Bedrohungsleiste", "nameplates")
-        assert(bar and not bar.advanced and bar.pageLabel == "Bedrohung & Farben", "Bedrohungsleiste falsch einsortiert")
+        assert(bar and not bar.advanced and bar.pageLabel == "Bedrohung", "Bedrohungsleiste falsch einsortiert")
         -- Gross/klein und Umlaute egal; ein Zeichen sucht nicht.
         local hits = UO.Search("glanz")
         local found = false

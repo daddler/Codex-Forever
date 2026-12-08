@@ -86,7 +86,7 @@ P["general/tooltip"] = { title = "Oberfläche · Tooltip & Fenster",
 P["nameplates/allgemein"] = { title = "Namensplaketten · Allgemein",
     text = "Größe und Grundform der Plaketten über den Köpfen. Hier anfangen.",
     words = "nameplates plaketten namensplakette größe" }
-P["nameplates/farben"] = { title = "Namensplaketten · Bedrohung & Farben",
+P["nameplates/farben"] = { title = "Namensplaketten · Bedrohung",
     text = "Farbe nach Bedrohung: wer Aggro hat, wer gleich übernimmt. Für Tanks und Schadensklassen getrennt.",
     words = "aggro threat tank farbe" }
 P["nameplates/texte"] = { title = "Namensplaketten · Texte", text = "Name, Stufe und Lebenszahl an den Plaketten.", words = "name stufe leben prozent" }

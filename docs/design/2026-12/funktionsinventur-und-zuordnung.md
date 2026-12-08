@@ -252,7 +252,7 @@ Heute gibt es **zwei Orte**: den Codex-Reiter „Einstellungen“ (`modules/sett
 |---|---|
 | **Codex-Fenster** | Codex › Fenster & Ansicht (Esc schließt, über allen Fenstern, Fenstergröße + zurücksetzen, Minikarten-Symbol, Einführung erneut, Was ist neu) |
 | **Aussehen** | Allgemein › Allgemein (Design der Oberfläche, Deckkraft, Schrift, Kontur, Balkentextur, Farbe der Oberfläche + eigene Farbe, Skalierung, Rahmen am Rand, weiche Schatten, Beispieldaten, Größe, Positionen zurücksetzen, Gestaltungsmodus, Rahmen des Spiels) · Glanz (`glanzpage.lua`) · Allgemein › Tooltip & Fenster (Tooltip-Stil, Lebensbalken, Klassenfarbe, Rand, Fenster-Stil, Stimmung statt Schwarz, Weltkarte-Stil, fehlende Verzauberungen) · Komfort › Maus & Pfeil |
-| **Rahmen & Plaketten** | Einheitenrahmen · Gruppenrahmen (Allgemein, HoTs & Bannen, Gruppe, Schlachtzug) · Namensplaketten (Allgemein, Bedrohung & Farben, Texte, Auren, Freundlich, Kombopunkte, Zauberbalken) |
+| **Rahmen & Plaketten** | Einheitenrahmen · Gruppenrahmen (Allgemein, HoTs & Bannen, Gruppe, Schlachtzug) · Namensplaketten (Allgemein, Bedrohung, Texte, Auren, Freundlich, Kombopunkte, Zauberbalken) |
 | **Aktionsleisten** | Aktionsleisten (Mikromenü, Taschenleiste, Allgemein, Leisten) · Komfort › Makros · Komfort › Erfahrung |
 | **Karte & Quests** | Minikarte · Questliste · Questpfeil · Komfort › Karte · Questhilfe · Sammeln · Glitzern · Seltene Gegner · Flugspiele |
 | **Kampf & Ruhe** | Allgemein › Ruhe und Kampf · Schadensanzeige (17 Seiten) · Erinnerungen (Regeln, Buffzeiten, Essen, Anzeige) · Bosskämpfe (Allgemein, Leisten, Töne, Bosse) · Komfort › Raus da |

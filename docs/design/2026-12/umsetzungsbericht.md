@@ -199,9 +199,10 @@ baut und der Detailbereich rechts für alle derselbe ist.
   Ansichten geteilt (`O.PLACE` je Seite); Schlüssel, `store` und Befehle bleiben.
 - Behoben: Die Seelensplitter-Einstellungen hingen an einer Seite, die beim
   Laden noch nicht existierte; sie hängen sich jetzt beim Login an.
-- Bekannt, nicht neu: Die Reiterleiste der Plaketten bricht in zwei Zeilen um
-  (vorher 8, jetzt 7 Reiter). Das war vorher ungeprüft; der Test erlaubt jetzt
-  höchstens zwei Zeilen.
+- Reiterleiste der Plaketten: brach in zwei Zeilen um (vorher ungeprüft).
+  Seit 1.0.22.0 heißt „Bedrohung & Farben“ kurz „Bedrohung“ (die Seite handelt
+  fast nur von Bedrohung). Damit passt sie in eine Zeile, und der Test verlangt
+  das wieder ohne Ausnahme.
 
 ## Abweichungen vom Entwurf, mit Grund
 1. **Bossliste links + Detail rechts (Kompendium):** nicht umgesetzt. Das

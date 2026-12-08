@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.22.0] – 2026-12-08
+
+### Geändert
+- Namensplaketten: Reiter „Bedrohung & Farben“ heißt „Bedrohung“; die Reiterleiste passt damit in eine Zeile (vorher zwei). Schlüssel `farben` und Hilfe-Pfad bleiben. Der Test verlangt wieder für jede Leiste eine Zeile.
+
 ## [1.0.21.0] – 2026-12-08
 
 Neues Design: Einstellungsrubriken genau nach Tabelle C2 der Funktionsinventur.

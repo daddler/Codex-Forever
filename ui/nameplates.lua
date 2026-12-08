@@ -3120,7 +3120,7 @@ K.Register({
                     disabled = function() return not K.Get(KEY, "showBorder") end })
             B:Row({ type = "color", label = "Hintergrund", key = "bgColor" }, { type = "empty" })
         end },
-        { key = "farben", label = "Bedrohung & Farben", build = function(B)
+        { key = "farben", label = "Bedrohung", build = function(B)
             B:Section("Bedrohung",
                 "Ob du Tank bist, liest WeintCodex aus der zugewiesenen Gruppenrolle. Ohne zugewiesene Rolle gelten die Farben für Schaden und Heilung.")
             B:Row({ type = "toggle", label = "Bedrohungsfarben", key = "threatColors",
