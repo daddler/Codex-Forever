@@ -2985,7 +2985,7 @@ Prozentzahl und `BarColor` gelesen – darum bei den Ereignissen und in
 Allein ohne Begleiter (`NP.Contested` falsch) gibt es keine Lage.
 
 **6.10.3.4 – einstellbar** (Beta-Test: „Farbe, Prozent etc.“). Seite
-„Bedrohung“ (bis 1.0.21.0 „Bedrohung & Farben“), alles sichtbar:
+„Aggro & Farben“ (bis 1.0.21.0 „Bedrohung & Farben“), alles sichtbar:
 
 | Abschnitt | Einstellungen |
 |---|---|

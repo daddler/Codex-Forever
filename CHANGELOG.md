@@ -12,7 +12,7 @@ nicht zusammen.
 ## [1.0.22.0] – 2026-12-08
 
 ### Geändert
-- Namensplaketten: Reiter „Bedrohung & Farben“ heißt „Bedrohung“; die Reiterleiste passt damit in eine Zeile (vorher zwei). Schlüssel `farben` und Hilfe-Pfad bleiben. Der Test verlangt wieder für jede Leiste eine Zeile.
+- Namensplaketten: Reiter „Bedrohung & Farben“ heißt „Aggro & Farben“; die Reiterleiste passt damit in eine Zeile (vorher zwei), beide Teile des Namens bleiben. Schlüssel `farben` und Hilfe-Pfad bleiben. Der Test verlangt wieder für jede Leiste eine Zeile.
 
 ## [1.0.21.0] – 2026-12-08
 

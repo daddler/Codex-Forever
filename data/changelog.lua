@@ -25,7 +25,7 @@ WeintCodex_ChangelogData = {
         version = "1.0.22.0",
         date    = "08.12.2026",
         notes   = {
-            "|cff7C6CFFPlaketten in einer Zeile|r – der Reiter „Bedrohung & Farben“ heißt jetzt kurz „Bedrohung“, damit alle Reiter der Namensplaketten nebeneinander passen.",
+            "|cff7C6CFFPlaketten in einer Zeile|r – der Reiter „Bedrohung & Farben“ heißt jetzt „Aggro & Farben“, damit alle Reiter der Namensplaketten nebeneinander passen.",
         },
     },
     {

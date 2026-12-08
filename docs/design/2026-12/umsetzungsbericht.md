@@ -200,8 +200,9 @@ baut und der Detailbereich rechts für alle derselbe ist.
 - Behoben: Die Seelensplitter-Einstellungen hingen an einer Seite, die beim
   Laden noch nicht existierte; sie hängen sich jetzt beim Login an.
 - Reiterleiste der Plaketten: brach in zwei Zeilen um (vorher ungeprüft).
-  Seit 1.0.22.0 heißt „Bedrohung & Farben“ kurz „Bedrohung“ (die Seite handelt
-  fast nur von Bedrohung). Damit passt sie in eine Zeile, und der Test verlangt
+  Seit 1.0.22.0 heißt „Bedrohung & Farben“ „Aggro & Farben“ (gleiche Bedeutung,
+  vier Zeichen kürzer). Damit passt sie in eine Zeile – genau, 710 von 710 px
+  gerechnet; ein weiterer Buchstabe bricht wieder um, und der Test verlangt
   das wieder ohne Ausnahme.
 
 ## Abweichungen vom Entwurf, mit Grund
