@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.23.0",
+        date    = "08.12.2026",
+        notes   = {
+            "|cff7C6CFFDaten aktualisiert|r – Klassenquests der Schamanen mit den richtigen Vorquests je Volk, mehr Quests, die man verpassen kann, und neue Beute bei zwei Bossen.",
+        },
+    },
+    {
         version = "1.0.22.0",
         date    = "08.12.2026",
         notes   = {

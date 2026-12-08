@@ -121,7 +121,10 @@ def main():
         cjr = {sp: r for sp, (_, r) in RS.cj_data(sys.argv[2])["spells"].items()}
         cjr.update(RS.cj_basic(sys.argv[2]))
     raw = subprocess.run(["lua5.1", os.path.join(ROOT, ".github", "scripts", "nf_prof_dump.lua"),
-                          os.path.join(folder, "Data")], check=True, capture_output=True, text=True).stdout
+                          os.path.join(folder, "Data"),
+                          # seit Naowh 1.9.0 ein eigenes Addon daneben
+                          os.path.join(os.path.dirname(os.path.abspath(folder)), "NaowhForever_ProfessionsData")],
+                         check=True, capture_output=True, text=True).stdout
     d = json.loads(raw)
     have = ours()
     reag = d["prof"].get("RecipeReagents", {})

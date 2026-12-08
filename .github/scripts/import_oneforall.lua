@@ -393,7 +393,9 @@ local ALIAS = { ["Alcaz Prison"] = "alcaz_island_prison", ["Dire Maul: East"] = 
     ["Dire Maul: West"] = "dire_maul", ["Scarlet Monastery: Armory"] = "scarlet_monastery",
     ["Scarlet Monastery: Cathedral"] = "scarlet_monastery", ["Scarlet Monastery: Graveyard"] = "scarlet_monastery",
     ["Scarlet Monastery: Library"] = "scarlet_monastery", ["Drowned City"] = "drowned_city",
-    ["Excavation Site: Wetlands"] = "excavation_site", ["The Temple of Atal'Hakkar"] = "sunken_temple" }
+    ["Excavation Site: Wetlands"] = "excavation_site", ["The Temple of Atal'Hakkar"] = "sunken_temple",
+    -- OneForAll 6.11.0: Stratholme in zwei Haelften, Codex fuehrt eine Instanz.
+    ["Stratholme: Living"] = "stratholme", ["Stratholme: Undead"] = "stratholme" }
 local function DId(n) return byName[n] or ALIAS[n] end
 -- Was der Bestand je Dungeon fuehrt, mit Chance (nil = ohne Zahl).
 local listed = {}

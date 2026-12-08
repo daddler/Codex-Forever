@@ -9,7 +9,7 @@
 --   Art `classic` fuer Classic-Inhalte, `community` fuer neue Inhalte
 --   von Forever (Instanzen und Gegenstaende ab Nummer 100000).
 -- Namen, Symbole und Qualitaet der Gegenstaende liefert der Client.
--- 61 Bereiche, 609 Bosse/Gruppen, 4773 Eintraege, 3691 Gegenstaende.
+-- 61 Bereiche, 609 Bosse/Gruppen, 4775 Eintraege, 3693 Gegenstaende.
 -- FORMAT:
 --   i[n] = Schluessel, Rubrik (d Dungeon, r Schlachtzug, f Ruf, p PvP, s Sets),
 --          Art, Gebiet/Fraktion (Nummer oder 0), Name, Stufen  (Tabulator)
@@ -521,7 +521,7 @@ WeintCodex.LootData = {
             "Faldrim Anvilmar		270227,271096,271097",
             "Magmatus		270230,270231,271095",
             "Plunder		270228,270229,271098",
-            "Durgen Dirgehammer		270256,270260,270261",
+            "Durgen Dirgehammer		270256,270260,270261,274286",
         },
         [35] = {
             "The Baron		271204,271205,271206",
@@ -546,7 +546,7 @@ WeintCodex.LootData = {
             "Mana Devourer		273040,273041,273042",
             "Fel Ancient		273037,273038,273039",
             "Lyn the Ignored		273053,273054,273055",
-            "Shade of the Archmage		273049,273051,273052,273103",
+            "Shade of the Archmage		273049,273051,273052,273103,251961",
             "Trash		286987,286989,286988,286990,286991,286992,286993,286994,286995,286996",
         },
         [38] = {

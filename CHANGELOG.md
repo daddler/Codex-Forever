@@ -9,6 +9,18 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.23.0] – 2026-12-08
+
+### Geändert
+- Importe gegen Update_08_12: OneForAll 6.11.0, Naowh 1.9.0, CraftersJournal 0.77.0, AtlasLoot 1.6.3, MapUtils 1.10.16.
+  - OneForAll: Vorquests der Schamanen-Klassenquests „Call of Earth“ je Volk, eine Lage eines Questgebers (Alaana Stormwalker) genauer, neue verpassbare Quests (`data/questmissable.lua`).
+  - AtlasLoot: je ein Gegenstand mehr bei Durgen Dirgehammer und Shade of the Archmage.
+  - Naowh, Crafter's Journal, MapUtils: gegenüber Update_07_12 keine geänderten Daten.
+- Importskripte: Naowh-Berufsdaten werden aus `NaowhForever_ProfessionsData` gelesen (`nf_prof_dump.lua` nimmt mehrere Ordner, `import_naowh_proftrainers.lua` sucht dort); OneForAll teilt Stratholme in „Living“/„Undead“ – beide Hälften gehen in die eine Instanz `stratholme` (sonst fielen Stratholme-Quests, -Beute und -Bossnummern weg).
+
+### Nicht übernommen
+- ForeverDungeonJournal 3.0.4: ohne Importskript und ohne Vergleichsstand 3.0.1 – nicht abgeglichen. ProfessionMaster, BigWigs, DBM, QuestItemCleaner, AtlasBIStooltips: Codex liest davon keine Daten.
+
 ## [1.0.22.0] – 2026-12-08
 
 ### Geändert

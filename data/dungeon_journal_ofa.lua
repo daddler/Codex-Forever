@@ -104,8 +104,8 @@ J.OFA_QUESTS = {
     },
     stratholme = {
         { id = 5305, name = "Sweet Serenity", level = 60, requires = 50, faction = "both" },
-        { id = 5307, name = "Corruption", level = 60, requires = 50, faction = "both" },
         { id = 5281, name = "The Restless Souls", level = 60, requires = 55, faction = "both" },
+        { id = 5307, name = "Corruption", level = 60, requires = 50, faction = "both" },
         { id = 84330, name = "A Wee Bit O' Necromancy", level = 59, requires = 54, faction = "alliance", classes = { "PALADIN" } },
     },
     sunken_temple = {

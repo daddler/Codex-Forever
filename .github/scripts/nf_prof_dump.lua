@@ -4,11 +4,19 @@
 -- Aufruf: lua5.1 .github/scripts/nf_prof_dump.lua <Ordner>/Data > nfp.json
 -- Benutzt von .github/scripts/import_naowh_prof.py.
 
-local dir = arg[1]
+-- Seit Naowh 1.9.0 liegen RecipeData/RecipeReagents im eigenen Addon
+-- NaowhForever_ProfessionsData (ohne Data-Ordner): weitere Ordner als
+-- weitere Argumente, je Datei der erste Ordner, in dem sie liegt.
+local dirs = {}
+for i = 1, #arg do dirs[#dirs + 1] = arg[i] end
 local NF = { Professions = {} }
 
-local function load(path)
-    local fn, err = loadfile(path)
+local function load(name)
+    local fn, err
+    for _, d in ipairs(dirs) do
+        fn, err = loadfile(d .. "/" .. name)
+        if fn then break end
+    end
     if not fn then error(err) end
     setfenv(fn, { _G = { NaowhForever = NF } })
     fn()
@@ -16,7 +24,7 @@ end
 
 for _, f in ipairs({ "RecipeData.lua", "RecipeReagents.lua", "VendorReagents.lua", "VendorSellers.lua",
                      "VendorPrices.lua", "GatherNodes.lua", "CooldownRecipes.lua" }) do
-    load(dir .. "/" .. f)
+    load(f)
 end
 
 local function esc(s) return '"' .. tostring(s):gsub('[%c"\\]', function(c) return string.format("\\u%04x", c:byte()) end) .. '"' end

@@ -23,11 +23,11 @@ local ADD = {
         { id = 79366, name = "Heed My Call", lv = 30, rl = 30, ra = 8589934770, giver = -79366, pre = { 79361 }, ofa = true },
         { id = 79442, name = "The Tempest's Weapons", lv = 30, rl = 30, ra = 8589934770, giver = -79442, pre = { 79366, 96135 }, ofa = true },
         { id = 92466, name = "Call of Earth", lv = 3, rl = 3, ra = 8589934770, giver = -92466, pre = {  }, ofa = true },
-        { id = 92467, name = "Call of Earth", lv = 3, rl = 3, ra = 8589934770, giver = -92467, pre = { 1516, 1519, 92466 }, ofa = true },
-        { id = 92468, name = "Call of Earth", lv = 3, rl = 3, ra = 8589934770, giver = -92468, pre = { 92467 }, ofa = true },
+        { id = 92467, name = "Call of Earth", lv = 3, rl = 3, ra = 8589934770, giver = -92467, pre = { 1516, 1519, 92466, 94373 }, ofa = true },
+        { id = 92468, name = "Call of Earth", lv = 3, rl = 3, ra = 8589934770, giver = -92468, pre = { 1517, 1520, 92467, 94374 }, ofa = true },
         { id = 94373, name = "Call of Earth", lv = 4, rl = 4, ra = 4294967373, giver = -94373, pre = {  }, ofa = true },
-        { id = 94374, name = "Call of Earth", lv = 4, rl = 4, ra = 4294967373, giver = -94374, pre = { 94373 }, ofa = true },
-        { id = 94375, name = "Call of Earth", lv = 4, rl = 4, ra = 4294967373, giver = -94375, pre = { 94374 }, ofa = true },
+        { id = 94374, name = "Call of Earth", lv = 4, rl = 4, ra = 4294967373, giver = -94374, pre = { 1516, 1519, 92466, 94373 }, ofa = true },
+        { id = 94375, name = "Call of Earth", lv = 4, rl = 4, ra = 4294967373, giver = -94375, pre = { 1517, 1520, 92467, 94374 }, ofa = true },
         { id = 94449, name = "Call of Fire", lv = 10, rl = 10, ra = 4294967373, giver = -94449, pre = {  }, ofa = true },
         { id = 94465, name = "Call of Fire", lv = 10, rl = 10, ra = 4294967373, giver = -94465, pre = {  }, ofa = true },
         { id = 94466, name = "Call of Fire", lv = 10, rl = 10, ra = 4294967373, giver = -94466, pre = { 94465 }, ofa = true },
@@ -83,7 +83,7 @@ Q.OFA_NPCS[-94505] = { "Minor Manifestation of Water", 1421, 38.7, 44.6, "A" }
 Q.OFA_NPCS[-94789] = { "Eldrun Stormbreaker", 1455, 47.1, 13.8, "A" }
 Q.OFA_NPCS[-96016] = { "Veyric Thunderhame", 1417, 59.8, 27.6, "A" }
 Q.OFA_NPCS[-96135] = { "Veyric Thunderhame", 1417, 59.8, 27.6, "A" }
-Q.OFA_NPCS[-96136] = { "Alaana Stormwalker", 1412, 33.4, 22.6, "H" }
+Q.OFA_NPCS[-96136] = { "Alaana Stormwalker", 1412, 33.4, 22.5, "H" }
 Q.OFA_NPCS[-96243] = { "Eldrun Stormbreaker", 1455, 47.1, 13.8, "A" }
 Q.OFA_NPCS[-96264] = { "Veyric Thunderhame", 1417, 59.8, 27.6, "A" }
 Q.OFA_NPCS[-97243] = { "Sessaria Skystride", 2521, 58.3, 78.5, "AH" }

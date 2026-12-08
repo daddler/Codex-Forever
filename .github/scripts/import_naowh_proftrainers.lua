@@ -5,7 +5,8 @@
 -- Schreibt data/proftrainers_nf.lua.
 local dir = assert(arg[1], "Ordner fehlt")
 _G.NaowhForever = {}
-assert(loadfile(dir .. "/Data/RecipeData.lua"))()
+-- Seit Naowh 1.9.0 im eigenen Addon NaowhForever_ProfessionsData daneben.
+assert(loadfile(dir .. "/Data/RecipeData.lua") or loadfile(dir .. "/../NaowhForever_ProfessionsData/RecipeData.lua"))()
 WeintCodex = {}
 assert(loadfile("data/professions.lua"))()
 local P = WeintCodex.ProfessionData
