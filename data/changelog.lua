@@ -22,6 +22,18 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.18.0",
+        date    = "08.12.2026",
+        notes   = {
+            "|cff7C6CFFNeue Leiste|r – links jetzt in vier Gruppen: Heute, Fortschritt, Instanzen, Gruppe & Gilde. „Taschen“ heißt Inventar, „Materialien“ heißt Gildenbank. Companion mit dem Stand der Lieferung und Einstellungen stehen unten. Alle Befehle bleiben, wie sie waren.",
+            "|cff7C6CFFSuchen oder springen|r – das Suchfeld steht oben in der Leiste. Die Taste / setzt den Cursor hinein, Enter springt zum ersten Treffer. Der Pfad über der Seite führt mit einem Klick zum Anfang des Bereichs zurück.",
+            "|cff7C6CFFÜbersicht ab Stufe 60|r – mit Stufe 60 zeigt die Übersicht, was im Endgame als Nächstes ansteht, deinen Fortschritt bei Tier 0, Tier 0.5 und Ruf und was diese Woche ansteht: Raidtage mit deiner Anmeldung und gespeicherte IDs.",
+            "|cff7C6CFFDungeons mit Reitern|r – Bosse, Quests, Beute und Karte stehen jetzt in eigenen Reitern. Oben „Gruppe prüfen“ und „Eingang auf Karte“. Rechtsklick auf Beute setzt sie auf die Wunschliste.",
+            "|cff7C6CFFDungeonliste nach deiner Stufe|r – Passt jetzt, Bald, Später, Hinter dir.",
+            "|cff7C6CFFBerufe|r – zu jeder Reagenz steht, wie viel du hast, und ein Klick sucht sie im Inventar. Unter Gilde führt „Aufträge“ mit Anzahl zu den Aufträgen.",
+        },
+    },
+    {
         version = "1.0.17.6",
         date    = "07.12.2026",
         notes   = {

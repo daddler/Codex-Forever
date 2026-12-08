@@ -9,6 +9,18 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.18.0] – 2026-12-08
+
+Neues Design, Etappen 1–4 und ein Teil von Etappe 5 (`docs/design/2026-12/umsetzungsbericht.md`).
+
+### Geändert
+- Navigationsleiste neu gruppiert (Heute, Fortschritt, Instanzen, Gruppe & Gilde); Companion (mit Lieferstand, ersetzt die Kontozeile) und Einstellungen unten angeheftet. Beschriftung „Taschen“ → Inventar, „Materialien“ → Gildenbank; IDs, SUBTABS und Befehle unverändert, alte Namen bleiben in der Suche.
+- Suchfeld oben in der Leiste (kompakt in der Titelzeile), Taste `/` neben Strg+K; Pfad klickbar (erster Teil → Anfang des Bereichs); Zähler auch in der Symbolleiste.
+- Übersicht in zwei Fassungen: unter 60 wie bisher, ab 60 Fahrplan „Jetzt“, Fortschritt, Diese Woche (`HM.Now60`, `HM.Progress60`, `HM.Week60`).
+- Dungeonkompendium mit Reitern Bosse · Quests · Beute · Karte (`DP.Tabs`, `DP.SetTab`), Herkunft in der Reiterleiste, Kopfknöpfe in der Titelzeile, Wunschliste per Rechtsklick an jeder Beutezeile.
+- Dungeonliste nach Passt jetzt · Bald · Später · Hinter dir (`DP.FitGroups`, Rückfall auf `D.Brackets`).
+- Berufe: Reagenzien mit vorhanden/benötigt und Sprung ins Inventar (`Bags.SearchFor`); Knopf „Aufträge (n)“ im Reiter Gilde (`CraftOrders.OpenCount`).
+
 ## [1.0.17.6] – 2026-12-07
 
 ### Neu

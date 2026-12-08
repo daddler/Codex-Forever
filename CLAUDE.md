@@ -197,7 +197,7 @@ internet; any further outward message needs the same explicit request.
   `PLAN_FEATURES`) and is **full again** since „Beute“ took that slot
   (14 entries, 678 of 684 px); in 1.0.10.0 the owner added „Endgame“ and
   the rows moved closer (`NAV_ITEM_H` 33, `NAV_ITEM_GAP` 1: 15 entries, 670
-  of 684 px – still no scrolling): a new entry there must replace or merge an old one, or
+  of 684 px – still no scrolling); since 1.0.18.0 (design 12/2026) four groups Heute/Fortschritt/Instanzen/Gruppe & Gilde, Companion and Einstellungen pinned at the bottom (`pinned`), search field on top, the account row gone into the Companion entry (734 of 740 px): a new entry there must replace or merge an old one, or
   become a tab under an existing one (`Navigation.SUBTABS`). Page
   content that grows from bot-supplied data is capped (raids, see
   `RolePanel.BossCards`) or goes into the one surface built to scroll
