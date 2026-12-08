@@ -136,6 +136,8 @@ WeintCodex_ClassicDungeons = {
               note = "Seltener Spawn." },
             { id = "fenrus",          name = "Fenrus the Devourer",   order = 5 },
             { id = "wolf_master_nandos", name = "Wolf Master Nandos", order = 6 },
+            -- 1.0.25.0: ForeverDungeonJournal 3.0.4 und Naowh 1.9.0 fuehren ihn beide als Boss (community); Platz und Beschwoerung nennt keine Quelle.
+            { id = "arugals_voidwalker", name = "Arugal's Voidwalker", optional = true },
             { id = "archmage_arugal", name = "Archmage Arugal",       order = 7, last = true },
         },
     },
@@ -275,6 +277,8 @@ WeintCodex_ClassicDungeons = {
             { id = "ancient_stone_keeper", name = "Ancient Stone Keeper", order = 4 },
             { id = "galgann",        name = "Galgann Firehammer",  order = 5 },
             { id = "grimlok",        name = "Grimlok",             order = 6 },
+            -- 1.0.25.0: ForeverDungeonJournal 3.0.4 und Naowh 1.9.0 fuehren ihn beide als Boss (community); Platz und Beschwoerung nennt keine Quelle.
+            { id = "obsidian_sentinel", name = "Obsidian Sentinel", optional = true },
             { id = "archaedas",      name = "Archaedas",           order = 7, last = true },
         },
     },
@@ -297,6 +301,8 @@ WeintCodex_ClassicDungeons = {
             { id = "sezzziz",        name = "Shadowpriest Sezz'ziz", order = 6 },
             { id = "ukorz",          name = "Chief Ukorz Sandscalp", order = 7, last = true,
               note = "Mit seinem Leibwächter Ruuzlu." },
+            -- 1.0.25.0: ForeverDungeonJournal 3.0.4 und Naowh 1.9.0 fuehren ihn beide als Boss (community); Platz und Beschwoerung nennt keine Quelle.
+            { id = "hydromancer_velratha", name = "Hydromancer Velratha", optional = true },
             {
                 id = "gahzrilla", name = "Gahz'rilla", optional = true,
                 summon = Summon("Nur mit dem Schlägel von Zul'Farrak. Den "
@@ -433,6 +439,8 @@ WeintCodex_ClassicDungeons = {
             { id = "quartermaster_zigris", name = "Quartermaster Zigris", order = 5 },
             { id = "halycon",          name = "Halycon",               order = 6 },
             { id = "gizrul",           name = "Gizrul the Slavener",   order = 7 },
+            -- 1.0.25.0: ForeverDungeonJournal 3.0.4 und Naowh 1.9.0 fuehren ihn beide als Boss (community); Platz und Beschwoerung nennt keine Quelle.
+            { id = "mor_grayhoof", name = "Mor Grayhoof", optional = true },
             { id = "overlord_wyrmthalak", name = "Overlord Wyrmthalak", order = 8, last = true },
         },
     },
@@ -594,6 +602,8 @@ WeintCodex_ClassicDungeons = {
             { id = "the_ravenian",     name = "The Ravenian" },
             { id = "lord_alexei_barov", name = "Lord Alexei Barov" },
             { id = "lady_illucia_barov", name = "Lady Illucia Barov" },
+            -- 1.0.25.0: ForeverDungeonJournal 3.0.4 und Naowh 1.9.0 fuehren ihn beide als Boss (community); Platz und Beschwoerung nennt keine Quelle.
+            { id = "darkreaver", name = "Death Knight Darkreaver", optional = true },
             { id = "darkmaster_gandling", name = "Darkmaster Gandling", last = true,
               note = "Erscheint im Gewölbe, sobald die sechs Kammerbosse "
                   .. "liegen." },

@@ -4,7 +4,7 @@
 -- ERZEUGT von .github/scripts/make_boss_npcs.py - nicht von Hand aendern.
 -- Zuordnung ueber gleiche Beute (data/loot.lua <-> Journal), kein Name
 -- verglichen. B[npc] = { Dungeon, Boss, deutscher Name, englischer Name[, Name im Client] }.
--- 248 Bosse mit Nummer, 9 ohne (keine eindeutige Beute).
+-- 253 Bosse mit Nummer, 9 ohne (keine eindeutige Beute).
 --------------------------------------------------
 
 WeintCodex = WeintCodex or {}
@@ -107,6 +107,7 @@ WeintCodex.BossNpcs = {
     [10268] = { "lower_blackrock_spire", "gizrul", "Gizrul der Geifernde", "Gizrul the Slavener" },
     [10220] = { "lower_blackrock_spire", "halycon", "Halycon", "Halycon" },
     [9196] = { "lower_blackrock_spire", "highlord_omokk", "Hochlord Omokk", "Highlord Omokk" },
+    [16080] = { "lower_blackrock_spire", "mor_grayhoof", "Mor Grauhuf", "Mor Grayhoof" },
     [10596] = { "lower_blackrock_spire", "mother_smolderweb", "Mutter Glimmernetz", "Mother Smolderweb" },
     [9568] = { "lower_blackrock_spire", "overlord_wyrmthalak", "Oberanführer Wyrmthalak", "Overlord Wyrmthalak" },
     [9736] = { "lower_blackrock_spire", "quartermaster_zigris", "Rüstmeister Zigris", "Quartermaster Zigris", "Blutaxtlegion" },
@@ -154,6 +155,7 @@ WeintCodex.BossNpcs = {
     [3976] = { "scarlet_monastery", "mograine", "Scharlachroter Kommandant Mograine", "Scarlet Commander Mograine" },
     [3977] = { "scarlet_monastery", "whitemane", "Hochinquisitorin Weißsträhne", "High Inquisitor Whitemane", "Hochinquisitor Whitemane" },
     [1853] = { "scholomance", "darkmaster_gandling", "Dunkelmeister Gandling", "Darkmaster Gandling" },
+    [14516] = { "scholomance", "darkreaver", "Todesritter Schattensichel", "Death Knight Darkreaver" },
     [10505] = { "scholomance", "instructor_malicia", "Instrukteurin Malicia", "Instructor Malicia" },
     [10503] = { "scholomance", "jandice_barov", "Jandice Barov", "Jandice Barov" },
     [10506] = { "scholomance", "kirtonos", "Kirtonos der Herold", "Kirtonos the Herald" },
@@ -167,6 +169,7 @@ WeintCodex.BossNpcs = {
     [11261] = { "scholomance", "theolen_krastinov", "Doktor Theolen Krastinov", "Doctor Theolen Krastinov", "Der Schlächter" },
     [10432] = { "scholomance", "vectus", "Vectus", "Vectus" },
     [4275] = { "shadowfang_keep", "archmage_arugal", "Erzmagier Arugal", "Archmage Arugal" },
+    [4627] = { "shadowfang_keep", "arugals_voidwalker", "Arugals Leerwandler", "Arugal's Voidwalker" },
     [3887] = { "shadowfang_keep", "baron_silverlaine", "Baron Silberlein", "Baron Silverlaine" },
     [4278] = { "shadowfang_keep", "commander_springvale", "Kommandant Springvale", "Commander Springvale" },
     [3872] = { "shadowfang_keep", "deathsworn_captain", "Todeshöriger Captain", "Deathsworn Captain" },
@@ -230,6 +233,7 @@ WeintCodex.BossNpcs = {
     [7291] = { "uldaman", "galgann", "Galgann Feuerhammer", "Galgann Firehammer" },
     [4854] = { "uldaman", "grimlok", "Häuptling der Steingrufttroggs", "Grimlok" },
     [7228] = { "uldaman", "ironaya", "Ironaya", "Ironaya" },
+    [7023] = { "uldaman", "obsidian_sentinel", "Obsidianschildwache", "Obsidian Sentinel" },
     [6910] = { "uldaman", "revelosh", "Revelosh", "Revelosh" },
     [6906] = { "uldaman", "the_lost_dwarves", "Baelog", "Baelog" },
     [10363] = { "upper_blackrock_spire", "general_drakkisath", "General Drakkisath", "General Drakkisath" },
@@ -251,6 +255,7 @@ WeintCodex.BossNpcs = {
     [5775] = { "wailing_caverns", "verdan", "Verdan der Ewiglebende", "Verdan the Everliving" },
     [8127] = { "zulfarrak", "antusul", "Vorarbeiter von Sul", "Antu'sul" },
     [7273] = { "zulfarrak", "gahzrilla", "Gahz'rilla", "Gahz'rilla" },
+    [7795] = { "zulfarrak", "hydromancer_velratha", "Wasserbeschwörerin Velratha", "Hydromancer Velratha" },
     [7796] = { "zulfarrak", "nekrum", "Nekrum der Ausweider", "Nekrum Gutchewer" },
     [7604] = { "zulfarrak", "sergeant_bly", "Unteroffizier Bly", "Sergeant Bly" },
     [7275] = { "zulfarrak", "sezzziz", "Schattenpriester Sezz'ziz", "Shadowpriest Sezz'ziz" },

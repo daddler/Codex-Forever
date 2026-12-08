@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.25.0",
+        date    = "08.12.2026",
+        notes   = {
+            "|cff7C6CFFFünf weitere Bosse|r – in Burg Schattenfang, Uldaman, Zul'Farrak, der Unteren Schwarzfelsspitze und der Scholomance, mit ihrer Beute. Bilder folgen.",
+        },
+    },
+    {
         version = "1.0.24.0",
         date    = "08.12.2026",
         notes   = {

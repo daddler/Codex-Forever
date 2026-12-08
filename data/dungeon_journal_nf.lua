@@ -756,6 +756,14 @@ J.NF_LOOT = {
             { 13168, "Plate of the Shaman King", "Brust, Platte", 3, chance = 13 },
             { 13166, "Slamshot Shoulders", "Schulter, Platte", 3, chance = 13 },
         },
+        mor_grayhoof = {
+            { 22306, "Ironweave Belt", "Stoff", 3, chance = 22 },
+            { 22322, "The Jaw Breaker", "Streitkolben", 3, chance = 22 },
+            { 22319, "Tome of Divine Right", nil, 3, chance = 20 },
+            { 22325, "Belt of the Trickster", "Leder", 3, chance = 18 },
+            { 22398, "Idol of Rejuvenation", nil, 3, chance = 17 },
+            { 249519, nil, nil, nil },
+        },
         mother_smolderweb = {
             { 13244, "Gilded Gauntlets", "Hände, Schwere Rüstung", 3, chance = 27 },
             { 16715, "Wildheart Boots", "Füße, Leder", 3, chance = 16 },
@@ -1139,6 +1147,12 @@ J.NF_LOOT = {
             { 14514, "Pattern: Robe of the Void", "Schneiderei (Muster)", nil },
             { 13501, "Recipe: Major Mana Potion", "Alchemie (Rezept)", nil },
         },
+        darkreaver = {
+            { 18760, "Necromantic Band", "Finger", 3, chance = 24 },
+            { 18758, "Specter's Blade", "Einhändig, Dolch", 3, chance = 24 },
+            { 18761, "Oblivion's Touch", "Distanz, Zauberstab", 3, chance = 24 },
+            { 18759, "Malicious Axe", "Zweihändig, Axt", 3, chance = 22 },
+        },
         instructor_malicia = {
             { 16710, "Shadowcraft Bracers", "Handgelenke, Leder", 3, chance = 5 },
             { 23200, "Totem of Sustaining", nil, 3, chance = 4 },
@@ -1293,6 +1307,9 @@ J.NF_LOOT = {
             { 6605, nil, nil, nil },
             { 9809, nil, nil, nil },
             { 9829, nil, nil, nil },
+        },
+        arugals_voidwalker = {
+            { 5943, "Rift Bracers", "Handgelenke, Schwere Rüstung", 3 },
         },
         baron_silverlaine = {
             { 6323, "Baron's Scepter", "Waffenhand, Streitkolben", 3, chance = 38 },
@@ -1800,6 +1817,13 @@ J.NF_LOOT = {
             { 9973, nil, nil, nil },
             { 12030, nil, nil, nil },
         },
+        obsidian_sentinel = {
+            { 251400, nil, nil, nil },
+            { 274425, nil, nil, nil },
+            { 274428, nil, nil, nil },
+            { 274430, nil, nil, nil },
+            { 274485, nil, nil, nil },
+        },
         revelosh = {
             { 9389, "Revelosh's Spaulders", "Schulter, Leder", 2, chance = 23 },
             { 9387, "Revelosh's Boots", "Füße, Platte", 2, chance = 23 },
@@ -1994,6 +2018,16 @@ J.NF_LOOT = {
             { 274657, nil, nil, nil },
             { 14270, nil, nil, nil },
             { 14787, nil, nil, nil },
+        },
+        hydromancer_velratha = {
+            { 1447, nil, nil, nil },
+            { 5616, "Gutwrencher", "Einhändig, Dolch", 3 },
+            { 9481, nil, nil, nil },
+            { 9483, nil, nil, nil },
+            { 9512, nil, nil, nil },
+            { 274651, nil, nil, nil },
+            { 274652, nil, nil, nil },
+            { 274653, nil, nil, nil },
         },
         nekrum = {
             { 9480, nil, nil, nil },
@@ -2330,14 +2364,6 @@ J.NF_OTHERS = {
             { 13181, "Demonskin Gloves", "Hände, Stoff", 3, chance = 29 },
             { 13182, "Phase Blade", "Einhändig, Schwert", 3, chance = 29 },
         } },
-        { name = "Mor Grayhoof", items = {
-            { 22306, "Ironweave Belt", "Stoff", 3, chance = 22 },
-            { 22322, "The Jaw Breaker", "Streitkolben", 3, chance = 22 },
-            { 22319, "Tome of Divine Right", nil, 3, chance = 20 },
-            { 22325, "Belt of the Trickster", "Leder", 3, chance = 18 },
-            { 22398, "Idol of Rejuvenation", nil, 3, chance = 17 },
-            { 249519, nil, nil, nil },
-        } },
         { name = "Gegner unterwegs", items = {
             { 16683, nil, nil, nil, chance = 3 },
             { 16680, nil, nil, nil, chance = 3 },
@@ -2464,12 +2490,6 @@ J.NF_OTHERS = {
             { 22332, "Blade of Necromancy", "Schwert", 3, chance = 14 },
             { 22326, "Amalgam's Band", nil, 3, chance = 11 },
         } },
-        { name = "Death Knight Darkreaver", items = {
-            { 18760, "Necromantic Band", "Finger", 3, chance = 24 },
-            { 18758, "Specter's Blade", "Einhändig, Dolch", 3, chance = 24 },
-            { 18761, "Oblivion's Touch", "Distanz, Zauberstab", 3, chance = 24 },
-            { 18759, "Malicious Axe", "Zweihändig, Axt", 3, chance = 22 },
-        } },
         { name = "Gegner unterwegs", items = {
             { 16684, "Magister's Gloves", "Hände, Stoff", 3, chance = 5 },
             { 16705, "Dreadmist Wraps", "Hände, Stoff", 3, chance = 4 },
@@ -2528,9 +2548,6 @@ J.NF_OTHERS = {
         { name = "Sever", items = {
             { 23173, "Abomination Skin Leggings", "Stoff", 3, chance = 51 },
             { 23171, "The Axe of Severing", "Axt", 3, chance = 44 },
-        } },
-        { name = "Arugal's Voidwalker", items = {
-            { 5943, "Rift Bracers", "Handgelenke, Schwere Rüstung", 3 },
         } },
         { name = "Gegner unterwegs", items = {
             { 6341, "Eerie Stable Lantern", "In Schildhand geführt", 3, chance = 8 },
@@ -2663,13 +2680,6 @@ J.NF_OTHERS = {
         } },
     },
     uldaman = {
-        { name = "Obsidian Sentinel", items = {
-            { 251400, nil, nil, nil },
-            { 274425, nil, nil, nil },
-            { 274428, nil, nil, nil },
-            { 274430, nil, nil, nil },
-            { 274485, nil, nil, nil },
-        } },
         { name = "Gegner unterwegs", items = {
             { 9381, nil, nil, nil },
             { 9383, nil, nil, nil },
@@ -2734,16 +2744,6 @@ J.NF_OTHERS = {
         } },
     },
     zulfarrak = {
-        { name = "Hydromancer Velratha", items = {
-            { 1447, nil, nil, nil },
-            { 5616, "Gutwrencher", "Einhändig, Dolch", 3 },
-            { 9481, nil, nil, nil },
-            { 9483, nil, nil, nil },
-            { 9512, nil, nil, nil },
-            { 274651, nil, nil, nil },
-            { 274652, nil, nil, nil },
-            { 274653, nil, nil, nil },
-        } },
         { name = "Ruuzlu", items = {
             { 9479, "Embrace of the Lycan", "Kopf, Leder", 3, chance = 32 },
             { 274654, nil, nil, nil },
@@ -2777,22 +2777,22 @@ J.BOSS_LEVEL = {
     dire_maul = { alzzin = { 58, 58 }, captain_kromcrush = { 61, 61 }, guard_fengus = { 58, 59 }, guard_moldar = { 59, 59 }, guard_slipkik = { 59, 59 }, hydrospawn = { 57, 57 }, illyanna_ravenoak = { 60, 60 }, immolthar = { 61, 61 }, king_gordok = { 62, 62 }, lethtendris = { 57, 57 }, lord_helnurath = { 62, 62 }, magister_kalendris = { 60, 60 }, prince_tortheldrin = { 61, 61 }, pusillin = { 57, 57 }, stomper_kreeg = { 59, 59 }, tendris_warpwood = { 60, 60 }, tsuzee = { 59, 59 }, zevrim_thornhoof = { 57, 57 } },
     excavation_site = { highland_horror = { 28, 28 } },
     gnomeregan = { crowd_pummeler = { 32, 32 }, dark_iron_ambassador = { 33, 41 }, electrocutioner = { 32, 32 }, grubbis = { 32, 32 }, thermaplugg = { 34, 34 }, viscous_fallout = { 30, 30 } },
-    lower_blackrock_spire = { gizrul = { 60, 60 }, halycon = { 59, 59 }, highlord_omokk = { 59, 59 }, mother_smolderweb = { 59, 59 }, overlord_wyrmthalak = { 60, 60 }, quartermaster_zigris = { 59, 59 }, shadow_hunter_voshgajin = { 58, 58 }, urok_doomhowl = { 60, 60 }, war_master_voone = { 59, 59 } },
+    lower_blackrock_spire = { gizrul = { 60, 60 }, halycon = { 59, 59 }, highlord_omokk = { 59, 59 }, mor_grayhoof = { 60, 60 }, mother_smolderweb = { 59, 59 }, overlord_wyrmthalak = { 60, 60 }, quartermaster_zigris = { 59, 59 }, shadow_hunter_voshgajin = { 58, 58 }, urok_doomhowl = { 60, 60 }, war_master_voone = { 59, 59 } },
     maraudon = { celebras = { 49, 49 }, landslide = { 50, 50 }, lord_vyletongue = { 47, 47 }, meshlok = { 48, 48 }, noxxion = { 48, 48 }, princess_theradras = { 51, 51 }, razorlash = { 48, 48 }, rotgrip = { 50, 50 }, tinkerer_gizlock = { 50, 50 } },
     ragefire_chasm = { bazzalan = { 16, 16 }, jergosh = { 16, 16 }, oggleflint = { 16, 16 }, taragaman = { 16, 16 } },
     razorfen_downs = { amnennar = { 41, 41 }, glutton = { 40, 40 }, mordresh = { 39, 39 }, plaguemaw = { 40, 40 }, ragglesnout = { 40, 40 }, tutenkash = { 40, 40 } },
     razorfen_kraul = { agathelos = { 33, 33 }, aggem_thorncurse = { 30, 30 }, charlga_razorflank = { 33, 33 }, death_speaker_jargba = { 30, 30 }, overlord_ramtusk = { 32, 32 }, roogug = { 28, 28 } },
     scarlet_monastery = { arcanist_doan = { 37, 37 }, azshir = { 33, 33 }, bloodmage_thalnos = { 34, 34 }, fallen_champion = { 33, 33 }, herod = { 40, 40 }, high_inquisitor_fairbanks = { 40, 40 }, houndmaster_loksey = { 34, 34 }, interrogator_vishas = { 32, 32 }, ironspine = { 33, 33 }, mograine = { 42, 42 }, whitemane = { 42, 42 } },
-    scholomance = { darkmaster_gandling = { 61, 61 }, instructor_malicia = { 60, 60 }, jandice_barov = { 61, 61 }, kirtonos = { 60, 60 }, lady_illucia_barov = { 60, 60 }, lord_alexei_barov = { 60, 60 }, lorekeeper_polkelt = { 60, 60 }, marduk_blackpool = { 58, 58 }, ras_frostwhisper = { 62, 62 }, rattlegore = { 61, 61 }, the_ravenian = { 60, 60 }, theolen_krastinov = { 60, 60 }, vectus = { 60, 60 } },
-    shadowfang_keep = { archmage_arugal = { 26, 26 }, baron_silverlaine = { 24, 24 }, commander_springvale = { 24, 24 }, deathsworn_captain = { 25, 25 }, fenrus = { 25, 25 }, odo = { 24, 24 }, razorclaw = { 22, 22 }, rethilgore = { 20, 20 }, wolf_master_nandos = { 25, 25 } },
+    scholomance = { darkmaster_gandling = { 61, 61 }, darkreaver = { 62, 62 }, instructor_malicia = { 60, 60 }, jandice_barov = { 61, 61 }, kirtonos = { 60, 60 }, lady_illucia_barov = { 60, 60 }, lord_alexei_barov = { 60, 60 }, lorekeeper_polkelt = { 60, 60 }, marduk_blackpool = { 58, 58 }, ras_frostwhisper = { 62, 62 }, rattlegore = { 61, 61 }, the_ravenian = { 60, 60 }, theolen_krastinov = { 60, 60 }, vectus = { 60, 60 } },
+    shadowfang_keep = { archmage_arugal = { 26, 26 }, arugals_voidwalker = { 24, 25 }, baron_silverlaine = { 24, 24 }, commander_springvale = { 24, 24 }, deathsworn_captain = { 25, 25 }, fenrus = { 25, 25 }, odo = { 24, 24 }, razorclaw = { 22, 22 }, rethilgore = { 20, 20 }, wolf_master_nandos = { 25, 25 } },
     stratholme = { archivist_galford = { 60, 60 }, balnazzar = { 62, 62 }, baron_rivendare = { 62, 62 }, baroness_anastari = { 59, 59 }, black_guard_swordsmith = { 61, 62 }, cannon_master_willey = { 60, 60 }, crimson_hammersmith = { 60, 60 }, hearthsinger_forresten = { 57, 57 }, magistrate_barthilas = { 58, 58 }, maleki_the_pallid = { 61, 61 }, malor_the_zealous = { 60, 60 }, nerubenkan = { 60, 60 }, postmaster_malown = { 60, 60 }, ramstein = { 61, 61 }, skul = { 58, 58 }, stonespine = { 60, 60 }, the_unforgiven = { 57, 57 }, timmy_the_cruel = { 58, 58 } },
     sunken_temple = { atalalarion = { 50, 50 }, dreamscythe = { 53, 53 }, eranikus = { 55, 55 }, hazzas = { 53, 53 }, jammalan = { 54, 54 }, morphaz = { 52, 52 }, ogom = { 53, 53 }, weaver = { 51, 51 } },
     the_deadmines = { captain_greenskin = { 20, 20 }, cookie = { 20, 20 }, edwin_vancleef = { 21, 21 }, gilnid = { 20, 20 }, miner_johnson = { 19, 19 }, mr_smite = { 20, 20 }, rhahkzor = { 19, 19 }, sneeds_shredder = { 20, 20 } },
     the_stockade = { bazil_thredd = { 29, 29 }, bruegal = { 26, 26 }, dextren_ward = { 26, 26 }, hamhock = { 28, 28 }, kam_deepfury = { 27, 27 }, targorr = { 24, 24 } },
-    uldaman = { ancient_stone_keeper = { 44, 44 }, archaedas = { 47, 47 }, galgann = { 45, 45 }, grimlok = { 45, 45 }, ironaya = { 40, 40 }, revelosh = { 40, 40 }, the_lost_dwarves = { 40, 41 } },
+    uldaman = { ancient_stone_keeper = { 44, 44 }, archaedas = { 47, 47 }, galgann = { 45, 45 }, grimlok = { 45, 45 }, ironaya = { 40, 40 }, obsidian_sentinel = { 42, 42 }, revelosh = { 40, 40 }, the_lost_dwarves = { 40, 41 } },
     upper_blackrock_spire = { goraluk_anvilcrack = { 61, 61 }, jed_runewatcher = { 59, 59 }, solakar_flamewreath = { 60, 60 } },
     wailing_caverns = { deviate_faerie_dragon = { 20, 20 }, kresh = { 20, 20 }, lady_anacondra = { 20, 20 }, lord_cobrahn = { 20, 20 }, lord_pythas = { 21, 21 }, lord_serpentis = { 21, 21 }, mutanus = { 22, 22 }, skum = { 21, 21 }, verdan = { 21, 21 } },
-    zulfarrak = { antusul = { 48, 48 }, gahzrilla = { 46, 46 }, nekrum = { 45, 46 }, sergeant_bly = { 45, 45 }, sezzziz = { 47, 47 }, theka = { 45, 46 }, ukorz = { 48, 48 }, zumrah = { 46, 46 } },
+    zulfarrak = { antusul = { 48, 48 }, gahzrilla = { 46, 46 }, hydromancer_velratha = { 46, 46 }, nekrum = { 45, 46 }, sergeant_bly = { 45, 45 }, sezzziz = { 47, 47 }, theka = { 45, 46 }, ukorz = { 48, 48 }, zumrah = { 46, 46 } },
 }
 
 -- Faehigkeiten je Boss als Zaubernummern (Clienttabellen). Name und
@@ -2809,24 +2809,24 @@ J.BOSS_ABILITIES = {
     gnomeregan = { crowd_pummeler = { 5568, 8374, 10887 }, dark_iron_ambassador = { 184, 2601, 9053, 10870, 22425, 3053 }, electrocutioner = { 11082, 11084, 11085 }, thermaplugg = { 10101, 11518, 11521, 11524, 11526, 11527, 11798 }, viscous_fallout = { 1604 } },
     hall_of_thanes = { durgen_dirgehammer = { 11977, 19134, 25710, 43958 }, faldrim_anvilmar = { 13860, 1292602 }, magmatus = { 11970, 1293228 }, plunder = { 11130, 21055, 22911 } },
     kroldok_stronghold = { bossman_toof = { 15548, 16244, 16856 }, nargurk = { 5484, 1280259, 1280356, 770, 2974, 3043, 3355, 5246, 7321, 8380, 8492, 9490, 11572, 13810, 13812, 14324, 14914, 15258, 19281, 19974, 20066, 20186, 20301, 412609, 414644, 1280353, 1293696, 1314281 }, overlord_mugg = { 1282387, 1282393, 1282394, 1282397 }, slavecrusher_grox = { 11428, 21049, 1280085 }, twilight_commander_zarmok = { 8599, 12057, 1280011 }, war_handler_ashka = { 9128, 12057, 1282076 } },
-    lower_blackrock_spire = { gizrul = { 8269, 16128, 16495 }, halycon = { 3391, 13738 }, highlord_omokk = { 8269, 10101 }, mother_smolderweb = { 16103, 16104, 16468 }, overlord_wyrmthalak = { 12887, 15663, 16244 }, quartermaster_zigris = { 15504, 15609, 16496, 16497 }, shadow_hunter_voshgajin = { 16098 }, urok_doomhowl = { 15580, 16508, 16509 }, war_master_voone = { 3391, 10966, 15615, 15618, 15708, 15754, 16075 } },
+    lower_blackrock_spire = { gizrul = { 8269, 16128, 16495 }, halycon = { 3391, 13738 }, highlord_omokk = { 8269, 10101 }, mor_grayhoof = { 15605, 20989, 22271, 27527, 27530, 27532, 27543, 27545, 27546, 27551, 27553, 27554, 27555, 27556, 27557, 27564, 27567, 27737 }, mother_smolderweb = { 16103, 16104, 16468 }, overlord_wyrmthalak = { 12887, 15663, 16244 }, quartermaster_zigris = { 15504, 15609, 16496, 16497 }, shadow_hunter_voshgajin = { 16098 }, urok_doomhowl = { 15580, 16508, 16509 }, war_master_voone = { 3391, 10966, 15615, 15618, 15708, 15754, 16075 } },
     maraudon = { celebras = { 12747, 21793, 21807, 21968 }, landslide = { 5568, 18670, 21727, 21808 }, lord_vyletongue = { 7964, 16100, 21390, 21655 }, meshlok = { 13446, 15593 }, noxxion = { 21687, 10966, 21707 }, princess_theradras = { 3391, 21832, 21869, 21909, 22592 }, razorlash = { 11427, 15976 }, rotgrip = { 15976, 16495 }, tinkerer_gizlock = { 9143, 16100, 21833, 29419 } },
     ragefire_chasm = { bazzalan = { 744, 14873 }, jergosh = { 18267, 20800 }, oggleflint = { 5532 }, taragaman = { 11970, 18072 } },
     razorfen_downs = { amnennar = { 6136, 12642, 13009, 15530, 15531 }, glutton = { 12627, 12795 }, mordresh = { 12466, 12470 }, plaguemaw = { 11442, 12946 }, ragglesnout = { 7645, 11639, 12039, 12471 }, tutenkash = { 12255 } },
     razorfen_kraul = { agathelos = { 8260, 8269, 8285, 8359 }, aggem_thorncurse = { 6192, 8286, 14900 }, charlga_razorflank = { 6077, 8292, 8358, 8361 }, death_speaker_jargba = { 9613, 14515, 8053, 1293451 }, overlord_ramtusk = { 7165, 9128, 15548 }, roogug = { 8270, 9532 } },
     ruins_of_lordaeron = { bjork = { 14099, 1301635 }, lordaeron_captain = { 5532, 7165, 9080, 1266050 }, rathmael = { 13376, 18399 }, the_abandoned = { 6136, 14907, 1266011 }, the_butcher = { 5568, 17307, 1326990 }, viktor_the_vile = { 3358 }, witherfang = { 3358 } },
     scarlet_monastery = { arcanist_doan = { 8988, 9433, 9435, 9438, 13323 }, azshir = { 5137, 7399, 9373 }, bloodmage_thalnos = { 8053, 8814, 9613, 12470 }, fallen_champion = { 7366, 15496, 403233, 5308 }, herod = { 8260, 8269, 8989, 22540 }, high_inquisitor_fairbanks = { 8282, 8399, 11647, 12039, 12096, 15090 }, houndmaster_loksey = { 6192, 6742 }, interrogator_vishas = { 2767, 9034 }, ironspine = { 3815, 21007 }, mograine = { 1020, 5589, 8990, 9257, 14518, 25771 }, whitemane = { 9232, 9256, 9481, 12039, 14515, 22187, 770, 10458 } },
-    scholomance = { darkmaster_gandling = { 12040, 17950, 18702, 15791 }, instructor_malicia = { 8362, 13747, 15586, 17831, 17843, 18376 }, jandice_barov = { 16098 }, kirtonos = { 6016, 8379, 12882, 12889, 14515, 16467, 17228, 18144, 2974, 14325 }, lady_illucia_barov = { 12528, 12542, 14515, 17289, 18671, 19755 }, lord_alexei_barov = { 15570, 17467, 17820 }, lorekeeper_polkelt = { 8245 }, marduk_blackpool = { 17697, 12040, 15754, 17228 }, ras_frostwhisper = { 8398, 11130, 12096, 18099, 18100, 18101, 18763 }, rattlegore = { 16727, 10101, 18368 }, the_ravenian = { 15550, 15584, 17963, 18670 }, theolen_krastinov = { 8269, 16509, 18103 }, vectus = { 16046, 18399, 13376 } },
-    shadowfang_keep = { archmage_arugal = { 6547, 7588, 7621, 7803, 13797, 99, 770, 1978, 2974, 3355, 5211, 5246, 8050, 8198, 14323, 19675, 20184, 20185, 20188, 20232, 412609, 1280353, 1291663, 1328617, 19974 }, baron_silverlaine = { 7068 }, commander_springvale = { 642, 1026, 5588, 25771 }, deathsworn_captain = { 5532, 7165, 9080 }, fenrus = { 7125 }, odo = { 7481 }, rethilgore = { 7295 }, wolf_master_nandos = { 7487, 7488, 7489 } },
+    scholomance = { darkmaster_gandling = { 12040, 17950, 18702, 15791 }, darkreaver = { 15754, 17393, 22644, 23261, 429688 }, instructor_malicia = { 8362, 13747, 15586, 17831, 17843, 18376 }, jandice_barov = { 16098 }, kirtonos = { 6016, 8379, 12882, 12889, 14515, 16467, 17228, 18144, 2974, 14325 }, lady_illucia_barov = { 12528, 12542, 14515, 17289, 18671, 19755 }, lord_alexei_barov = { 15570, 17467, 17820 }, lorekeeper_polkelt = { 8245 }, marduk_blackpool = { 17697, 12040, 15754, 17228 }, ras_frostwhisper = { 8398, 11130, 12096, 18099, 18100, 18101, 18763 }, rattlegore = { 16727, 10101, 18368 }, the_ravenian = { 15550, 15584, 17963, 18670 }, theolen_krastinov = { 8269, 16509, 18103 }, vectus = { 16046, 18399, 13376 } },
+    shadowfang_keep = { archmage_arugal = { 6547, 7588, 7621, 7803, 13797, 99, 770, 1978, 2974, 3355, 5211, 5246, 8050, 8198, 14323, 19675, 20184, 20185, 20188, 20232, 412609, 1280353, 1291663, 1328617, 19974 }, arugals_voidwalker = { 7154 }, baron_silverlaine = { 7068 }, commander_springvale = { 642, 1026, 5588, 25771 }, deathsworn_captain = { 5532, 7165, 9080 }, fenrus = { 7125 }, odo = { 7481 }, rethilgore = { 7295 }, wolf_master_nandos = { 7487, 7488, 7489 } },
     shapers_terrace = { bolt = { 15588, 1310513 }, cinder = { 1310251, 1310267, 1310512 }, direhorn_matriarch = { 1287872, 1287876, 1287886 }, izharel_and_torrel = { 6136, 15089 }, nanaya = { 1290463, 1290464, 1290508, 1290512, 1291274, 1291301, 1291380 }, snowtalon = { 1310354, 1310514 }, thunderhoof = { 6535, 8078, 12553, 1310513 }, titanosaur = { 1294313 }, venomridge = { 3604, 1310365 }, vitrix = { 1312869, 1312870 } },
     stratholme = { archivist_galford = { 17274, 17293, 17366 }, balnazzar = { 12098, 13704, 17281, 17284, 17286, 17287, 17399, 17405, 18647, 2974, 13553, 13810, 14308 }, baron_rivendare = { 15708, 15754, 17393, 17467 }, baroness_anastari = { 16867, 8053, 10893, 16565, 17244, 18327, 19755, 402791 }, black_guard_swordsmith = { 1604 }, cannon_master_willey = { 10101, 15615, 16496, 17279 }, crimson_hammersmith = { 17445, 1604 }, hearthsinger_forresten = { 14443, 16100, 16244, 16798 }, magistrate_barthilas = { 10887, 14099, 16791, 16793 }, maleki_the_pallid = { 6136, 16869, 17238, 17243, 17503 }, malor_the_zealous = { 12734, 15493, 16172, 17233 }, nerubenkan = { 4962, 6016, 16795, 17235 }, postmaster_malown = { 12741, 6253, 12542, 13338 }, ramstein = { 5568, 17307, 17687 }, skul = { 6136, 12544, 15230, 15499, 16799 }, stonespine = { 14331 }, the_unforgiven = { 6136, 14907 }, timmy_the_cruel = { 8599, 17470 } },
     sunken_temple = { atalalarion = { 6524, 12887 }, dreamscythe = { 12882, 12884 }, eranikus = { 3391, 11876, 12890, 12891 }, hazzas = { 12882, 12884 }, jammalan = { 8376, 12468, 12480, 12492, 14314, 770 }, morphaz = { 12882, 12884 }, ogom = { 11639, 12471, 12493 }, weaver = { 12882, 12884 } },
     the_deadmines = { captain_greenskin = { 5208, 5532 }, cookie = { 5174, 6306 }, edwin_vancleef = { 3391, 5200 }, gilnid = { 5213 }, mr_smite = { 3391, 6264, 6432, 6435 }, rhahkzor = { 6304 }, sneeds_shredder = { 3603, 5141, 7399, 6713 } },
     the_stockade = { bazil_thredd = { 7964, 9128 }, bruegal = { 1604 }, dextren_ward = { 7165, 11976, 19134 }, hamhock = { 421, 6742 }, kam_deepfury = { 3419, 7164, 8242 }, targorr = { 3391, 8599 } },
-    uldaman = { ancient_stone_keeper = { 10094 }, archaedas = { 6524, 8269, 10252, 10258 }, galgann = { 3356, 8053, 9482, 11969 }, grimlok = { 6742, 8143, 8292, 9532, 11892 }, ironaya = { 8374, 10101, 11876 }, revelosh = { 15801, 16006 }, the_lost_dwarves = { 14516, 15620, 6268, 8242 } },
+    uldaman = { ancient_stone_keeper = { 10094 }, archaedas = { 6524, 8269, 10252, 10258 }, galgann = { 3356, 8053, 9482, 11969 }, grimlok = { 6742, 8143, 8292, 9532, 11892 }, ironaya = { 8374, 10101, 11876 }, obsidian_sentinel = { 10061, 10072 }, revelosh = { 15801, 16006 }, the_lost_dwarves = { 14516, 15620, 6268, 8242 } },
     upper_blackrock_spire = { general_drakkisath = { 15588 }, goraluk_anvilcrack = { 6253, 15580, 16172, 403233 }, jed_runewatcher = { 11972, 14516, 15749, 403233 }, lord_valthalak = { 27249, 27286, 27338, 27382 }, pyroguard_emberseer = { 16078, 16079, 16536, 13376 }, solakar_flamewreath = { 16727 }, the_beast = { 14100, 15570, 16144, 16636, 16785, 16788, 20477 }, warchief_rend_blackhand = { 8269, 13736, 15708, 15754 } },
     wailing_caverns = { kresh = { 14917, 17256, 26064 }, lady_anacondra = { 700, 5187, 8148, 9532, 43958 }, lord_cobrahn = { 744, 5188, 7965, 8040, 9532, 43958 }, lord_pythas = { 700, 5187, 8147, 9532, 43958 }, lord_serpentis = { 700, 6778, 9532, 43958 }, mutanus = { 7399, 7967, 8150, 122, 13810, 1280353, 43958 }, skum = { 6254 }, verdan = { 8142 } },
-    zulfarrak = { antusul = { 2860, 8376, 10413, 10915, 11893, 11894, 11895, 11899 }, gahzrilla = { 11131, 11836, 11902 }, nekrum = { 8600 }, sergeant_bly = { 3639, 11972, 12170, 403233 }, sezzziz = { 8362, 12039, 13704, 15537 }, theka = { 8600 }, ukorz = { 7366, 8269, 11837, 15623 }, zumrah = { 11086, 12491, 12739, 15245 } },
+    zulfarrak = { antusul = { 2860, 8376, 10413, 10915, 11893, 11894, 11895, 11899 }, gahzrilla = { 11131, 11836, 11902 }, hydromancer_velratha = { 11086, 12491, 12739, 15245 }, nekrum = { 8600 }, sergeant_bly = { 3639, 11972, 12170, 403233 }, sezzziz = { 8362, 12039, 13704, 15537 }, theka = { 8600 }, ukorz = { 7366, 8269, 11837, 15623 }, zumrah = { 11086, 12491, 12739, 15245 } },
 }
 
 -- Tipps je Boss, von Spielern gesammelt, deutsch (boss_tips_de.py), Art community.
@@ -3046,6 +3046,7 @@ J.BOSS_TIPS = {
         galgann = "Erst seine zwei Geologen töten und deren Flammenstachel unterbrechen; Flammen verstärken vom Tank bannen.",
         grimlok = "Blitzschlag und Schrumpfen unterbrechen, und nicht auf den Jadestachelbasilisken zaubern, solange er Zauber reflektiert.",
         ironaya = "Braucht den Stab der Urzeit zum Öffnen; aus ihrem Bogenzerschmettern bleiben, Kriegsdonner betäubt.",
+        obsidian_sentinel = "Wirft beim Schwächerwerden Obsidiansplitter ab: sofort töten; Zauberer, Vorsicht vor Zauberreflexion.",
         revelosh = "Kettenblitz unterbrechen und verteilen; er lässt den Schaft von Tsol für den Stab der Urzeit fallen.",
     },
     upper_blackrock_spire = {
@@ -3071,6 +3072,7 @@ J.BOSS_TIPS = {
     zulfarrak = {
         antusul = "Basilisken kommen bei 75 % und 25 % dazu: vom Heiler fernhalten und sein Totem des Erdgriffs schnell zerstören.",
         gahzrilla = "Mit dem Schlägel von Zul'Farrak am Gong beschwören; ihr Schlag schleudert hoch, also Leben voll halten.",
+        hydromancer_velratha = "Optional: lässt nur Questgegenstände fallen (Tiara der Tiefe, Mosh'aru-Tafel) – auslassen, wenn ihr sie nicht braucht.",
         nekrum = "Kommt mit Sezz'ziz nach dem Ereignis an der Treppe; einen nach dem anderen töten, jemand bleibt aufs Unterbrechen.",
         sergeant_bly = "Erst Weegli die Tür sprengen lassen; Blys Mannschaft kämpft mit ihm, also zuerst ihre Heilerin Murta töten.",
         sezzziz = "Heilung und Erneuerung unterbrechen und den Heiler auf Abstand halten, damit ihn Psychischer Schrei nicht erreicht.",

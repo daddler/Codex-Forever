@@ -9,6 +9,18 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.25.0] – 2026-12-08
+
+### Hinzugefügt
+- Fünf Bosse, die ForeverDungeonJournal 3.0.4 und Naowh 1.9.0 beide als Boss führen (`community`, `optional`, ohne Platz in der Reihenfolge, ohne Beschwörungstext – keine Quelle nennt einen): Arugal's Voidwalker (Burg Schattenfang), Obsidian Sentinel (Uldaman), Hydromancer Velratha (Zul'Farrak), Mor Grayhoof (Untere Schwarzfelsspitze), Death Knight Darkreaver (Scholomance). Beute steht jetzt am Boss; noch ohne Bild.
+
+### Nicht übernommen
+- Balnazzar (= Grand Crusader Dathrohan), Ruuzlu (Kampf von Ukorz), Gyth (Kampf von Rend), Cho'Rush (Kampf von König Gordok): stehen schon als Teil eines Bosses im Kompendium.
+- Kormok (Scholomance): die Seite hätte 769 von 716 px gebraucht („Nichts muss scrollen“); Beute weiter unter „weitere Beute“.
+
+### Tests
+- Bosskampf-Test nutzt einen erfundenen Boss statt Gyth (der jetzt im Kompendium steht).
+
 ## [1.0.24.0] – 2026-12-08
 
 ### Hinzugefügt

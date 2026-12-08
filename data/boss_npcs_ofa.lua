@@ -39,6 +39,7 @@ for npc, e in pairs({
     [260042] = { "drowned_city", "captain_dreadrise", "Captain Dreadrise" },   -- OneForAll
     [260202] = { "drowned_city", "deathless_marrow", "Deathless Marrow" },   -- OneForAll
     [260243] = { "drowned_city", "minloth", "Min'loth the Serpent" },   -- OneForAll
+    [261811] = { "shapers_terrace", "izharel_and_torrel", "Izha'Rel and Tor'Rel" },   -- OneForAll
     [263886] = { "drowned_city", "primeval_elemental", "Primeval Elemental" },   -- OneForAll
     [264177] = { "drowned_city", "gill", "Gill" },   -- OneForAll
 }) do

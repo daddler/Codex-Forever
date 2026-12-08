@@ -27378,7 +27378,8 @@ do
         local boss = { exists = true, combat = true, dead = false }
         _G.UnitExists = function(u) return u == "boss1" and boss.exists end
         _G.UnitAffectingCombat = function(u) return u == "boss1" and boss.combat end
-        _G.UnitName = function(u) return u == "boss1" and "Gyth" or "Jemand" end
+        -- Erfundener Name: der Boss darf nicht im Kompendium stehen.
+        _G.UnitName = function(u) return u == "boss1" and "Probedrache" or "Jemand" end
         _G.UnitIsDead = function(u) return u == "boss1" and boss.dead end
         _G.UnitHealth = function() return hp end
         _G.UnitHealthMax = function() return 100 end
@@ -27408,8 +27409,8 @@ do
             boss.dead = true
             BM.EngageEnd()
         end
-        local st = WeintCodex.SavedData.bossLearn["n:Gyth"]
-        assert(st._inst == "Untere Schwarzfelsspitze" and st._name == "Gyth" and st._pulls == 2, "Boss ohne Instanz/Name/Kaempfe")
+        local st = WeintCodex.SavedData.bossLearn["n:Probedrache"]
+        assert(st._inst == "Untere Schwarzfelsspitze" and st._name == "Probedrache" and st._pulls == 2, "Boss ohne Instanz/Name/Kaempfe")
         assert(st.Feueratem.maxPull == 1 and st.Schlag.maxPull == 2, "Anzahl je Kampf")
         local m, at = BM.Suggest(st.Feueratem, st)
         assert(m == "hp" and at == 50, "Vorschlag Leben: " .. tostring(m) .. " " .. tostring(at))
@@ -27472,7 +27473,7 @@ do
         -- Seite "Bosse": Instanz -> Boss -> Faehigkeit, Eingaben landen in edit.
         BM.sel.inst, BM.sel.boss, BM.sel.spell = nil, nil, nil
         BM.FixSelection()
-        assert(BM.sel.inst == "Untere Schwarzfelsspitze" and BM.sel.boss == "n:Gyth" and BM.sel.spell, "Auswahl nicht vorbelegt")
+        assert(BM.sel.inst == "Untere Schwarzfelsspitze" and BM.sel.boss == "n:Probedrache" and BM.sel.spell, "Auswahl nicht vorbelegt")
         local function Build(spell)
             local specs = {}
             local fakeB = { Section = function() end, Note = function() end, Advanced = function() end, EndAdvanced = function() end,
@@ -27511,7 +27512,7 @@ do
         byLabel["Zuerst nach dem Pull (s)"].set("4")
         assert(st.Schlag.edit and st.Schlag.edit.first == 4, "Zeit-Eingabe fehlt")
         byLabel["Diesen Boss"].onClick()
-        assert(WeintCodex.SavedData.bossLearn["n:Gyth"] == nil and BM.sel.boss == nil, "Boss loeschen geht nicht")
+        assert(WeintCodex.SavedData.bossLearn["n:Probedrache"] == nil and BM.sel.boss == nil, "Boss loeschen geht nicht")
     end)
     for _, n in ipairs(names) do _G[n] = old[n] end
     K.IsActive = oActive
