@@ -161,8 +161,14 @@ function WeintCodex.Names.StoredRealms(names)
     local found, list = {}, {}
     local function add(r) if r and r ~= "" and not found[r] then found[r] = true list[#list + 1] = r end end
     if type(sd) ~= "table" then return list end
-    local want = {}
-    for _, n in ipairs(names) do want[n] = true end
+    -- names = nil: alle Charaktere des Kontos (1.1.0.1).
+    local want
+    if names then
+        want = {}
+        for _, n in ipairs(names) do want[n] = true end
+    else
+        want = setmetatable({}, { __index = function() return true end })
+    end
     local ui = sd.ui
     for _, t in ipairs({ type(ui) == "table" and ui.chars or nil, type(ui) == "table" and ui.profileOf or nil }) do
         for key in pairs(t or {}) do
@@ -206,6 +212,18 @@ function WeintCodex.Names.Realm()
     end
     local list = WeintCodex.Names.StoredRealms(names)
     fallback = (#list == 1) and list[1] or false
+    -- 4. (1.1.0.1, Bericht: neuer Charakter "Sam", Client nennt keinen Realm,
+    --    Abklingzeitmanager ohne Speicher) Ein neuer Name hat nichts
+    --    gemerkt. Spielt das ganze Konto auf genau EINEM Realm, ist es
+    --    dieser - und wird gemerkt. Mehrere Realms: weiter nicht raten.
+    if not fallback and #list == 0 then
+        local all = WeintCodex.Names.StoredRealms(nil)
+        if #all == 1 then
+            fallback = all[1]
+            sd.lastRealm = type(sd.lastRealm) == "table" and sd.lastRealm or {}
+            sd.lastRealm[names[1]] = fallback
+        end
+    end
     return fallback or nil
 end
 

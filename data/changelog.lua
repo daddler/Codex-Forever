@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.0.1",
+        date    = "08.12.2026",
+        notes   = {
+            "|cff7C6CFFNeue Charaktere werden wieder gespeichert|r – nennt das Spiel keinen Realm, nimmt WeintCodex den Realm deiner anderen Charaktere, wenn alle auf demselben spielen. Damit lassen sich im Abklingzeitmanager Fähigkeiten wieder verschieben und ausblenden.",
+        },
+    },
+    {
         version = "1.1.0.0",
         date    = "08.12.2026",
         notes   = {

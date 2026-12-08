@@ -30567,6 +30567,21 @@ do
         G.GetRealmName = function() return nil end
         K.ForgetCharKey()
         assert(WeintCodex.RealmName() == "B", "gemerkter Realm nicht genommen")
+        -- 1.1.0.1 (Bericht: neuer Charakter "Sam", kein Realm vom Client,
+        -- Abklingzeitmanager ohne Speicher): das Konto spielt auf EINEM
+        -- Realm - dieser gilt und wird gemerkt; auf zweien wird nicht geraten.
+        G.UnitName = function() return "Sam" end
+        G.GetUnitName = function() return "Sam Arrowsmith" end
+        G.UnitFullName = function() return "Sam", "Arrowsmith" end
+        sd.lastRealm, sd.inventory = nil, nil
+        setup({ ["Una-CAMWOW EU5 Realm 3 PvE"] = { enabled = true }, ["Yuna-CAMWOW EU5 Realm 3 PvE"] = { enabled = true } })
+        assert(WeintCodex.RealmName() == "CAMWOW EU5 Realm 3 PvE", "Realm des Kontos nicht genommen: " .. tostring(WeintCodex.RealmName()))
+        assert(sd.lastRealm and sd.lastRealm.Sam == "CAMWOW EU5 Realm 3 PvE", "Realm des Kontos nicht gemerkt")
+        assert(K.CharKey() == "Sam-CAMWOW EU5 Realm 3 PvE", "neuer Charakter ohne Schluessel: " .. tostring(K.CharKey()))
+        sd.lastRealm = nil
+        setup({ ["Una-A"] = { enabled = true }, ["Yuna-B"] = { enabled = true } })
+        assert(WeintCodex.RealmName() == nil, "neuer Charakter: zwischen zwei Realms des Kontos geraten")
+        G.UnitName = function() return "Shooty" end
         sd.lastRealm, sd.inventory = keepLast, keepInv
         G.GetUnitName, G.UnitFullName = nil, nil
         G.UnitName = function() return "Shooty Peng" end

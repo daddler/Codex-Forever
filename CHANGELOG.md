@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.0.1] – 2026-12-08
+
+### Behoben
+- Realm für neue Charaktere: Nennt der Client keinen Realm (seit Build 71037) und ist für den Namen nichts gemerkt, gilt der Realm des Kontos, wenn alle gespeicherten Charaktere auf genau einem Realm stehen (`Names.Realm`, Schritt 4; wird in `lastRealm` gemerkt). Mehrere Realms: weiter nicht raten. Vorher hatte ein neuer Charakter keinen Schlüssel, `K.CharState()` blieb nil, der Abklingzeitmanager meldete „kein Speicher für diesen Charakter“ und nichts ließ sich verschieben.
+
 ## [1.1.0.0] – 2026-12-08
 
 Sammelfassung aller Änderungen seit 1.0.17.6: neues gemeinsames Einstellungsfenster, neue Navigation, einheitliche Dungeonseiten mit Karte, alle 265 Bossbilder, Stufe-60-Übersicht, Abklingzeitmanager und viele Korrekturen.
