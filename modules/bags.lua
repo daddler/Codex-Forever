@@ -207,8 +207,8 @@ local function BuildPage()
     f:SetAllPoints(cp)
     local M = WeintCodex.Metrics
     f.Head = WeintCodex.PageHead(f, {
-        eyebrow = "Leveln",
-        title   = "Taschen",
+        eyebrow = "Heute",
+        title   = "Inventar",
         sub     = "Was deine Charaktere in Taschen, auf der Bank und am Leib tragen – Stand ihres letzten Besuchs.",
         height  = BG.HEAD,
     })
@@ -485,7 +485,7 @@ function BG.Show(sub)
     local iv = IV()
     local f = BuildPage()
     f:Show()
-    WeintCodex.SetBreadcrumb("Taschen")
+    WeintCodex.SetBreadcrumb("Inventar")
     if not iv then
         f.Foot:SetText("Der Bestand ist nicht geladen.")
         return
@@ -497,7 +497,7 @@ function BG.Show(sub)
     for _, ch in ipairs(chars) do if ch.key == BG.sel then known = true end end
     if not known then BG.sel = BG.ALL end
     local items, order = SidebarItems(chars, myRealm)
-    nav.BuildSidebar("Taschen", items)
+    nav.BuildSidebar("Inventar", items)
     for i, key in ipairs(order) do
         if key == BG.sel and nav.SidebarButtons then
             local btn = nav.SidebarButtons()[i]
@@ -509,13 +509,13 @@ function BG.Show(sub)
         for _, it in ipairs(items) do
             if not it.isGroup then
                 n = n + 1
-                if order[n] == BG.sel then WeintCodex.SetBreadcrumb("Taschen", it.label) end
+                if order[n] == BG.sel then WeintCodex.SetBreadcrumb("Inventar", it.label) end
             end
         end
     end
     nav.SetInspector(Inspector(chars))
     local quests = BG.sel == BG.QUESTS
-    f.Head.Title:SetText(quests and "Questgegenstände" or "Taschen")
+    f.Head.Title:SetText(quests and "Questgegenstände" or "Inventar")
     if f.Head.Sub then
         f.Head.Sub:SetText(quests and "Was in deinen Taschen eine Quest braucht – und was weg kann, weil alle seine Quests erledigt sind."
             or "Was deine Charaktere in Taschen, auf der Bank und am Leib tragen – Stand ihres letzten Besuchs.")

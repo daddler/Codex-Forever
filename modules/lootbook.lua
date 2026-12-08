@@ -602,7 +602,7 @@ local function BuildPage()
     f:SetAllPoints(cp)
     local M = WeintCodex.Metrics
     f.Head = WeintCodex.PageHead(f, {
-        eyebrow = "Leveln",
+        eyebrow = "Instanzen",
         title   = "Beute",
         sub     = "Was in Dungeons, Schlachtzügen, beim Ruf und im PvP zu holen ist – mit Wunschliste.",
         height  = 84,

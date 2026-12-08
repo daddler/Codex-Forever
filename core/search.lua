@@ -54,21 +54,26 @@ local PAGES = {
     -- bis 6.12 stand hier "übersicht", eine ID, die die Navigation nicht
     -- kennt - der Treffer tat nichts. Import hat keinen Eintrag in der
     -- Spalte mehr; GoToTab schlaegt den Reiter unter Companion auf.
+    -- Design 12/2026: neue Reihenfolge der Leiste; die alten Namen
+    -- ("Taschen", "Materialien") bleiben als zweiter Treffer, damit wer
+    -- sie gewohnt ist, weiter hinfindet.
     { id = "uebersicht",  label = "Übersicht" },
     { id = "charakter",   label = "Charakter" },
+    { id = "taschen",     label = "Inventar" },
+    { id = "taschen",     label = "Taschen" },
     { id = "lehrer",      label = "Lehrer" },
     { id = "klassenquests", label = "Klassenquests" },
     { id = "berufe",      label = "Berufe" },
-    { id = "taschen",     label = "Taschen" },
     { id = "buecher",     label = "Entdecken" },
-    { id = "dungeons",    label = "Dungeons" },
-    { id = "beute",       label = "Beute" },
     { id = "endgame",     label = "Endgame" },
-    { id = "gruppe",      label = "Gruppencheck" },
+    { id = "dungeons",    label = "Dungeons" },
     { id = "raids",       label = "Schlachtzüge" },
+    { id = "beute",       label = "Beute" },
+    { id = "gruppe",      label = "Gruppencheck" },
     { id = "anmeldung",   label = "Raidplanung" },
     { id = "anmeldung",   label = "Anmeldung" },
     { id = "kalender",    label = "Kalender" },
+    { id = "materialien", label = "Gildenbank" },
     { id = "materialien", label = "Materialien" },
     { id = "companion",   label = "Companion" },
     { id = "import",      label = "Import" },
@@ -342,7 +347,7 @@ local function BuildDynamic()
                         local nm = names[id]
                         if not have[id] and type(nm) == "string" then
                             have[id] = true
-                            index[#index + 1] = { category = "item", label = nm .. "  · Taschen: " .. who,
+                            index[#index + 1] = { category = "item", label = nm .. "  · Inventar: " .. who,
                                 key = Fold(nm), onClick = function() BG.sel = ckey GoTo("taschen") end }
                         end
                     end

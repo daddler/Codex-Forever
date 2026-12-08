@@ -538,7 +538,7 @@ local function BuildPage()
     f:SetAllPoints(cp)
     local M = WeintCodex.Metrics
     f.Head = WeintCodex.PageHead(f, {
-        eyebrow = "Leveln",
+        eyebrow = "Fortschritt",
         title   = "Wildtierkunde",
         sub     = "Zähmbare Tiere nach Familie – was sie deinem Begleiter beibringen und wo sie stehen.",
         height  = 84,

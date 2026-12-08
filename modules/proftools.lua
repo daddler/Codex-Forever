@@ -1480,7 +1480,7 @@ local function BuildPage()
     local f = CreateFrame("Frame", nil, cp)
     f:SetAllPoints(cp)
     local PAD_X, PAD_Y = WeintCodex.Metrics.PAD_X, WeintCodex.Metrics.PAD_Y
-    f.Head = WeintCodex.PageHead(f, { eyebrow = "Leveln", title = "Berufe", sub = SUBS.gilde, height = 84 })
+    f.Head = WeintCodex.PageHead(f, { eyebrow = "Fortschritt", title = "Berufe", sub = SUBS.gilde, height = 84 })
     PT.AttachBar(f, "gilde")
     local card = WeintCodex.CreateSurface(f, { tone = "plain", radius = 14, backdrop = "bgDark" })
     card:SetPoint("TOPLEFT", f.BarHolder, "BOTTOMLEFT", 0, 0)

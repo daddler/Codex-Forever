@@ -12741,7 +12741,7 @@ do
                 end
             end
             local hits = SR.Filter("wo sehe ich meine bank?")
-            assert(cat(hits, "page", "Taschen"), "Titelleiste: 'Bank' findet die Taschen nicht")
+            assert(cat(hits, "page", "Inventar"), "Titelleiste: 'Bank' findet die Taschen nicht")
             assert(cat(SR.Filter("aggro anzeigen"), "setting"), "Titelleiste: keine Einstellung")
             assert(#SR.Filter("wie kann ich") == 0, "Titelleiste: Fuellwoerter")
         end
@@ -21434,13 +21434,18 @@ do
     local nav = WeintCodex.Navigation
     local ok, err = pcall(function()
         local want = {
-            { "uebersicht", "Leveln" }, { "charakter" }, { "lehrer" }, { "berufe" }, { "taschen" }, { "buecher" }, { "dungeons" }, { "beute" }, { "endgame" },
-            { "gruppe", "Gruppe" }, { "raids" }, { "anmeldung" },
-            { "materialien", "Gilde" },
-            { "companion", "System" }, { "settings" },
+            -- Design 12/2026 (Inventur A1): Heute, Fortschritt, Instanzen,
+            -- Gruppe & Gilde; Companion und Einstellungen unten angeheftet.
+            { "uebersicht", "Heute" }, { "charakter" }, { "taschen" },
+            { "lehrer", "Fortschritt" }, { "berufe" }, { "buecher" }, { "endgame" },
+            { "dungeons", "Instanzen" }, { "raids" }, { "beute" },
+            { "gruppe", "Gruppe & Gilde" }, { "anmeldung" }, { "materialien" },
+            { "companion" }, { "settings" },
         }
         local tabs = nav.Tabs()
         assert(#tabs == #want, "Eintraege: " .. #tabs)
+        assert(tabs[3].label == "Inventar" and tabs[13].label == "Gildenbank", "Neue Namen fehlen")
+        assert(tabs[14].pinned and tabs[15].pinned and not tabs[13].pinned, "Companion/Einstellungen nicht angeheftet")
         for i, w in ipairs(want) do
             assert(tabs[i].id == w[1] and tabs[i].group == w[2],
                 "Spalte, Platz " .. i .. ": " .. tostring(tabs[i].id) .. " / " .. tostring(tabs[i].group))
@@ -25153,7 +25158,7 @@ do
         for _, x in ipairs(SR.Filter("glitzerkiesel")) do
             if x.category == "item" then
                 hits = hits + 1
-                assert(x.label:find("Taschen: Suchtest", 1, true), "Taschen: " .. x.label)
+                assert(x.label:find("Inventar: Suchtest", 1, true), "Taschen: " .. x.label)
                 x.onClick()
             end
         end
@@ -25336,7 +25341,7 @@ do
             if t.id == "beute" then beuteAt = i end
             if t.id == "dungeons" then dungAt = i end
         end
-        assert(beuteAt and dungAt and beuteAt == dungAt + 1 and not tabs[beuteAt].group, "Beute nicht unter Dungeons in Leveln")
+        assert(beuteAt and dungAt and beuteAt == dungAt + 2 and not tabs[beuteAt].group, "Beute nicht unter Instanzen")
         local dm = LB.FindInstance("TheDeadmines")
         assert(dm and LB.Instance(dm).cat == "d" and LB.Instance(dm).kind == "classic", "Todesminen fehlen")
         local vc

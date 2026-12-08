@@ -694,7 +694,7 @@ local function EnsurePage()
     pageFrame:SetAllPoints(cp)
 
     pageHead = WeintCodex.PageHead(pageFrame, {
-        eyebrow = "System",
+        eyebrow = "Einstellungen",
         title   = "Einstellungen", titleSize = 20,
         sub     = "", subSize = 10,
         x = PAD_X, y = 14, height = HEAD_H,

@@ -32,9 +32,9 @@ P["nav:lehrer"] = { title = "Lehrer",
 P["nav:berufe"] = { title = "Berufe",
     text = "Deine Berufe und Rezepte, auch die der Twinks, und wo man fehlende Rezepte bekommt. Gelernt zählt erst, wenn du das Berufsfenster einmal geöffnet hast.",
     words = "rezept rezepte handwerk crafting skill skillen profession" }
-P["nav:taschen"] = { title = "Taschen",
+P["nav:taschen"] = { title = "Inventar",
     text = "Was alle deine Charaktere in Taschen, Bank und Ausrüstung haben. Die Bank zählt erst, wenn du sie einmal geöffnet hast.",
-    words = "bestand inventar bank lager twink gegenstände" }
+    words = "bestand inventar taschen bank lager twink gegenstände" }
 P["nav:buecher"] = { title = "Entdecken",
     text = "Bücher der Bibliothek, der Gemütliche Schlafsack und die Ruf-Belohnungen beim Rüstmeister: was du schon hast, welcher Schritt fehlt und was du mit deinem Ruf kaufen kannst.",
     words = "bücher bibliothek schlafsack sammeln ruf fraktion rüstmeister belohnung belohnungen" }
@@ -56,9 +56,9 @@ P["nav:raids"] = { title = "Schlachtzüge",
 P["nav:anmeldung"] = { title = "Raidplanung",
     text = "Anmeldung und Kalender der Gilde, aus dem Discord über die Companion.",
     words = "anmeldung kalender termin raid discord" }
-P["nav:materialien"] = { title = "Materialien",
+P["nav:materialien"] = { title = "Gildenbank",
     text = "Was die Gilde an Material sammelt. Die Liste füllt sich erst, wenn die Gilde Ziele setzt.",
-    words = "material farm gildenbank" }
+    words = "material materialien farm gildenbank" }
 P["nav:companion"] = { title = "Companion",
     text = "Verbindung zur WeintCompanion auf dem Rechner und zum Discord. Reiter „Import“ nimmt einen WCIMPORT-Text an.",
     words = "discord import companion bot sync" }

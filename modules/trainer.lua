@@ -386,7 +386,7 @@ local function BuildPage()
     local PAD_X, PAD_Y, GAP = WeintCodex.Metrics.PAD_X, WeintCodex.Metrics.PAD_Y, WeintCodex.Metrics.GAP
 
     f.Head = WeintCodex.PageHead(f, {
-        eyebrow = "Leveln",
+        eyebrow = "Fortschritt",
         title   = "Lehrer",
         sub     = "Was dir dein Klassenlehrer beibringt, was es kostet – und wo du Waffen lernst.",
         height  = 84,

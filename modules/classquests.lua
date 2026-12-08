@@ -456,7 +456,7 @@ local function BuildPage()
     f:SetAllPoints(cp)
     local PAD_X, PAD_Y, GAP = WeintCodex.Metrics.PAD_X, WeintCodex.Metrics.PAD_Y, WeintCodex.Metrics.GAP
     f.Head = WeintCodex.PageHead(f, {
-        eyebrow = "Leveln",
+        eyebrow = "Fortschritt",
         title   = "Klassenquests",
         sub     = "Quests nur für deine Klasse – manche lehren einen Zauber, den kein Lehrer hat.",
         height  = 84,

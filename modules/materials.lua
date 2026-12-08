@@ -226,7 +226,7 @@ local function RefreshMatDisplay(matData, filterCat)
     end
 
     f.Title:SetText((not filterCat or filterCat == "Alle") and "Alle Materialien" or filterCat)
-    WeintCodex.SetBreadcrumb("Materialien", (not filterCat or filterCat == "Alle") and "Gildenbank" or filterCat)
+    WeintCodex.SetBreadcrumb("Gildenbank", (not filterCat or filterCat == "Alle") and "Gildenbank" or filterCat)
 
     local items = dataSource.items
     if filterCat and filterCat ~= "Alle" then
@@ -527,7 +527,7 @@ function WeintCodex.Materials.Show()
         }
     end
 
-    WeintCodex.Navigation.BuildSidebar("Materialien", sidebarItems)
+    WeintCodex.Navigation.BuildSidebar("Gildenbank", sidebarItems)
     RefreshMatDisplay(matData, "Alle")
 end
 

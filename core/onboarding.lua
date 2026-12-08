@@ -113,12 +113,13 @@ local TOUR_STEPS = {
     { chapter = "Erste Schritte", icon = ICON .. "INV_Misc_Map_01",
       title = "So ist das Fenster aufgebaut",
       body =
-        "Links steht die Navigationsspalte, in vier Gruppen: " .. A("Leveln")
-        .. " (Übersicht, Charakter, Lehrer mit Klassenquests, Berufe, Dungeons) – dein Charakter und sein Weg; "
-        .. A("Gruppe") .. " (Gruppencheck, Schlachtzüge, Anmeldung, Kalender) – "
-        .. "zusammen spielen; " .. A("Gilde") .. " (Materialien) "
-        .. "und " .. A("System") .. " (Companion mit Synchronisierung und Import, "
-        .. "Einstellungen).\n\n"
+        "Links steht die Leiste, in vier Gruppen: " .. A("Heute")
+        .. " (Übersicht, Charakter, Inventar); " .. A("Fortschritt")
+        .. " (Lehrer mit Klassenquests, Berufe, Entdecken, Endgame); "
+        .. A("Instanzen") .. " (Dungeons, Schlachtzüge, Beute) und "
+        .. A("Gruppe & Gilde") .. " (Gruppencheck, Raidplanung, Gildenbank). "
+        .. "Unten angeheftet stehen " .. A("Companion") .. " mit dem Stand der "
+        .. "Brücke und die " .. A("Einstellungen") .. ".\n\n"
         .. "In der Mitte steht die Seite. Rechts erscheint ein schmales Feld, "
         .. "sobald es zur Seite etwas zu sagen gibt — die Begründung zu dem, "
         .. "was links steht. Wenn dich etwas wundert, steht die Antwort "
@@ -237,10 +238,10 @@ local TOUR_STEPS = {
     --------------------------------------------------
 
     { chapter = "Die Gilde", icon = ICON .. "INV_Crate_01",
-      title = "Materialien und Import",
+      title = "Gildenbank und Import",
       feature = "materials.view",
       body =
-        "Unter " .. A("Materialien") .. " steht, was in der Gildenbank liegt. "
+        "Unter " .. A("Gildenbank") .. " steht, was in der Gildenbank liegt. "
         .. "Öffne die Gildenbank einmal, und WeintCodex nimmt auf, was es "
         .. "sieht.\n\n"
         .. E("Sollbestände sind noch keine hinterlegt.") .. " Welche "

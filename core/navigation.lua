@@ -39,73 +39,58 @@ local tabs = {
     -- "import" lebt weiter fuer /wc import, Suche und Verweise.
     -- (6.6.2.1 hatte die Spalte nach dem geordnet, was ansteht; der
     -- Gruppencheck stand unter Leveln, Import unter Gilde.)
+    -- Design 12/2026 (docs/design/2026-12/funktionsinventur-und-zuordnung.md,
+    -- A1): vier Gruppen nach dem, was der Spieler gerade will - Heute,
+    -- Fortschritt, Instanzen, Gruppe & Gilde - und unten angeheftet
+    -- Companion (mit Status) und Einstellungen. Die IDs bleiben, nur
+    -- Beschriftung und Reihenfolge aendern sich: "taschen" heisst jetzt
+    -- Inventar, "materialien" Gildenbank. Gemerkte Seiten, /wc-Befehle,
+    -- Suche und Verweise treffen dadurch weiter.
     { id = "uebersicht", icon = ICON_PATH .. "nav_uebersicht", label = "Übersicht",
-      group = "Leveln" },
+      group = "Heute" },
     { id = "charakter",  icon = ICON_PATH .. "nav_charakter",  label = "Charakter" },
-    -- Seit 6.6.0.0: was der Klassenlehrer lehrt (modules/trainer.lua).
-    -- Ohne feature: dieselbe Auskunft, die jeder Lehrer im Spiel gibt.
-    { id = "lehrer",     icon = ICON_PATH .. "nav_lehrer",     label = "Lehrer" },
-    -- Seit 6.14.0.0: Rezepte nach deiner Fertigkeit und die Lehrer der
-    -- Berufe (modules/professions.lua). Ohne feature, wie der Lehrer.
-    { id = "berufe",     icon = ICON_PATH .. "nav_berufe",     label = "Berufe" },
-    -- Seit 6.25.0.0: was deine Charaktere tragen (modules/bags.lua). Ohne
-    -- feature: der eigene Bestand, aus dem eigenen Client.
-    { id = "taschen",    icon = ICON_PATH .. "nav_taschen",    label = "Taschen" },
-    -- Seit 6.59.0.0: Buecher der Bibliothek - wo sie liegen, was passt
-    -- (modules/books.lua). Ohne feature: Stand aus dem eigenen Client.
-    -- 1.5.0.0 (Wunsch: "Buecher in eine Oberkategorie, darin Buecher und
-    -- der Schlafsack"): Beschriftung "Entdecken"; die Kennung bleibt
-    -- "buecher", damit gemerkte Seiten und /wc buecher weiter treffen.
-    { id = "buecher",    icon = ICON_PATH .. "nav_buecher",    label = "Entdecken" },
+    -- Seit 6.25.0.0 (bis 12/2026 "Taschen"): was deine Charaktere tragen
+    -- (modules/bags.lua). Ohne feature: der eigene Bestand.
+    { id = "taschen",    icon = ICON_PATH .. "nav_taschen",    label = "Inventar",
+      oldLabel = "Taschen" },
 
-    -- Die Dungeons, ohne feature: Namen, Gebiete und Stufenbereiche stehen
-    -- in data/dungeons.lua. Gildenintern sind allein die Rollen-Tipps des
-    -- Bots, und die gaten in der Seite (siehe data/roles.lua) - der
-    -- neutrale Teil bleibt damit offen.
-    { id = "dungeons",   icon = ICON_PATH .. "nav_dungeons",   label = "Dungeons" },
-    -- Beute (modules/lootbook.lua): was in Dungeons, Schlachtzuegen, beim
-    -- Ruf und im PvP faellt, mit Wunschliste. Ohne feature: Bestand aus
-    -- data/loot.lua, Namen vom eigenen Client. Nimmt den Platz, den
-    -- 6.61.1.0 freigegeben hatte - die Spalte ist damit wieder VOLL.
-    { id = "beute",      icon = ICON_PATH .. "nav_beute",      label = "Beute" },
-    -- 1.0.10.0 (Wunsch: "eine Rubrik Level 60 oder Endgame auf der linken
-    -- Seite"): Einstimmungen, Tier 0, Dungeons ab 55, Ruf (modules/
-    -- endgame.lua). Ohne feature: Stand aus dem eigenen Client. Dafuer
-    -- ruecken die Eintraege zusammen (NAV_ITEM_H 35 -> 33, NAV_ITEM_GAP
-    -- 2 -> 1) - die Spalte passt weiter ohne Rollen.
+    -- Seit 6.6.0.0: was der Klassenlehrer lehrt (modules/trainer.lua).
+    { id = "lehrer",     icon = ICON_PATH .. "nav_lehrer",     label = "Lehrer",
+      group = "Fortschritt" },
+    -- Seit 6.14.0.0: Rezepte und Lehrer der Berufe (modules/professions.lua).
+    { id = "berufe",     icon = ICON_PATH .. "nav_berufe",     label = "Berufe" },
+    -- Buecher, Schlafsack, Ruf (modules/books.lua). Kennung bleibt "buecher".
+    { id = "buecher",    icon = ICON_PATH .. "nav_buecher",    label = "Entdecken" },
+    -- 1.0.10.0: Einstimmungen, Tier 0, Dungeons ab 55, Ruf (modules/endgame.lua).
     { id = "endgame",    icon = ICON_PATH .. "nav_endgame",    label = "Endgame" },
 
-    -- Bewusst OHNE feature: der Gruppencheck liest ausschliesslich die
-    -- Ausruestung der Leute, die gerade neben einem stehen. Das ist keine
-    -- gildeninterne Lieferung, sondern dieselbe Auskunft, die jeder
-    -- Client ueber "Untersuchen" ohnehin gibt. Erster Eintrag der Gruppe:
-    -- die unmittelbare Bereitschaft, fuer Dungeon wie Schlachtzug.
-    { id = "gruppe",     icon = ICON_PATH .. "nav_gruppe",     label = "Gruppencheck",
-      group = "Gruppe" },
-
-    -- Die Schlachtzuege selbst: Instanzen, Bosse, ID-Fortschritt - ein
-    -- Wissensbereich. Bewusst OHNE feature - der Bestand steht in
-    -- data/raids.lua und kommt nicht vom Bot.
+    -- Die Dungeons, ohne feature (data/dungeons.lua). Gildenintern sind
+    -- allein die Rollen-Tipps des Bots, und die gaten in der Seite.
+    { id = "dungeons",   icon = ICON_PATH .. "nav_dungeons",   label = "Dungeons",
+      group = "Instanzen" },
+    -- Die Schlachtzuege: Bestand aus data/raids.lua, nicht vom Bot.
     { id = "raids",      icon = ICON_PATH .. "nav_bosse",      label = "Schlachtzüge" },
+    -- Beute (modules/lootbook.lua) mit Wunschliste.
+    { id = "beute",      icon = ICON_PATH .. "nav_beute",      label = "Beute" },
 
-    -- Die Anmeldeliste und der Kalender dagegen sind gildeninterne
-    -- Lieferungen. Seit 6.61.1.0 ein Eintrag ("Kalender und Anmeldung als
-    -- ein Punkt", Wunsch des Spielers): die Spalte zeigt beide als Gruppen,
-    -- gesperrt wird je Gruppe (raids.view / calendar.view), nicht der Eintrag.
-    -- Die ID "kalender" lebt als Reiter weiter (SUBTABS).
+    -- Bewusst OHNE feature: der Gruppencheck liest nur die Ausruestung der
+    -- Leute neben einem - dieselbe Auskunft wie "Untersuchen".
+    { id = "gruppe",     icon = ICON_PATH .. "nav_gruppe",     label = "Gruppencheck",
+      group = "Gruppe & Gilde" },
+    -- Anmeldung + Kalender; gesperrt wird je Gruppe (PLAN_FEATURES).
     { id = "anmeldung",  icon = ICON_PATH .. "nav_kalender",   label = "Raidplanung" },
+    -- Bis 12/2026 "Materialien" (modules/materials.lua).
+    { id = "materialien", icon = ICON_PATH .. "nav_materialien", label = "Gildenbank",
+      oldLabel = "Materialien", feature = "materials.view" },
 
-    { id = "materialien", icon = ICON_PATH .. "nav_materialien", label = "Materialien",
-      group = "Gilde", feature = "materials.view" },
-
+    -- Unten angeheftet: Technik. Der Companion-Eintrag traegt den Zustand
+    -- der Bruecke (frueher die Kontozeile am Fuss der Spalte).
     { id = "companion",  icon = ICON_PATH .. "nav_companion",  label = "Companion",
-      group = "System" },
-
-    -- Bewusst OHNE feature: die Einstellungen sind die Bedienung des Addons
-    -- selbst, keine gildeninterne Lieferung. Eine gesperrte Einstellungsseite
-    -- wuerde ausserdem genau den Weg versperren, ueber den man abstellt, was
-    -- einen gestoert hat.
-    { id = "settings",   icon = ICON_PATH .. "nav_einstellungen", label = "Einstellungen" },
+      pinned = true },
+    -- Bewusst OHNE feature: eine gesperrte Einstellungsseite wuerde den Weg
+    -- versperren, ueber den man abstellt, was einen gestoert hat.
+    { id = "settings",   icon = ICON_PATH .. "nav_einstellungen", label = "Einstellungen",
+      pinned = true },
 }
 
 -- Bereiche OHNE eigenen Eintrag in der Spalte: ein Reiter unter einem
@@ -133,7 +118,8 @@ WeintCodex.Navigation.SUBTABS = SUBTABS
 function WeintCodex.Navigation.Tabs()
     local out = {}
     for i, t in ipairs(tabs) do
-        out[i] = { id = t.id, label = t.label, group = t.group, feature = t.feature }
+        out[i] = { id = t.id, label = t.label, group = t.group, feature = t.feature,
+                   pinned = t.pinned, oldLabel = t.oldLabel }
     end
     return out
 end
@@ -176,15 +162,32 @@ local NAV_GLYPH    = 18
 -- Fenster zur Verfuegung steht. `.github/tests/load_test.lua` haelt
 -- die beiden gegeneinander - damit ist aus dem Kommentar "wer hier
 -- etwas ergaenzt, rechnet nach" eine Pruefung geworden.
-local NAV_FOOTER_H = 56   -- Kontozeile am Fuss
+-- Design 12/2026: die Kontozeile am Fuss ist im Companion-Eintrag
+-- aufgegangen (Name und Lieferstand stehen dort). Unten angeheftet
+-- stehen Companion (zweizeilig, mit Status) und Einstellungen; oben
+-- das Suchfeld (Etappe 2). Alles zusammen muss in die Hoehe passen,
+-- die das KLEINSTE Fenster unter der Titelleiste laesst.
+local NAV_FOOTER_H   = 0
+local NAV_PINNED_H   = 40   -- Companion zweizeilig; Einstellungen nutzt NAV_ITEM_H
+local NAV_PINNED_SEP = 13   -- Trennlinie ueber den angehefteten Eintraegen
+local NAV_SEARCH_H   = 0    -- Suchfeld oben (gesetzt in Etappe 2)
+
+local function PinnedHeight(tabDef)
+    return tabDef.id == "companion" and NAV_PINNED_H or NAV_ITEM_H
+end
 
 function WeintCodex.Navigation.NavColumnHeight()
-    local h = NAV_PAD
+    local h = NAV_PAD + NAV_SEARCH_H
+    local pinned = NAV_PAD + NAV_PINNED_SEP
     for _, tabDef in ipairs(tabs) do
-        if tabDef.group then h = h + NAV_GROUP_TOP + NAV_GROUP_H end
-        h = h + NAV_ITEM_H + NAV_ITEM_GAP
+        if tabDef.pinned then
+            pinned = pinned + PinnedHeight(tabDef) + NAV_ITEM_GAP
+        else
+            if tabDef.group then h = h + NAV_GROUP_TOP + NAV_GROUP_H end
+            h = h + NAV_ITEM_H + NAV_ITEM_GAP
+        end
     end
-    return h
+    return h + pinned
 end
 
 function WeintCodex.Navigation.NavColumnBudget()
@@ -232,10 +235,27 @@ end
 -- automatisch nach unten schiebt.
 do
     local rail = WeintCodex.NavColumn
-    local y = -NAV_PAD
+    local y = -NAV_PAD - NAV_SEARCH_H
+    -- Angeheftete Eintraege laufen von unten nach oben.
+    local pinnedList = {}
+    for _, tabDef in ipairs(tabs) do
+        if tabDef.pinned then table.insert(pinnedList, tabDef) end
+    end
+    local pinnedY = {}
+    local yb = NAV_PAD
+    for i = #pinnedList, 1, -1 do
+        pinnedY[pinnedList[i].id] = yb
+        yb = yb + PinnedHeight(pinnedList[i]) + NAV_ITEM_GAP
+    end
+    local sep = rail:CreateTexture(nil, "ARTWORK")
+    sep:SetHeight(1)
+    sep:SetPoint("BOTTOMLEFT",  rail, "BOTTOMLEFT",  NAV_PAD, yb + 6)
+    sep:SetPoint("BOTTOMRIGHT", rail, "BOTTOMRIGHT", -NAV_PAD, yb + 6)
+    sep:SetColorTexture(C.border[1], C.border[2], C.border[3], 1.0)
+    WeintCodex.Navigation._pinnedSep = sep
 
     for _, tabDef in ipairs(tabs) do
-        if tabDef.group then
+        if tabDef.group and not tabDef.pinned then
             local lbl = WeintCodex.Eyebrow(rail, tabDef.group, { color = "textFaint", size = 10 })
             lbl:SetPoint("TOPLEFT", rail, "TOPLEFT", NAV_PAD + 11, y - NAV_GROUP_TOP + 4)
             WeintCodex.Navigation._groupLabels = WeintCodex.Navigation._groupLabels or {}
@@ -244,10 +264,16 @@ do
         end
 
         local btn = CreateFrame("Button", nil, rail)
-        btn:SetHeight(NAV_ITEM_H)
-        btn:SetPoint("TOPLEFT",  rail, "TOPLEFT",  NAV_PAD, y)
-        btn:SetPoint("TOPRIGHT", rail, "TOPRIGHT", -NAV_PAD, y)
-        y = y - NAV_ITEM_H - NAV_ITEM_GAP
+        if tabDef.pinned then
+            btn:SetHeight(PinnedHeight(tabDef))
+            btn:SetPoint("BOTTOMLEFT",  rail, "BOTTOMLEFT",  NAV_PAD, pinnedY[tabDef.id])
+            btn:SetPoint("BOTTOMRIGHT", rail, "BOTTOMRIGHT", -NAV_PAD, pinnedY[tabDef.id])
+        else
+            btn:SetHeight(NAV_ITEM_H)
+            btn:SetPoint("TOPLEFT",  rail, "TOPLEFT",  NAV_PAD, y)
+            btn:SetPoint("TOPRIGHT", rail, "TOPRIGHT", -NAV_PAD, y)
+            y = y - NAV_ITEM_H - NAV_ITEM_GAP
+        end
 
         local bg = btn:CreateTexture(nil, "BACKGROUND")
         bg:SetAllPoints(btn)
@@ -282,6 +308,17 @@ do
         label:SetWordWrap(false)
         label:SetText(tabDef.label)
         btn._label = label
+        btn._tabDef = tabDef
+        -- Companion: zweite Zeile mit dem Stand der Bruecke (frueher die
+        -- Kontozeile am Fuss). Gesetzt in RefreshAccount.
+        if tabDef.id == "companion" then
+            label:ClearAllPoints()
+            label:SetPoint("TOPLEFT", icon, "TOPRIGHT", 10, 3)
+            label:SetPoint("RIGHT", btn, "RIGHT", -28, 0)
+            local st = WeintCodex.Eyebrow(btn, "", { color = "textFaint", size = 9 })
+            st:SetPoint("TOPLEFT", label, "BOTTOMLEFT", 0, -3)
+            btn._status = st
+        end
 
         -- Rechter Rand: entweder eine Zahl (Bossanzahl, Warteschlange) oder
         -- ein Statuspunkt. Beides setzt die Startseite (modules/home.lua) aus echtem Zustand
@@ -323,6 +360,9 @@ do
             if not (WeintCodex.IsCompact and WeintCodex.IsCompact()) or self._locked then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(tabDef.label)
+            if self._statusText then
+                GameTooltip:AddLine(self._statusText, C.textFaint[1], C.textFaint[2], C.textFaint[3], true)
+            end
             GameTooltip:Show()
         end)
         btn:SetScript("OnClick", function(self)
@@ -353,50 +393,19 @@ end
 -- eine Live-Verbindung.
 --------------------------------------------------
 
-do
-    local rail = WeintCodex.NavColumn
-    local foot = CreateFrame("Frame", nil, rail)
-    foot:SetHeight(44)
-    foot:SetPoint("BOTTOMLEFT",  rail, "BOTTOMLEFT",  NAV_PAD, NAV_PAD)
-    foot:SetPoint("BOTTOMRIGHT", rail, "BOTTOMRIGHT", -NAV_PAD, NAV_PAD)
-
-    local av = CreateFrame("Frame", nil, foot)
-    av:SetSize(28, 28)
-    av:SetPoint("LEFT", foot, "LEFT", 0, 0)
-    local avTex = av:CreateTexture(nil, "ARTWORK")
-    avTex:SetAllPoints(av)
-    WeintCodex.ApplyVerticalGradient(avTex, "brandA", "brandB")
-    WeintCodex.CutCorners(av, 14, "bgPanel")
-
-    local initial = av:CreateFontString(nil, "OVERLAY")
-    initial:SetFont(WeintCodex.Fonts.monoBold, 12, "")
-    initial:SetPoint("CENTER", av, "CENTER", 0, 0)
-    initial:SetTextColor(1, 1, 1, 1)
-
-    local name = foot:CreateFontString(nil, "OVERLAY")
-    name:SetFont(WeintCodex.Fonts.sans, 12, "")
-    name:SetPoint("TOPLEFT", av, "TOPRIGHT", 10, -1)
-    name:SetTextColor(C.textMuted[1], C.textMuted[2], C.textMuted[3])
-
-    local state = WeintCodex.Eyebrow(foot, "", { color = "successBright", size = 9 })
-    state:SetPoint("TOPLEFT", name, "BOTTOMLEFT", 0, -2)
-    WeintCodex.Navigation._footText = { name, state }
-
-    function WeintCodex.Navigation.RefreshAccount()
-        local who = UnitName("player") or "?"
-        initial:SetText(WeintCodex.Upper(WeintCodex.Utf8Sub(who, 1, 1)))
-        name:SetText(who)
-
-        local inbox = _G.WeintCompanionInboxDB
-        local ver = inbox and inbox.companionVersion
-        if ver then
-            state:SetText(WeintCodex.Spaced(WeintCodex.Upper("Companion " .. tostring(ver))))
-            state:SetTextColor(C.successBright[1], C.successBright[2], C.successBright[3])
-        else
-            state:SetText(WeintCodex.Spaced("KEINE LIEFERUNG"))
-            state:SetTextColor(C.textFaint[1], C.textFaint[2], C.textFaint[3])
-        end
+function WeintCodex.Navigation.RefreshAccount()
+    local btn = tabButtons["companion"]
+    if not (btn and btn._status) then return end
+    local inbox = _G.WeintCompanionInboxDB
+    local ver = inbox and inbox.companionVersion
+    if ver then
+        btn._status:SetText(WeintCodex.Spaced(WeintCodex.Upper("Lieferung " .. tostring(ver))))
+        btn._status:SetTextColor(C.successBright[1], C.successBright[2], C.successBright[3])
+    else
+        btn._status:SetText(WeintCodex.Spaced("KEINE LIEFERUNG"))
+        btn._status:SetTextColor(C.textFaint[1], C.textFaint[2], C.textFaint[3])
     end
+    btn._statusText = ver and ("Companion " .. tostring(ver) .. " – letzte Lieferung liegt vor") or "Keine Lieferung der Companion"
 end
 
 -- Zahl am rechten Rand eines Navigationseintrags (z.B. "14" bei Bossguides).
@@ -679,7 +688,8 @@ function WeintCodex.Navigation.SetCompact(on)
         else btn._dot:SetPoint("RIGHT", btn, "RIGHT", -10, 0) end
     end
     for _, l in ipairs(WeintCodex.Navigation._groupLabels or {}) do l:SetShown(not on) end
-    for _, t in ipairs(WeintCodex.Navigation._footText or {}) do t:SetShown(not on) end
+    local cb = tabButtons["companion"]
+    if cb and cb._status then cb._status:SetShown(not on) end
     compactMenuOpen = false
     WeintCodex.Navigation.PlaceSubNav()
     if subNavColumn and subNavColumn:IsShown() and on then subNavColumn:Hide() end
