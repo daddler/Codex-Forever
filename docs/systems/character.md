@@ -353,6 +353,8 @@ Kein Spielertext nennt es.
   `triageGreens`, `triageAuction`), läuft wie der Bestand ohne Oberfläche.
   Gerechnet wird bei Ereignissen, nie je Bild; Einträge aus einem Vorrat.
 
+**Questgegenstände aus ATT (1.0.26.0).** Zusätzlich zu dem, was der Client sagt (Klasse Quest, Questinfo, Ziel im Questlog), schützt `BT.QuestItemNeeded` Schlüssel und Gegenstände, die laut `data/questitems.lua` zu einer Quest gehören oder sie ausgeben – solange eine dieser Quests nicht als erledigt gemeldet ist; ohne Antwort des Clients gilt sie als offen. Die Datei ist **erzeugt** von `.github/scripts/import_questitems.py` aus `Data/QuestProviders.lua` von QuestItemCleanerForever; nur diese Datei steht laut dessen LICENSE unter MIT (aus der Forever-Datenbank von ALL THE THINGS), der Rest des Addons ist „All Rights Reserved“ – kein Code übernommen. „usable“ bleibt draußen (das Addon selbst traut der Liste wenig).
+
 ## Berufe *(seit 6.14.0.0)*
 
 `modules/professions.lua` (`WeintCodex.Professions`), Navigation „Berufe“

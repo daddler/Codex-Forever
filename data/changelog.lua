@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.0.26.0",
+        date    = "08.12.2026",
+        notes   = {
+            "|cff7C6CFFAusmisten schont Quests|r – bei vollen Taschen schlägt WeintCodex keine Schlüssel mehr vor und keine Gegenstände, die du noch für eine offene Quest brauchst.",
+        },
+    },
+    {
         version = "1.0.25.0",
         date    = "08.12.2026",
         notes   = {

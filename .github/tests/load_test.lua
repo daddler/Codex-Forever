@@ -26179,6 +26179,29 @@ do
     Check(ok, "Bestenliste der Flugspiele" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.0.26.0: Questgegenstaende aus data/questitems.lua - Schluessel immer,
+-- sonst solange eine Quest nicht erledigt ist; ohne Antwort gilt sie als offen.
+do
+    local G = _G
+    local QI, ql, flag = G.WeintCodex.QuestItems, G.C_QuestLog, G.IsQuestFlaggedCompleted
+    local BT = G.WeintCodex.UIBagTriage
+    local ok, err = pcall(function()
+        assert(type(QI) == "table" and next(QI.ITEMS) and next(QI.KEYS), "data/questitems.lua nicht geladen")
+        G.WeintCodex.QuestItems = { ITEMS = { [10] = { 1, 2 }, [11] = { 3 } }, KEYS = { [12] = true } }
+        local done = { [1] = true, [2] = true }
+        G.C_QuestLog = { IsQuestFlaggedCompleted = function(q) return done[q] == true end }
+        assert(BT.QuestItemNeeded(10) == false, "alle Quests erledigt: trotzdem geschuetzt")
+        assert(BT.QuestItemNeeded(11) == true, "offene Quest: nicht geschuetzt")
+        assert(BT.QuestItemNeeded(12) == true, "Schluessel nicht geschuetzt")
+        assert(BT.QuestItemNeeded(13) == false, "fremder Gegenstand geschuetzt")
+        G.C_QuestLog, G.IsQuestFlaggedCompleted = nil, nil
+        assert(BT.QuestItemNeeded(10) == true, "ohne Antwort des Clients als erledigt gewertet")
+        assert(select(2, BT.Evaluate({ itemID = 12, quality = 0, stackCount = 1 }, 0, 1)) == "quest", "Evaluate schuetzt Schluessel nicht")
+    end)
+    G.WeintCodex.QuestItems, G.C_QuestLog, G.IsQuestFlaggedCompleted = QI, ql, flag
+    Check(ok, "Ausmisten: Questgegenstaende und Schluessel (ATT) geschuetzt" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- Ausmisten (ui/bagtriage.lua, Reiter der Taschen): Grau zuerst, unbekannt
 -- ist kein Vorschlag, Quest und Behalten geschuetzt, Beute gegen Platz.
 do

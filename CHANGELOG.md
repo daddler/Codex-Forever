@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.0.26.0] – 2026-12-08
+
+### Hinzugefügt
+- Ausmisten bei vollen Taschen: schützt zusätzlich Schlüssel und Gegenstände, die zu einer noch nicht erledigten Quest gehören oder sie ausgeben (`BT.QuestItemNeeded`, `data/questitems.lua`: 2658 Gegenstände, 64 Schlüssel). Erzeugt von `.github/scripts/import_questitems.py` aus QuestItemCleanerForever 0.5.8, `Data/QuestProviders.lua` (ALL THE THINGS, MIT); nur Daten, eigener Code. Antwortet der Client nicht, gilt die Quest als offen.
+
 ## [1.0.25.0] – 2026-12-08
 
 ### Hinzugefügt

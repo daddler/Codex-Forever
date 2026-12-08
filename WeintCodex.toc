@@ -3,7 +3,7 @@
 ## Notes: Raid Guide & Intelligence System — Forever Edition
 ## Author: Fabian
 ## IconTexture: Interface\AddOns\WeintCodex\media\ui\logo_64
-## Version: 1.0.25.0
+## Version: 1.0.26.0
 ## SavedVariables: WeintCodex_SavedData, WeintCompanionDB, WeintCompanionInboxDB, WeintCodex_WhispersAccount
 ## SavedVariablesPerCharacter: WeintCodex_Whispers, WeintCodex_Backup
 
@@ -224,6 +224,8 @@ data/questevents.lua
 # Stufen und Sammelberufe je Gebiet (6.26.5.0); gelesen von ui/zoneinfo.lua.
 data/zoneinfo.lua
 data/zonegather.lua
+# Questgegenstaende fuer das Ausmisten (1.0.26.0, erzeugt, ATT ueber QuestItemCleanerForever, MIT).
+data/questitems.lua
 
 #
 # data/roles.lua steht NACH data/specs.lua: es liest die Talentbaeume,

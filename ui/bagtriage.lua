@@ -209,6 +209,30 @@ local function Release()
     for i = #cand, 1, -1 do pool[#pool + 1] = cand[i] cand[i] = nil end
 end
 
+-- 1.0.26.0: Gegenstaende, die laut data/questitems.lua (ATT ueber
+-- QuestItemCleanerForever, MIT) zu einer Quest gehoeren oder sie ausgeben,
+-- und Schluessel. Geschuetzt, solange eine dieser Quests nicht als erledigt
+-- gemeldet ist - antwortet der Client nicht, gilt sie als offen (unbekannt
+-- ist nicht erledigt). Eigene Regel, kein Code des Addons.
+local function QuestDone(q)
+    local ql = _G.C_QuestLog
+    local f = ql and ql.IsQuestFlaggedCompleted or _G.IsQuestFlaggedCompleted
+    if type(f) ~= "function" then return false end
+    local ok, done = pcall(f, q)
+    return ok and Plain(done) == true
+end
+function BT.QuestItemNeeded(id)
+    local QI = WeintCodex.QuestItems
+    if type(QI) ~= "table" or not id then return false end
+    if QI.KEYS and QI.KEYS[id] then return true end
+    local qs = QI.ITEMS and QI.ITEMS[id]
+    if not qs then return false end
+    for i = 1, #qs do
+        if not QuestDone(qs[i]) then return true end
+    end
+    return false
+end
+
 -- Ein Platz: Eintrag, wenn er vorgeschlagen werden darf; sonst nil und
 -- ein Wort, warum nicht ("unknown" zaehlt fuer den Hinweis).
 function BT.Evaluate(info, bag, slot, quest)
@@ -216,6 +240,7 @@ function BT.Evaluate(info, bag, slot, quest)
     if not id then return nil end
     if BT.IsKept(id) then return nil, "kept" end
     if quest and (Plain(quest.isQuestItem) or Num(quest.questID)) then return nil, "quest" end
+    if BT.QuestItemNeeded(id) then return nil, "quest" end
     local name, quality, _, sell, classID, subID, craft = BT.ItemInfo(Str(info.hyperlink) or id)
     quality = Num(info.quality) or quality
     if not name or type(sell) ~= "number" or type(quality) ~= "number" then return nil, "unknown" end
