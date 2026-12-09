@@ -2114,6 +2114,14 @@ function NP.RunnerUp(unit)
     return best
 end
 
+-- Visiert der Gegner dich an? Nur ein offenes Ja zaehlt; geheim oder
+-- unbekannt heisst nein (dann gilt die Bedrohungsabfrage allein).
+function NP.TargetsMe(unit)
+    if not unit or not _G.UnitIsUnit then return false end
+    local ok, r = pcall(_G.UnitIsUnit, unit .. "target", "player")
+    return ok and K.Bool(r, false) or false
+end
+
 -- Ziel, Fokus oder Maus statt "nameplateN", wenn es dieselbe Einheit ist.
 NP.OPEN_TOKENS = { "target", "focus", "mouseover" }
 function NP.ThreatToken(unit)
@@ -2142,9 +2150,21 @@ local function UpdateThreatText(p)
     -- jeder Gegner rot (immer 100 %).
     local contested = onList and NP.Contested()
     local tank = contested and K.Plain(_G.UnitGroupRolesAssigned and _G.UnitGroupRolesAssigned("player")) == "TANK"
+    -- 1.1.0.6 (Tank mit mehreren Gegnern: nur das Ziel gruen, die anderen
+    -- rot, obwohl er alle hielt): ueber "nameplateN" antwortet der Client
+    -- nicht immer verlaesslich. Der Tank prueft deshalb zusaetzlich, wen der
+    -- Gegner anvisiert - zielt er auf dich, haeltst du ihn, und die Plakette
+    -- wird nie rot.
+    local targetsMe = tank and NP.TargetsMe(p.unit)
+    if targetsMe then holding = true end
     local lead = nil
     if tank and holding and S.tankLead then lead = NP.RunnerUp(p.unit) end
     local c = contested and NP.ThreatTint(status, scaled, tank, lead) or nil
+    if targetsMe and (not c or c == S.dpsAggro) then
+        c = (type(lead) == "number" and lead >= Warn()) and S.tankLosing or S.tankAggro
+        status = 3
+        if type(K.Plain(scaled)) ~= "number" then scaled = 100 end
+    end
     p._threatTint, p._threatLead = c, lead
 
     if onList and S.threatText ~= "none" then
@@ -3130,11 +3150,12 @@ K.Register({
                         { value = "topleft", text = "Oben links" },
                         { value = "none",    text = "Aus" } },
                     description = "Deine Bedrohung auf diesem Gegner; 100 % heißt: du hast die Aggro. Nur im Kampf und solange du auf seiner Liste stehst." })
-            B:Row({ type = "dropdown", label = "Wer die Aggro hat", key = "aggroName", items = {
-                        { value = "problem", text = "Wenn nicht beim Tank" },
+            B:Section("Name unter der Plakette",
+                "Zeigt in einer Gruppe, wer den Gegner gerade hält („Aggro: Lena“). „Nur bei Fehlern“: wenn jemand ohne Tankrolle ihn hält; ohne zugewiesene Rollen immer.")
+            B:Row({ type = "dropdown", label = "Aggro-Halter anzeigen", key = "aggroName", items = {
+                        { value = "problem", text = "Nur bei Fehlern (nicht beim Tank)" },
                         { value = "always",  text = "Immer" },
-                        { value = "none",    text = "Aus" } },
-                    description = "Name unter der Plakette, nur in einer Gruppe. „Wenn nicht beim Tank“: nur wenn jemand ohne Tankrolle den Gegner hält – auch du selbst („Aggro: Du“). Ohne zugewiesene Rollen erscheint der Name immer." },
+                        { value = "none",    text = "Nie" } } },
                   { type = "empty" })
             local noBar = function() return not K.Get(KEY, "threatBar") end
             B:Section("Bedrohungsleiste", "Dünne Leiste unter dem Leben: voll heißt, du ziehst die Aggro.")

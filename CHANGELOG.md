@@ -9,6 +9,15 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.0.6] – 2026-12-09
+
+### Behoben
+- Plaketten, Tank: Gegner, die den Spieler anvisieren (`NP.TargetsMe`), gelten als gehalten – Farbe `tankAggro`, nie `dpsAggro`. Vorher wurden mit „Bedrohungsfarben“ alle Gegner außer dem Ziel rot, weil die Abfrage über `nameplateN` nicht verlässlich antwortet.
+- Einstellung „Wer die Aggro hat“ → eigener Abschnitt „Name unter der Plakette“, Optionen „Nur bei Fehlern (nicht beim Tank)“/„Immer“/„Nie“, Erklärung im Abschnittstext (die Beschreibung am Auswahlfeld wurde nicht gezeigt).
+
+### Neu
+- Tempel von Atal'Hakkar: Reihenfolge der Statuen (S, N, SW, SO, NW, NO; Wowhead/Icy Veins/wow.gg) im Kompendium bei Atal'alarion und nummeriert auf der Dungeonkarte (`data/dungeonmarks.lua`, Lage nach Himmelsrichtung, nicht gemessen).
+
 ## [1.1.0.5] – 2026-12-09
 
 ### Daten (Update_09_12)

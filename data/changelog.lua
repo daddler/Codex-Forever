@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.0.6",
+        date    = "09.12.2026",
+        notes   = {
+            "|cff7C6CFFTanks: gehaltene Gegner bleiben grün|r – wer mehrere Gegner an sich bindet, sieht nicht mehr rote Plaketten an allem außer dem Ziel. Was dich anvisiert, hältst du.",
+            "|cff7C6CFFAggro-Halter klarer einstellbar|r – „Nur bei Fehlern“, „Immer“ oder „Nie“, mit Erklärung direkt darüber.",
+            "|cff7C6CFFTempel von Atal'Hakkar: Statuen in Reihenfolge|r – das Kompendium nennt die Folge der sechs Statuen, die Dungeonkarte zeigt sie nummeriert um die Grube.",
+        },
+    },
+    {
         version = "1.1.0.5",
         date    = "09.12.2026",
         notes   = {

@@ -12152,6 +12152,31 @@ do
     Check(ok, "Plaketten: Bedrohungsleiste faerbt auch bei geheimer Prozentzahl" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.0.6: Tank mit mehreren Gegnern - wer ihn anvisiert, wird nie rot.
+do
+    local NP = WeintCodex.UINameplates
+    local oT, oU, oR, oG, oE = _G.UnitDetailedThreatSituation, _G.UnitIsUnit, _G.UnitGroupRolesAssigned, _G.IsInGroup, _G.UnitExists
+    local ok, err = pcall(function()
+        _G.IsInGroup = function() return true end
+        _G.UnitGroupRolesAssigned = function() return "TANK" end
+        _G.UnitDetailedThreatSituation = function() return false, 0, 40, 40, 1000 end
+        local me = true
+        _G.UnitIsUnit = function(a, b) return a == "nameplate1target" and b == "player" and me end
+        stub.FireEvent("NAME_PLATE_UNIT_ADDED", "nameplate1")
+        local p = NP.plates["nameplate1"]
+        NP.UpdateThreatText(p)
+        local GCx = WeintCodex.GameColors
+        local function Is(c, key) local g = GCx[key]; return c and math.abs(c.r - g[1]) < 0.01 and math.abs(c.g - g[2]) < 0.01 end
+        assert(Is(p._threatTint, "tankAggro"), "Tank haelt Gegner, Plakette trotzdem rot")
+        me = false
+        NP.UpdateThreatText(p)
+        assert(Is(p._threatTint, "dpsAggro"), "Tank ohne Aggro nicht rot")
+    end)
+    _G.UnitDetailedThreatSituation, _G.UnitIsUnit, _G.UnitGroupRolesAssigned, _G.IsInGroup, _G.UnitExists = oT, oU, oR, oG, oE
+    pcall(stub.FireEvent, "NAME_PLATE_UNIT_REMOVED", "nameplate1")
+    Check(ok, "Plaketten: Tank haelt mehrere Gegner, keiner rot" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 6.30.12.0: Bedrohung ueber "target" fragen, wenn die Plakette das Ziel ist.
 do
     local NP = WeintCodex.UINameplates
