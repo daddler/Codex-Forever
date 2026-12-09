@@ -1261,7 +1261,7 @@ function O.BuildStart(B)
             end
             return holder
         end })
-        B:Note("Die Stufen schalten nur ganze Module an oder aus – keine Einstellung darin ändert sich. Ist keine Karte hervorgehoben, ist es deine eigene Auswahl – vor einem Wechsel wirst du dann gefragt.")
+        B:Note("Zeig auf eine Karte für eine Vorschau. Die Stufen schalten nur ganze Module an oder aus – keine Einstellung darin ändert sich. Ist keine Karte hervorgehoben, ist es deine eigene Auswahl – vor einem Wechsel wirst du dann gefragt.")
     else
         B:Note("Die WeintCodex-Oberfläche ist derzeit für alle eingeschaltet. Der Forever-Beta-Client speichert Addon-Einstellungen nicht über ein Neuladen hinweg – eine Wahl „an“ oder „aus“ wäre nach jedem /reload vergessen. Sobald der Client wieder speichert, kommen Hauptschalter und Stufen zurück.")
     end
