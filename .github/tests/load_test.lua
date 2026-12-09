@@ -21998,15 +21998,28 @@ do
         ui.profileAsked, ui.profileOf, sd.inventory = {}, {}, nil
         ui.welcomed = nil
         G.UnitLevel = function() return 1 end
+        local oChars = ui.chars
+        ui.chars = {}
         WL.Migrate()
-        ui.profileAsked, ui.profileOf, sd.inventory = oPA, oPO, oInv
         assert(not ui.welcomed[key] and not WL.Asked(), "neuer Charakter gilt als gefragt")
         WL.MaybeAsk()
         assert(WL.IsShown(), "neuer Charakter sieht den Assistenten nicht")
+        ui.profileAsked, ui.profileOf, sd.inventory, ui.chars = oPA, oPO, oInv, oChars
+        -- 1.1.0.3: ein Charakter mit eigenen Einstellungen (Schluessel kam erst
+        -- spaeter, Realm fehlte) wird nicht gefragt.
+        do
+            local w = ui.welcomed
+            ui.welcomed = {}
+            ui.chars = { [key] = { modules = { owncooldowns = true } } }
+            assert(WL.Asked(), "Charakter mit eigenen Einstellungen erneut gefragt")
+            ui.chars, ui.welcomed = oChars, w
+        end
         WL.Close()
         -- Ein anderer Charakter hat geantwortet - zaehlt nicht fuer diesen.
         ui.welcomed = { ["Anderer-Realm"] = true }
+        ui.profileAsked, ui.profileOf, sd.inventory, ui.chars = {}, {}, nil, {}
         assert(not WL.Asked(), "Antwort eines anderen Charakters gilt fuer diesen")
+        ui.profileAsked, ui.profileOf, sd.inventory, ui.chars = oPA, oPO, oInv, oChars
         -- Nach Uebernehmen ist dieser gemerkt.
         WL.Ask()
         WL.Button("next"):Click()

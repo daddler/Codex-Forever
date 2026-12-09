@@ -225,7 +225,38 @@ local function Asked()
     if ui.asked ~= true then return false end
     local key = K.CharKey()
     if not key or type(ui.welcomed) ~= "table" then return true end
-    return ui.welcomed[key] == true
+    if ui.welcomed[key] == true then return true end
+    -- 1.1.0.3 (Spieler: "keinen Willkommensbildschirm, wenn man Codex schon
+    -- genutzt hat"): ein Charakter, den WeintCodex schon kennt, gilt als
+    -- gefragt - auch wenn sein Schluessel bisher fehlte (kein Realm bis
+    -- 1.1.0.1). Gefragt wird nur ein wirklich neuer Charakter.
+    if WL.KnownBefore(key) then
+        ui.welcomed[key] = true
+        return true
+    end
+    return false
+end
+
+-- Hat dieser Charakter WeintCodex schon benutzt? Eigene Einstellungen,
+-- ein Profil, ein Bestand oder ueber Stufe 1.
+function WL.KnownBefore(key)
+    local ui = K.Root()
+    if not (ui and key) then return false end
+    if ui.profileOf and ui.profileOf[key] then return true end
+    if ui.profileAsked and ui.profileAsked[key] then return true end
+    local st = ui.chars and ui.chars[key]
+    if type(st) == "table" then
+        for k in pairs(st) do
+            if k ~= "enabled" and k ~= "before" and k ~= "cvars" then return true end
+        end
+    end
+    local sd = WeintCodex.SavedData
+    local inv = type(sd) == "table" and sd.inventory
+    for _, c in pairs(inv and inv.chars or {}) do
+        if type(c) == "table" and c.name and c.realm and (c.name .. "-" .. c.realm) == key then return true end
+    end
+    local lvl = _G.UnitLevel and K.Plain(_G.UnitLevel("player"))
+    return type(lvl) == "number" and lvl > 1
 end
 WL.Asked = Asked
 

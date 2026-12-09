@@ -9,6 +9,14 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.0.3] – 2026-12-09
+
+### Behoben
+- Willkommens-Assistent: ein Charakter, den WeintCodex schon kennt (eigene Einstellungen in `ui.chars`, Profil, Bestand oder über Stufe 1), gilt als gefragt (`WL.KnownBefore`). Anlass: neuer Charakter ohne Realm bekam erst mit 1.1.0.1 einen Schlüssel und sah danach den Assistenten, obwohl er schon eingerichtet war.
+
+### Neu
+- Schnellstart: Vorschaubild beim Zeigen auf eine Stufe (`O.LevelPreview`, Bilder aus `media/welcome`).
+
 ## [1.1.0.2] – 2026-12-08
 
 ### Behoben

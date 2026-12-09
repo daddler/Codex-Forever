@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.0.3",
+        date    = "09.12.2026",
+        notes   = {
+            "|cff7C6CFFKein Willkommensbildschirm mehr für bekannte Charaktere|r – wer WeintCodex mit einem Charakter schon eingerichtet hat, wird nicht noch einmal gefragt. Nur ein wirklich neuer Charakter sieht den Assistenten.",
+            "|cff7C6CFFVorschaubild im Schnellstart|r – zeigst du auf „Nur der Codex“, „Ausgewogen“ oder „Alles“, siehst du, wie es aussieht.",
+        },
+    },
+    {
         version = "1.1.0.2",
         date    = "08.12.2026",
         notes   = {

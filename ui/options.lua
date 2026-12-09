@@ -1073,12 +1073,42 @@ O.VIEWS.start = { key = "start", title = "Schnellstart", noToggle = true,
 O.QOL_MODULES = { "questarrow", "damagemeter", "reminders", "comfort" }
 O.LEVELS = {
     { key = "codex", label = "Nur der Codex", short = "Spieloberfläche bleibt, wie sie ist",
-      tooltip = "Oberfläche aus, Questpfeil, Schadensanzeige, Erinnerungen und Komfort aus. Es bleibt das Codex-Fenster. Deine Einstellungen bleiben gespeichert." },
+      tooltip = "Oberfläche aus, Questpfeil, Schadensanzeige, Erinnerungen und Komfort aus. Es bleibt das Codex-Fenster. Deine Einstellungen bleiben gespeichert.",
+      preview = "look_none" },
     { key = "balanced", label = "Ausgewogen", short = "Questpfeil, Schaden, Erinnerungen, Komfort",
-      tooltip = "Oberfläche aus – das Spiel zeigt seine Rahmen –, Questpfeil, Schadensanzeige, Erinnerungen und Komfort an." },
+      tooltip = "Oberfläche aus – das Spiel zeigt seine Rahmen –, Questpfeil, Schadensanzeige, Erinnerungen und Komfort an.",
+      preview = "helpers" },
     { key = "all", label = "Alles", short = "Jedes Modul im WeintCodex-Stil",
-      tooltip = "Oberfläche an mit allen Modulen, dazu Questpfeil, Schadensanzeige, Erinnerungen und Komfort. Dein Layout bleibt gemerkt." },
+      tooltip = "Oberfläche an mit allen Modulen, dazu Questpfeil, Schadensanzeige, Erinnerungen und Komfort. Dein Layout bleibt gemerkt.",
+      preview = "overview" },
 }
+-- 1.1.0.3 (Spieler: "eine Art Vorschaubild"): beim Zeigen auf eine Karte
+-- ein Bild aus dem Willkommens-Assistenten (media/welcome, 512x256), EIN
+-- Rahmen fuer alle Karten, erst beim ersten Zeigen gebaut.
+local previewFrame
+function O.LevelPreview(owner, l)
+    local file = l and l.preview and "Interface\\AddOns\\WeintCodex\\media\\welcome\\" .. l.preview
+    if not (owner and file) then return nil end
+    if not previewFrame then
+        previewFrame = CreateFrame("Frame", nil, _G.UIParent)
+        previewFrame:SetSize(324, 164)
+        previewFrame:SetFrameStrata("TOOLTIP")
+        previewFrame.bg = previewFrame:CreateTexture(nil, "BACKGROUND")
+        previewFrame.bg:SetAllPoints(previewFrame)
+        previewFrame.bg:SetColorTexture(unpack(C.border))
+        previewFrame.img = previewFrame:CreateTexture(nil, "ARTWORK")
+        previewFrame.img:SetPoint("TOPLEFT", previewFrame, "TOPLEFT", 2, -2)
+        previewFrame.img:SetPoint("BOTTOMRIGHT", previewFrame, "BOTTOMRIGHT", -2, 2)
+    end
+    previewFrame.img:SetTexture(file)
+    previewFrame:ClearAllPoints()
+    previewFrame:SetPoint("BOTTOM", owner, "TOP", 0, 8)
+    previewFrame:Show()
+    previewFrame.file = file
+    return previewFrame
+end
+function O.HideLevelPreview() if previewFrame then previewFrame:Hide() end end
+
 local function AllOn(list) for _, k in ipairs(list) do if not K.ModuleEnabled(k) then return false end end return true end
 local function AllOff(list) for _, k in ipairs(list) do if K.ModuleEnabled(k) then return false end end return true end
 local function UIModules()
@@ -1205,13 +1235,18 @@ function O.BuildStart(B)
                 c.sub:SetText(l.short or "")
                 c:SetScript("OnClick", function() O.ChooseLevel(l.key) end)
                 c:SetScript("OnEnter", function(self)
-                    if not _G.GameTooltip then return end
+                    if not _G.GameTooltip then O.LevelPreview(self, l) return end
                     _G.GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
                     _G.GameTooltip:SetText(l.label, 1, 1, 1)
                     _G.GameTooltip:AddLine(l.tooltip, 0.8, 0.8, 0.8, true)
                     _G.GameTooltip:Show()
+                    O.LevelPreview(self, l)
                 end)
-                c:SetScript("OnLeave", function() if _G.GameTooltip then _G.GameTooltip:Hide() end end)
+                c:SetScript("OnLeave", function()
+                    O.HideLevelPreview()
+                    if _G.GameTooltip then _G.GameTooltip:Hide() end
+                end)
+                c:SetScript("OnHide", function() O.HideLevelPreview() end)
                 c.key = l.key
                 cards[i] = c
             end
