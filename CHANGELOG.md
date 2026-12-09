@@ -17,6 +17,7 @@ nicht zusammen.
 ### Neu
 - Schnellstart: Vorschaubild beim Zeigen auf eine Stufe (`O.LevelPreview`, Bilder aus `media/welcome`); für „Ausgewogen“ ein eigenes Bild `balanced` (Rahmen des Spiels mit Questpfeil, Schadensanzeige, Erinnerung).
 - Dungeonseite: Reiter als `CreateSegmentedControl{ prominent, fillWidth }` – gleich breite, gefüllte Felder über die ganze Breite, Wahl hell mit Akzentstrich unten; Höhe unverändert (Seite ist mit 716 px voll).
+- Schadensanzeige: Zeitraum als Liste (`Win:SessionMenu`, `DM.SessionItems`: Aktuell, Gesamt, frühere Kämpfe mit Name und Dauer), Mausrad blättert; Leeren erst beim zweiten Klick binnen 3 s (`DM.ArmReset`); Schalter „Neue Instanz: Messungen leeren“ (`autoReset`, aus; nie nach /reload, nicht bei Rückkehr in dieselbe Instanz); Bestwert je Charakter und Gegnername (`SavedData.dmBest`, Schaden/Heilung pro Sekunde, nur offene Zahlen nach dem Kampf, ab 15 s) und Kampf davor im Tooltip der eigenen Zeile (`bestCompare`); Akzentlinie unter der Kopfzeile, eigene Zeile heller hinterlegt.
 
 ## [1.1.0.2] – 2026-12-08
 

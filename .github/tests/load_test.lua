@@ -13805,6 +13805,64 @@ do
     Check(ok, "Schadensanzeige: unbekannt / Balken / Zahlen / Fenster / leer" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.0.3: Leeren erst beim zweiten Klick, Bestwert je Gegner, Leeren bei neuer Instanz.
+do
+    local DM = WeintCodex.UIDamageMeter
+    local ok, err = pcall(function()
+        local resets = 0
+        _G.C_DamageMeter = { ResetAllCombatSessions = function() resets = resets + 1 end }
+        local b = { tex = { SetVertexColor = function() end } }
+        assert(DM.ArmReset(b) == false and resets == 0, "erster Klick leert schon")
+        assert(DM.ArmReset(b) == true, "zweiter Klick leert nicht")
+        -- Bestwert: zwei Kaempfe gegen denselben Gegner.
+        local rate, inCombat = 100, false
+        local oIC = WeintCodex.UIKit.InCombat
+        WeintCodex.UIKit.InCombat = function() return inCombat end
+        _G.Enum = _G.Enum or {}
+        _G.Enum.DamageMeterType = _G.Enum.DamageMeterType or { DamageDone = 0, HealingDone = 2 }
+        _G.Enum.DamageMeterSessionType = _G.Enum.DamageMeterSessionType or { Current = 1, Overall = 0 }
+        _G.C_DamageMeter = {
+            ResetAllCombatSessions = function() resets = resets + 1 end,
+            GetCombatSessionFromType = function(_, mt)
+                if mt ~= _G.Enum.DamageMeterType.DamageDone then return { combatSources = {} } end
+                return { combatSources = { { isLocalPlayer = true, amountPerSecond = rate, totalAmount = rate * 30 } } }
+            end,
+            GetSessionDurationSeconds = function() return 30 end,
+            GetAvailableCombatSessions = function() return { { sessionID = 7, name = "Probedrache", durationSeconds = 30 } } end,
+        }
+        DM.lastOwn = {}
+        DM.RecordBest()
+        rate = 120
+        DM.RecordBest()
+        local lines = DM.CompareLines("DamageDone")
+        assert(#lines == 2 and lines[1][2]:find("+20 %", 1, true) and lines[2][1]:find("Probedrache", 1, true),
+            "Vergleich mit Kampf davor / Bestwert fehlt")
+        rate = 50
+        DM.RecordBest()
+        local best = DM.BestStore().DamageDone["Probedrache"]
+        assert(best.v == 120, "schlechterer Kampf ueberschreibt den Bestwert")
+        -- Leeren bei neuer Instanz nur mit Schalter, nie nach /reload.
+        local oII, oGI = _G.IsInInstance, _G.GetInstanceInfo
+        local inst = 33
+        _G.IsInInstance = function() return true, "party" end
+        _G.GetInstanceInfo = function() return "X", "party", 1, "", 5, 0, false, inst end
+        WeintCodex.UIKit.Set("damagemeter", "autoReset", true)
+        DM._lastInstance = nil
+        resets = 0
+        assert(DM.MaybeAutoReset(false, true) == false and resets == 0, "nach /reload geleert")
+        assert(DM.MaybeAutoReset(false, false) == true and resets == 1, "neue Instanz nicht geleert")
+        assert(DM.MaybeAutoReset(false, false) == false and resets == 1, "dieselbe Instanz erneut geleert")
+        inst = 34
+        WeintCodex.UIKit.Set("damagemeter", "autoReset", false)
+        assert(DM.MaybeAutoReset(false, false) == false and resets == 1, "ohne Schalter geleert")
+        _G.IsInInstance, _G.GetInstanceInfo = oII, oGI
+        WeintCodex.UIKit.InCombat = oIC
+        WeintCodex.UIKit.Set("damagemeter", "autoReset", nil)
+        _G.C_DamageMeter = nil
+    end)
+    Check(ok, "Schadensanzeige: Leeren mit Rueckfrage, Bestwert je Gegner, Leeren bei neuer Instanz" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- UI 2.0, Phase 1: das Cockpit steht spiegelbildlich, die Gruppe links
 -- daneben, jeder bewegliche Rahmen hat einen Platz in ui/layout.lua.
 do

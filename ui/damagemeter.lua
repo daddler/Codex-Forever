@@ -57,6 +57,8 @@ local defaults = {
     pinSelf   = true,      -- die eigene Zeile immer zeigen (wie Details)
     reportButton = true,   -- Sprechblase in der Kopfzeile: in den Chat melden (6.9.0.8)
     reportLines  = 5,      -- so viele Plaetze werden gemeldet
+    autoReset    = false,  -- 1.1.0.3: beim Betreten einer neuen Instanz leeren
+    bestCompare  = true,   -- 1.1.0.3: eigener Wert gegen letzten Kampf und Bestwert
     -- Je Fenster Messart und Zeitraum (flach gespeichert: UIKit.Set
     -- vergleicht Tabellen nur eine Ebene tief).
     w1mode = "DamageDone",  w1session = "Current",
@@ -248,7 +250,7 @@ local function Row(w)
     r.own = r:CreateTexture(nil, "OVERLAY", nil, 3)
     r.own:SetPoint("TOPLEFT", r.bar, "TOPLEFT", 0, 0)
     r.own:SetPoint("BOTTOMLEFT", r.bar, "BOTTOMLEFT", 0, 0)
-    r.own:SetWidth(2)
+    r.own:SetWidth(3)
     local a = K.Highlight()
     r.own:SetColorTexture(a[1], a[2], a[3], 1)
     r.own:Hide()
@@ -319,6 +321,44 @@ function Win:CycleSession(back)
         K.Set(KEY, "w" .. self.index .. "session", v)
     end
     self:Refresh()
+end
+
+-- 1.1.0.3 (Spieler: "Vergleich & Verlauf", "Bedienung"): Linksklick auf
+-- den Zeitraum oeffnet die Liste - Aktuell, Gesamt und jeder fruehere
+-- Kampf mit Namen und Dauer -, statt blind durchzuschalten.
+function Win:SetSession(v)
+    if type(v) == "number" then
+        self._sessionID = v
+    else
+        self._sessionID = nil
+        K.Set(KEY, "w" .. self.index .. "session", v)
+    end
+    self:Refresh()
+end
+
+function DM.SessionItems()
+    local out = { { value = "Current", text = "Dieser Kampf" }, { value = "Overall", text = "Ganze Sitzung" } }
+    for i, info in ipairs(DM.Sessions()) do
+        local t = info.name or ("Kampf −" .. i)
+        if info.dur and info.dur > 0 then t = t .. "  " .. Clock(info.dur) end
+        out[#out + 1] = { value = info.id, text = t }
+    end
+    return out
+end
+
+function Win:SessionMenu(owner)
+    local MU = _G.MenuUtil
+    if not (MU and MU.CreateContextMenu) then self:CycleSession(false) return false end
+    local w = self
+    MU.CreateContextMenu(owner, function(_, root)
+        if root.CreateTitle then root:CreateTitle("Zeitraum") end
+        for i, it in ipairs(DM.SessionItems()) do
+            if i == 3 and root.CreateDivider then root:CreateDivider() end
+            root:CreateRadio(it.text, function() return w:Session() == it.value end,
+                function() w:SetSession(it.value) end)
+        end
+    end)
+    return true
 end
 
 function Win:SessionLabel()
@@ -580,6 +620,9 @@ function Win:Refresh()
             r.bar:SetPoint("TOPLEFT", r, "TOPLEFT", icon and (h + 1) or 0, 0)
             r.bar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", icon and (h + 1) or 0, 0)
             r.own:SetShown(IsMe(src))
+            -- 1.1.0.3: die eigene Zeile zusaetzlich leicht heller hinterlegt.
+            if IsMe(src) then r.bg:SetColorTexture(C.surface3[1], C.surface3[2], C.surface3[3], 0.95)
+            else r.bg:SetColorTexture(C.surface2[1], C.surface2[2], C.surface2[3], 0.8) end
             if mode.deaths or type(maxAmt) == "nil" then
                 r.bar:SetMinMaxValues(0, 1)
                 r.bar:SetValue(1)
@@ -1027,6 +1070,11 @@ function DM.ShowTooltip(w, r)
         end
     elseif not mode.deaths and not DM._test then
         GameTooltip:AddLine("Zauber nennt der Client hier nicht.", muted[1], muted[2], muted[3], true)
+    end
+    if IsMe(src) and not DM._test and w:Session() == "Current" then
+        for _, l in ipairs(DM.CompareLines(mode.key)) do
+            pcall(GameTooltip.AddDoubleLine, GameTooltip, l[1], l[2], muted[1], muted[2], muted[3], 1, 1, 1)
+        end
     end
     local a = C.accent
     GameTooltip:AddLine("Klick: Aufschlüsselung", a[1], a[2], a[3])
@@ -2251,6 +2299,133 @@ function Win:ModeMenu(owner)
     return true
 end
 
+function DM.ResetAll()
+    local cdm = _G.C_DamageMeter
+    if cdm and cdm.ResetAllCombatSessions then pcall(cdm.ResetAllCombatSessions) end
+    for _, w in pairs(windows) do w._sessionID = nil end
+    DM.Refresh()
+end
+
+-- true = jetzt leeren (zweiter Klick); sonst scharf schalten und warnen.
+function DM.ArmReset(b)
+    local now = (_G.GetTime and K.Plain(_G.GetTime())) or 0
+    if b._armedAt and now - b._armedAt <= 3 then
+        b._armedAt = nil
+        b.tex:SetVertexColor(unpack(C.textMuted))
+        return true
+    end
+    b._armedAt = now
+    b.tex:SetVertexColor(unpack(C.warning))
+    if GameTooltip and GameTooltip.SetOwner then
+        GameTooltip:SetOwner(b, "ANCHOR_TOP")
+        GameTooltip:SetText("Noch einmal klicken: alle Kämpfe leeren", 1, 1, 1)
+        GameTooltip:Show()
+    end
+    if _G.C_Timer and _G.C_Timer.After then
+        _G.C_Timer.After(3, function()
+            if b._armedAt == now then b._armedAt = nil b.tex:SetVertexColor(unpack(C.textMuted)) end
+        end)
+    end
+    return false
+end
+
+-- Neue Instanz betreten (nicht /reload, nicht dieselbe wieder): leeren,
+-- wenn der Spieler es eingeschaltet hat.
+function DM.MaybeAutoReset(isLogin, isReload)
+    if isReload then return false end
+    local inInst, kind = false, nil
+    if _G.IsInInstance then inInst, kind = _G.IsInInstance() end
+    inInst, kind = K.Plain(inInst), K.Plain(kind)
+    if not (inInst and (kind == "party" or kind == "raid")) then return false end
+    local id
+    if _G.GetInstanceInfo then id = K.Plain(select(8, _G.GetInstanceInfo())) end
+    if id ~= nil and id == DM._lastInstance then return false end
+    DM._lastInstance = id
+    if not Opt("autoReset") or isLogin then return false end
+    DM.ResetAll()
+    print(WeintCodex.ColorText("accent", "[WeintCodex]") .. " Schadensanzeige geleert – neue Instanz.")
+    return true
+end
+
+--------------------------------------------------
+-- Eigene Bestwerte (1.1.0.3)
+--------------------------------------------------
+-- Nach jedem Kampf, ausserhalb des Kampfes (dann sind die Zahlen offen):
+-- der eigene Wert pro Sekunde fuer Schaden und Heilung. Gemerkt je
+-- Charakter und Gegnername (wie ihn der Client fuer den Kampf nennt) der
+-- beste, dazu der letzte Kampf. Kein Name, unter 15 s oder geheime Zahlen:
+-- nichts gemerkt - unbekannt ist nicht 0.
+DM.BEST_MODES = { DamageDone = true, HealingDone = true }
+DM.lastOwn = {}
+local function BestStore()
+    local sd = WeintCodex.SavedData
+    local key = K.CharKey and K.CharKey()
+    if type(sd) ~= "table" or not key then return nil end
+    sd.dmBest = sd.dmBest or {}
+    sd.dmBest[key] = sd.dmBest[key] or {}
+    return sd.dmBest[key]
+end
+DM.BestStore = BestStore
+
+function DM.OwnRate(session, modeKey)
+    if not Available() then return nil end
+    local ok, data = DM.Fetch(session, modeKey)
+    if not (ok and type(data) == "table" and type(data.combatSources) == "table") then return nil end
+    for _, src in ipairs(data.combatSources) do
+        if IsMe(src) then
+            local v = K.Plain(src.amountPerSecond)
+            return type(v) == "number" and v or nil
+        end
+    end
+    return nil
+end
+
+function DM.RecordBest()
+    if K.InCombat() then return end
+    local secs = DM.FightSecs("Current")
+    if not secs or secs < 15 then return end
+    local first = DM.Sessions()[1]
+    local name = first and first.name
+    local store = BestStore()
+    for modeKey in pairs(DM.BEST_MODES) do
+        local v = DM.OwnRate("Current", modeKey)
+        if v and v > 0 then
+            DM.lastOwn[modeKey] = { v = v, name = name, prev = DM.lastOwn[modeKey] }
+            if store and name then
+                store[modeKey] = store[modeKey] or {}
+                local b = store[modeKey][name]
+                if not b or v > (b.v or 0) then
+                    store[modeKey][name] = { v = v, secs = math.floor(secs + 0.5), at = _G.time and _G.time() or nil, prevBest = b and b.v or nil }
+                end
+            end
+        end
+    end
+end
+
+-- Zeilen fuer den Tooltip der eigenen Zeile: { links, rechts } oder leer.
+function DM.CompareLines(modeKey, now)
+    local base = ({ Dps = "DamageDone", Hps = "HealingDone" })[modeKey] or modeKey
+    if not (Opt("bestCompare") and DM.BEST_MODES[base]) then return {} end
+    local out = {}
+    local last = DM.lastOwn[base]
+    local prev = last and last.prev
+    local function Diff(a, b)
+        if type(a) ~= "number" or type(b) ~= "number" or b <= 0 then return "" end
+        local d = math.floor((a / b - 1) * 100 + 0.5)
+        return string.format("  (%s%d %%)", d >= 0 and "+" or "", d)
+    end
+    if prev then
+        out[#out + 1] = { "Kampf davor", DM.Format(prev.v) .. "/s" .. Diff(last.v, prev.v) }
+    end
+    local store = BestStore()
+    local name = last and last.name
+    local b = store and name and store[base] and store[base][name]
+    if b then
+        out[#out + 1] = { "Bestwert gegen " .. name, DM.Format(b.v) .. "/s" .. ((b.v == last.v and b.prevBest) and "  – neu!" or "") }
+    end
+    return out
+end
+
 local function CreateWindow(i)
     local w = setmetatable({ index = i, rows = {} }, { __index = Win })
     local f = CreateFrame("Frame", i == 1 and "WeintCodexDamageMeter" or ("WeintCodexDamageMeter" .. i), UIParent)
@@ -2269,6 +2444,14 @@ local function CreateWindow(i)
     local hb = header:CreateTexture(nil, "BACKGROUND")
     hb:SetAllPoints(header)
     K.LookStrip(hb, C.surface2, 1)
+    -- 1.1.0.3 (Aussehen): duenne Linie im Akzent unter der Kopfzeile -
+    -- dieselbe Trennung wie unter den Seitenkoepfen im Codex.
+    header.line = header:CreateTexture(nil, "ARTWORK")
+    header.line:SetPoint("BOTTOMLEFT", header, "BOTTOMLEFT", 0, -1)
+    header.line:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", 0, -1)
+    header.line:SetHeight(1)
+    local hl = K.Highlight()
+    header.line:SetColorTexture(hl[1], hl[2], hl[3], 0.55)
     w.header = header
     -- Ziehen an der Kopfzeile (6.30.32.0, Wunsch: "verschieben und fixieren
     -- auch ohne den Gestaltungsmodus"). Der Platz ist derselbe wie im
@@ -2317,21 +2500,25 @@ local function CreateWindow(i)
     sb.text:SetPoint("RIGHT", sb, "RIGHT", 0, 0)
     sb.text:SetTextColor(unpack(C.textMuted))
     if sb.RegisterForClicks then sb:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
-    sb:SetScript("OnClick", function(_, button) w:CycleSession(button == "RightButton") end)
+    sb:SetScript("OnClick", function(self, button)
+        if button == "RightButton" then w:CycleSession(false) else w:SessionMenu(self) end
+    end)
+    if sb.EnableMouseWheel then sb:EnableMouseWheel(true) end
+    sb:SetScript("OnMouseWheel", function(_, delta) w:CycleSession(delta > 0) end)
     sb:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText("Zeitraum", 1, 1, 1)
-        GameTooltip:AddLine("Aktueller Kampf, ganze Sitzung, frühere Kämpfe. Linksklick: weiter, Rechtsklick: zurück.", 0.7, 0.7, 0.75, true)
+        GameTooltip:AddLine("Aktueller Kampf, ganze Sitzung, frühere Kämpfe. Linksklick: Liste. Rechtsklick oder Mausrad: weiterblättern.", 0.7, 0.7, 0.75, true)
         GameTooltip:Show()
     end)
     sb:SetScript("OnLeave", function() GameTooltip:Hide() end)
     w.session = sb
 
     w.plus = IconButton(header, "icon_plus", "Weiteres Fenster", function() DM.AddWindow() end)
-    w.reset = IconButton(header, "icon_reset", "Alle Messungen leeren", function()
-        local cdm = _G.C_DamageMeter
-        if cdm and cdm.ResetAllCombatSessions then pcall(cdm.ResetAllCombatSessions) end
-        DM.Refresh()
+    -- 1.1.0.3: Leeren erst beim zweiten Klick binnen 3 s - ein Fehlklick
+    -- neben das Zahnrad loeschte vorher alle Kaempfe der Sitzung.
+    w.reset = IconButton(header, "icon_reset", "Alle Messungen leeren (zweimal klicken)", function(self)
+        if DM.ArmReset(self) then DM.ResetAll() end
     end)
     w.report = IconButton(header, "icon_report", "In den Chat melden", function(self) DM.ReportMenu(w, self) end)
     w.gear = IconButton(header, "icon_gear", "Einstellungen", function()
@@ -2692,7 +2879,7 @@ local function Enable()
         if event == "UNIT_AURA" then DM.AuraChanged(unit) else DM.SnapAll() end
     end))
     DM.auraEvents = auraEv
-    ev:SetScript("OnEvent", K.Measured("Schadensanzeige", function(_, event)
+    ev:SetScript("OnEvent", K.Measured("Schadensanzeige", function(_, event, isLogin, isReload)
         if event == "PLAYER_REGEN_DISABLED" then
             DM.combatStart = (_G.GetTime and K.Plain(_G.GetTime())) or 0
             DM.combatEnd = nil
@@ -2705,8 +2892,10 @@ local function Enable()
             DM.Sample()
             DM.StopHistory()
             DM.SnapAll()
+            if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(1, function() pcall(DM.RecordBest) end) end
         elseif event == "PLAYER_ENTERING_WORLD" then
             DM.SnapAll()
+            DM.MaybeAutoReset(isLogin, isReload)
         end
         -- Die Mess-Ereignisse kommen im Kampf bei fast jedem Treffer, und
         -- jedes Neuzeichnen holt frische Tabellen vom Client (6.6.1.8,
@@ -2775,10 +2964,15 @@ K.Register({
                   { type = "toggle", label = "Anzeige des Spiels ausblenden", key = "hideBlizzard", reload = true,
                     description = "Die Messung läuft weiter – nur Blizzards Fenster geht aus." })
             B:Section("Bedienung")
-            B:Note("Klick auf die Messart schaltet weiter (Rechtsklick zurück), „Aktuell/Gesamt“ wechselt zwischen diesem Kampf und der ganzen Sitzung. In der Kopfzeile: Plus öffnet ein weiteres Fenster, die Sprechblase meldet in den Chat, der Kreis leert alle Messungen, das Zahnrad öffnet diese Seite, das Kreuz schließt ein zusätzliches Fenster. Verschieben: „Rahmen entsperren“.")
+            B:Note("Messart: Linksklick Liste, Rechtsklick oder Mausrad weiter. Zeitraum (oben rechts): Linksklick Liste mit allen früheren Kämpfen samt Dauer, Rechtsklick oder Mausrad weiter. In der Kopfzeile: Plus öffnet ein weiteres Fenster, die Sprechblase meldet in den Chat, der Kreis leert alle Messungen – erst beim zweiten Klick –, das Zahnrad öffnet diese Seite, das Kreuz schließt ein zusätzliches Fenster.")
             B:Section("Bedrohung")
             B:Note("Messart „Bedrohung“: alle aus deiner Gruppe auf der Bedrohungsliste deines Ziels (ist dein Ziel freundlich: auf der seines Ziels). Ein voller Balken heißt: diese Person zieht die Aggro – das Spiel rechnet dabei schon ein, dass man sie im Nahkampf erst bei 110 %, auf Distanz bei 130 % zieht. Sind die Zahlen im Kampf geheim, bleibt die Liste in der Reihenfolge der Gruppe, ohne Platznummern.")
             B:Advanced()
+            B:Section("Kämpfe")
+            B:Row({ type = "toggle", label = "Neue Instanz: Messungen leeren", key = "autoReset",
+                    description = "Beim Betreten eines anderen Dungeons oder Schlachtzugs beginnt die Anzeige leer. Nicht nach /reload und nicht, wenn du in dieselbe Instanz zurückkehrst." },
+                  { type = "toggle", label = "Vergleich mit Bestwert", key = "bestCompare",
+                    description = "Maus über deiner Zeile (dieser Kampf, Schaden/Heilung): dein Wert pro Sekunde im Kampf davor und dein Bestwert gegen denselben Gegner. Gemerkt je Charakter, nur Kämpfe ab 15 s." })
             B:Section("In den Chat melden")
             B:Row({ type = "toggle", label = "Knopf in der Kopfzeile", key = "reportButton",
                     description = "Die Sprechblase meldet die ersten Plätze in Gruppe oder Schlachtzug. Für Gilde, Sagen oder Flüstern an dein Ziel legt sie die Meldung in die Eingabezeile – Enter sendet; selbst schreiben darf ein Addon dort nicht." },
