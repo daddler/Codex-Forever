@@ -15,7 +15,8 @@ nicht zusammen.
 - Willkommens-Assistent: ein Charakter, den WeintCodex schon kennt (eigene Einstellungen in `ui.chars`, Profil, Bestand oder über Stufe 1), gilt als gefragt (`WL.KnownBefore`). Anlass: neuer Charakter ohne Realm bekam erst mit 1.1.0.1 einen Schlüssel und sah danach den Assistenten, obwohl er schon eingerichtet war.
 
 ### Neu
-- Schnellstart: Vorschaubild beim Zeigen auf eine Stufe (`O.LevelPreview`, Bilder aus `media/welcome`).
+- Schnellstart: Vorschaubild beim Zeigen auf eine Stufe (`O.LevelPreview`, Bilder aus `media/welcome`); für „Ausgewogen“ ein eigenes Bild `balanced` (Rahmen des Spiels mit Questpfeil, Schadensanzeige, Erinnerung).
+- Dungeonseite: Reiter als `CreateSegmentedControl{ prominent, fillWidth }` – gleich breite, gefüllte Felder über die ganze Breite, Wahl hell mit Akzentstrich unten; Höhe unverändert (Seite ist mit 716 px voll).
 
 ## [1.1.0.2] – 2026-12-08
 

@@ -1077,7 +1077,7 @@ O.LEVELS = {
       preview = "look_none" },
     { key = "balanced", label = "Ausgewogen", short = "Questpfeil, Schaden, Erinnerungen, Komfort",
       tooltip = "Oberfläche aus – das Spiel zeigt seine Rahmen –, Questpfeil, Schadensanzeige, Erinnerungen und Komfort an.",
-      preview = "helpers" },
+      preview = "balanced" },
     { key = "all", label = "Alles", short = "Jedes Modul im WeintCodex-Stil",
       tooltip = "Oberfläche an mit allen Modulen, dazu Questpfeil, Schadensanzeige, Erinnerungen und Komfort. Dein Layout bleibt gemerkt.",
       preview = "overview" },

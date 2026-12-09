@@ -1575,9 +1575,10 @@ function WeintCodex.CreateSegmentedControl(parent, opts)
         sbg:SetColorTexture(0, 0, 0, 0)
 
         local lbl = s:CreateFontString(nil, "OVERLAY")
-        lbl:SetFont(F.sansSemi, 12, "")
+        lbl:SetFont(F.sansSemi, opts.prominent and 14 or 12, "")
         lbl:SetText(item.text or "")
-        lbl:SetPoint("LEFT", s, "LEFT", 14, 0)
+        if opts.prominent then lbl:SetPoint("CENTER", s, "CENTER", 0, 0)
+        else lbl:SetPoint("LEFT", s, "LEFT", 14, 0) end
 
         local dot
         if item.dot then
@@ -1588,6 +1589,20 @@ function WeintCodex.CreateSegmentedControl(parent, opts)
         local tw = lbl:GetStringWidth() or 0
         if maxW then tw = math.max(tw, WeintCodex.Utf8Len(item.text or "") * SEG_CHAR_W) end
         local w = tw + 28 + (dot and 15 or 0)
+        -- 1.1.0.3 (Spieler: "die Reiter sind immer noch zu unscheinbar"):
+        -- `prominent` + `fillWidth` = gleich breite Felder ueber die ganze
+        -- Breite, unausgewaehlte sichtbar gefuellt, die Wahl im Akzent.
+        if opts.prominent and opts.fillWidth and #items > 0 then
+            w = math.max(w, math.floor((opts.fillWidth - 10 - 6 * (#items - 1)) / #items))
+        end
+        if opts.prominent then
+            s:SetHeight(30)
+            s._mark = s:CreateTexture(nil, "ARTWORK")
+            s._mark:SetHeight(3)
+            s._mark:SetPoint("BOTTOMLEFT", s, "BOTTOMLEFT", 6, 0)
+            s._mark:SetPoint("BOTTOMRIGHT", s, "BOTTOMRIGHT", -6, 0)
+            s._mark:SetColorTexture(unpack(C.accent))
+        end
         s:SetWidth(w)
         s._w = w
 
@@ -1614,7 +1629,21 @@ function WeintCodex.CreateSegmentedControl(parent, opts)
 
     local function apply()
         for i, s in ipairs(segs) do
-            if i == selected then
+            if s._mark then s._mark:SetShown(i == selected) end
+            if i == selected and opts.prominent then
+                -- Die Klassenfarbe als Fuellung waere bei hellen Klassen
+                -- (Schurke gelb) mit keiner Schriftfarbe lesbar: Wahl =
+                -- helle Flaeche, Akzent als dicker Strich unten.
+                s._bg:SetColorTexture(unpack(C.surface3))
+                s._label:SetTextColor(unpack(C.textBright))
+                if not s._rounded then
+                    WeintCodex.CutCorners(s, 6, "surface1")
+                    s._rounded = true
+                end
+                if s._corners then
+                    for _, t in pairs(s._corners) do t:Show() end
+                end
+            elseif i == selected then
                 s._bg:SetColorTexture(unpack(C.surface3))
                 s._label:SetTextColor(unpack(C.textBright))
                 if not s._rounded then
@@ -1625,8 +1654,9 @@ function WeintCodex.CreateSegmentedControl(parent, opts)
                     for _, t in pairs(s._corners) do t:Show() end
                 end
             else
-                s._bg:SetColorTexture(0, 0, 0, 0)
-                s._label:SetTextColor(unpack(C.textMuted))
+                if opts.prominent then s._bg:SetColorTexture(unpack(C.surface2))
+                else s._bg:SetColorTexture(0, 0, 0, 0) end
+                s._label:SetTextColor(unpack(opts.prominent and C.textNormal or C.textMuted))
                 if s._corners then
                     for _, t in pairs(s._corners) do t:Hide() end
                 end
@@ -1636,10 +1666,16 @@ function WeintCodex.CreateSegmentedControl(parent, opts)
 
     for i, s in ipairs(segs) do
         s:SetScript("OnEnter", function(self)
-            if i ~= selected then self._label:SetTextColor(unpack(C.textNormal)) end
+            if i ~= selected then
+                self._label:SetTextColor(unpack(opts.prominent and C.textBright or C.textNormal))
+                if opts.prominent then self._bg:SetColorTexture(unpack(C.surface3)) end
+            end
         end)
         s:SetScript("OnLeave", function(self)
-            if i ~= selected then self._label:SetTextColor(unpack(C.textMuted)) end
+            if i ~= selected then
+                self._label:SetTextColor(unpack(opts.prominent and C.textNormal or C.textMuted))
+                if opts.prominent then self._bg:SetColorTexture(unpack(C.surface2)) end
+            end
         end)
         s:SetScript("OnClick", function(self)
             selected = i

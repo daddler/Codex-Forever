@@ -27,6 +27,7 @@ WeintCodex_ChangelogData = {
         notes   = {
             "|cff7C6CFFKein Willkommensbildschirm mehr für bekannte Charaktere|r – wer WeintCodex mit einem Charakter schon eingerichtet hat, wird nicht noch einmal gefragt. Nur ein wirklich neuer Charakter sieht den Assistenten.",
             "|cff7C6CFFVorschaubild im Schnellstart|r – zeigst du auf „Nur der Codex“, „Ausgewogen“ oder „Alles“, siehst du, wie es aussieht.",
+            "|cff7C6CFFReiter der Dungeonseite deutlicher|r – Bosse, Quests, Beute und Karte stehen als gleich breite, gefüllte Felder über die ganze Breite, der gewählte mit einem Strich in deiner Klassenfarbe.",
         },
     },
     {

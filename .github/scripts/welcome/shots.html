@@ -527,7 +527,7 @@ S("look_klassisch", hud("klassisch"));
 // Wie bisher: die Rahmen des Spiels - verziert, Gold, Pergament.
 const gold = "linear-gradient(180deg,#e8c878,#8a6a2a)";
 const gframe = (x, y, w, h, inner) => `<div style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;padding:4px;background:${gold};border-radius:6px;box-shadow:0 4px 12px #000"><div style="position:relative;width:100%;height:100%;background:#1a120a;border-radius:3px">${inner || ""}</div></div>`;
-S("look_none",
+const NONE_HUD =
   gframe(150, 286, 290, 80, `<div style="position:absolute;left:76px;top:14px;right:10px;height:20px;background:#0a0a0a"><div class="bar" style="width:88%;background:linear-gradient(180deg,#4fe06a,#1a8a2a)"></div></div>
     <div style="position:absolute;left:76px;top:40px;right:10px;height:14px;background:#0a0a0a"><div class="bar" style="width:70%;background:linear-gradient(180deg,#6a8aff,#1a3aa0)"></div></div>
     <div style="position:absolute;left:-10px;top:-12px;width:84px;height:84px;border-radius:50%;background:radial-gradient(circle at 50% 40%,#d8b8a0,#5a4030);border:5px solid #c9a45c"></div>`) +
@@ -539,7 +539,20 @@ S("look_none",
    <div style="position:absolute;left:220px;bottom:22px;display:flex;gap:6px">` +
    ["#ff9b4a,#9a2a12", "#9fe3ff,#2a6aa0", "#c9b6ff,#4a2a9a", "#ffe08a,#8a6a12", "#a8ffb0,#22803a", "#ff8aa0,#801a3a", "#d0d0d0,#444", "#7fd0ff,#1a3f80", "#ffcf7f,#7a3a10", "#b0ffef,#1a7a6a", "#555,#222", "#555,#222"]
      .map(c => `<div style="width:42px;height:42px;border:2px solid #c9a45c;background:linear-gradient(135deg,${c})"></div>`).join("") + `</div>` +
-  `<div style="position:absolute;right:30px;top:24px;width:170px;height:170px;border-radius:50%;padding:6px;background:${gold}"><div style="width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 40% 45%,#3a4a32,#26301f 60%,#1b2216)"></div></div>`);
+  `<div style="position:absolute;right:30px;top:24px;width:170px;height:170px;border-radius:50%;padding:6px;background:${gold}"><div style="width:100%;height:100%;border-radius:50%;background:radial-gradient(circle at 40% 45%,#3a4a32,#26301f 60%,#1b2216)"></div></div>`;
+S("look_none", NONE_HUD);
+// 1.1.0.3: Schnellstart "Ausgewogen" - Rahmen des Spiels bleiben, dazu
+// Questpfeil, Schadensanzeige und Erinnerung im WeintCodex-Stil.
+S("balanced", NONE_HUD +
+  `<svg width="120" height="120" viewBox="0 0 100 100" style="position:absolute;left:452px;top:40px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.6))">
+    <defs><linearGradient id="arb" x1="0" x2="1"><stop offset="0" stop-color="#2f9f55"/><stop offset=".5" stop-color="#6fe39a"/><stop offset="1" stop-color="#1f7a3e"/></linearGradient></defs>
+    <g transform="rotate(28 50 50)"><path d="M50 6 L84 62 L60 54 L60 94 L40 94 L40 54 L16 62 Z" fill="url(#arb)" stroke="#0b2a14" stroke-width="2.5" stroke-linejoin="round"/></g></svg>` +
+  txt(0, 164, 26, "142 m", "right:0;text-align:center") +
+  tile(24, 24, 250, 150, brow(12, 10, "Schaden · Dieser Kampf") +
+    [["Kalle", 100, "#3FC7EB"], ["Brunhild", 78, "#C79C6E"], ["Ole", 55, "#FFF569"]].map((r, i) =>
+      `<div style="position:absolute;left:8px;right:8px;top:${38 + i * 34}px;height:28px;background:#101014"><div class="bar gloss" style="width:${r[1]}%;background:${r[2]}"></div>${txt(8, 0, 16, r[0], "line-height:28px" + (r[2] === "#FFF569" ? ";color:#111;text-shadow:none" : ""))}</div>`).join("")) +
+  tile(330, 214, 364, 56, ic(12, 10, 36, "#6fb6ff", "#2b4f9a") + brow(60, 8, "Vor dem Kampf", "var(--warn)") + txt(60, 24, 19, "Fehlt: Arkane Intelligenz"),
+    "border-color:var(--warn);box-shadow:0 0 24px rgba(240,166,58,.25)"));
 </script>
 
 <script>

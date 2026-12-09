@@ -3145,7 +3145,7 @@ function WeintCodex.DungeonPages.SetTab(id)
     if Redraw then Redraw() end
 end
 
-local TAB_H = 38   -- 1.0.29.0: Segmente statt Textreiter (vorher 30)
+local TAB_H = 38   -- 1.0.29.0: Segmente statt Textreiter (vorher 30); Hoehe ist voll (Scholomance 716 von 716 px)
 function WeintCodex.DungeonPages.DrawTabs(f, y, tabs)
     -- 1.0.29.0 (Spieler: "die Unterteilung uebersieht man schnell"): die
     -- Reiter als Segmente wie bei den Berufen statt als Text mit Strich -
@@ -3161,8 +3161,9 @@ function WeintCodex.DungeonPages.DrawTabs(f, y, tabs)
         if t.id == selectedTab then sel = i end
     end
     local bar = WeintCodex.CreateSegmentedControl(strip, { items = items, selected = sel,
+        prominent = true, fillWidth = f:GetWidth() and (f:GetWidth() - 2 * PAD_X) or nil,
         onSelect = function(key) WeintCodex.DungeonPages.SetTab(key) end })
-    bar:SetPoint("LEFT", strip, "LEFT", 0, 0)
+    bar:SetPoint("TOPLEFT", strip, "TOPLEFT", 0, 0)
     strip.bar = bar
     strip.buttons = {}
     for i, seg in ipairs(bar.segs or {}) do
