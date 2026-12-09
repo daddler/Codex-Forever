@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.0.5",
+        date    = "09.12.2026",
+        notes   = {
+            "|cff7C6CFFDaten aufgefrischt|r – Quests, Questgeber, Beute, Dungeonrouten und Ruf-Belohnungen auf dem Stand der Spielersammlungen vom 9. Dezember.",
+            "|cff7C6CFFQuestgegenstände genauer|r – was nur einmal gebraucht wird, wird beim Ausmisten nicht mehr als wiederholbar behandelt.",
+        },
+    },
+    {
         version = "1.1.0.4",
         date    = "09.12.2026",
         notes   = {

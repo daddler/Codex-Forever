@@ -14,26 +14,24 @@ if not (J and J.PLACES and J.DATA) then return end
 local NEW = {
     [1394] = { map = 1458, x = 0.578, y = 0.654, who = "Parqual Fintallas" }, -- scarlet_monastery: Final Passage
     [1442] = { map = 1439, x = 0.374, y = 0.401, who = "Thundris Windwirker" }, -- blackfathom_deeps: Seeking the Kor Gem
-    [1654] = { map = 1426, x = 0.525, y = 0.369, who = "Jordan Stilwell" }, -- blackfathom_deeps: The Test of Righteousness
     [1782] = { map = 1453, x = 0.646, y = 0.372, who = "Furen Longbeard" }, -- razorfen_kraul: Furen's Armor
     [1848] = { map = 1413, x = 0.572, y = 0.303, who = "Thun'grim Firegaze" }, -- razorfen_kraul: Brutal Hauberk
     [1951] = { map = 1441, x = 0.783, y = 0.757, who = "Magus Tirth" }, -- scarlet_monastery: Rituals of Power
     [1956] = { map = 1445, x = 0.461, y = 0.571, who = "Tabetha" }, -- uldaman: Power in Uldaman
+    [2439] = { map = 1455, x = 0.699, y = 0.185, who = "Hochforscher Magellas" }, -- uldaman: The Platinum Discs
+    [2440] = { map = 1456, x = 0.344, y = 0.469, who = "Sage Truthseeker" }, -- uldaman: The Platinum Discs
     [2769] = { map = 1455, x = 0.679, y = 0.461, who = "Klockmort Spannerspan" }, -- zulfarrak: The Brassbolts Brothers
     [2948] = { map = 1455, x = 0.364, y = 0.036, who = "Talvash del Kissel" }, -- gnomeregan: Gnome Improvement
     [2950] = { map = 1454, x = 0.76, y = 0.254, who = "Nogg" }, -- gnomeregan: Nogg's Ring Redo
     [3906] = { map = 1418, x = 0.033, y = 0.483, who = "Thunderheart" }, -- blackrock_depths: Disharmony of Flame
     [4143] = { map = 1444, x = 0.451, y = 0.256, who = "Gregan Brewspewer" }, -- sunken_temple: Haze of Evil
     [4262] = { map = 1428, x = 0.854, y = 0.701, who = "Jalinda Sprig" }, -- blackrock_depths: Overmaster Pyron
+    [5247] = { map = 1423, x = 0.465, y = 0.16, who = "Aurora Skycaller" }, -- dire_maul: Fragments of the Past
     [5281] = { map = 1423, x = 0.699, y = 0.537, who = "Verwalter Alen" }, -- stratholme: The Restless Souls
-    [5305] = { map = 1452, x = 0.613, y = 0.371, who = "Lilith die Liebliche" }, -- stratholme: Sweet Serenity
-    [5306] = { map = 1452, x = 0.613, y = 0.371, who = "Kilram" }, -- lower_blackrock_spire: Snakestone of the Shadow Huntress
-    [5307] = { map = 1452, x = 0.613, y = 0.372, who = "Seril Scourgebane" }, -- stratholme: Corruption
     [5505] = { map = 1422, x = 0.427, y = 0.838, who = "Alchimist Arbington" }, -- scholomance: The Key to Scholomance
     [5511] = { map = 1420, x = 0.831, y = 0.689, who = "Hochexekutor Derrington" }, -- scholomance: The Key to Scholomance
     [5526] = { map = 1450, x = 0.517, y = 0.451, who = "Rabine Saturna" }, -- dire_maul: Shards of the Felvine
     [6821] = { map = 1447, x = 0.793, y = 0.737, who = "Fürst Hydraxis" }, -- upper_blackrock_spire: Eye of the Emberseer
-    [7581] = { map = 1419, x = 0.341, y = 0.501, who = "Daio der Klapprige" }, -- dire_maul: The Prison's Bindings
     [7629] = { map = 1428, x = 0.124, y = 0.316, who = "Gorzeeki Wildeyes" }, -- scholomance: Imp Delivery
     [7631] = { map = 1428, x = 0.127, y = 0.316, who = "Mor'zul Bloodbringer" }, -- dire_maul: Dreadsteed of Xoroth
     [7643] = { map = 1453, x = 0.484, y = 0.502, who = "Lord Grayson Shadowbreaker" }, -- dire_maul: Ancient Equine Spirit
@@ -51,29 +49,27 @@ local NEW = {
     [8422] = { map = 1448, x = 0.414, y = 0.45, who = "Impsy" }, -- sunken_temple: Trolls of a Feather
     [8425] = { map = 1435, x = 0.343, y = 0.661, who = "Gefallener Held der Horde" }, -- sunken_temple: Voodoo Feathers
     [9053] = { map = 1449, x = 0.716, y = 0.76, who = "Torwa Pathfinder" }, -- sunken_temple: A Better Ingredient
-    [78261] = { map = 1421, x = 0.471, y = 0.71, who = "Toter Briefkasten" }, -- shadowfang_keep: The Horn of Xelthos
     [78307] = { map = 1421, x = 0.471, y = 0.71, who = "Toter Briefkasten" }, -- shadowfang_keep: The Horn of Xelthos
-    [78676] = { map = 1421, x = 0.471, y = 0.71, who = "Toter Briefkasten" }, -- scarlet_monastery: The Eye of Bhossca
     [78699] = { map = 1421, x = 0.471, y = 0.71, who = "Toter Briefkasten" }, -- scarlet_monastery: The Eye of Bhossca
-    [79360] = { map = 1441, x = 0.461, y = 0.517, who = "Rau Cliffrunner" }, -- razorfen_kraul: Elemental Aid
+    [79442] = { map = 1441, x = 0.461, y = 0.517, who = "Rau Cliffrunner" }, -- razorfen_kraul: The Tempest's Weapons
     [79946] = { map = 1453, x = 0.485, y = 0.491, who = "Katharina die Reine" }, -- scarlet_monastery: A Brother In Need
     [80411] = { map = 1416, x = 0.845, y = 0.803, who = "Fahrad" }, -- zulfarrak: The Talisman of Kazdor
     [81790] = { map = 1448, x = 0.447, y = 0.52, who = "Gregory" }, -- blackrock_depths: Materials of Significance
     [82084] = { map = 1458, x = 0.734, y = 0.33, who = "Owen Thadd" }, -- zulfarrak: A Lesson in Literacy
-    [84330] = { map = 1455, x = 0.286, y = 0.667, who = "Orthas" }, -- stratholme: A Wee Bit O' Necromancy
+    [84330] = { map = 1423, x = 0.534, y = 0.585, who = "Orthas" }, -- stratholme: A Wee Bit O' Necromancy
     [92065] = { map = 1447, x = 0.423, y = 0.201, who = "Torhüter Donnerschrei" }, -- blackmaw_hold: Blackmaw Reclamation
     [92066] = { map = 1447, x = 0.413, y = 0.201, who = "Hüter des Wissens Nok" }, -- blackmaw_hold: The Twin Bears
     [92069] = { map = 1447, x = 0.424, y = 0.426, who = "Ogtinc" }, -- blackmaw_hold: Claws That Rend, Tusks that Gore
     [92343] = { map = 1456, x = 0.757, y = 0.316, who = "Nara Wildmane" }, -- blackmaw_hold: Get to the Roots of It
     [92344] = { map = 1457, x = 0.354, y = 0.084, who = "Mathrengyl Bearwalker" }, -- blackmaw_hold: Get to the Roots of It
-    [92432] = { map = 1424, x = 0.483, y = 0.6, who = "Abgesandter Jacques" }, -- city_of_dalaran: An Alarming Request
-    [92459] = { map = 1421, x = 0.686, y = 0.451, who = "Abbild der Erzmagierin Modera" }, -- city_of_dalaran: Friend of the Kirin Tor
     [92753] = { map = 1436, x = 0.525, y = 0.53, who = "Alba Fairmoon" }, -- the_deadmines: Destruction in Deadmines
     [93404] = { map = 2652, x = 0.697, y = 0.718, who = "Waldemar" }, -- maraudon: Rot and Regret
     [93604] = { map = 2652, x = 0.727, y = 0.312, who = "Kog'thug der Tapfere" }, -- razorfen_downs: Agamaggan's Blood
     [94968] = { map = 2548, x = 0.594, y = 0.456, who = "Krom'rosh" }, -- kroldok_stronghold: Eye of Mugg
     [94972] = { map = 2548, x = 0.595, y = 0.44, who = "Tran'gul" }, -- kroldok_stronghold: Tome of Twilight
+    [94974] = { map = 2548, x = 0.599, y = 0.46, who = "Kreza Darkthorn" }, -- kroldok_stronghold: Key Ingredients
     [94975] = { map = 2548, x = 0.335, y = 0.379, who = "Da'grosh" }, -- kroldok_stronghold: A Token of Vengeance
+    [94981] = { map = 2548, x = 0.645, y = 0.82, who = "Alphonse Dumas" }, -- kroldok_stronghold: Key Ingredients
     [94982] = { map = 2548, x = 0.667, y = 0.81, who = "Demar Brant" }, -- kroldok_stronghold: Eye of Mugg
     [94983] = { map = 2548, x = 0.307, y = 0.491, who = "Sergeant Riftan" }, -- kroldok_stronghold: Twilight Mementos
     [94984] = { map = 2548, x = 0.667, y = 0.811, who = "Ashe Amberhall" }, -- kroldok_stronghold: Tome of Twilight
@@ -84,6 +80,7 @@ local NEW = {
     [95161] = { map = 1453, x = 0.563, y = 0.54, who = "Waisenmatrone Nightingale" }, -- ruins_of_lordaeron: Remember That I Love You
     [95262] = { map = 1445, x = 0.635, y = 0.423, who = "Sully McCleary" }, -- alcaz_island_prison: The Secret Prison
     [95309] = { map = 1445, x = 0.703, y = 0.189, who = "Sergeant Ulka" }, -- alcaz_island_prison: No Orc Left Behind
+    [95483] = { map = 1445, x = 0.704, y = 0.191, who = "Toter Orc" }, -- alcaz_island_prison: Thrall Needs to Know
     [95647] = { map = 1437, x = 0.119, y = 0.588, who = "Caitlin Grassman" }, -- excavation_site: Lost in the Thicket Things
     [95663] = { map = 1417, x = 0.745, y = 0.356, who = "Zaruk" }, -- excavation_site: Dragonmaw Rumors
     [95737] = { map = 1440, x = 0.35, y = 0.485, who = "Llana" }, -- excavation_site: Seeking Caitlin
@@ -100,10 +97,9 @@ local NEW = {
     [95925] = { map = 1455, x = 0.715, y = 0.157, who = "Kurator Thorius" }, -- shapers_terrace: Mapping the Way Forward
     [95926] = { map = 1458, x = 0.488, y = 0.693, who = "Apothekermeister Faranell" }, -- shapers_terrace: The Dark Crystal
     [95928] = { map = 1412, x = 0.35, y = 0.221, who = "Mayena Earthseeker" }, -- shapers_terrace: Crystalline Elements
-    [96076] = { map = 1434, x = 0.285, y = 0.759, who = "Pix Xizzix" }, -- dire_maul: In Demand - Ancient Elven Curiosities
+    [96016] = { map = 1417, x = 0.598, y = 0.276, who = "Veyric Thunderhame" }, -- razorfen_kraul: The Tempest's Weapons
     [96078] = { map = 1434, x = 0.323, y = 0.277, who = "Kin'weelay" }, -- drowned_city: A Tale Spun Around the Fire
     [96246] = { map = 1447, x = 0.42, y = 0.389, who = "Ekkal" }, -- blackmaw_hold: Blackmaw Pouches
-    [96264] = { map = 1417, x = 0.598, y = 0.276, who = "Veyric Thunderhame" }, -- razorfen_kraul: Elemental Aid
     [96332] = { map = 1445, x = 0.703, y = 0.189, who = "Sergeant Ulka" }, -- alcaz_island_prison: A Little Payback
     [96334] = { map = 1445, x = 0.703, y = 0.189, who = "Sergeant Ulka" }, -- alcaz_island_prison: Blood Red Bandanas
     [96377] = { map = 1453, x = 0.783, y = 0.711, who = "Renzik \"Das Messer\"" }, -- alcaz_island_prison: State Secrets
@@ -144,4 +140,4 @@ for _, d in pairs(J.DATA) do for _, q in ipairs(d.quests or {}) do
     local p = NEW[q.id] or MOVED[q.id]
     if p and not q.giver and not q.giverNpc then q.giverNpc = { name = p.who, map = p.map, x = p.x, y = p.y } end
 end end
-J.GIVERS_NEW, J.GIVERS_MOVED = 118, 5
+J.GIVERS_NEW, J.GIVERS_MOVED = 114, 5

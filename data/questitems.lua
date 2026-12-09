@@ -1,7 +1,7 @@
 --------------------------------------------------
 -- WeintCodex :: Questgegenstaende fuer das Ausmisten
 -- ERZEUGT von .github/scripts/import_questitems.py - nicht von Hand aendern.
--- Quelle: QuestItemCleanerForever 0.5.8, Data/QuestProviders.lua, laut dessen
+-- Quelle: QuestItemCleanerForever 0.5.9, Data/QuestProviders.lua, laut dessen
 -- LICENSE aus der Forever-Datenbank von ALL THE THINGS (Revision 789b0feb3953),
 -- MIT-Lizenz. Nur Daten, `community`.
 --   ITEMS[Gegenstand] = { Quest, ... }  gehoert zu / wird ausgegeben von
