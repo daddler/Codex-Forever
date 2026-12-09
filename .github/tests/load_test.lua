@@ -13805,6 +13805,22 @@ do
     Check(ok, "Schadensanzeige: unbekannt / Balken / Zahlen / Fenster / leer" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.0.3: Knopf so breit wie sein Text, auch wenn der Client die Breite
+-- noch nicht kennt; Reiter der Dungeonseite weichen der Herkunft.
+do
+    local ok, err = pcall(function()
+        local holder = CreateFrame("Frame", nil, UIParent)
+        local b = WeintCodex.CreateButton(holder, { text = "Zum Endgame", kind = "secondary", height = 24 })
+        assert(b:GetWidth() >= 11 * 7 + 36, "Knopf schmaler als sein Text: " .. tostring(b:GetWidth()))
+        local bar = WeintCodex.CreateSegmentedControl(holder, { prominent = true, fillWidth = 900,
+            items = { { text = "Bosse" }, { text = "Quests" }, { text = "Beute" }, { text = "Karte" } } })
+        assert(bar:GetWidth() >= 880, "Reiter nicht ueber die ganze Breite")
+        bar:Refit(600)
+        assert(bar:GetWidth() <= 600, "Reiter weichen der Herkunft nicht: " .. tostring(bar:GetWidth()))
+    end)
+    Check(ok, "Knopfbreite geschaetzt, Reiter weichen der Herkunft" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.1.0.3: Leeren erst beim zweiten Klick, Bestwert je Gegner, Leeren bei neuer Instanz.
 do
     local DM = WeintCodex.UIDamageMeter

@@ -1322,6 +1322,9 @@ local function SectionHead(f, y, label, source, extraLines, badgeText)
         if #parts > 0 then
             local host = HoverEyebrow(strip, table.concat(parts, " · "), { color = "warningBright", size = 10, justify = "RIGHT" })
             host:SetPoint("RIGHT", strip, "RIGHT", 0, 0)
+            -- 1.1.0.3: die Reiter weichen der Herkunft (lag darunter).
+            local sw, hw = strip._fullW or strip:GetWidth() or 0, host:GetWidth() or 0
+            if strip.bar and strip.bar.Refit and sw > 0 and hw > 0 then strip.bar:Refit(sw - hw - 16) end
             local lines = { source and S.Why(source) or nil }
             for _, extra in ipairs(extraLines or {}) do lines[#lines + 1] = extra end
             Tooltip(host, "Woher das stammt", lines)
@@ -3160,8 +3163,9 @@ function WeintCodex.DungeonPages.DrawTabs(f, y, tabs)
         items[i] = { text = t.label, key = t.id }
         if t.id == selectedTab then sel = i end
     end
+    strip._fullW = f:GetWidth() and (f:GetWidth() - 2 * PAD_X) or nil
     local bar = WeintCodex.CreateSegmentedControl(strip, { items = items, selected = sel,
-        prominent = true, fillWidth = f:GetWidth() and (f:GetWidth() - 2 * PAD_X) or nil,
+        prominent = true, fillWidth = strip._fullW,
         onSelect = function(key) WeintCodex.DungeonPages.SetTab(key) end })
     bar:SetPoint("TOPLEFT", strip, "TOPLEFT", 0, 0)
     strip.bar = bar

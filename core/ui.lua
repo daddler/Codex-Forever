@@ -1503,7 +1503,13 @@ function WeintCodex.CreateButton(parent, opts)
     lbl:SetPoint("CENTER", b, "CENTER", 0, 0)
     b._label = lbl
 
-    b:SetWidth(opts.width or (lbl:GetStringWidth() + (opts.padding or 36)))
+    -- 1.1.0.3 ("Zum Endgame" ragte links aus dem Knopf): beim Bauen kennt
+    -- der Client die Textbreite oft noch nicht (0) - mindestens geschaetzt.
+    local function TextW(t)
+        local est = WeintCodex.Utf8Len and WeintCodex.Utf8Len(t or "") * math.ceil((opts.size or 12) * 0.62) or 0
+        return math.max(lbl:GetStringWidth() or 0, est)
+    end
+    b:SetWidth(opts.width or (TextW(opts.text) + (opts.padding or 36)))
 
     if opts.radius ~= 0 then
         WeintCodex.CutCorners(b, opts.radius or 8, opts.backdrop or "bgDark")
@@ -1526,7 +1532,7 @@ function WeintCodex.CreateButton(parent, opts)
     b.SetText = function(self, t)
         self._label:SetText(t or "")
         if not opts.width then
-            self:SetWidth(self._label:GetStringWidth() + (opts.padding or 36))
+            self:SetWidth(TextW(t) + (opts.padding or 36))
         end
     end
     return b
@@ -1589,6 +1595,7 @@ function WeintCodex.CreateSegmentedControl(parent, opts)
         local tw = lbl:GetStringWidth() or 0
         if maxW then tw = math.max(tw, WeintCodex.Utf8Len(item.text or "") * SEG_CHAR_W) end
         local w = tw + 28 + (dot and 15 or 0)
+        local minW = w
         -- 1.1.0.3 (Spieler: "die Reiter sind immer noch zu unscheinbar"):
         -- `prominent` + `fillWidth` = gleich breite Felder ueber die ganze
         -- Breite, unausgewaehlte sichtbar gefuellt, die Wahl im Akzent.
@@ -1605,6 +1612,7 @@ function WeintCodex.CreateSegmentedControl(parent, opts)
         end
         s:SetWidth(w)
         s._w = w
+        s._minW = minW
 
         s._bg, s._label, s._key, s._index = sbg, lbl, item.key or i, i
         segs[i] = s
@@ -1690,6 +1698,22 @@ function WeintCodex.CreateSegmentedControl(parent, opts)
         apply()
     end
     bar.GetSelected = function() return selected end
+    -- 1.1.0.3: volle Breite neu verteilen (Dungeonseite: rechts steht die
+    -- Herkunft, die Reiter duerfen nicht darueber liegen).
+    bar.Refit = function(_, width)
+        if not (opts.prominent and width and #segs > 0) then return end
+        local each = math.floor((width - 16 - 6 * (#segs - 1)) / #segs)
+        local xx = 8
+        for _, s in ipairs(segs) do
+            local w = math.max(s._minW or s._w, each)
+            s:SetWidth(w)
+            s._w = w
+            s:ClearAllPoints()
+            s:SetPoint("TOPLEFT", bar, "TOPLEFT", xx - 4, -4)
+            xx = xx + w + 6
+        end
+        bar:SetWidth(xx - 6 + 8)
+    end
     bar._segments = segs
     return bar
 end

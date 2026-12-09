@@ -15,8 +15,9 @@ nicht zusammen.
 - Willkommens-Assistent: ein Charakter, den WeintCodex schon kennt (eigene Einstellungen in `ui.chars`, Profil, Bestand oder über Stufe 1), gilt als gefragt (`WL.KnownBefore`). Anlass: neuer Charakter ohne Realm bekam erst mit 1.1.0.1 einen Schlüssel und sah danach den Assistenten, obwohl er schon eingerichtet war.
 
 ### Neu
-- Schnellstart: Vorschaubild beim Zeigen auf eine Stufe (`O.LevelPreview`, Bilder aus `media/welcome`); für „Ausgewogen“ ein eigenes Bild `balanced` (Rahmen des Spiels mit Questpfeil, Schadensanzeige, Erinnerung).
-- Dungeonseite: Reiter als `CreateSegmentedControl{ prominent, fillWidth }` – gleich breite, gefüllte Felder über die ganze Breite, Wahl hell mit Akzentstrich unten; Höhe unverändert (Seite ist mit 716 px voll).
+- Schnellstart: Vorschaubild fest in jeder Stufenkarte (`O.LEVEL_CARD_H` 172 px, Bilder aus `media/welcome`); für „Ausgewogen“ ein eigenes Bild `balanced` (Rahmen des Spiels mit Questpfeil, Schadensanzeige, Erinnerung).
+- Dungeonseite: Reiter als `CreateSegmentedControl{ prominent, fillWidth }` – gleich breite, gefüllte Felder über die ganze Breite, Wahl hell mit Akzentstrich unten; Höhe unverändert (Seite ist mit 716 px voll); `bar:Refit` lässt rechts Platz für die Herkunft.
+- `CreateButton`: Breite mindestens aus der Zeichenzahl geschätzt – `GetStringWidth` ist beim Bauen oft 0 („Zum Endgame“ ragte links heraus).
 - Schadensanzeige: Zeitraum als Liste (`Win:SessionMenu`, `DM.SessionItems`: Aktuell, Gesamt, frühere Kämpfe mit Name und Dauer), Mausrad blättert; Leeren erst beim zweiten Klick binnen 3 s (`DM.ArmReset`); Schalter „Neue Instanz: Messungen leeren“ (`autoReset`, aus; nie nach /reload, nicht bei Rückkehr in dieselbe Instanz); Bestwert je Charakter und Gegnername (`SavedData.dmBest`, Schaden/Heilung pro Sekunde, nur offene Zahlen nach dem Kampf, ab 15 s) und Kampf davor im Tooltip der eigenen Zeile (`bestCompare`); Akzentlinie unter der Kopfzeile, eigene Zeile heller hinterlegt.
 
 ## [1.1.0.2] – 2026-12-08
