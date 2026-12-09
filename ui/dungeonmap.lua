@@ -30,7 +30,12 @@ local KEY = "comfort"
 
 DM.PIC_W, DM.PIC_H = 1002, 668
 DM.HEAD = 30
-DM.DEFAULTS = { dungeonMaps = true, dungeonPinSize = 100, dungeonPos = true, mapMovable = false, dungeonRoutes = true, dungeonNpcs = true }
+-- 1.1.0.9: dungeonPos ab Werk aus. Fehlerbericht aus dem Tempel (Jaeger,
+-- 1.1.0.8): 1587 stille Umstellungen der Zielverfolgung bei offener Karte,
+-- danach "mapID" der Weltkarte von WeintCodex verunreinigt und beim Oeffnen
+-- im Kampf SetPassThroughButtons/SetPropagateMouseClicks blockiert. K.QuietMap
+-- schuetzt nur die GESCHLOSSENE Karte - die Messung laeuft aber bei offener.
+DM.DEFAULTS = { dungeonMaps = true, dungeonPinSize = 100, dungeonPos = false, mapMovable = false, dungeonRoutes = true, dungeonNpcs = true }
 -- 1.0.10.6 (Wunsch: "sehen, wo man in der Dungeon gerade steht"): eigene
 -- Lage aus ui/dungeonpos.lua, nur bei offener Karte und ausserhalb des Kampfes.
 DM.POS_SIZE = 22
@@ -791,7 +796,7 @@ function DM.BuildRows(B)
             format = function(v) return v == 0 and "aus" or string.format("%d %%", v) end,
             description = "Größe der Bosspunkte auf der Dungeonkarte. Rechtsklick auf einen Boss öffnet ihn im Codex." },
           { type = "toggle", label = "Eigene Lage auf der Dungeonkarte", key = "dungeonPos",
-            description = "Zeigt in klassischen Instanzen, wo du stehst – solange die Karte offen ist, kein Kampf läuft und keine Quest verfolgt wird. Dafür verfolgt das Spiel kurz Flugmeister; eine Kartenmarke kommt beim Schließen zurück." })
+            description = "Zeigt in klassischen Instanzen, wo du stehst – solange die Karte offen ist, kein Kampf läuft und keine Quest verfolgt wird. Dafür verfolgt das Spiel kurz Flugmeister; eine Kartenmarke kommt beim Schließen zurück. Ab Werk aus: danach kann das Spiel die Weltkarte im Kampf teilweise sperren („Vom Spiel blockiert“) – bis zum nächsten /reload." })
     -- 1.0.12.2: Wege und NPCs auf dem Lageplan (ui/dungeonmm.lua).
     B:Row({ type = "toggle", label = "Wege auf dem Lageplan", key = "dungeonRoutes",
             description = "Linien durch den Dungeon von Boss zu Boss, hell der Hauptweg, blass Nebenwege. Bei den neuen Dungeons nur ungefähr." },
