@@ -9,6 +9,15 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.0.8] – 2026-12-09
+
+### Geändert
+- Ruhe und Kampf: ein Ziel holt immer zurück, auch mit `presenceCombatOnly`; der Schalter heißt „Leben und Zauber egal“.
+
+### Neu
+- Ruhe und Kampf: Regler für Chat (`fade_chat`), Minikarte (`fade_minimap`), Questliste (`fade_quests`), Buffs & Debuffs (`fade_buffs`), ab Werk 100 % (`P.EXTRAS`).
+- `/wcui rahmen`: „Gerade keine Ruhe: …“ (`P.Reason`).
+
 ## [1.1.0.7] – 2026-12-09
 
 ### Behoben

@@ -45,6 +45,10 @@ P.DEFAULTS = {
     presenceCombatOnly = false, -- Ruhe = nur "nicht im Kampf" (Ziel/Leben egal)
     fade_pet        = 35,    -- Begleiterrahmen (bis dahin mit dem Spieler)
     fade_micro      = 100,   -- Mikromenue und Taschenleiste
+    fade_chat       = 100,   -- 1.1.0.8: Chat
+    fade_minimap    = 100,   -- Minikarte
+    fade_quests     = 100,   -- Questliste
+    fade_buffs      = 100,   -- Buffs und Debuffs
 }
 -- Je weitere Leiste: "all" = wie "Weitere Leisten", sonst eine Zahl.
 P.BARS = {
@@ -174,13 +178,32 @@ local function HealthFull()
     if type(cur) ~= "number" or type(max) ~= "number" then return false end
     return cur >= max
 end
+P.HealthFull = HealthFull
+
+-- 1.1.0.8: warum gerade nicht Ruhe - fuer /wcui rahmen.
+function P.Reason()
+    if K.InCombat() or K.Bool(_G.UnitAffectingCombat and _G.UnitAffectingCombat("player"), false) then return "im Kampf" end
+    if K.Bool(_G.UnitExists and _G.UnitExists("target"), false) then return "Ziel ausgewählt" end
+    if Opt("presenceCombatOnly") then return nil end
+    local cast = _G.UnitCastingInfo and _G.UnitCastingInfo("player")
+    local chan = _G.UnitChannelInfo and _G.UnitChannelInfo("player")
+    if type(cast) ~= "nil" or type(chan) ~= "nil" then return "Zauber läuft" end
+    if K.Bool(_G.UnitIsDeadOrGhost and _G.UnitIsDeadOrGhost("player"), false) then return "tot" end
+    local cur = K.Plain(_G.UnitHealth and _G.UnitHealth("player"))
+    if type(cur) ~= "number" then return "Leben nicht lesbar (zählt als nicht voll)" end
+    if not HealthFull() then return "Leben nicht voll" end
+    return nil
+end
 
 function P.Compute()
     if K.InCombat() or K.Bool(_G.UnitAffectingCombat and _G.UnitAffectingCombat("player"), false) then
         return "kampf"
     end
-    if Opt("presenceCombatOnly") then return "ruhe" end
+    -- 1.1.0.8 (Wunsch: "Wenn man jemanden ins Target nimmt, sollte direkt
+    -- der Spielerrahmen aktiv sein"): ein Ziel holt immer zurueck, auch mit
+    -- "Nur der Kampf zählt" - der Schalter laesst nur Leben und Zauber weg.
     if K.Bool(_G.UnitExists and _G.UnitExists("target"), false) then return "bereit" end
+    if Opt("presenceCombatOnly") then return "ruhe" end
     -- Wer zaubert (Ruhestein, Verband), will seinen Zauberbalken sehen -
     -- er haengt am Spielerrahmen und traete sonst mit ihm zurueck.
     local cast = _G.UnitCastingInfo and _G.UnitCastingInfo("player")
@@ -286,6 +309,39 @@ function P.Force(reason, on)
     P.Apply(true)
 end
 
+-- 1.1.0.8 (Wunsch: "neben den Leisten auch Chat, Schadensmeter, Map etc
+-- ein- und ausstellen"): Chat, Minikarte, Questliste, Buffs. Ab Werk 100 %
+-- - niemand verliert etwas, der es nicht einstellt.
+local function Globals(names)
+    return function()
+        local out = {}
+        for _, n in ipairs(names) do
+            local f = _G[n]
+            if type(f) == "table" then out[#out + 1] = f end
+        end
+        return out
+    end
+end
+P.CHAT_FRAMES = { "GeneralDockManager", "ChatFrameMenuButton", "ChatFrameChannelButton",
+    "QuickJoinToastButton", "ChatFrameToggleVoiceDeafenButton", "ChatFrameToggleVoiceMuteButton",
+    "WeintCodexChatTabRow", "WeintCodexChatButtons", "WeintCodexChatInfo" }
+for i = 1, 10 do
+    P.CHAT_FRAMES[#P.CHAT_FRAMES + 1] = "ChatFrame" .. i
+    P.CHAT_FRAMES[#P.CHAT_FRAMES + 1] = "ChatFrame" .. i .. "Tab"
+    P.CHAT_FRAMES[#P.CHAT_FRAMES + 1] = "ChatFrame" .. i .. "ButtonFrame"
+end
+P.EXTRAS = {
+    { key = "chat",    setting = "fade_chat",    names = P.CHAT_FRAMES },
+    { key = "minimap", setting = "fade_minimap", names = { "MinimapCluster" } },
+    { key = "quests",  setting = "fade_quests",  names = { "ObjectiveTrackerFrame", "QuestWatchFrame", "WeintCodexQuestPanel" } },
+    { key = "buffs",   setting = "fade_buffs",   names = { "BuffFrame", "DebuffFrame", "WeintCodexBuffTimes" } },
+}
+function P.RegisterExtras()
+    for _, e in ipairs(P.EXTRAS) do
+        if not elements[e.key] then P.Register(e.key, Globals(e.names), e.setting) end
+    end
+end
+
 local events = CreateFrame("Frame")
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED",
     "PLAYER_TARGET_CHANGED", "UNIT_HEALTH", "UNIT_MAXHEALTH", "PLAYER_DEAD", "PLAYER_ALIVE",
@@ -298,6 +354,7 @@ events:SetScript("OnEvent", K.Measured("Ruhe und Kampf", function(_, event, unit
     if event == "PLAYER_ENTERING_WORLD" then
         -- Leisten, die das Spiel erst jetzt angelegt hat, bekommen ihre
         -- Maushaken nachgereicht.
+        P.RegisterExtras()
         for _, key in ipairs(order) do P.HookHover(key) end
         P.Evaluate(true)
         P.Apply(true)

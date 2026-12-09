@@ -2255,7 +2255,9 @@ function UF.FrameReport()
         local G = function(k) local v = K.Get("general", k) if v == nil then v = P.DEFAULTS[k] end return v end
         add("Ruhe und Kampf: " .. (G("presence") and "an" or "aus") .. " · Zustand: " .. tostring(P.State())
             .. " · Spielerrahmen in Ruhe: " .. tostring(G("fade_player")) .. " %"
-            .. (G("presenceCombatOnly") and " · nur der Kampf zählt" or ""))
+            .. (G("presenceCombatOnly") and " · Leben und Zauber egal" or ""))
+        local why = P.Reason and P.Reason()
+        if why then add("  Gerade keine Ruhe: " .. why) end
         if G("presence") and type(G("fade_player")) == "number" and G("fade_player") <= 10 then
             add("  → In Ruhe ist der Spielerrahmen (mit Zauberbalken) fast oder ganz unsichtbar."
                 .. " Einstellen unter /wcui → Allgemein → Ruhe und Kampf.")

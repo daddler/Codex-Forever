@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.0.8",
+        date    = "09.12.2026",
+        notes   = {
+            "|cff7C6CFFZiel holt den Spielerrahmen zurück|r – auch mit „Leben und Zauber egal“ (vorher „Nur der Kampf zählt“) ist er da, sobald du etwas anvisierst.",
+            "|cff7C6CFFMehr tritt in Ruhe zurück|r – Chat, Minikarte, Questliste und Buffs haben eigene Regler unter Ruhe und Kampf.",
+            "|cff7C6CFFRahmen-Bericht sagt den Grund|r – „/wcui rahmen“ nennt, warum gerade keine Ruhe ist.",
+        },
+    },
+    {
         version = "1.1.0.7",
         date    = "09.12.2026",
         notes   = {

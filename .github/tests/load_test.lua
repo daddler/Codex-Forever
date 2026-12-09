@@ -14273,8 +14273,25 @@ do
         P.Evaluate(true)
         K.Set("general", "fade_player", 0)
         K.Set("general", "presenceCombatOnly", true)
-        assert(P.State() == "ruhe" and player:GetAlpha() == 0, "Nur der Kampf zaehlt: Rahmen mit Ziel nicht weg ("
+        -- 1.1.0.8: Ziel holt auch dann zurueck
+        assert(P.State() == "bereit" and player:GetAlpha() == 1, "Ziel holt den Rahmen nicht zurueck")
+        target = false
+        _G.UnitHealth = function() return 60 end
+        P.Evaluate(true)
+        P.Apply(true)
+        assert(P.State() == "ruhe" and player:GetAlpha() == 0, "Leben egal: angeschlagen ohne Ziel nicht weg ("
             .. tostring(P.State()) .. ", " .. tostring(player:GetAlpha()) .. ")")
+        _G.UnitHealth = function() return 100 end
+        -- 1.1.0.8: Chat, Minikarte, Questliste, Buffs
+        _G.ChatFrame1 = _G.ChatFrame1 or CreateFrame("Frame", "ChatFrame1", UIParent)
+        P.RegisterExtras()
+        assert(P.elements.chat and P.elements.minimap and P.elements.quests and P.elements.buffs, "Chat/Karte/Quests/Buffs fehlen")
+        K.Set("general", "fade_chat", 0)
+        P.Apply(true)
+        assert(_G.ChatFrame1:GetAlpha() == 0, "Chat in Ruhe nicht weg")
+        K.Set("general", "fade_chat", nil)
+        P.Apply(true)
+        assert(_G.ChatFrame1:GetAlpha() == 1, "Chat ab Werk nicht voll")
         -- haengengebliebene Maus zaehlt nicht
         P.elements.player.hover = true
         player.IsMouseOver = function() return false end
@@ -14282,7 +14299,6 @@ do
         P.ClearStaleHover()
         assert(not P.elements.player.hover, "verlorenes OnLeave haelt den Rahmen sichtbar")
         player.IsMouseOver = nil
-        target = false
         K.Set("general", "fade_player", nil)
         K.Set("general", "presenceCombatOnly", false)
         _G.UnitHealth = function() return 100 end
