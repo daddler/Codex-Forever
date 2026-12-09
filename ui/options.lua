@@ -1082,10 +1082,32 @@ O.LEVELS = {
       tooltip = "Oberfläche an mit allen Modulen, dazu Questpfeil, Schadensanzeige, Erinnerungen und Komfort. Dein Layout bleibt gemerkt.",
       preview = "overview" },
 }
--- 1.1.0.3 (Spieler: "eine Art Vorschaubild"): je Stufe ein Bild aus dem
--- Willkommens-Assistenten (media/welcome, 512x256) oben in der Karte.
-O.LEVEL_MEDIA = "Interface\\AddOns\\WeintCodex\\media\\welcome\\"
-O.LEVEL_CARD_H = 172
+-- 1.1.0.3 (Spieler: "eine Art Vorschaubild"): beim Zeigen auf eine Karte
+-- ein Bild aus dem Willkommens-Assistenten (media/welcome, 512x256), EIN
+-- Rahmen fuer alle Karten, erst beim ersten Zeigen gebaut.
+local previewFrame
+function O.LevelPreview(owner, l)
+    local file = l and l.preview and "Interface\\AddOns\\WeintCodex\\media\\welcome\\" .. l.preview
+    if not (owner and file) then return nil end
+    if not previewFrame then
+        previewFrame = CreateFrame("Frame", nil, _G.UIParent)
+        previewFrame:SetSize(324, 164)
+        previewFrame:SetFrameStrata("TOOLTIP")
+        previewFrame.bg = previewFrame:CreateTexture(nil, "BACKGROUND")
+        previewFrame.bg:SetAllPoints(previewFrame)
+        previewFrame.bg:SetColorTexture(unpack(C.border))
+        previewFrame.img = previewFrame:CreateTexture(nil, "ARTWORK")
+        previewFrame.img:SetPoint("TOPLEFT", previewFrame, "TOPLEFT", 2, -2)
+        previewFrame.img:SetPoint("BOTTOMRIGHT", previewFrame, "BOTTOMRIGHT", -2, 2)
+    end
+    previewFrame.img:SetTexture(file)
+    previewFrame:ClearAllPoints()
+    previewFrame:SetPoint("BOTTOM", owner, "TOP", 0, 8)
+    previewFrame:Show()
+    previewFrame.file = file
+    return previewFrame
+end
+function O.HideLevelPreview() if previewFrame then previewFrame:Hide() end end
 
 local function AllOn(list) for _, k in ipairs(list) do if not K.ModuleEnabled(k) then return false end end return true end
 local function AllOff(list) for _, k in ipairs(list) do if K.ModuleEnabled(k) then return false end end return true end
@@ -1184,22 +1206,14 @@ function O.BuildStart(B)
         -- 1.0.29.0 (Spieler: "sieht noch nicht gut aus"): drei Karten in
         -- einer Zeile wie im Entwurf statt Knoepfe "Waehlen" untereinander;
         -- die geltende Stufe traegt den Akzent als Rahmen.
-        -- 1.1.0.3 (Spieler: "noch immer keine Vorschaubilder"): das Bild
-        -- steht fest in der Karte, nicht erst beim Zeigen mit der Maus.
-        B:Row({ type = "custom", height = O.LEVEL_CARD_H, create = function(parent, width)
+        B:Row({ type = "custom", height = 62, create = function(parent, width)
             local holder = CreateFrame("Frame", nil, parent)
             local gap, n = 12, #O.LEVELS
             local cw = math.floor((width - gap * (n - 1)) / n)
             local cards = {}
             for i, l in ipairs(O.LEVELS) do
                 local c = CreateFrame("Button", nil, holder)
-                c:SetSize(cw, O.LEVEL_CARD_H)
-                local imgH = math.floor((cw - 4) / 2)
-                c.shot = c:CreateTexture(nil, "ARTWORK")
-                c.shot:SetPoint("TOPLEFT", c, "TOPLEFT", 2, -2)
-                c.shot:SetPoint("TOPRIGHT", c, "TOPRIGHT", -2, -2)
-                c.shot:SetHeight(math.min(imgH, O.LEVEL_CARD_H - 64))
-                if l.preview then c.shot:SetTexture(O.LEVEL_MEDIA .. l.preview) end
+                c:SetSize(cw, 62)
                 c:SetPoint("TOPLEFT", holder, "TOPLEFT", (i - 1) * (cw + gap), 0)
                 c.edge = c:CreateTexture(nil, "BACKGROUND")
                 c.edge:SetAllPoints(c)
@@ -1210,7 +1224,7 @@ function O.BuildStart(B)
                 WeintCodex.CutCorners(c, 8, "bgDark")
                 c.title = K.NewText(c)
                 c.title:SetFont(F.sansSemi, 13, "")
-                c.title:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 14, 30)
+                c.title:SetPoint("TOPLEFT", c, "TOPLEFT", 14, -14)
                 c.title:SetText(l.label)
                 c.sub = K.NewText(c)
                 c.sub:SetFont(F.sans, 11, "")
@@ -1221,13 +1235,18 @@ function O.BuildStart(B)
                 c.sub:SetText(l.short or "")
                 c:SetScript("OnClick", function() O.ChooseLevel(l.key) end)
                 c:SetScript("OnEnter", function(self)
-                    if not _G.GameTooltip then return end
+                    if not _G.GameTooltip then O.LevelPreview(self, l) return end
                     _G.GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
                     _G.GameTooltip:SetText(l.label, 1, 1, 1)
                     _G.GameTooltip:AddLine(l.tooltip, 0.8, 0.8, 0.8, true)
                     _G.GameTooltip:Show()
+                    O.LevelPreview(self, l)
                 end)
-                c:SetScript("OnLeave", function() if _G.GameTooltip then _G.GameTooltip:Hide() end end)
+                c:SetScript("OnLeave", function()
+                    O.HideLevelPreview()
+                    if _G.GameTooltip then _G.GameTooltip:Hide() end
+                end)
+                c:SetScript("OnHide", function() O.HideLevelPreview() end)
                 c.key = l.key
                 cards[i] = c
             end
