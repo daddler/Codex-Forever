@@ -1374,6 +1374,10 @@ function K.MapTaintReport()
         out[#out + 1] = "  zuerst bemerkt nach: " .. tostring(K.mapTaint.action) .. " – " .. tostring(K.mapTaint.key) .. " (" .. tostring(K.mapTaint.by) .. ")"
     end
     out[#out + 1] = "  stille Aufrufe (Wegpunkt/Questverfolgung): " .. tostring(K.quietRuns or 0)
+        .. " · zuletzt stumm: " .. tostring(K.quietFrames or 0) .. " Hörer"
+    local DPm = WeintCodex.UIDungeonPos
+    local halt = DPm and DPm.HaltText and DPm.HaltText()
+    if halt then out[#out + 1] = "  " .. halt end
     return out
 end
 
@@ -1382,20 +1386,38 @@ K.MAP_QUIET_EVENTS = { "USER_WAYPOINT_UPDATED", "SUPER_TRACKING_CHANGED", "SUPER
                        "QUEST_WATCH_LIST_CHANGED", "QUEST_POI_UPDATE", "QUEST_LOG_UPDATE" }
 local quietF, quietE = {}, {}
 K.quietRuns = 0
+K.quietFrames = 0      -- 1.1.0.9: so viele Rahmen/Ereignisse zuletzt stumm
+-- 1.1.0.9 (Fehlerbericht Tempel: 1587 stille Aufrufe, danach "mapID" der
+-- Weltkarte von WeintCodex verunreinigt): bis dahin wurden nur Weltkarte und
+-- Schlachtfeldkarte stumm geschaltet. Das Spiel verteilt die Meldungen aber
+-- SOFORT, noch in unserem Aufruf, an JEDEN Rahmen, der sie hoert
+-- (Questlog an der Karte, Navigation, Zielverfolgung, EventRegistry ...) -
+-- und deren Code laeuft dann als Addon-Code und schreibt in die Karte.
+-- Jetzt: ausserhalb des Kampfes alle Hoerer stumm (GetFramesRegisteredForEvent),
+-- nachher genau dieselben wieder an. Der Zustand der Zielverfolgung ist am
+-- Ende der Messung wieder der alte - niemandem fehlt eine Meldung.
+local function Silence(f, e, n)
+    if type(f) ~= "table" or type(f.IsEventRegistered) ~= "function" or not f.UnregisterEvent then return n end
+    if f.IsForbidden and K.Bool(f:IsForbidden(), false) then return n end
+    for i = 1, n do if quietF[i] == f and quietE[i] == e then return n end end
+    local ok, on = pcall(f.IsEventRegistered, f, e)
+    if ok and K.Plain(on) == true and pcall(f.UnregisterEvent, f, e) then
+        n = n + 1
+        quietF[n], quietE[n] = f, e
+    end
+    return n
+end
 function K.QuietMap(fn, ...)
     local n = 0
-    for _, name in ipairs(K.MAP_FRAMES) do
-        local f = _G[name]
-        if type(f) == "table" and type(f.IsEventRegistered) == "function" and f.UnregisterEvent and f.RegisterEvent then
-            for _, e in ipairs(K.MAP_QUIET_EVENTS) do
-                local ok, on = pcall(f.IsEventRegistered, f, e)
-                if ok and K.Plain(on) == true and pcall(f.UnregisterEvent, f, e) then
-                    n = n + 1
-                    quietF[n], quietE[n] = f, e
-                end
-            end
+    local all = type(_G.GetFramesRegisteredForEvent) == "function" and not K.InCombat()
+    for _, e in ipairs(K.MAP_QUIET_EVENTS) do
+        if all then
+            local r = { pcall(_G.GetFramesRegisteredForEvent, e) }
+            if r[1] then for i = 2, #r do n = Silence(r[i], e, n) end end
         end
+        for _, name in ipairs(K.MAP_FRAMES) do n = Silence(_G[name], e, n) end
     end
+    K.quietFrames = n
     K.quietRuns = K.quietRuns + 1
     local ok, a, b = pcall(fn, ...)
     for i = 1, n do

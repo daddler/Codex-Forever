@@ -30,12 +30,12 @@ local KEY = "comfort"
 
 DM.PIC_W, DM.PIC_H = 1002, 668
 DM.HEAD = 30
--- 1.1.0.9: dungeonPos ab Werk aus. Fehlerbericht aus dem Tempel (Jaeger,
--- 1.1.0.8): 1587 stille Umstellungen der Zielverfolgung bei offener Karte,
--- danach "mapID" der Weltkarte von WeintCodex verunreinigt und beim Oeffnen
--- im Kampf SetPassThroughButtons/SetPropagateMouseClicks blockiert. K.QuietMap
--- schuetzt nur die GESCHLOSSENE Karte - die Messung laeuft aber bei offener.
-DM.DEFAULTS = { dungeonMaps = true, dungeonPinSize = 100, dungeonPos = false, mapMovable = false, dungeonRoutes = true, dungeonNpcs = true }
+-- 1.1.0.9: Fehlerbericht aus dem Tempel (Jaeger, 1.1.0.8): 1587 stille
+-- Umstellungen der Zielverfolgung, danach "mapID" der Weltkarte von
+-- WeintCodex verunreinigt und beim Oeffnen im Kampf blockiert. Abhilfe:
+-- K.QuietMap schaltet alle Hoerer stumm, ui/dungeonpos.lua haelt an, sobald
+-- die Karte trotzdem verunreinigt wird (DP.halted, Hinweis auf der Karte).
+DM.DEFAULTS = { dungeonMaps = true, dungeonPinSize = 100, dungeonPos = true, mapMovable = false, dungeonRoutes = true, dungeonNpcs = true }
 -- 1.0.10.6 (Wunsch: "sehen, wo man in der Dungeon gerade steht"): eigene
 -- Lage aus ui/dungeonpos.lua, nur bei offener Karte und ausserhalb des Kampfes.
 DM.POS_SIZE = 22
@@ -471,6 +471,7 @@ function DM.PlacePlayer()
     local want = DM.PosWanted() and view:IsShown() and DPm and here == view.inst
         and (onPlan or DPm.Bounds(view.inst, view.floor) ~= nil)
     if not want then
+        if view.reload then view.reload:Hide() end
         if DPm then DPm.Release("map") end
         if mark then mark:Hide() end
         if view.posNote then view.posNote:Hide() end
@@ -479,7 +480,10 @@ function DM.PlacePlayer()
     local started = DPm.Hold(view.inst, "map")
     -- Warum kein Punkt: eine Zeile unten links, nur wenn es einen Grund gibt.
     local why
-    if not started then
+    local halted = DPm.HaltText and DPm.HaltText()
+    if view.reload then view.reload:SetShown(halted ~= nil and not K.InCombat()) end
+    if halted then why = halted
+    elseif not started then
         if DPm.QuestTracked() then why = "Eine Quest wird verfolgt – Verfolgung aus, um deine Lage zu sehen"
         elseif K.InCombat() then why = "Eigene Lage: nicht im Kampf"
         elseif not DPm.Available() then why = "Eigene Lage: das Spiel nennt hier keine Entfernungen" end
@@ -495,7 +499,7 @@ function DM.PlacePlayer()
     -- ClearAllSuperTracked (wie beim Zurueckgeben der Messung) - eine
     -- Quest wird nie gesetzt (Regel 6.6.0.1).
     if view.untrack then
-        view.untrack:SetShown((not started) and DPm.QuestTracked() and not K.InCombat() and true or false)
+        view.untrack:SetShown((not started) and not halted and DPm.QuestTracked() and not K.InCombat() and true or false)
     end
     local px, py
     if onPlan then
@@ -644,6 +648,13 @@ local function Build(wm)
     f.untrack:SetSize(110, 20)
     f.untrack:SetPoint("BOTTOMLEFT", f.posNote, "TOPLEFT", 0, 4)
     f.untrack:Hide()
+    -- 1.1.0.9: ruht die eigene Lage (Karte verunreinigt), holt Neu laden sie
+    -- zurueck - geschuetzter Knopf ueber WeintCodex.AttachReload.
+    f.reload = Button(f, "Neu laden", function() end)
+    f.reload:SetSize(110, 20)
+    f.reload:SetPoint("BOTTOMLEFT", f.posNote, "TOPLEFT", 0, 4)
+    if WeintCodex.AttachReload then WeintCodex.AttachReload(f.reload) end
+    f.reload:Hide()
 
     f.credit = K.NewText(f, 10)
     f.credit:SetPoint("BOTTOM", f, "BOTTOM", 0, 4)
@@ -796,7 +807,7 @@ function DM.BuildRows(B)
             format = function(v) return v == 0 and "aus" or string.format("%d %%", v) end,
             description = "Größe der Bosspunkte auf der Dungeonkarte. Rechtsklick auf einen Boss öffnet ihn im Codex." },
           { type = "toggle", label = "Eigene Lage auf der Dungeonkarte", key = "dungeonPos",
-            description = "Zeigt in klassischen Instanzen, wo du stehst – solange die Karte offen ist, kein Kampf läuft und keine Quest verfolgt wird. Dafür verfolgt das Spiel kurz Flugmeister; eine Kartenmarke kommt beim Schließen zurück. Ab Werk aus: danach kann das Spiel die Weltkarte im Kampf teilweise sperren („Vom Spiel blockiert“) – bis zum nächsten /reload." })
+            description = "Zeigt in klassischen Instanzen, wo du stehst – solange die Karte offen ist, kein Kampf läuft und keine Quest verfolgt wird. Dafür verfolgt das Spiel kurz Flugmeister; eine Kartenmarke kommt beim Schließen zurück. Merkt WeintCodex, dass das Spiel die Karte trotzdem als verändert markiert, ruht die Lage bis zum Neuladen – die Karte wird im Kampf nie gesperrt." })
     -- 1.0.12.2: Wege und NPCs auf dem Lageplan (ui/dungeonmm.lua).
     B:Row({ type = "toggle", label = "Wege auf dem Lageplan", key = "dungeonRoutes",
             description = "Linien durch den Dungeon von Boss zu Boss, hell der Hauptweg, blass Nebenwege. Bei den neuen Dungeons nur ungefähr." },

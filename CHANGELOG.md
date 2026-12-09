@@ -14,8 +14,9 @@ nicht zusammen.
 ### Neu
 - `/wcui segen` (`PB.Report`): je Gruppenmitglied Soll-Segen, Erkennung (`PB.Remaining`) und alle hilfreichen Auren mit Name und Nummer – zur Messung, warum Segen der Weisheit als fehlend galt.
 
-### Geändert
-- `dungeonPos` ab Werk aus. Fehlerbericht (Tempel von Atal'Hakkar, 1.1.0.8): 1587 stille Aufrufe über `K.QuietMap` bei offener Karte, danach `mapID` der Weltkarte verunreinigt (WeintCodex), beim Öffnen im Kampf `SetPassThroughButtons`/`SetPropagateMouseClicks` blockiert. `K.QuietMap` schützt nur die geschlossene Karte.
+### Behoben
+- Eigene Lage auf der Dungeonkarte verunreinigte die Weltkarte (Fehlerbericht Tempel, 1.1.0.8: 1587 stille Aufrufe, `mapID` von WeintCodex, im Kampf `SetPassThroughButtons`/`SetPropagateMouseClicks` blockiert). `K.QuietMap` schaltete nur Welt- und Schlachtfeldkarte stumm; das Spiel verteilt die Meldungen aber sofort an jeden Hörer (Questlog, Navigation, EventRegistry …), deren Code dann als Addon-Code in die Karte schreibt. Jetzt außerhalb des Kampfes alle Hörer über `GetFramesRegisteredForEvent`.
+- Wächter (`DP.halted`): wird die Karte trotzdem verunreinigt oder war sie es schon, ruht die Messung bis zum Neuladen; Hinweis und Knopf „Neu laden“ auf der Karte, Zeile im Taint-Bericht.
 
 ## [1.1.0.8] – 2026-12-09
 

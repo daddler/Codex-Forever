@@ -3988,6 +3988,48 @@ do
         "ohne Auskunft des Clients ist die Haltbarkeit unbekannt, nicht 0")
 end
 
+-- 1.1.0.9: K.QuietMap schaltet ALLE Hoerer stumm; die eigene Lage haelt an,
+-- sobald die Weltkarte trotzdem verunreinigt wird.
+do
+    local G = _G
+    local oG, oIS, oMT = G.GetFramesRegisteredForEvent, G.issecurevariable, K.MapTaint
+    local ok, err = pcall(function()
+        local function F()
+            local f = { _reg = {} }
+            f.RegisterEvent = function(self, e) self._reg[e] = true end
+            f.UnregisterEvent = function(self, e) self._reg[e] = nil end
+            f.IsEventRegistered = function(self, e) return self._reg[e] == true end
+            return f
+        end
+        local a, b = F(), F()
+        a:RegisterEvent("SUPER_TRACKING_CHANGED")
+        b:RegisterEvent("QUEST_LOG_UPDATE")
+        G.GetFramesRegisteredForEvent = function(e)
+            if e == "SUPER_TRACKING_CHANGED" then return a end
+            if e == "QUEST_LOG_UPDATE" then return b end
+        end
+        local during
+        K.QuietMap(function()
+            during = { a:IsEventRegistered("SUPER_TRACKING_CHANGED"), b:IsEventRegistered("QUEST_LOG_UPDATE") }
+        end)
+        assert(during[1] == false and during[2] == false, "fremde Hoerer nicht stumm")
+        assert(a:IsEventRegistered("SUPER_TRACKING_CHANGED") and b:IsEventRegistered("QUEST_LOG_UPDATE"), "Hoerer nicht zurueck")
+        -- Waechter
+        local DPm = WeintCodex.UIDungeonPos
+        local tainted = false
+        K.MapTaint = function() if tainted then return "mapID", "WeintCodex" end end
+        DPm.halted = nil
+        DPm.Quiet(function() tainted = true end)
+        assert(DPm.halted and DPm.HaltText():find("Neu laden", 1, true), "Waechter haelt nicht an")
+        assert(DPm.Start(1) == false, "Messung trotz verunreinigter Karte")
+        DPm.halted = nil
+        assert(DPm.Start(1) == false and DPm.halted and DPm.halted.before, "schon verunreinigt: nicht erkannt")
+        DPm.halted = nil
+    end)
+    G.GetFramesRegisteredForEvent, G.issecurevariable, K.MapTaint = oG, oIS, oMT
+    Check(ok, "Eigene Lage: alle Hoerer stumm, Waechter bei verunreinigter Karte" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- Segen verteilen (Paladin): nur Einzelsegen (keine grossen), Rolle vor
 -- Klasse, Tank nie Rettung, Knopf geschuetzt, nichts gesendet.
 do

@@ -142,10 +142,26 @@ end
 -- die Weltkarte hoert waehrenddessen nicht zu und merkt sich keine
 -- verunreinigten Werte - sonst sperrt das Spiel sie beim naechsten Oeffnen
 -- im Kampf (SetPassThroughButtons).
+-- 1.1.0.9: Waechter. War die Weltkarte vor dem Aufruf sauber und ist sie
+-- danach verunreinigt, ruht die Messung bis zum Neuladen (DP.halted) - sonst
+-- sperrt das Spiel die Karte beim naechsten Oeffnen im Kampf. Ein Knopf
+-- "Neu laden" auf der Karte stellt sie wieder her (ui/dungeonmap.lua).
+DP.halted = nil
+DP.OnHalt = function() DP.Stop() end
 local function Quiet(fn, ...)
     if type(fn) ~= "function" then return false end
-    if K.QuietMap then return K.QuietMap(fn, ...) end
-    return pcall(fn, ...)
+    if DP.halted then return false end
+    local before = K.MapTaint and K.MapTaint()
+    local ok, a, b
+    if K.QuietMap then ok, a, b = K.QuietMap(fn, ...) else ok, a, b = pcall(fn, ...) end
+    if not before and K.MapTaint then
+        local key, by = K.MapTaint()
+        if key then
+            DP.halted = { key = key, by = by, runs = K.quietRuns, frames = K.quietFrames }
+            if DP.OnHalt then pcall(DP.OnHalt) end
+        end
+    end
+    return ok, a, b
 end
 DP.Quiet = Quiet
 
@@ -869,6 +885,13 @@ end
 
 function DP.Start(inst)
     if state.active and state.inst == inst then return true end
+    if DP.halted then return false end
+    -- Schon verunreinigt (anderes Addon, frueherer Lauf): nicht weiter anfassen.
+    if K.MapTaint and K.MapTaint() then
+        local key, by = K.MapTaint()
+        DP.halted = { key = key, by = by, runs = K.quietRuns, frames = K.quietFrames, before = true }
+        return false
+    end
     if not DP.Available() or InCombat() or DP.QuestTracked() then return false end
     if state.active then DP.Stop() end
     -- 1.0.17.4: Bildschirm-Messung, wo der Client sie kann; sonst Entfernungen.
@@ -915,8 +938,24 @@ function DP.Stop()
     if not state.active then return end
     state.active, state.cur = false, nil
     frame:SetScript("OnUpdate", nil)
+    -- Restore laeuft auch nach dem Halt (DP.halted sperrt sonst Quiet):
+    -- die alte Verfolgung muss zurueck.
+    local h = DP.halted
+    DP.halted = nil
     Restore(state.saved)
+    DP.halted = h
     state.saved = nil
+end
+-- Ruht die Messung? Text fuer Karte und Einstellungen, sonst nil.
+function DP.HaltText()
+    local h = DP.halted
+    if not h then return nil end
+    if h.before then
+        return "Eigene Lage ruht: die Weltkarte war schon verunreinigt (" .. tostring(h.key) .. ", " .. tostring(h.by)
+            .. "). Neu laden – dann misst WeintCodex wieder."
+    end
+    return "Eigene Lage ruht bis zum Neuladen: das Spiel hat die Weltkarte als verändert markiert ("
+        .. tostring(h.key) .. "). Sonst sperrt es sie im Kampf. Neu laden – dann misst WeintCodex wieder."
 end
 
 -- Die eigene Lage x, y (Welt), wenn frisch und zur Instanz gehoerend; sonst nil.

@@ -26,7 +26,7 @@ WeintCodex_ChangelogData = {
         date    = "09.12.2026",
         notes   = {
             "|cff7C6CFFSegen-Bericht|r – „/wcui segen“ zeigt je Gruppenmitglied, welcher Segen vorgesehen ist, ob WeintCodex ihn erkennt und welche Auren das Spiel meldet. Zum Kopieren mit Strg+C.",
-            "|cff7C6CFFWeltkarte im Kampf wieder ohne Sperre|r – die eigene Lage auf der Dungeonkarte ist ab Werk aus. Sie stellte bei offener Karte ständig die Zielverfolgung um, danach sperrte das Spiel Teile der Weltkarte im Kampf. Wer sie will, schaltet sie unter Karte wieder an.",
+            "|cff7C6CFFEigene Lage im Dungeon ohne gesperrte Weltkarte|r – die Messung schirmt die Karte jetzt vollständig ab. Merkt WeintCodex trotzdem eine Veränderung, ruht die Lage bis zum Neuladen (Knopf auf der Karte) – im Kampf wird die Karte nicht mehr gesperrt.",
         },
     },
     {
