@@ -15,7 +15,7 @@ nicht zusammen.
 - Neu eingelesen: NaowhForever 1.9.2, OneForAll 6.12.0, Questie 12.19.0 / QuestieDB 1.1.12, AtlasLootClassic 1.6.4, MapUtils 1.10.21, QuestItemCleanerForever 0.5.9. Geändert: `questdb`, `dungeon_questgivers`, `dungeon_journal_ofa`, `boss_npcs_ofa`, `dungeonroutes`, `loot`, `questitems`, `questmissable`, `reprewards`.
 - `questie_blacklist.lua`: `ContentPhases.BlacklistForeverQuestsByPhase` (neu in Questie 12.19) wird bewusst nicht angewandt – Raid-/Einstimmungsquests (MC/BWL/ZG/AQ/Naxx) bleiben im Bestand.
 - Nicht übernommen: `professions_nf.lua`/`recipe_sources.lua` bleiben auf dem alten Stand – ohne Crafter's Journal (nicht im Archiv) fielen die abgeglichenen Rezepte und Korrekturen weg. AtlasBIStooltips und QuestieTrace nicht gelesen.
-- Folgen der Quellen: OneForAll führt Die Sieben nur noch unter einer NPC-Nummer (9039) und Quest 7581 nicht mehr; Questie führt Handwerksverfügungen nicht mehr als wiederholbar. Tests angepasst.
+- Folgen der Quellen: OneForAll führt Die Sieben nur noch unter einer NPC-Nummer (9039) und Quest 7581 nicht mehr; Handwerksverfügungen sind seit dem Hotfix vom 08.12. einmalig (Questie folgt dem). Tests angepasst.
 
 ## [1.1.0.4] – 2026-12-09
 
