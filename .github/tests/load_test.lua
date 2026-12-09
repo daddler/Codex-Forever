@@ -4032,6 +4032,11 @@ do
         assert(PB.Remaining("player", "wisdom") == math.huge, "Weisheit am Namen nicht erkannt")
         aura = { name = "Segen der Macht", spellId = 1, expirationTime = 0 }
         assert(PB.Remaining("player", "wisdom") == 0, "Macht als Weisheit erkannt")
+        -- 1.1.0.9: /wcui segen
+        aura = { name = "Segen der Weisheit", spellId = PB.Chain("wisdom")[1], expirationTime = 0 }
+        local rep = PB.Report()
+        local txt = table.concat(rep, "\n")
+        assert(#rep >= 2 and txt:find("Aura: Segen der Weisheit", 1, true) and txt:find("wisdom", 1, true), "Segen-Bericht: " .. txt)
         G.C_UnitAuras, PB.Name = oUA, oN
         local src = io.open(ROOT .. "/ui/paladinbuffs.lua"):read("*a")
         assert(not src:find("SendAddonMessage") and not src:find("C_ChatInfo"), "Segen senden etwas")

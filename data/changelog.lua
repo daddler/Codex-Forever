@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.0.9",
+        date    = "09.12.2026",
+        notes   = {
+            "|cff7C6CFFSegen-Bericht|r – „/wcui segen“ zeigt je Gruppenmitglied, welcher Segen vorgesehen ist, ob WeintCodex ihn erkennt und welche Auren das Spiel meldet. Zum Kopieren mit Strg+C.",
+        },
+    },
+    {
         version = "1.1.0.8",
         date    = "09.12.2026",
         notes   = {

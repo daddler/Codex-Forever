@@ -412,6 +412,37 @@ function PB.Remaining(unit, key, guid)
     return nil
 end
 
+-- 1.1.0.9: /wcui segen - was das Spiel je Gruppenmitglied an Auren meldet
+-- (Name, Nummer) und was WeintCodex daraus liest. Nur ausserhalb des Kampfes.
+function PB.Report()
+    local out = {}
+    local function add(t) out[#out + 1] = t end
+    local W = PB.Name("wisdom")
+    add("Segen-Bericht · Name Weisheit laut Zauberbuch: " .. tostring(W)
+        .. " · großer: " .. tostring(PB.GreaterName("wisdom")))
+    if K.InCombat() then add("Im Kampf sind Auren nicht lesbar – nach dem Kampf noch einmal.") return out end
+    local ua = _G.C_UnitAuras
+    for _, unit in ipairs(PB.Units()) do
+        if Call(_G.UnitExists, unit) then
+            local _, class = Call(_G.UnitClass, unit)
+            local key = PB.Want(class, PB.RoleOf(unit, class))
+            local guid = Call(_G.UnitGUID, unit)
+            local left = PB.Remaining(unit, key or "might", type(guid) == "string" and guid or nil)
+            add(string.format("%s (%s): soll %s · erkannt: %s", tostring(K.Plain(Call(_G.UnitName, unit))),
+                tostring(class), tostring(key), left == nil and "unklar" or left == 0 and "FEHLT"
+                or left == math.huge and "ja (ohne Ende)" or string.format("ja, %d min", left / 60)))
+            for i = 1, 40 do
+                local ok, d = pcall(ua and ua.GetAuraDataByIndex, unit, i, "HELPFUL")
+                if not ok or type(d) ~= "table" then break end
+                local n, id = K.Plain(d.name), K.Plain(d.spellId)
+                add(string.format("    Aura: %s · Nummer %s%s", tostring(n), tostring(id),
+                    type(id) == "number" and PB.IdKey(id) and (" · Segen „" .. PB.IdKey(id) .. "“") or ""))
+            end
+        end
+    end
+    return out
+end
+
 local PARTY = { "player", "party1", "party2", "party3", "party4" }
 local RAID = {}
 for i = 1, 40 do RAID[i] = "raid" .. i end
@@ -422,6 +453,7 @@ local function Units()
     if Call(_G.IsInGroup) then return PARTY end
     return SOLO
 end
+PB.Units = Units
 
 local function InRange(unit, id)
     if unit == "player" then return true end

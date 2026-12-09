@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.0.9] – 2026-12-09
+
+### Neu
+- `/wcui segen` (`PB.Report`): je Gruppenmitglied Soll-Segen, Erkennung (`PB.Remaining`) und alle hilfreichen Auren mit Name und Nummer – zur Messung, warum Segen der Weisheit als fehlend galt.
+
 ## [1.1.0.8] – 2026-12-09
 
 ### Geändert

@@ -2325,6 +2325,11 @@ local function SlashUI(msg)
             .. " – Bericht im Fenster, Strg+C kopiert.")
         return
     end
+    if msg == "segen" or msg == "blessings" then
+        K.ShowReport("Segen", WeintCodex.UIPaladinBuffs.Report())
+        print(WeintCodex.ColorText("accent", "[WeintCodex]") .. " Segen-Bericht im Fenster, Strg+C kopiert.")
+        return
+    end
     if msg == "prüfen" or msg == "pruefen" or msg == "check" then
         local lines = WeintCodex.UISelfCheck.Run()
         K.ShowReport("Selbstprüfung", lines)
