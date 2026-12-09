@@ -418,6 +418,32 @@ function DM.PlacePins()
             b:SetShown(b.x ~= nil)
         end
     end
+    -- 1.1.0.6: Statuen und andere Reihenfolgen (data/dungeonmarks.lua), nur
+    -- auf der Ebene selbst; Lage nach Himmelsrichtung, nicht gemessen.
+    local marks = WeintCodex.DungeonMarks
+    for _, m in ipairs(view.floor ~= 0 and type(marks) == "table" and marks[view.inst] or {}) do
+        if m[3] == view.floor then
+            n = n + 1
+            local b = Pin(n)
+            local size = math.floor(DM.PIN * 0.8 * scale + 0.5)
+            b:SetSize(size, size)
+            b.art:Hide()
+            b.disc:Show()
+            b.artFile, b.hasArt = false, false
+            b.badge:Hide()
+            b.num:ClearAllPoints()
+            b.num:SetPoint("CENTER", b, "CENTER", 0, 0)
+            b.num:SetText(tostring(m[6]))
+            b.num:SetShown(true)
+            b.x, b.y = m[4] * w, -m[5] * h
+            b:ClearAllPoints()
+            b:SetPoint("CENTER", view.page, "TOPLEFT", b.x, b.y)
+            b.dungeon, b.boss, b.label = m[1], m[2], m[7]
+            b.origin = "Reihenfolge von Spielern gesammelt · Lage nur ungefähr"
+            b:SetFrameLevel((K.Plain(view.page:GetFrameLevel()) or 1) + 6)
+            b:Show()
+        end
+    end
     return n
 end
 

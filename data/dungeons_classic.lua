@@ -346,10 +346,13 @@ WeintCodex_ClassicDungeons = {
         bosses = {
             {
                 id = "atalalarion", name = "Atal'alarion", optional = true,
-                summon = Summon("Die sechs Statuen im Hauptraum in der "
-                    .. "richtigen Reihenfolge benutzen - der Reihe nach, wie "
-                    .. "die grünen Flammen aufleuchten. Danach öffnet sich "
-                    .. "die Grube, und Atal'alarion steigt heraus."),
+                summon = Summon("Die sechs Statuen um die Grube im Hauptraum "
+                    .. "in dieser Reihenfolge anklicken, die Richtung von der "
+                    .. "Grube aus gesehen: 1. Süden, 2. Norden, 3. Südwesten, "
+                    .. "4. Südosten, 5. Nordwesten, 6. Nordosten. Ein falscher "
+                    .. "Klick setzt die Folge zurück. Danach öffnet sich die "
+                    .. "Grube, und Atal'alarion steigt heraus. Die Nummern "
+                    .. "stehen auch auf der Dungeonkarte."),
             },
             { id = "jammalan",       name = "Jammal'an the Prophet" },
             { id = "ogom",           name = "Ogom the Wretched" },
