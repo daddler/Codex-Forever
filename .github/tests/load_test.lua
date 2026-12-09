@@ -14268,6 +14268,22 @@ do
         assert(P.Compute() == "bereit", "unbekanntes Leben zaehlt nicht als voll")
         K.Set("general", "presenceCombatOnly", true)
         assert(P.Compute() == "ruhe", "nur Kampf zaehlt: angeschlagen trotzdem nicht Ruhe")
+        -- 1.1.0.7: Schalter wirkt sofort, mit Ziel; 0 % heisst weg.
+        target = true
+        P.Evaluate(true)
+        K.Set("general", "fade_player", 0)
+        K.Set("general", "presenceCombatOnly", true)
+        assert(P.State() == "ruhe" and player:GetAlpha() == 0, "Nur der Kampf zaehlt: Rahmen mit Ziel nicht weg ("
+            .. tostring(P.State()) .. ", " .. tostring(player:GetAlpha()) .. ")")
+        -- haengengebliebene Maus zaehlt nicht
+        P.elements.player.hover = true
+        player.IsMouseOver = function() return false end
+        K.Set("general", "fade_player", 0)
+        P.ClearStaleHover()
+        assert(not P.elements.player.hover, "verlorenes OnLeave haelt den Rahmen sichtbar")
+        player.IsMouseOver = nil
+        target = false
+        K.Set("general", "fade_player", nil)
         K.Set("general", "presenceCombatOnly", false)
         _G.UnitHealth = function() return 100 end
         P.Evaluate(true)

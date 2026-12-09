@@ -13,6 +13,7 @@ nicht zusammen.
 
 ### Behoben
 - Segen verteilen: Auren werden zuerst an der Zaubernummer erkannt (`PB.IdKey`: alle Ränge und große Segen), dann am Namen, auch als Teil. Segen der Weisheit galt vorher bei Spielern, die ihn hatten, als fehlend. Ursache im Spiel nicht gemessen; vermutlich weicht die Aura in Nummer/Name vom Zauber ab.
+- Ruhe und Kampf: jedes Ereignis (Lebens-Tick, Zauberbeginn) startete die Nachlaufzeit neu – wer regenerierte, kam nie in die Ruhe. Jetzt läuft ein Weg in die Ruhe zu Ende. Einstellungen bestimmen den Zustand sofort neu (`P.Evaluate(true)`), ein verlorenes OnLeave hält kein Element mehr dauerhaft sichtbar (`P.ClearStaleHover`).
 
 ## [1.1.0.6] – 2026-12-09
 

@@ -105,6 +105,23 @@ end
 -- Die Maus: jede Flaeche, die Mausereignisse bekommt, meldet Betreten und
 -- Verlassen. Bei Leisten sind das die Knoepfe, nicht die Leiste.
 local leaveToken = 0
+-- 1.1.0.7: ging ein OnLeave verloren (Rahmen unter der Maus versteckt oder
+-- verschoben), blieb das Element fuer immer "unter der Maus" und voll
+-- sichtbar. Vor jedem Weg in die Ruhe nachsehen, wo die Maus wirklich ist.
+function P.ClearStaleHover()
+    for _, key in ipairs(order) do
+        local el = elements[key]
+        if el.hover then
+            local over = false
+            for _, f in ipairs(Frames(el)) do
+                local ok, r = pcall(f.IsMouseOver, f)
+                if ok and K.Bool(r, false) then over = true end
+            end
+            if not over then el.hover = false end
+        end
+    end
+end
+
 local function SetHover(el, on)
     el.hover = on
     if on then
@@ -222,22 +239,39 @@ end
 -- Zustand neu bestimmen. In die Ruhe geht es erst nach der Nachlaufzeit
 -- (nach dem Kampf will man die Zahlen noch sehen); heraus sofort.
 local calmToken = 0
+local pending = false   -- 1.1.0.7: Weg in die Ruhe laeuft schon
 function P.Evaluate(now)
     local want = P.Compute()
+    if want == "ruhe" and state ~= "ruhe" and now then
+        pending = false
+        calmToken = calmToken + 1
+        state = "ruhe"
+        P.Apply()
+        return
+    end
     if want == "ruhe" and state ~= "ruhe" and not now then
+        -- 1.1.0.7 (Wunsch: "Spielerrahmen bleibt trotz 0 %"): bis dahin
+        -- startete JEDES Ereignis (Lebens-Tick, Zauber) die Nachlaufzeit neu
+        -- - wer regeneriert oder oft zaubert, kam nie in die Ruhe.
+        if pending then return end
+        pending = true
         calmToken = calmToken + 1
         local token = calmToken
         local delay = Opt("presenceDelay") or 4
         if _G.C_Timer and _G.C_Timer.After and delay > 0 then
             _G.C_Timer.After(delay, function()
+                if token == calmToken then pending = false end
                 if token == calmToken and P.Compute() == "ruhe" then
+                    P.ClearStaleHover()
                     state = "ruhe"
                     P.Apply()
                 end
             end)
             return
         end
+        pending = false
     end
+    pending = false
     calmToken = calmToken + 1
     if want ~= state then
         state = want
@@ -281,7 +315,13 @@ end))
 
 K.Listen(function(kind, moduleKey, key)
     if kind == "unlock" then P.Force("unlock", moduleKey) end
-    if kind == "setting" and moduleKey == "general" then P.Apply(true) end
+    -- 1.1.0.7: Einstellung geaendert (etwa "Nur der Kampf zählt") - den
+    -- Zustand sofort neu bestimmen, nicht erst beim naechsten Ereignis.
+    if kind == "setting" and moduleKey == "general" then
+        P.ClearStaleHover()
+        P.Evaluate(true)
+        P.Apply(true)
+    end
 end)
 
 -- /wcui speicher: interne Tabellen dieser Datei (1.0.8.27).

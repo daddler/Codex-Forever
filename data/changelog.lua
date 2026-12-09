@@ -26,6 +26,7 @@ WeintCodex_ChangelogData = {
         date    = "09.12.2026",
         notes   = {
             "|cff7C6CFFSegen der Weisheit wird erkannt|r – wer ihn schon hat, gilt nicht mehr als „ohne Segen“; auch der große Segen zählt.",
+            "|cff7C6CFFRuhe außerhalb des Kampfes greift zuverlässig|r – wer regeneriert oder oft zaubert, kommt jetzt in die Ruhe; „Nur der Kampf zählt“ wirkt sofort, auch mit Ziel.",
         },
     },
     {
