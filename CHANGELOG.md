@@ -9,6 +9,17 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.0.4] – 2026-12-09
+
+### Neu
+- Wochenquests: `SavedData.weekDone[Charakter][Quest]` = Ende der Woche der Abgabe (`QUEST_TURNED_IN`, sonst beim ersten Sehen als erledigt); ist sie vorbei, Stand `new` – „Neue ID – wieder annehmbar (seit …)“, auch wenn der Client noch „erledigt“ meldet. Übersicht stellt sie als ersten Schritt vor den Fahrplan (`EG.RenewedWeeklies`).
+- Wochenquests: Art (`kind` PvE/PvP in `data/weeklies.lua`), Ziel und Dungeons der Quest dieser Woche in der Zeile (`EG.WeekTodo`/`EG.WeekDungeons`), Art auch rechts.
+- `WeintCodex.Pulse(btn, on)`: Schein im Akzent, Animation des Spiels; an für den ersten Schritt der Übersicht, wenn er dringend ist, und für „Pfeil zum Geber“ bei neuer ID. Abschaltbar über `SavedData.noPulse`.
+- Erstes Öffnen nach dem Einloggen: Übersicht (`WeintCodex.OpenLast`); in der Sitzung bleibt die Seite stehen.
+
+### Behoben
+- Taschen: „Sortieren“/„Schlüssel“ als gefüllte Knöpfe; Messenger: „Verlauf“, „Markieren“, Einladen/Freund/Ignorieren mit Fläche – auf „Transparent“ vorher kaum zu sehen.
+
 ## [1.1.0.3] – 2026-12-09
 
 ### Behoben

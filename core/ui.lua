@@ -1539,6 +1539,46 @@ function WeintCodex.CreateButton(parent, opts)
 end
 
 --------------------------------------------------
+-- Pulsieren (1.1.0.3, Spieler: "pulsierender Effekt auf wichtige Buttons")
+--------------------------------------------------
+-- Ein Schein im Akzent um den Knopf, der langsam atmet. Nur fuer den einen
+-- Knopf, der gerade wirklich dran ist - pulsiert alles, ist nichts wichtig.
+-- Eine Animation des Spiels (kein OnUpdate, keine Tabelle je Bild); einmal
+-- je Knopf gebaut. WeintCodex.Pulse(btn, false) haelt an.
+function WeintCodex.Pulse(btn, on)
+    if type(btn) ~= "table" or not btn.CreateTexture then return end
+    local sd = WeintCodex.SavedData
+    if type(sd) == "table" and sd.noPulse then on = false end
+    if not btn._pulse then
+        if not on then return end
+        local t = btn:CreateTexture(nil, "BACKGROUND", nil, -1)
+        t:SetPoint("TOPLEFT", btn, "TOPLEFT", -4, 4)
+        t:SetPoint("BOTTOMRIGHT", btn, "BOTTOMRIGHT", 4, -4)
+        local a = C.accent
+        t:SetColorTexture(a[1], a[2], a[3], 0.55)
+        if t.SetBlendMode then t:SetBlendMode("ADD") end
+        local ag = t:CreateAnimationGroup()
+        if ag.SetLooping then ag:SetLooping("BOUNCE") end
+        local an = ag.CreateAnimation and ag:CreateAnimation("Alpha")
+        if an then
+            if an.SetFromAlpha then an:SetFromAlpha(0.9) end
+            if an.SetToAlpha then an:SetToAlpha(0.1) end
+            if an.SetDuration then an:SetDuration(0.9) end
+            if an.SetSmoothing then an:SetSmoothing("IN_OUT") end
+        end
+        btn._pulse = { tex = t, ag = ag }
+    end
+    local p = btn._pulse
+    p.tex:SetShown(on and true or false)
+    if on then
+        if p.ag.Play and not (p.ag.IsPlaying and p.ag:IsPlaying()) then p.ag:Play() end
+    elseif p.ag.Stop then
+        p.ag:Stop()
+    end
+    btn._pulsing = on and true or false
+end
+
+--------------------------------------------------
 -- Segmented Control (Reiterleiste)
 --------------------------------------------------
 -- Ersetzt die frueheren Unternavigationen in der Seitenleiste. Muster aus dem

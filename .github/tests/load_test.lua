@@ -13805,6 +13805,40 @@ do
     Check(ok, "Schadensanzeige: unbekannt / Balken / Zahlen / Fenster / leer" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.0.4: Wochenquest nach dem Neustart wieder annehmbar, Pulsieren.
+do
+    local EG = WeintCodex.Endgame
+    local ok, err = pcall(function()
+        local oQL, oDT = _G.C_QuestLog, _G.C_DateAndTime
+        local reset = 3 * 86400
+        _G.C_DateAndTime = { GetSecondsUntilWeeklyReset = function() return reset end }
+        _G.C_QuestLog = { IsQuestFlaggedCompleted = function(id) return id == 83934 end,
+                          GetLogIndexForQuestID = function() return nil end }
+        local st = EG.WeekStore()
+        st[83934] = nil
+        assert(EG.WeekState(83934) == "done" and type(st[83934]) == "number", "erledigt nicht gemerkt")
+        st[83934] = os.time() - 10   -- die Woche ist vorbei
+        assert(EG.WeekState(83934) == "new", "nach dem Neustart nicht wieder annehmbar")
+        local found
+        for _, l in ipairs(EG.Lines("week")) do
+            if l.week and l.week.entry.quests[1].id == 83934 then found = l end
+        end
+        assert(found and found.sub:find("Neue ID", 1, true) and found.sub:find("PvE", 1, true) and found.pulse, "Zeile sagt nichts von neuer ID")
+        local r = EG.RenewedWeeklies()
+        assert(#r >= 1, "Uebersicht kennt die neue ID nicht")
+        EG.NoteWeekDone(83934)
+        assert(EG.WeekState(83934) == "done", "nach Abgabe nicht erledigt")
+        st[83934] = nil
+        _G.C_QuestLog, _G.C_DateAndTime = oQL, oDT
+        local b = WeintCodex.CreateButton(UIParent, { text = "X" })
+        WeintCodex.Pulse(b, true)
+        assert(b._pulsing and b._pulse.tex:IsShown(), "pulsiert nicht")
+        WeintCodex.Pulse(b, false)
+        assert(not b._pulsing, "pulsiert weiter")
+    end)
+    Check(ok, "Wochenquest: neue ID wieder annehmbar, PvE/PvP, Knopf pulsiert" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.1.0.3: Messenger - anheften, Gilde/Gruppe, Schnellaktionen, Tagestrenner.
 do
     local MS = WeintCodex.UIMessenger

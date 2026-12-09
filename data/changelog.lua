@@ -22,6 +22,17 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.0.4",
+        date    = "09.12.2026",
+        notes   = {
+            "|cff7C6CFFNeue ID: Wochenquests wieder annehmbar|r – nach dem Wochenneustart sagt die Übersicht ganz oben, welche Wochenquest du wieder annehmen kannst, und seit wann die neue ID gilt.",
+            "|cff7C6CFFWochenquests mit Aufgabe|r – jede Zeile sagt PvE oder PvP, was zu tun ist und in welche Dungeons du dafür musst.",
+            "|cff7C6CFFWichtiges pulsiert|r – der Knopf, der gerade wirklich dran ist, atmet sanft in deiner Klassenfarbe.",
+            "|cff7C6CFFNach dem Einloggen zur Übersicht|r – das erste Öffnen zeigt, was als Nächstes dran ist; danach bleibt Codex, wo du zuletzt warst.",
+            "|cff7C6CFFKnöpfe auch auf „Transparent“ erkennbar|r – Taschen und Flüstern zeigen ihre Knöpfe auf eigener Fläche.",
+        },
+    },
+    {
         version = "1.1.0.3",
         date    = "09.12.2026",
         notes   = {

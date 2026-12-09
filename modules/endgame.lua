@@ -797,12 +797,58 @@ function EG.MapName(map)
     return type(info) == "table" and Plain(info.name) or nil
 end
 
--- Stand einer Quest diese Woche: "done", "log" oder "open"; nil = unbekannt.
+-- 1.1.0.3 (Spieler: "es ist eine neue ID - die Wochenquest muss wieder
+-- annehmbar sein"): WeintCodex merkt sich je Charakter, bis wann eine
+-- erledigte Wochenquest gilt (Ende der Woche, als sie erledigt wurde).
+-- Ist diese Woche vorbei, gilt sie als wieder annehmbar - auch wenn der
+-- Client sie noch als erledigt meldet. Ohne Merker gilt, was der Client sagt,
+-- und ab jetzt wird gemerkt.
+local function WeekStore()
+    local sd = WeintCodex.SavedData
+    local key = WeintCodex.UIKit and WeintCodex.UIKit.CharKey and WeintCodex.UIKit.CharKey()
+    if type(sd) ~= "table" or not key then return nil end
+    sd.weekDone = sd.weekDone or {}
+    sd.weekDone[key] = sd.weekDone[key] or {}
+    return sd.weekDone[key]
+end
+EG.WeekStore = WeekStore
+local function Now() return (_G.time and _G.time()) or 0 end
+function EG.WeekEnd()
+    local s = EG.WeekReset()
+    return s and (Now() + s) or nil
+end
+function EG.NoteWeekDone(id)
+    local st, wend = WeekStore(), EG.WeekEnd()
+    if st and wend then st[id] = wend end
+end
+function EG.IsWeeklyId(id)
+    for _, w in ipairs(WeintCodex.Weeklies or {}) do
+        for _, q in ipairs(w.quests or {}) do if q.id == id then return true end end
+    end
+    return false
+end
+-- Wann ist die laufende Woche angebrochen? (fuer "neue ID seit ...")
+function EG.WeekStartedAt()
+    local wend = EG.WeekEnd()
+    return wend and (wend - 7 * 86400) or nil
+end
+
+-- Stand einer Quest diese Woche: "done", "log", "open" oder "new" (wieder
+-- annehmbar nach dem Wochenneustart); nil = unbekannt.
 function EG.WeekState(id)
     local ql = _G.C_QuestLog
     if not ql then return nil end
     local d = Ask(ql.IsQuestFlaggedCompleted, id)
-    if d == true then return "done" end
+    local li0 = Ask(ql.GetLogIndexForQuestID, id)
+    if type(li0) == "number" and li0 > 0 then return "log" end
+    local st = WeekStore()
+    local until_ = st and st[id]
+    if type(until_) == "number" and until_ <= Now() then return "new" end
+    if d == true then
+        if st and not until_ then EG.NoteWeekDone(id) end
+        return "done"
+    end
+    if st and until_ and d == false then st[id] = nil end
     local li = Ask(ql.GetLogIndexForQuestID, id)
     if type(li) == "number" and li > 0 then return "log" end
     if d == false then return "open" end
@@ -827,6 +873,7 @@ function EG.Weeklies()
             end
             if q.state == "log" then e.active = q end
             if q.state == "done" and not e.active then e.active = q end
+            if q.state == "new" then e.renewed = true end
             if q.state == nil then e.unknown = true end
             e.quests[#e.quests + 1] = q
         end
@@ -844,6 +891,38 @@ function EG.Weeklies()
         out[#out + 1] = e
     end
     return out
+end
+
+-- Was diese Woche zu tun ist: bei bekannter Quest ihr Ziel und die
+-- Dungeons der Bosse; sonst die Moeglichkeiten. nil, wenn nichts bekannt.
+function EG.WeekTodo(e)
+    local q = e.active or e.current
+    if not q and #e.quests == 1 then q = e.quests[1] end
+    if q then
+        local where = EG.WeekDungeons(q)
+        return (q.goal or "") .. (where and (" Dungeons: " .. where) or "")
+    end
+    local all = {}
+    for _, qq in ipairs(e.quests) do
+        local where = EG.WeekDungeons(qq)
+        if where then all[#all + 1] = where end
+    end
+    if #all > 0 then return "Eine davon: " .. table.concat(all, " | ") end
+    return nil
+end
+
+-- Die Dungeons zu den Zielen einer Quest, ohne Doppelte.
+function EG.WeekDungeons(q)
+    local seen, out = {}, {}
+    for _, t in ipairs(q.targets or {}) do
+        local b = t.bosses and t.bosses[1]
+        if b and not seen[b.dungeon] then
+            seen[b.dungeon] = true
+            local d = EG.DungeonById(b.dungeon)
+            out[#out + 1] = d and EG.DungeonName(d) or tostring(b.dungeon)
+        end
+    end
+    return #out > 0 and table.concat(out, ", ") or nil
 end
 
 function EG.WeekTargetsText(q)
@@ -1016,6 +1095,8 @@ function EG.Lines(cat)
             local st, sub
             if a and a.state == "log" then st, sub = "log", "im Questlog: " .. a.name
             elseif a then st, sub = "done", "diese Woche erledigt: " .. a.name
+            elseif e.renewed then st, sub = "new", "Neue ID – wieder annehmbar" .. (EG.WeekStartedAt() and _G.date
+                and (" (seit " .. _G.date("%d.%m. %H:%M", EG.WeekStartedAt()) .. ")") or "")
             elseif e.current then st, sub = "open", "diese Woche: " .. e.current.name .. (e.currentFrom and (" (laut " .. e.currentFrom .. ")") or "")
             elseif e.unknown then st, sub = nil, "Stand unbekannt"
             elseif w.pick == "one" then st, sub = "open", "diese Woche eine von " .. #e.quests .. " – welche, zeigt der Geber"
@@ -1023,8 +1104,13 @@ function EG.Lines(cat)
             if w.cost then
                 sub = sub .. " · " .. (e.have and (e.have .. " Real in der Tasche") or "Real: ?")
             end
+            -- 1.1.0.3 (Spieler: "was man machen muss, PvE oder PvP, welche
+            -- Dungeons diese Woche"): Art und Aufgabe der Quest dieser Woche.
+            local todo = EG.WeekTodo(e)
+            if w.kind or todo then sub = (w.kind and (w.kind .. " · ") or "") .. sub .. (todo and (" · " .. todo) or "") end
             out[#out + 1] = { key = "week:" .. wi, name = w.title .. " – " .. (e.who or "?") .. (e.place and (", " .. e.place) or ""),
-                sub = sub, color = (st == "done" and "success") or (st == "log" and "accent") or (st == nil and "textMuted") or "textNormal",
+                sub = sub, color = (st == "done" and "success") or ((st == "log" or st == "new") and "accent") or (st == nil and "textMuted") or "textNormal",
+                pulse = st == "new" or nil,
                 week = e, why = w.note,
                 go = (st ~= "done" and e.map) and { text = (st == "log") and "Pfeil zur Quest" or "Pfeil zum Geber", fn = function()
                     local AT = WeintCodex.UIAttunements
@@ -1203,9 +1289,11 @@ function EG.Inspector(line)
             { label = "Geber", value = e.who or "unbekannt" },
             { label = "Wo", value = e.place or "unbekannt" },
             { label = "Stufe", value = "60" },
+            { label = "Art", value = (e.entry.kind == "PvP" and "PvP – Schlachtfeld oder Duelle") or (e.entry.kind == "PvE" and "PvE – Dungeons") or "unbekannt" },
         }}
         for _, q in ipairs(e.quests) do
-            local st = (q.state == "done" and "erledigt") or (q.state == "log" and "im Questlog") or (q.state == "open" and "offen") or "?"
+            local st = (q.state == "done" and "erledigt") or (q.state == "log" and "im Questlog") or (q.state == "open" and "offen")
+                or (q.state == "new" and "neue ID – wieder annehmbar") or "?"
             if q == e.current and q.state ~= "done" and q.state ~= "log" then st = "diese Woche dran" end
             local text = WeintCodex.ColorText((q == e.active or q == e.current) and "accent" or "textBright", q.name) .. " – " .. st
                 .. "\n" .. (q.goal or "Ziel noch von niemandem gesammelt.")
@@ -1344,7 +1432,9 @@ function EG.Show()
             r.go.label:SetText(l.go.text)
             r.go:SetScript("OnClick", l.go.fn)
             r.go:Show()
+            WeintCodex.Pulse(r.go, l.pulse == true)
         else
+            WeintCodex.Pulse(r.go, false)
             r.go:Hide()
         end
         EG.PaintRow(r)
@@ -1354,6 +1444,27 @@ function EG.Show()
     f.ListBody:SetHeight(math.max(1, #lines * EG.ROW_H))
     f.Foot:SetText(#lines == 0 and "Hier ist nichts." or "Klick auf eine Zeile: Einzelheiten rechts.")
     f.drawnWidth = Plain(f:GetWidth())
+end
+
+-- 1.1.0.3: abgegebene Wochenquest merken (bis zum Ende dieser Woche).
+do
+    local ev = CreateFrame("Frame")
+    pcall(ev.RegisterEvent, ev, "QUEST_TURNED_IN")
+    ev:SetScript("OnEvent", function(_, _, qid)
+        qid = Plain(qid)
+        if type(qid) == "number" and EG.IsWeeklyId(qid) then EG.NoteWeekDone(qid) end
+    end)
+    EG.turnInEvents = ev
+end
+
+-- Wochenquests, die nach dem Neustart wieder annehmbar sind (Titel).
+function EG.RenewedWeeklies()
+    local out = {}
+    local ok, list = pcall(EG.Weeklies)
+    for _, e in ipairs(ok and list or {}) do
+        if e.renewed and not (e.active and e.active.state == "log") then out[#out + 1] = e.entry.title end
+    end
+    return out
 end
 
 -- /wcui speicher: interne Tabellen dieser Datei.

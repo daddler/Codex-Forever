@@ -1364,7 +1364,7 @@ local function Build()
     close:SetScript("OnClick", function() win:Hide() end)
 
     local sort = WeintCodex.CreateButton(win, {
-        text = "Sortieren", kind = "ghost", height = 22, size = 11, backdrop = "bgDark",
+        text = "Sortieren", kind = "secondary", height = 22, size = 11, radius = 0,
         tooltip = "Sortiert alle Taschen, wie es das Spiel selbst tut.",
         onClick = function()
             local cc = _G.C_Container
@@ -1375,7 +1375,7 @@ local function Build()
 
     if BG.KeyringID() then
         local keys = WeintCodex.CreateButton(win, {
-            text = "Schlüssel", kind = "ghost", height = 22, size = 11, backdrop = "bgDark",
+            text = "Schlüssel", kind = "secondary", height = 22, size = 11, radius = 0,
             tooltip = "Zeigt den Schlüsselbund allein – noch einmal klicken für die Taschen.",
             onClick = function() BG.SetKeyMode(not BG.keyMode) end,
         })

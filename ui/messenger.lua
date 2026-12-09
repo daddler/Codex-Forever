@@ -537,6 +537,16 @@ local function OpenGameReply(c, text)
 end
 MS.OpenGameReply = OpenGameReply
 
+-- Textknoepfe mit eigener Flaeche - auf durchsichtigem Aussehen sonst
+-- kaum von der Spielwelt zu unterscheiden.
+function MS.ButtonFill(b)
+    if b._fill then return end
+    b._fill = b:CreateTexture(nil, "BACKGROUND")
+    b._fill:SetAllPoints(b)
+    local s3 = C.surface3
+    b._fill:SetColorTexture(s3[1], s3[2], s3[3], 0.95)
+end
+
 local function Build()
     if win then return win end
     win = CreateFrame("Frame", "WeintCodexMessenger", UIParent)
@@ -618,6 +628,8 @@ local function Build()
     histBtn:SetScript("OnClick", function() MS.SetHistoryMode(not MS.historyMode) end)
     markBtn:SetPoint("RIGHT", gear, "LEFT", -4, 0)
     histBtn:SetPoint("RIGHT", markBtn, "LEFT", -2, 0)
+    -- 1.1.0.3 (Spieler: "Buttons auf transparent nicht erkennbar"): Flaeche.
+    for _, b in ipairs({ markBtn, histBtn }) do MS.ButtonFill(b) end
 
     -- 1.1.0.3 (Aussehen): das Gespraech auf eigener, ruhiger Flaeche statt
     -- vor der durchscheinenden Spielwelt; Linie unter dem Kopf im Akzent.
@@ -641,7 +653,7 @@ local function Build()
         b.t:SetPoint("CENTER", b, "CENTER", 0, 0)
         b.t:SetText(label)
         b.t:SetTextColor(m[1], m[2], m[3])
-        b:SetWidth(math.max(K.Plain(b.t:GetStringWidth()) or 0, WeintCodex.Utf8Len(label) * 6) + 10)
+        b:SetWidth(math.max(K.Plain(b.t:GetStringWidth()) or 0, WeintCodex.Utf8Len(label) * 6) + 14)
         b:SetScript("OnEnter", function(self)
             local a = C.accent
             self.t:SetTextColor(a[1], a[2], a[3])
@@ -652,6 +664,7 @@ local function Build()
         b:SetScript("OnLeave", function(self) self.t:SetTextColor(m[1], m[2], m[3]) GameTooltip:Hide() end)
         b:SetScript("OnClick", function() local c = conv[MS.current] if c then fn(c) end end)
         b.key = key
+        MS.ButtonFill(b)
         MS.actions[#MS.actions + 1] = b
         return b
     end

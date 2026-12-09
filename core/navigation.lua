@@ -2923,15 +2923,10 @@ local restored = false
 function WeintCodex.OpenLast()
     if restored and activeTab then return end
     restored = true
-    local sw = WeintCodex.SavedData and WeintCodex.SavedData.window
-    local last = type(sw) == "table" and sw.lastTab or nil
-    if last and last ~= "uebersicht" and (tabButtons[last] or SUBTABS[last]) then
-        local host = tabButtons[last] or (SUBTABS[last] and tabButtons[SUBTABS[last].tab])
-        if host and not host._locked then
-            local ok = pcall(GoToTab, last)
-            if ok and activeTab then return end
-        end
-    end
+    -- 1.1.0.3 (Spieler: "beim ersten Einloggen direkt bei der Uebersicht
+    -- landen; danach, wo man zuletzt war"): das erste Oeffnen nach dem
+    -- Einloggen zeigt die Uebersicht - dort steht, was als Naechstes dran
+    -- ist. Im selben Spiel bleibt die Seite danach einfach stehen.
     WeintCodex.ResetToHome()
 end
 

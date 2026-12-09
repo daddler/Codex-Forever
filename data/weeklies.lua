@@ -21,14 +21,14 @@
 
 WeintCodex = WeintCodex or {}
 WeintCodex.Weeklies = {
-    { title = "Gefragt", giver = 227853, pick = "one", reward = 271994,
+    { title = "Gefragt", giver = 227853, pick = "one", reward = 271994, kind = "PvE",
       note = "Jede Woche bietet der Goblin nur eine dieser Quests an – welche, siehst du bei ihm. Je drei Gegenstände von drei Endbossen; Belohnung ein Undermine-Beutel.",
       quests = {
         { id = 96075, goal = "Je ein Gegenstand von General Drakkisath, Oberanführer Wyrmthalak und Imperator Dagran Thaurissan." },
         { id = 96076, goal = "Je ein Gegenstand von Alzzin dem Wildformer, Prinz Tortheldrin und König Gordok im Düsterbruch." },
         { id = 96088, goal = "Je ein Gegenstand von Eranikus' Schemen, Varrox Bleakhoof und Nanaya." },
       } },
-    { title = "Feld der Ehre", giver = 267525, pick = "one",
+    { title = "Feld der Ehre", giver = 267525, pick = "one", kind = "PvP",
       note = "Die PvP-Wochenquest – jede Woche eine andere, reihum Woche 1 bis 4.",
       quests = {
         { id = 96912, goal = "10 Duelle gewinnen." },
@@ -36,7 +36,7 @@ WeintCodex.Weeklies = {
         { id = 96914, goal = "25 Spieler der anderen Fraktion in der Kriegshymnenschlucht besiegen." },
         { id = 96915, goal = nil },
       } },
-    { title = "Her mit dem Geld!", giver = 227853, pick = "all", cost = 226404,
+    { title = "Her mit dem Geld!", giver = 227853, pick = "all", cost = 226404, kind = "PvE",
       note = "Kostet einen angelaufenen Undermine-Real. Den lässt jeder der 56 Bosse in Blackrocktiefen, Unterer und Oberer Schwarzfelsspitze, Düsterbruch, Scholomance und Stratholme einmal am Tag fallen – nach dem Kampf die Leiche plündern.",
       quests = { { id = 83934, goal = "Einen angelaufenen Undermine-Real abgeben." } } },
 }

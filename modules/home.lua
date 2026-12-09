@@ -1722,6 +1722,24 @@ function HM.Fill60(f, ctx)
         if ok and type(lines) == "table" then for _, l in ipairs(lines) do if l.week then wk = wk + 1 end end end
     end
 
+    -- 1.1.0.3 (Spieler: "neue ID - die Wochenquest muss wieder annehmbar
+    -- sein"; "erkennen, was der Nutzer als Naechstes will"): nach dem
+    -- Wochenneustart steht die wieder annehmbare Wochenquest vorn, der
+    -- Fahrplan rueckt eins nach hinten. Der Knopf pulsiert.
+    local renewed = EG and EG.RenewedWeeklies and EG.RenewedWeeklies() or {}
+    if #renewed > 0 then
+        local since = EG.WeekStartedAt and EG.WeekStartedAt()
+        table.insert(now, 1, { label = "Neue ID", key = "weeklyRenewed", urgent = true,
+            title = (#renewed == 1 and "Wochenquest" or "Wochenquests") .. " wieder annehmbar",
+            sub = table.concat(renewed, ", ") .. " · neue ID" .. ((since and _G.date) and (" seit " .. _G.date("%d.%m. %H:%M", since)) or ""),
+            action = "Zu den Wochenquests",
+            go = { fn = function()
+                if EG then EG.cat, EG.sel = "week", nil end
+                local nav = WeintCodex.Navigation
+                if nav and nav.GoToTab then nav.GoToTab("endgame") end
+            end } })
+    end
+
     -- Grosse Karte: erster Schritt des Fahrplans.
     local h, step = f.hero, now[1]
     h.step = step
@@ -1737,6 +1755,7 @@ function HM.Fill60(f, ctx)
         h.detail:SetText(step.sub or "")
         h.button:SetText(step.action or "Öffnen")
         h.button:Show()
+        WeintCodex.Pulse(h.button, step.urgent == true)
     else
         h.eyebrow:SetText(HM.Tracked("Als Nächstes"))
         h.title:SetText("Nichts Dringendes im Fahrplan")
