@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.0.7",
+        date    = "09.12.2026",
+        notes   = {
+            "|cff7C6CFFSegen der Weisheit wird erkannt|r – wer ihn schon hat, gilt nicht mehr als „ohne Segen“; auch der große Segen zählt.",
+        },
+    },
+    {
         version = "1.1.0.6",
         date    = "09.12.2026",
         notes   = {

@@ -341,6 +341,21 @@ function PB.Want(class, role)
     return nil
 end
 
+-- Welcher Segen gehoert zu dieser Zaubernummer (alle Raenge, grosse Segen)?
+local idKey
+function PB.IdKey(id)
+    if not idKey then
+        idKey = {}
+        for key in pairs(PB.BLESSINGS) do
+            for _, i in ipairs(PB.Chain(key)) do idKey[i] = key end
+        end
+        for key, g in pairs(PB.GREATER_OF) do
+            for _, i in ipairs(g) do idKey[i] = key end
+        end
+    end
+    return idKey[id]
+end
+
 -- Selbst gezaubert: [guid] = { [key] = Zeit }.
 PB.memo = {}
 
@@ -366,8 +381,16 @@ function PB.Remaining(unit, key, guid)
             if not ok then known = false break end
             if type(d) ~= "table" then break end
             local n = K.Plain(d.name)
+            local sid = K.Plain(d.spellId)
+            -- 1.1.0.7 (Segen der Weisheit galt immer als fehlend): zuerst die
+            -- Nummer der Aura gegen alle Raenge und grossen Segen, dann der
+            -- Name - auch als Teil ("Großer Segen der Weisheit" enthaelt
+            -- "Segen der Weisheit"; Forever fuehrt Auren teils unter anderen
+            -- Nummern und Namensformen als den Zauber).
+            if type(sid) == "number" and PB.IdKey(sid) == key then n = name end
             if type(n) ~= "string" then known = false
-            elseif n == name or (PB.GreaterName(key) and n == PB.GreaterName(key)) then
+            elseif n == name or (PB.GreaterName(key) and n == PB.GreaterName(key))
+                or string.find(n, name, 1, true) then
                 local exp = K.Plain(d.expirationTime)
                 if type(exp) ~= "number" then return nil end
                 if exp == 0 then return math.huge end

@@ -4020,6 +4020,19 @@ do
         assert(key ~= "salvation", "Tank bekommt Rettung")
         K.Set("comfort", "blessRole_TANK", "kings")
         G.IsPlayerSpell, G.IsSpellKnown = saved.IsPlayerSpell, saved.IsSpellKnown
+        -- 1.1.0.7: Weisheit wird an Nummer oder Namensteil erkannt.
+        assert(PB.IdKey(PB.Chain("wisdom")[#PB.Chain("wisdom")]) == "wisdom" and PB.IdKey(25918) == "wisdom", "Nummern der Weisheit")
+        local oUA, oN = G.C_UnitAuras, PB.Name
+        local aura
+        G.C_UnitAuras = { GetAuraDataByIndex = function(_, i) if i == 1 then return aura end end }
+        PB.Name = function() return "Segen der Weisheit" end
+        aura = { name = "Weisheit?", spellId = PB.Chain("wisdom")[2], expirationTime = 0 }
+        assert(PB.Remaining("player", "wisdom") == math.huge, "Weisheit an der Nummer nicht erkannt")
+        aura = { name = "Großer Segen der Weisheit", spellId = 1, expirationTime = 0 }
+        assert(PB.Remaining("player", "wisdom") == math.huge, "Weisheit am Namen nicht erkannt")
+        aura = { name = "Segen der Macht", spellId = 1, expirationTime = 0 }
+        assert(PB.Remaining("player", "wisdom") == 0, "Macht als Weisheit erkannt")
+        G.C_UnitAuras, PB.Name = oUA, oN
         local src = io.open(ROOT .. "/ui/paladinbuffs.lua"):read("*a")
         assert(not src:find("SendAddonMessage") and not src:find("C_ChatInfo"), "Segen senden etwas")
         assert(src:find("SecureActionButtonTemplate") and src:find("PreClick"), "Knopf nicht geschuetzt")

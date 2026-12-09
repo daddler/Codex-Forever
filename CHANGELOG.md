@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.0.7] – 2026-12-09
+
+### Behoben
+- Segen verteilen: Auren werden zuerst an der Zaubernummer erkannt (`PB.IdKey`: alle Ränge und große Segen), dann am Namen, auch als Teil. Segen der Weisheit galt vorher bei Spielern, die ihn hatten, als fehlend. Ursache im Spiel nicht gemessen; vermutlich weicht die Aura in Nummer/Name vom Zauber ab.
+
 ## [1.1.0.6] – 2026-12-09
 
 ### Behoben
