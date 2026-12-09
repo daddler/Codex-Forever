@@ -3988,6 +3988,25 @@ do
         "ohne Auskunft des Clients ist die Haltbarkeit unbekannt, nicht 0")
 end
 
+-- 1.1.0.10: "Wo bin ich?" misst eine Weile, auch mit "Eigene Lage" aus.
+do
+    local ok, err = pcall(function()
+        local DM = WeintCodex.UIDungeonMap
+        assert(DM and DM.WhereAmI and DM.Asking, "Knopf-Funktion fehlt")
+        DM.askUntil = 0
+        assert(not DM.Asking(), "misst ohne Klick")
+        assert(DM.WhereAmI() == true and DM.Asking(), "Klick misst nicht")
+        local oI = _G.InCombatLockdown
+        _G.InCombatLockdown = function() return true end
+        DM.askUntil = 0
+        assert(DM.WhereAmI() == false and not DM.Asking(), "misst im Kampf")
+        _G.InCombatLockdown = oI
+        local src = io.open(ROOT .. "/ui/dungeonmap.lua"):read("*a")
+        assert(src:find('"Wo bin ich?"', 1, true), "Knopf fehlt")
+    end)
+    Check(ok, "Dungeonkarte: Knopf \"Wo bin ich?\"" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.1.0.9: K.QuietMap schaltet ALLE Hoerer stumm; die eigene Lage haelt an,
 -- sobald die Weltkarte trotzdem verunreinigt wird.
 do

@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.0.10",
+        date    = "09.12.2026",
+        notes   = {
+            "|cff7C6CFF„Wo bin ich?“ auf der Dungeonkarte|r – ist die laufende eigene Lage aus, misst ein Klick zehn Sekunden lang, wo du stehst. Danach ruht die Messung wieder.",
+        },
+    },
+    {
         version = "1.1.0.9",
         date    = "09.12.2026",
         notes   = {

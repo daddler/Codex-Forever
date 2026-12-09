@@ -40,6 +40,12 @@ DM.DEFAULTS = { dungeonMaps = true, dungeonPinSize = 100, dungeonPos = true, map
 -- Lage aus ui/dungeonpos.lua, nur bei offener Karte und ausserhalb des Kampfes.
 DM.POS_SIZE = 22
 DM.POS_TICK = 0.1
+-- 1.1.0.10 (Wunsch: Knopf "Wo bin ich?"): so lange misst ein Klick die
+-- eigene Lage, auch wenn "Eigene Lage" aus ist. Danach ruht die Messung.
+DM.ASK_TIME = 10
+DM.askUntil = 0
+local function AskNow() return _G.GetTime and (K.Plain(_G.GetTime()) or 0) or 0 end
+function DM.Asking() return AskNow() < DM.askUntil end
 -- 1.0.8.20 (Wunsch: "auf den Dungeon Maps genau positioniert die Bosse; mit
 -- Rechtsklick ins Dungeonjournal von Codex"): Bosspunkte aus
 -- data/dungeonpins.lua (Tabellen des Spiels, nur auf denselben Bildern).
@@ -468,16 +474,25 @@ function DM.PlacePlayer()
     -- Pfeil"): die eigene Lage misst ueber Wegpunkte - nur in DIESER
     -- Instanz, nie wenn die Karte von aussen angesehen wird.
     local _, here = DM.Current()
-    local want = DM.PosWanted() and view:IsShown() and DPm and here == view.inst
+    local inside = view:IsShown() and DPm and here == view.inst
         and (onPlan or DPm.Bounds(view.inst, view.floor) ~= nil)
+    local asking = inside and DM.Asking()
+    -- Knopf "Wo bin ich?": in der eigenen Instanz, wenn gerade nicht laufend
+    -- gemessen wird, nie im Kampf.
+    if view.ask then
+        view.ask:SetShown(inside and not DM.PosWanted() and not K.InCombat() and true or false)
+        if view.ask.text then view.ask.text:SetText(asking and "Misst …" or "Wo bin ich?") end
+    end
+    if not asking and DPm then DPm.Release("ask") end
+    local want = inside and (DM.PosWanted() or asking)
     if not want then
         if view.reload then view.reload:Hide() end
-        if DPm then DPm.Release("map") end
+        if DPm then DPm.Release("map") DPm.Release("ask") end
         if mark then mark:Hide() end
         if view.posNote then view.posNote:Hide() end
         return false
     end
-    local started = DPm.Hold(view.inst, "map")
+    local started = DPm.Hold(view.inst, DM.PosWanted() and "map" or "ask")
     -- Warum kein Punkt: eine Zeile unten links, nur wenn es einen Grund gibt.
     local why
     local halted = DPm.HaltText and DPm.HaltText()
@@ -546,6 +561,14 @@ function DM.PlacePlayer()
     mark:ClearAllPoints()
     mark:SetPoint("CENTER", view.page, "TOPLEFT", px, py)
     mark:Show()
+    return true
+end
+
+-- "Wo bin ich?": DM.ASK_TIME Sekunden messen, nie im Kampf.
+function DM.WhereAmI()
+    if K.InCombat() then return false end
+    DM.askUntil = AskNow() + DM.ASK_TIME
+    pcall(DM.PlacePlayer)
     return true
 end
 
@@ -655,6 +678,11 @@ local function Build(wm)
     f.reload:SetPoint("BOTTOMLEFT", f.posNote, "TOPLEFT", 0, 4)
     if WeintCodex.AttachReload then WeintCodex.AttachReload(f.reload) end
     f.reload:Hide()
+    -- 1.1.0.10: einmal messen auf Klick.
+    f.ask = Button(f, "Wo bin ich?", function() DM.WhereAmI() end)
+    f.ask:SetSize(110, 22)
+    f.ask:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -8, 6)
+    f.ask:Hide()
 
     f.credit = K.NewText(f, 10)
     f.credit:SetPoint("BOTTOM", f, "BOTTOM", 0, 4)
@@ -708,7 +736,8 @@ local function Build(wm)
     end)
     f:SetScript("OnHide", function()
         local DPm = WeintCodex.UIDungeonPos
-        if DPm then DPm.Release("map") end
+        if DPm then DPm.Release("map") DPm.Release("ask") end
+        DM.askUntil = 0
         if f.me then f.me:Hide() end
         local MMm = WeintCodex.UIDungeonMM
         if MMm then MMm.DragStop() end
@@ -807,7 +836,7 @@ function DM.BuildRows(B)
             format = function(v) return v == 0 and "aus" or string.format("%d %%", v) end,
             description = "Größe der Bosspunkte auf der Dungeonkarte. Rechtsklick auf einen Boss öffnet ihn im Codex." },
           { type = "toggle", label = "Eigene Lage auf der Dungeonkarte", key = "dungeonPos",
-            description = "Zeigt in klassischen Instanzen, wo du stehst – solange die Karte offen ist, kein Kampf läuft und keine Quest verfolgt wird. Dafür verfolgt das Spiel kurz Flugmeister; eine Kartenmarke kommt beim Schließen zurück. Merkt WeintCodex, dass das Spiel die Karte trotzdem als verändert markiert, ruht die Lage bis zum Neuladen – die Karte wird im Kampf nie gesperrt." })
+            description = "Zeigt in klassischen Instanzen, wo du stehst – solange die Karte offen ist, kein Kampf läuft und keine Quest verfolgt wird. Dafür verfolgt das Spiel kurz Flugmeister; eine Kartenmarke kommt beim Schließen zurück. Merkt WeintCodex, dass das Spiel die Karte trotzdem als verändert markiert, ruht die Lage bis zum Neuladen – die Karte wird im Kampf nie gesperrt. Aus: der Knopf „Wo bin ich?“ auf der Karte misst auf Klick 10 Sekunden lang." })
     -- 1.0.12.2: Wege und NPCs auf dem Lageplan (ui/dungeonmm.lua).
     B:Row({ type = "toggle", label = "Wege auf dem Lageplan", key = "dungeonRoutes",
             description = "Linien durch den Dungeon von Boss zu Boss, hell der Hauptweg, blass Nebenwege. Bei den neuen Dungeons nur ungefähr." },

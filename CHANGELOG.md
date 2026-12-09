@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.0.10] – 2026-12-09
+
+### Neu
+- Dungeonkarte: Knopf „Wo bin ich?“ (`DM.WhereAmI`, `DM.ASK_TIME` = 10 s, Halter `ask` in `ui/dungeonpos.lua`) – nur in der eigenen Instanz, nur mit „Eigene Lage“ aus, nie im Kampf; dieselbe Abschirmung und derselbe Wächter wie die laufende Messung.
+
 ## [1.1.0.9] – 2026-12-09
 
 ### Neu
