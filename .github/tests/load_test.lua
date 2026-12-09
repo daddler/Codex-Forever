@@ -13805,6 +13805,40 @@ do
     Check(ok, "Schadensanzeige: unbekannt / Balken / Zahlen / Fenster / leer" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.0.3: Messenger - anheften, Gilde/Gruppe, Schnellaktionen, Tagestrenner.
+do
+    local MS = WeintCodex.UIMessenger
+    local ok, err = pcall(function()
+        MS.Build()
+        local a = MS.Ensure("w:Pinny", "Pinny", "Pinny-Testrealm", false)
+        MS.Add(a, "in", "hi")
+        local b = MS.Ensure("w:Zweit", "Zweit", "Zweit-Testrealm", false)
+        MS.Add(b, "in", "yo")
+        assert(MS.VisibleOrder()[1] == "w:Zweit", "zuletzt geschrieben nicht oben")
+        assert(MS.TogglePin("w:Pinny") == true and MS.VisibleOrder()[1] == "w:Pinny", "angeheftet nicht oben")
+        assert(MS.Snapshot() == nil or true)
+        MS.TogglePin("w:Pinny")
+        local oG, oR, oN = _G.IsInGuild, _G.GetGuildRosterInfo, _G.GetNumGuildMembers
+        _G.IsInGuild = function() return true end
+        _G.GetNumGuildMembers = function() return 1 end
+        _G.GetGuildRosterInfo = function() return "Pinny-Testrealm" end
+        assert(MS.ScanGuild() == 1 and MS.Relation(a) == "guild" and MS.Relation(b) == nil, "Gilde nicht erkannt")
+        _G.IsInGuild, _G.GetGuildRosterInfo, _G.GetNumGuildMembers = oG, oR, oN
+        local invited, added, ignored
+        local oP, oF = _G.C_PartyInfo, _G.C_FriendList
+        _G.C_PartyInfo = { InviteUnit = function(n) invited = n end }
+        _G.C_FriendList = { AddFriend = function(n) added = n end, AddIgnore = function(n) ignored = n end }
+        assert(MS.Invite(a) and invited == "Pinny-Testrealm", "Einladen")
+        assert(MS.AddFriend(a) and added == "Pinny-Testrealm", "Freund")
+        assert(MS.Ignore(a) and ignored == "Pinny-Testrealm", "Ignorieren")
+        assert(not MS.Invite({ bn = true, target = 5 }), "Battle.net eingeladen")
+        _G.C_PartyInfo, _G.C_FriendList = oP, oF
+        assert(MS.DaySep(os.time()) == "Heute" and MS.DaySep(os.time() - 86400) == "Gestern", "Tagestrenner")
+        MS.Close("w:Pinny") MS.Close("w:Zweit")
+    end)
+    Check(ok, "Messenger: anheften, Gilde, Einladen/Freund/Ignorieren, Tagestrenner" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.1.0.3: Knopf so breit wie sein Text, auch wenn der Client die Breite
 -- noch nicht kennt; Reiter der Dungeonseite weichen der Herkunft.
 do

@@ -29,6 +29,8 @@ WeintCodex_ChangelogData = {
             "|cff7C6CFFVorschaubild im Schnellstart|r – zeigst du auf „Nur der Codex“, „Ausgewogen“ oder „Alles“, siehst du, wie es aussieht.",
             "|cff7C6CFFKnöpfe so breit wie ihr Text|r – „Zum Endgame“ auf der Übersicht ragte aus seinem Knopf.",
             "|cff7C6CFFReiter der Dungeonseite deutlicher|r – Bosse, Quests, Beute und Karte stehen als gleich breite, gefüllte Felder über die Breite, ohne die Herkunft daneben zu verdecken, der gewählte mit einem Strich in deiner Klassenfarbe.",
+            "|cff7C6CFFFlüstern: ruhiger und mit Schnellaktionen|r – das Gespräch steht auf eigener Fläche, Tage sind getrennt, oben stehen Klasse, Volk und ob die Person in deiner Gilde oder Gruppe ist. Unten rechts: Einladen, Freund, Ignorieren.",
+            "|cff7C6CFFFlüstern: Liste mit Anheften|r – Alt+Klick heftet ein Gespräch oben an; Ungelesenes steht als Kreis in deiner Klassenfarbe, Gilde und Gruppe sind markiert.",
             "|cff7C6CFFSchadensanzeige: frühere Kämpfe aus einer Liste|r – Klick auf den Zeitraum zeigt alle Kämpfe der Sitzung mit Namen und Dauer; Mausrad blättert.",
             "|cff7C6CFFSchadensanzeige: Bestwert je Gegner|r – Maus über deiner Zeile zeigt deinen Wert pro Sekunde im Kampf davor und deinen Bestwert gegen denselben Gegner.",
             "|cff7C6CFFSchadensanzeige: Leeren nur mit zweitem Klick|r – und auf Wunsch automatisch beim Betreten einer neuen Instanz. Dazu eine Akzentlinie unter der Kopfzeile und deine Zeile deutlicher hervorgehoben.",

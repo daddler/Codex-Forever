@@ -173,7 +173,13 @@ local vis = {}
 function MS.VisibleOrder()
     for i = #vis, 1, -1 do vis[i] = nil end
     -- Im Verlauf: alle Gespraeche, auch die gespeicherten (6.30.47.0).
-    for _, key in ipairs(order) do if MS.historyMode or MS.Visible(conv[key]) then vis[#vis + 1] = key end end
+    -- 1.1.0.3: Angeheftete zuerst, sonst wie zuletzt geschrieben.
+    for pass = 1, 2 do
+        for _, key in ipairs(order) do
+            local c = conv[key]
+            if (MS.historyMode or MS.Visible(c)) and ((pass == 1) == (c and c.pinned == true)) then vis[#vis + 1] = key end
+        end
+    end
     return vis
 end
 function MS.ShownLines(c, out)
@@ -233,9 +239,83 @@ end
 local function ClassOf(guid)
     guid = K.Plain(guid)
     if type(guid) ~= "string" or not _G.GetPlayerInfoByGUID then return nil end
-    local ok, _, class = pcall(_G.GetPlayerInfoByGUID, guid)
+    local ok, locClass, class, locRace = pcall(_G.GetPlayerInfoByGUID, guid)
     class = ok and K.Plain(class) or nil
-    return type(class) == "string" and class or nil
+    locClass, locRace = ok and K.Plain(locClass) or nil, ok and K.Plain(locRace) or nil
+    return type(class) == "string" and class or nil,
+           type(locClass) == "string" and locClass or nil, type(locRace) == "string" and locRace or nil
+end
+MS.ClassOf = ClassOf
+
+--------------------------------------------------
+-- 1.1.0.3 (Spieler: "Messenger besser" - Aussehen, Liste, Schnellaktionen)
+--------------------------------------------------
+-- Gilde: Namen aus der Gildenliste des Spiels, gelesen ausserhalb des
+-- Kampfes bei GUILD_ROSTER_UPDATE. Gruppe: UnitInParty/UnitInRaid mit
+-- dem Namen. Was der Client nicht sagt, steht nicht da.
+MS.guildNames = {}
+function MS.ScanGuild()
+    local names = MS.guildNames
+    for k in pairs(names) do names[k] = nil end
+    if not (_G.IsInGuild and K.Bool(K.Plain(_G.IsInGuild()), false)) then return 0 end
+    local n = _G.GetNumGuildMembers and K.Plain(_G.GetNumGuildMembers()) or 0
+    local count = 0
+    for i = 1, (type(n) == "number" and n or 0) do
+        local name = K.Plain(_G.GetGuildRosterInfo(i))
+        if type(name) == "string" then
+            names[name] = true
+            local short = name:match("^([^%-]+)")
+            if short then names[short] = true end
+            count = count + 1
+        end
+    end
+    return count
+end
+
+function MS.Relation(c)
+    if type(c) ~= "table" or c.bn or type(c.target) ~= "string" then return nil end
+    local t = c.target
+    local function In(f) return _G[f] and K.Bool(K.Plain(_G[f](t)), false) or false end
+    if In("UnitInRaid") or In("UnitInParty") then return "group" end
+    if MS.guildNames[t] or MS.guildNames[c.name or ""] then return "guild" end
+    return nil
+end
+MS.RELATION = { group = { "Gruppe", "info" }, guild = { "Gilde", "success" } }
+
+-- Anheften: angeheftete Gespraeche stehen oben in der Liste.
+function MS.TogglePin(key)
+    local c = conv[key]
+    if not c then return false end
+    c.pinned = not c.pinned or nil
+    MS.Redraw()
+    return c.pinned == true
+end
+
+-- Schnellaktionen. Alles davon ist fuer Addons frei (kein geschuetzter
+-- Aufruf); was fehlt, steht nicht da.
+function MS.Invite(c)
+    local fn = (_G.C_PartyInfo and _G.C_PartyInfo.InviteUnit) or _G.InviteUnit
+    if not (c and not c.bn and type(c.target) == "string" and fn) then return false end
+    return pcall(fn, c.target)
+end
+function MS.AddFriend(c)
+    local fl = _G.C_FriendList
+    if not (c and not c.bn and type(c.target) == "string" and fl and fl.AddFriend) then return false end
+    return pcall(fl.AddFriend, c.target)
+end
+function MS.Ignore(c)
+    local fl = _G.C_FriendList
+    if not (c and not c.bn and type(c.target) == "string" and fl and fl.AddIgnore) then return false end
+    return pcall(fl.AddIgnore, c.target)
+end
+
+-- Tagestrenner im Gespraech: "Heute", "Gestern" oder das Datum.
+function MS.DaySep(t)
+    if not _G.date or not t then return nil end
+    local d, today = _G.date("%Y%m%d", t), _G.date("%Y%m%d", Time())
+    if d == today then return "Heute" end
+    if d == _G.date("%Y%m%d", Time() - 86400) then return "Gestern" end
+    return _G.date("%d.%m.%Y", t)
 end
 
 --------------------------------------------------
@@ -363,8 +443,17 @@ local function NewRow(i)
     r.preview:SetWordWrap(false)
     local pm = C.textMuted
     r.preview:SetTextColor(pm[1], pm[2], pm[3])
-    r.badge = K.NewText(r, 11)
-    r.badge:SetPoint("RIGHT", r, "RIGHT", -20, 0)
+    -- Ungelesen als Kreis im Akzent (1.1.0.3, vorher nur eine Zahl).
+    r.pill = r:CreateTexture(nil, "ARTWORK")
+    r.pill:SetSize(18, 16)
+    r.pill:SetPoint("RIGHT", r, "RIGHT", -20, 0)
+    r.pill:Hide()
+    r.badge = K.NewText(r, 10)
+    r.badge:SetPoint("CENTER", r.pill, "CENTER", 0, 0)
+    -- Gilde/Gruppe und angeheftet: kleine Marke rechts oben.
+    r.tag = K.NewText(r, 9)
+    r.tag:SetPoint("TOPRIGHT", r, "TOPRIGHT", -20, -7)
+    r.tag:SetJustifyH("RIGHT")
     r.x = CreateFrame("Button", nil, r)
     r.x:SetSize(16, 16)
     r.x:SetPoint("RIGHT", r, "RIGHT", -2, 0)
@@ -376,6 +465,10 @@ local function NewRow(i)
     r.x:SetScript("OnClick", function(self) MS.Close(self:GetParent().key) end)
     if r.RegisterForClicks then r:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
     r:SetScript("OnClick", function(self, button)
+        if button == "LeftButton" and _G.IsAltKeyDown and K.Bool(K.Plain(_G.IsAltKeyDown()), false) then
+            MS.TogglePin(self.key)
+            return
+        end
         if button == "RightButton" then
             MS.OpenMenu(conv[self.key])
         else
@@ -525,6 +618,55 @@ local function Build()
     histBtn:SetScript("OnClick", function() MS.SetHistoryMode(not MS.historyMode) end)
     markBtn:SetPoint("RIGHT", gear, "LEFT", -4, 0)
     histBtn:SetPoint("RIGHT", markBtn, "LEFT", -2, 0)
+
+    -- 1.1.0.3 (Aussehen): das Gespraech auf eigener, ruhiger Flaeche statt
+    -- vor der durchscheinenden Spielwelt; Linie unter dem Kopf im Akzent.
+    local chatBg = win:CreateTexture(nil, "BACKGROUND", nil, 2)
+    chatBg:SetPoint("TOPLEFT", win, "TOPLEFT", MS.LIST_W + 2, -40)
+    chatBg:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -2, 2)
+    local s0 = C.bgDark
+    chatBg:SetColorTexture(s0[1], s0[2], s0[3], 0.92)
+    local headLine = win:CreateTexture(nil, "ARTWORK")
+    headLine:SetPoint("TOPLEFT", win, "TOPLEFT", MS.LIST_W + 2, -40)
+    headLine:SetPoint("TOPRIGHT", win, "TOPRIGHT", -2, -40)
+    headLine:SetHeight(1)
+    local hl = K.Highlight()
+    headLine:SetColorTexture(hl[1], hl[2], hl[3], 0.5)
+    -- Schnellaktionen rechts neben der Unterzeile.
+    MS.actions = {}
+    local function Action(key, label, tip, fn)
+        local b = CreateFrame("Button", nil, win)
+        b:SetSize(10, 16)
+        b.t = K.NewText(b, 10)
+        b.t:SetPoint("CENTER", b, "CENTER", 0, 0)
+        b.t:SetText(label)
+        b.t:SetTextColor(m[1], m[2], m[3])
+        b:SetWidth(math.max(K.Plain(b.t:GetStringWidth()) or 0, WeintCodex.Utf8Len(label) * 6) + 10)
+        b:SetScript("OnEnter", function(self)
+            local a = C.accent
+            self.t:SetTextColor(a[1], a[2], a[3])
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText(tip, 1, 1, 1)
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function(self) self.t:SetTextColor(m[1], m[2], m[3]) GameTooltip:Hide() end)
+        b:SetScript("OnClick", function() local c = conv[MS.current] if c then fn(c) end end)
+        b.key = key
+        MS.actions[#MS.actions + 1] = b
+        return b
+    end
+    local aIgnore = Action("ignore", "Ignorieren", "Auf die Ignorierliste des Spiels", function(c)
+        if MS.Ignore(c) then MS.Note(c.name .. " wird ignoriert.") end
+    end)
+    -- Unten rechts neben dem Griff: oben ist bei 380 px Breite kein Platz.
+    aIgnore:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -20, 6)
+    local aFriend = Action("friend", "Freund", "Zur Freundesliste des Spiels hinzufügen", function(c)
+        if MS.AddFriend(c) then MS.Note(c.name .. " zur Freundesliste hinzugefügt.") end
+    end)
+    aFriend:SetPoint("RIGHT", aIgnore, "LEFT", -6, 0)
+    local aInvite = Action("invite", "Einladen", "In die Gruppe einladen", function(c) MS.Invite(c) end)
+    aInvite:SetPoint("RIGHT", aFriend, "LEFT", -6, 0)
+    MS.actionLeft = aInvite
 
     smf = CreateFrame("ScrollingMessageFrame", nil, win)
     smf:SetPoint("TOPLEFT", win, "TOPLEFT", MS.LIST_W + 12, -44)
@@ -702,6 +844,17 @@ local function Build()
 end
 MS.Build = Build
 
+-- Schnellaktionen nur fuer ein Gespraech im Spiel (Battle.net: nur Anheften).
+function MS.UpdateActions(c)
+    for _, b in ipairs(MS.actions or {}) do
+        b:SetShown(c ~= nil and not MS.historyMode and not MS.copyMode and not c.bn)
+    end
+    if foot and MS.actionLeft then
+        foot:SetPoint("RIGHT", win, "RIGHT", -10, 0)
+        if MS.actionLeft:IsShown() then foot:SetPoint("RIGHT", MS.actionLeft, "LEFT", -8, 0) end
+    end
+end
+
 function MS.OpenSettings()
     local O = WeintCodex.UIOptions
     local m = K.Module(KEY)
@@ -793,12 +946,21 @@ function MS.Redraw()
         local t = sel and C.textBright or C.textNormal
         r.label:SetTextColor(t[1], t[2], t[3])
         if c.unread > 0 then
-            r.badge:SetText(tostring(c.unread))
-            local a = C.accentBright or C.accent
-            r.badge:SetTextColor(a[1], a[2], a[3])
+            r.badge:SetText(c.unread > 9 and "9+" or tostring(c.unread))
+            local a = C.accent
+            r.pill:SetColorTexture(a[1], a[2], a[3], 1)
+            r.pill:Show()
+            local ink = C.ink or C.bgDark
+            r.badge:SetTextColor(ink[1], ink[2], ink[3])
+            r.label:SetTextColor(C.textBright[1], C.textBright[2], C.textBright[3])
         else
             r.badge:SetText("")
+            r.pill:Hide()
         end
+        local rel = MS.RELATION[MS.Relation(c) or ""]
+        local tag = rel and ("|c" .. Hex(C[rel[2]] or C.textMuted) .. rel[1] .. "|r") or ""
+        if c.pinned then tag = "|c" .. Hex(C.accent) .. "angeheftet|r" .. (tag ~= "" and (" · " .. tag) or "") end
+        r.tag:SetText(c.unread > 0 and "" or tag)
         r:Show()
     end
     for i = shown + 1, #rows do rows[i]:Hide() end
@@ -821,17 +983,36 @@ function MS.Redraw()
         return
     end
     if not c then
+        MS.UpdateActions(nil)
         title:SetText("Flüstern")
         sub:SetText("Noch kein Gespräch in dieser Sitzung.")
     else
         title:SetText(MS.NameText(c))
         local kc = c.bn and C.battlenet or C.whisper
         local rcv = MS.Receiver(c)
+        local who = c.locClass and (c.locClass .. (c.locRace and (" · " .. c.locRace) or "")) or nil
+        local rel = MS.RELATION[MS.Relation(c) or ""]
         sub:SetText("|c" .. Hex(kc) .. (c.bn and "Battle.net" or "Flüstern im Spiel") .. "|r"
+            .. (who and ("  ·  " .. who) or "")
+            .. (rel and ("  ·  |c" .. Hex(C[rel[2]] or C.textMuted) .. rel[1] .. "|r") or "")
             .. (rcv and ("  ·  erhalten mit " .. rcv) or ""))
+        MS.UpdateActions(c)
         local prev
         MS._shown = MS.ShownLines(c, MS._shown)
+        -- Nur wenn das Gespraech ueber mehr als heute reicht - ein Gespraech
+        -- von heute bekommt keinen Trenner.
+        local lastDay = "Heute"
+        local first = MS._shown[1]
+        if first and MS.DaySep(first.t) ~= "Heute" then lastDay = nil end
         for _, line in ipairs(MS._shown) do
+            -- 1.1.0.3: Tagestrenner, sobald der Tag wechselt.
+            local day = MS.DaySep(line.t)
+            if day and day ~= lastDay then
+                if prev then smf:AddMessage(" ") end
+                smf:AddMessage("|c" .. Hex(C.textDim or C.textMuted) .. "——  " .. day .. "  ——|r")
+                lastDay = day
+                prev = nil
+            end
             if prev and not MS.SameBlock(prev, line) then smf:AddMessage(" ") end
             smf:AddMessage(MS.Format(c, line, prev))
             prev = line
@@ -846,7 +1027,7 @@ function MS.Redraw()
     end
     local m = C.textMuted
     markBtn.t:SetTextColor(m[1], m[2], m[3])
-    local hint = Get("direct") and "Enter sendet" or "Klick: antworten in der Chatzeile"
+    local hint = (Get("direct") and "Enter sendet" or "Klick: antworten in der Chatzeile") .. "  ·  Alt+Klick links: anheften"
     if MS.locked > 0 then
         hint = hint .. "  ·  " .. MS.locked .. " während einer Sperre nur im Chat"
     end
@@ -1284,7 +1465,8 @@ local function RestoreOne(charKey, store, mine)
             local lines = MS.Prune(s.lines)
             if #lines > 0 then
                 conv[ck] = { key = ck, name = s.name, target = (not s.bn) and s.target or nil, bn = s.bn and true or false,
-                             class = s.class, lines = lines, unread = 0, restored = true, char = charKey }
+                             class = s.class, pinned = s.pinned and true or nil,
+                             lines = lines, unread = 0, restored = true, char = charKey }
                 Touch(ck)
                 n = n + 1
             end
@@ -1324,7 +1506,7 @@ function MS.Snapshot()
             local st = out.chars[owner]
             if not st then st = { conv = {}, order = {} } out.chars[owner] = st end
             st.conv[raw] = { name = c.name, target = (not c.bn) and c.target or nil, bn = c.bn or nil,
-                             class = c.class, lines = lines }
+                             class = c.class, pinned = c.pinned or nil, lines = lines }
             st.order[#st.order + 1] = raw
         end
     end
@@ -1414,7 +1596,10 @@ function MS.OnWhisper(event, text, sender, guid, bnID)
     local out = event == "CHAT_MSG_WHISPER_INFORM" or event == "CHAT_MSG_BN_WHISPER_INFORM"
     local key = KeyFor(sender, bn and bnID or nil)
     local c = MS.Ensure(key, bn and sender or (MS.Short(sender) or sender), bn and bnID or sender, bn)
-    if not bn then c.class = c.class or ClassOf(guid) end
+    if not bn and not c.class then
+        local cls, locClass, locRace = ClassOf(guid)
+        c.class, c.locClass, c.locRace = cls, locClass, locRace
+    end
     MS.Add(c, out and "out" or "in", text)
     if not out then MS.lastIn = key end
     if not out and MS.Hiding() then MS.Ping() end
@@ -1718,7 +1903,7 @@ local ev = CreateFrame("Frame")
 MS.events = ev
 local EVENTS = { "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_BN_WHISPER", "CHAT_MSG_BN_WHISPER_INFORM",
                  "CHAT_MSG_AFK", "CHAT_MSG_DND", "CHAT_MSG_SYSTEM", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
-                 "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }
+                 "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "GUILD_ROSTER_UPDATE" }
 
 local function OnEvent(_, event, a1, a2, ...)
     if event == "CHAT_MSG_WHISPER" or event == "CHAT_MSG_WHISPER_INFORM" then
@@ -1734,6 +1919,8 @@ local function OnEvent(_, event, a1, a2, ...)
     elseif event == "PLAYER_REGEN_ENABLED" then
         MS.ResetNote()
         MS.OnCombat(false)
+    elseif event == "GUILD_ROSTER_UPDATE" then
+        if not Fighting() then MS.ScanGuild() end
     elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
         MS.OnBlocked(a1)
     else
