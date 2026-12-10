@@ -28156,6 +28156,27 @@ do
     for k in pairs(BM.timers) do BM.timers[k] = nil end
     BM.fight, BM.lastEnc, BM.notBoss = nil, nil, {}
     Check(ok, "Bosse erkennen: Encounter-Nummer zuerst, Name nur in der Instanz, gelernt nur doppelt belegt, die Sieben als ein Kampf" .. (ok and "" or (": " .. tostring(err))))
+do
+    local BT, BM = WeintCodex.UIBossTarget, WeintCodex.UIBossMod
+    local save = { _G.UnitExists, _G.UnitIsUnit, _G.UnitIsBossMob, _G.UnitName, _G.UnitGUID, BM.fight }
+    local ok, err = pcall(function()
+        _G.UnitExists = function(u) return u == "target" or u == "boss1" end
+        _G.UnitName = function() return nil end
+        _G.UnitGUID = function() return nil end
+        _G.UnitIsUnit = function(a, b) return a == "target" and b == "boss1" end
+        _G.UnitIsBossMob = nil
+        BM.fight = { codex = { dungeon = "the_stockade", boss = "targorr" } }
+        local c, key = BT.FromGame()
+        assert(c and c.boss == "targorr" and key == "enc:the_stockade/targorr", "Bossrahmen + Encounter")
+        BM.fight = nil
+        local c2 = BT.FromGame()
+        assert(not c2 and BT.last == "Spiel sagt nicht, ob Boss", "ohne Kampf nichts geraten: " .. tostring(BT.last))
+        _G.UnitIsBossMob = function() return false end
+        assert(not BT.FromGame() and BT.last == "Spiel sagt: kein Boss")
+    end)
+    _G.UnitExists, _G.UnitIsUnit, _G.UnitIsBossMob, _G.UnitName, _G.UnitGUID, BM.fight = save[1], save[2], save[3], save[4], save[5], save[6]
+    Check(ok, "Bossfenster ohne offenen Namen: Bossrahmen+Encounter ja, geraten nie" .. (ok and "" or (": " .. tostring(err))))
+end
 end
 
 -- Bosskaempfe: Suche und Zeitstrahl auf der Seite "Bosse" (1.10.12.0)

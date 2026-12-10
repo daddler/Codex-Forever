@@ -23,6 +23,7 @@ nicht zusammen.
 - `BM.CodexEngage` nur noch, wenn der Spieler selbst kämpft – sonst begann ein Kampf, dessen Ende (`PLAYER_REGEN_ENABLED`) nie kam.
 - Kampfname bei geheimem Namen: der Name des Bosses statt keinem.
 - Plaketten: Bossrahmen (`UnitIsUnit` mit `boss1–5`) und `UnitIsBossMob` (auf Forever ungemessen) zählen als Boss.
+- Fenster beim Anvisieren eines Bosses (Spieler: „kein PopUp, wenn man einen Boss anvisiert“): bei geheimem Namen/GUID zusätzlich `BT.FromGame` – Ziel im Bossrahmen eines Kampfes mit bekannter Encounter-Nummer, oder `UnitIsBossMob` und genau ein Boss der Instanz passt zur Stufe (mehrere → keiner). Beim `ENCOUNTER_START` öffnet `BT.OnEncounter` das Fenster, wenn der Boss im Ziel steht. `/wcui bosse` sagt, warum das Fenster kam oder nicht (`BT.last`).
 
 ## [1.1.0.11] – 2026-12-10
 

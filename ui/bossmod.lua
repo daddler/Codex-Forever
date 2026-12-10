@@ -1087,6 +1087,8 @@ function BM.EncounterStart(id, name, difficulty)
     BM.lastEnc = { id = id, name = BM.fight.name, codex = c,
         how = (byId and "Encounter-Nummer") or (old and old.codex and "schon erkannt") or (byUnit and "Bossrahmen")
             or (byName and "Name") or (c and "Ziel/Plakette") or nil }
+    local BT = WeintCodex.UIBossTarget
+    if BT and BT.OnEncounter then pcall(BT.OnEncounter) end
     if BID and not byId and type(c) == "table" and byName and byName.dungeon == c.dungeon and byName.boss == c.boss then
         if BID.Learn(id, c) then BM.stats.learnedEnc = (BM.stats.learnedEnc or 0) + 1 end
     elseif BID and not byId and type(c) == "table" and byUnit and not byUnit.part
@@ -2373,6 +2375,8 @@ function BM.Report()
                 EntryText(r.entry), r.how and (" über " .. r.how) or ""))
         end
     end
+    local BT = WeintCodex.UIBossTarget
+    add("Fenster beim Anvisieren: " .. tostring(BT and BT.last or "noch kein Ziel gewechselt"))
     if not BID.Probe("target").exists then add("Kein Ziel – für den Abgleich einen Boss anvisieren.") end
     return out
 end
