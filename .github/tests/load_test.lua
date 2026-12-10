@@ -27925,7 +27925,7 @@ end
 do
     local BM = WeintCodex.UIBossMod
     local names = { "GetTime", "UnitExists", "UnitAffectingCombat", "UnitName", "UnitIsDead", "UnitGUID",
-        "UnitCanAttack", "GetInstanceInfo" }
+        "UnitCanAttack", "GetInstanceInfo", "IsInInstance" }
     local old = {}
     for _, n in ipairs(names) do old[n] = _G[n] end
     local oActive = K.IsActive
@@ -27942,8 +27942,9 @@ do
         assert(WeintCodex.BossNpcs and WeintCodex.BossNpcs[9196], "data/boss_npcs.lua nicht geladen")
         local mob = { name = "Hochlord Omokk", guid = "Creature-0-1-229-1-9196-0000ABCD", dead = false, combat = true }
         _G.UnitExists = function(u) return u == "target" end
-        _G.UnitAffectingCombat = function(u) return u == "target" and mob.combat end
+        _G.UnitAffectingCombat = function(u) return u == "player" or (u == "target" and mob.combat) end
         _G.UnitCanAttack = function() return true end
+        _G.IsInInstance = function() return true, "party" end
         _G.UnitName = function(u) return u == "target" and mob.name or nil end
         _G.UnitGUID = function(u) return u == "target" and mob.guid or nil end
         _G.UnitIsDead = function(u) return u == "target" and mob.dead end
@@ -28002,14 +28003,14 @@ do
         local oIR = _G.IsInRaid
         _G.IsInRaid = function() return false end
         _G.UnitExists = function(u) return u == "party2target" end
-        _G.UnitAffectingCombat = function(u) return u == "party2target" end
+        _G.UnitAffectingCombat = function(u) return u == "player" or u == "party2target" end
         _G.UnitGUID = function(u) return u == "party2target" and "Creature-0-1-229-1-9196-0000ABDD" or nil end
         _G.UnitName = function(u) return u == "party2target" and "Hochlord Omokk" or nil end
         assert(BM.CodexScan() and BM.fight.codex.boss == "highlord_omokk", "Boss im Ziel der Gruppe nicht erkannt")
         BM.fight = nil
         _G.IsInRaid = oIR
         _G.UnitExists = function(u) return u == "target" end
-        _G.UnitAffectingCombat = function(u) return u == "target" and mob.combat end
+        _G.UnitAffectingCombat = function(u) return u == "player" or (u == "target" and mob.combat) end
         _G.UnitName = function(u) return u == "target" and mob.name or nil end
         _G.UnitGUID = function(u) return u == "target" and mob.guid or nil end
         mob.name, mob.guid = "Felsspitzoger", "Creature-0-1-229-1-9583-0000ABCF"
@@ -28045,6 +28046,116 @@ do
     WeintCodex.UIBossMod.fight = nil
     WeintCodex.SavedData.bossLearn = nil
     Check(ok, "Bosskämpfe: Boss über das Kompendium erkannt (NPC-Nummer, deutscher/englischer Name), kein Trash, Sieg/Wipe, steht unter Bosse" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.1.0: Bosse erkennen an einer Stelle (modules/bossid.lua) - Encounter-
+-- Nummer zuerst, weil der Client in Instanzen Name und GUID geheim gibt.
+do
+    local BM, BID = WeintCodex.UIBossMod, WeintCodex.BossID
+    local names = { "GetTime", "UnitExists", "UnitAffectingCombat", "UnitName", "UnitIsDead", "UnitGUID",
+        "UnitCanAttack", "GetInstanceInfo", "IsInInstance", "issecretvalue", "UnitIsPlayer" }
+    local old = {}
+    for _, n in ipairs(names) do old[n] = _G[n] end
+    local oActive = K.IsActive
+    local sd = WeintCodex.SavedData
+    local keepEnc, keepLearn, keepTimes, keepKills = sd.bossEnc, sd.bossLearn, sd.bossTimes, sd.bossKills
+    local ok, err = pcall(function()
+        assert(BID and WeintCodex.BossIds, "modules/bossid.lua oder data/boss_ids_nf.lua nicht geladen")
+        local now = 70000
+        _G.GetTime = function() return now end
+        K.IsActive = function() return true end
+        sd.bossEnc, sd.bossLearn, sd.bossTimes = nil, nil, {}
+        BM.fight = nil
+        local SECRET = {}
+        _G.issecretvalue = function(v) return v == SECRET end
+        local inst = 230   -- Schwarzfelstiefen
+        _G.GetInstanceInfo = function() return "Schwarzfelstiefen", "party", 1, "Normal", 5, 0, false, inst end
+        _G.IsInInstance = function() return true, "party" end
+        -- Bestand: Instanz, Encounter, die Sieben als Teile eines Kampfes.
+        local here = BID.Here()
+        assert(here and here.blackrock_depths and not here.the_stockade, "Instanznummer 230 nicht zugeordnet")
+        local seven = BID.Npc(9035)
+        assert(seven and seven.boss == "the_seven" and seven.part, "Die Sieben: kein Teil des Kampfes")
+        assert(BID.Npc(9034).part, "Bestand der Beute ueberschreibt die Clientnummer")
+        assert(BID.DeName("blackrock_depths", "the_seven") == "The Seven", "Kampfname aus der Truhe: "
+            .. tostring(BID.DeName("blackrock_depths", "the_seven")))
+        assert(BID.Encounter(267) and BID.Encounter(267).boss == "highlord_omokk", "Encounter 267 nicht Omokk")
+        assert(BID.Encounter(2911) and BID.Encounter(2911).boss == "twilight_lord_kelris", "Encounter von Forever fehlt")
+        -- Name nur unter den Bossen DIESER Instanz; unbekannte Instanz: nur eindeutige Namen.
+        assert(BID.FromName("Hundemeister Grebmar"), "deutscher Name in seiner Instanz nicht erkannt")
+        assert(not BID.FromName("Targorr der Schreckliche"), "Boss des Verlieses in den Schwarzfelstiefen erkannt")
+        inst = 999999
+        assert(BID.FromName("Targorr der Schreckliche"), "ohne bekannte Instanz kein eindeutiger Name")
+        inst = 230
+        -- ENCOUNTER_START mit geheimem Namen: die Nummer reicht.
+        _G.UnitExists = function() return false end
+        BM.EncounterStart(267, SECRET, 1)
+        assert(BM.fight.codex and BM.fight.codex.boss == "highlord_omokk", "Encounter-Nummer nicht genutzt")
+        assert(BM.FightKey(BM.fight) == "c:lower_blackrock_spire/highlord_omokk", "Schluessel: " .. tostring(BM.FightKey(BM.fight)))
+        assert(BM.fight.name == "Hochlord Omokk", "Kampf ohne Namen: " .. tostring(BM.fight.name))
+        assert(BM.lastEnc.how == "Encounter-Nummer", "Weg nicht gemerkt")
+        BM.EncounterEnd(267, SECRET, 1, 5, 1)
+        -- Unbekannte Nummer: gelernt nur, wenn Name und Kampf dasselbe sagen.
+        BM.EncounterStart(424242, "Hundemeister Grebmar", 1)
+        assert(BM.fight.codex and BM.fight.codex.boss == "houndmaster_grebmar", "Name in der Instanz nicht erkannt")
+        assert(sd.bossEnc and sd.bossEnc[424242] == "blackrock_depths/houndmaster_grebmar", "Encounter nicht gelernt")
+        BM.Finish(nil)
+        BM.EncounterStart(424242, SECRET, 1)
+        assert(BM.fight.codex and BM.fight.codex.boss == "houndmaster_grebmar", "Gelerntes nicht genutzt")
+        BM.Finish(nil)
+        BM.EncounterStart(424243, "Irgendwer", 1)
+        assert(not BM.fight.codex and not (sd.bossEnc[424243]), "ohne Boss gelernt")
+        BM.Finish(nil)
+        assert(not BID.Learn(267, { dungeon = "x", boss = "y" }), "Bestand von Hand ueberschrieben")
+        -- Geheime GUID und geheimer Name ausserhalb eines Encounters: kein Boss, kein Fehler.
+        _G.UnitExists = function(u) return u == "target" end
+        _G.UnitGUID = function() return SECRET end
+        _G.UnitName = function() return SECRET end
+        _G.UnitIsPlayer = function() return false end
+        assert(BID.FromUnit("target") == nil, "geheimer Gegner als Boss")
+        local r = BID.Probe("target")
+        assert(r.guid == "geheim" and r.name == "geheim" and not r.entry, "Bericht nennt Geheimes nicht")
+        -- Kein eigener Kampf: ein kaempfender Boss im Ziel ist nicht dein Kampf.
+        local mob = { guid = "Creature-0-1-230-1-9319-0000AAAA", name = "Hundemeister Grebmar", dead = false }
+        _G.UnitGUID = function(u) return u == "target" and mob.guid or nil end
+        _G.UnitName = function(u) return u == "target" and mob.name or nil end
+        _G.UnitCanAttack = function() return true end
+        local me = false
+        _G.UnitAffectingCombat = function(u) return (u == "player" and me) or u == "target" end
+        assert(not BM.CodexEngage("target") and not BM.fight, "Kampf ohne eigenen Kampf begonnen")
+        me = true
+        assert(BM.CodexEngage("target") and BM.fight.codex.boss == "houndmaster_grebmar", "Boss im Ziel nicht erkannt")
+        BM.Finish(nil)
+        -- Die Sieben: nur Teile. Einer tot ist kein Sieg; alle gesehenen tot schon.
+        BM.notBoss = {}
+        local units = { target = { guid = "Creature-0-1-230-1-9035-0000BB01", dead = false },
+                        nameplate2 = { guid = "Creature-0-1-230-1-9036-0000BB02", dead = false } }
+        _G.UnitExists = function(u) return units[u] ~= nil end
+        _G.UnitGUID = function(u) return units[u] and units[u].guid or nil end
+        _G.UnitName = function(u) return units[u] and "Anger'rel" or nil end
+        _G.UnitIsDead = function(u) return units[u] and units[u].dead or false end
+        _G.UnitAffectingCombat = function(u) return u == "player" or units[u] ~= nil end
+        assert(BM.CodexEngage("target") and BM.fight.codex.boss == "the_seven", "Die Sieben nicht erkannt")
+        assert(BM.fight.name == "The Seven", "Kampf heisst nach einem Teil: " .. tostring(BM.fight.name))
+        BM.CodexHealth("nameplate2")
+        units.target.dead = true
+        assert(not BM.CodexHealth("target") and not BM.fight.killed, "erster der Sieben tot = Sieg")
+        assert(BM.EngageEnd() == "wipe", "einer lebt noch - Wipe erwartet")
+        units.target.dead = false
+        assert(BM.CodexEngage("target"))
+        BM.CodexHealth("nameplate2")
+        units.target.dead, units.nameplate2.dead = true, true
+        assert(BM.EngageEnd() == "kill", "alle Sieben tot - Sieg erwartet")
+        -- Bericht laesst sich bauen.
+        local lines = BM.Report()
+        assert(lines[1]:find("blackrock_depths", 1, true), "Bericht ohne Dungeon: " .. tostring(lines[1]))
+    end)
+    for _, n in ipairs(names) do _G[n] = old[n] end
+    K.IsActive = oActive
+    sd.bossEnc, sd.bossLearn, sd.bossTimes, sd.bossKills = keepEnc, keepLearn, keepTimes, keepKills
+    for k in pairs(BM.timers) do BM.timers[k] = nil end
+    BM.fight, BM.lastEnc, BM.notBoss = nil, nil, {}
+    Check(ok, "Bosse erkennen: Encounter-Nummer zuerst, Name nur in der Instanz, gelernt nur doppelt belegt, die Sieben als ein Kampf" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- Bosskaempfe: Suche und Zeitstrahl auf der Seite "Bosse" (1.10.12.0)

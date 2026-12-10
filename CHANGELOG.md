@@ -9,6 +9,21 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.1.0] – 2026-12-10
+
+### Neu
+- Bosse erkennen an einer Stelle: `modules/bossid.lua` (`WeintCodex.BossID`). Reihenfolge: Encounter-Nummer (`ENCOUNTER_START`, Bestand oder gelernt) → NPC-Nummer aus dem GUID → Name, nur unter den Bossen der Instanz (Instanznummer = 8. Wert von `GetInstanceInfo`), ohne bekannte Instanz nur ein eindeutiger Name. Genutzt von Bosskämpfen (`BM.CodexBoss`, `BM.BossIndex`, `BM.IsFightUnit`, `BM.EncounterStart`), Plaketten (`NP.IsBossNpc`/`NP.IsBossName`) und Bossfenster (`BT.BossName`).
+- `data/boss_ids_nf.lua` **erzeugt** von `.github/scripts/import_naowh_bossids.py` (Naowh Forever Dungeon Journal 1.2.33, Clienttabellen Build 1.60.1.71309, Art `community`): 283 NPC-Nummern (19 als Teil eines Kampfes), 246 Encounter-Nummern, 28 Instanzen, deutsche Clientnamen. Die Sieben, Wache Grimmgriff, Blutdiener, Jarien & Sothos, Fras Siabi, Verek und Gyth aus Classic von Hand im Skript (`EXTRA_PARTS`).
+- Gelernte Encounter-Nummern (`SavedData.bossEnc`): nur Nummern, die der Bestand nicht kennt, und nur, wenn Name in der Instanz und Bossrahmen/Kampf denselben Boss sagen.
+- `/wcui bosse` (`BM.Report`, `BID.Probe`): Instanznummer → Dungeon, Bestand, letzter `ENCOUNTER_START` mit Weg der Zuordnung, je Einheit GUID/Name offen oder geheim, NPC, Stufe, Einstufung, `UnitIsBossMob`.
+
+### Behoben
+- In Instanzen gibt der Client Name und GUID der Gegner oft geheim heraus (gemessen 1.0.17.6, Targorr) – Erkennung über Nummer und Namen ging dort ins Leere, und `ENCOUNTER_START` ordnete die Nummer keinem Boss zu. Jetzt zuerst die Nummer.
+- Kämpfe aus mehreren Gegnern: Sieg erst beim Tod des Hauptgegners; ohne Hauptgegner (die Sieben, Ring des Gesetzes) erst, wenn alle gesehenen tot sind (`fight.seen`).
+- `BM.CodexEngage` nur noch, wenn der Spieler selbst kämpft – sonst begann ein Kampf, dessen Ende (`PLAYER_REGEN_ENABLED`) nie kam.
+- Kampfname bei geheimem Namen: der Name des Bosses statt keinem.
+- Plaketten: Bossrahmen (`UnitIsUnit` mit `boss1–5`) und `UnitIsBossMob` (auf Forever ungemessen) zählen als Boss.
+
 ## [1.1.0.11] – 2026-12-10
 
 ### Geändert

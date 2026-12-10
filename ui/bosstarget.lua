@@ -208,6 +208,10 @@ end
 -- Deutscher Name eines Bosses aus data/boss_npcs.lua.
 local deNames
 function BT.BossName(dungeon, boss)
+    -- 1.1.1.0: zuerst der Name im deutschen Client (modules/bossid.lua).
+    local BID = WeintCodex.BossID
+    local n = BID and BID.DeName(dungeon, boss)
+    if n then return n end
     if not deNames then
         deNames = {}
         for _, e in pairs(WeintCodex.BossNpcs or {}) do

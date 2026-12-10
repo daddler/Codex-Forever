@@ -2325,6 +2325,11 @@ local function SlashUI(msg)
             .. " – Bericht im Fenster, Strg+C kopiert.")
         return
     end
+    if msg == "bosse" or msg == "bosses" then
+        K.ShowReport("Bosse", WeintCodex.UIBossMod.Report())
+        print(WeintCodex.ColorText("accent", "[WeintCodex]") .. " Bosse-Bericht im Fenster, Strg+C kopiert.")
+        return
+    end
     if msg == "segen" or msg == "blessings" then
         K.ShowReport("Segen", WeintCodex.UIPaladinBuffs.Report())
         print(WeintCodex.ColorText("accent", "[WeintCodex]") .. " Segen-Bericht im Fenster, Strg+C kopiert.")

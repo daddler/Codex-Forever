@@ -2606,6 +2606,39 @@ lebt es von den Ereignissen des Spiels; genau die nutzt WeintCodex.
   Namensvergleich), sonst deutscher/englischer Name. Schlüssel
   `c:<Dungeon>/<Boss>`; Tod über `UNIT_HEALTH` am GUID; ohne GUID am Ende
   „unbekannt“, nie geraten.
+- **Bosse erkennen an einer Stelle (1.1.1.0, `modules/bossid.lua`,
+  Wunsch: „Die Bosserkennung funktioniert immer noch nicht richtig in den
+  Dungeons“):** in Instanzen gibt der Client Name und GUID der Gegner oft
+  **geheim** heraus (gemessen 1.0.17.6 bei Targorr) – NPC-Nummer und
+  Namensvergleich greifen dort nicht. `WeintCodex.BossID` fragt darum in
+  dieser Reihenfolge: (1) Encounter-Nummer aus `ENCOUNTER_START`
+  (`BossIds.ENCOUNTER`, sonst gelernt in `SavedData.bossEnc`), (2) NPC-Nummer
+  aus dem GUID (`BossIds.NPC` vor `BossNpcs` vor `BossNpcParts` vor
+  `ForeverBossNpcs`), (3) Name (deutsch aus dem Client, Beute, Kompendium,
+  Zweitnamen; normalisiert ohne Artikel/Satzzeichen) **nur unter den Bossen
+  der Instanz** (`BossIds.INSTANCE`, 8. Wert von `GetInstanceInfo`), ohne
+  bekannte Instanz nur, wenn der Name genau einen Boss meint; außerhalb von
+  Instanzen kein Name, außer im Bossrahmen. Bestand:
+  `data/boss_ids_nf.lua`, **erzeugt** von
+  `.github/scripts/import_naowh_bossids.py` (Clienttabellen über Naowh
+  Forever Dungeon Journal, `community`; Classic-Teile von Hand in
+  `EXTRA_PARTS`). Abdeckung beim Erzeugen: 231 von 265 Bossen mit
+  Encounter-Nummer, die fehlenden meist optional/selten (die Sieben, Ring
+  des Gesetzes, Mograine, Die verlorenen Zwerge u. a. haben im Bestand
+  keine).
+  **Gelernt** wird nur eine Nummer, die der Bestand nicht kennt, und nur,
+  wenn Name in der Instanz **und** Bossrahmen/Kampf denselben Boss sagen –
+  nie aus einem Weg allein.
+  **Kämpfe aus mehreren Gegnern** (`part`): jeder gesehene Gegner in
+  `fight.seen`; Sieg beim Tod des Hauptgegners, ohne Hauptgegner erst, wenn
+  alle gesehenen tot sind; lebt einer beim Kampfende, Wipe.
+  `BM.CodexEngage` nur, wenn der Spieler selbst kämpft (sonst kam nie
+  `PLAYER_REGEN_ENABLED`). Plaketten zusätzlich: im Bossrahmen
+  (`UnitIsUnit`) oder `UnitIsBossMob` (auf Forever ungemessen).
+  `/wcui bosse` (`BM.Report`): Instanz → Dungeon, Bestand, letzter
+  `ENCOUNTER_START` mit Weg, je Einheit GUID/Name offen oder geheim.
+  **Ungemessen:** ob `ENCOUNTER_START` in Forever-Dungeons Nummer und Name
+  offen liefert – der Bericht zeigt es.
 - **„Gleich dran“ (BigWigs: „hervorheben“):** eine Leiste mit Dauer, deren
   Rest unter `bossEmphSecs` fällt, wechselt an den zweiten Anker – 1,5×
   so hoch, 1,25× so breit, rot (Statusfarbe). Höchstens 4; Kampftimer

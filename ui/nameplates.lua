@@ -1242,11 +1242,29 @@ end
 -- NPC-Nummer im Bestand der Dungeonbosse steht (data/boss_npcs.lua,
 -- data/boss_npcs_forever.lua) ODER (1.0.5.41) dessen Name in einer
 -- Instanz einem bekannten Boss gleicht.
+local BOSS_UNITS = { "boss1", "boss2", "boss3", "boss4", "boss5" }
 function NP.IsBossNpc(unit)
+    -- 1.1.1.0: in Instanzen sind GUID und Name oft geheim. Was dann noch
+    -- geht: der Client nennt ihn selbst Boss (UnitIsBossMob, wo es die
+    -- Abfrage gibt - auf Forever ungemessen), oder er steht im Bossrahmen.
+    if _G.UnitIsBossMob then
+        local ok, v = pcall(_G.UnitIsBossMob, unit)
+        if ok and K.Plain(v) == true then return true end
+    end
+    if _G.UnitIsUnit and type(unit) == "string" and unit:match("^nameplate") then
+        for _, b in ipairs(BOSS_UNITS) do
+            local ok, v = pcall(_G.UnitIsUnit, unit, b)
+            if ok and K.Plain(v) == true then return true end
+        end
+    end
     local NC = WeintCodex.UINpcColors
     local guid = _G.UnitGUID and _G.UnitGUID(unit)
     local id = NC and NC.NpcID and NC.NpcID(guid)
     if type(id) ~= "number" then return false end
+    -- 1.1.1.0: eine Stelle fuer alle (modules/bossid.lua) - Clientnummern,
+    -- Beute, Teile eines Kampfes, neue Dungeons.
+    local BID = WeintCodex.BossID
+    if BID and BID.Npc(id) then return true end
     local a, b = WeintCodex.BossNpcs, WeintCodex.ForeverBossNpcs
     local c = WeintCodex.BossNpcParts   -- 1.0.8.0: weitere Gegner eines Kampfes
     if (a and a[id]) or (b and b[id]) or (c and c[id]) then return true end
@@ -1278,6 +1296,9 @@ function NP.IsBossName(unit)
     if type(n) ~= "string" or n == "" then
         return false
     end
+    -- 1.1.1.0: auch deutsche Clientnamen und nur Bosse DIESER Instanz.
+    local BID = WeintCodex.BossID
+    if BID then return BID.FromName(n) and true or false end
     return NP.BossNames()[n:lower()] and true or false
 end
 

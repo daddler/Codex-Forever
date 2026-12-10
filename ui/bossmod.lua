@@ -1072,8 +1072,27 @@ function BM.EncounterStart(id, name, difficulty)
     local start = (old and (old.src == "engage" or old.src == "codex") and Now() - old.start < 15) and old.start or Now()
     BM.fight = { id = id, name = type(name) == "string" and name or (old and old.name), diff = difficulty, start = start, src = "encounter",
         instance = BM.InstanceName() }
-    BM.fight.codex = (old and old.codex) or BM.CodexBoss("boss1") or (BM.fight.name and BM.BossIndex()[BM.fight.name:lower()])
-        or BM.CodexFind(BM.fight.name) or nil
+    -- 1.1.1.0: zuerst die Encounter-Nummer (Bestand oder gelernt), dann
+    -- was der Kampf schon wusste, der Bossrahmen, der Name in DIESER Instanz.
+    local BID = WeintCodex.BossID
+    local byId = BID and BID.Encounter(id)
+    local byName = BID and BID.FromName(BM.fight.name)
+    local byUnit = BM.CodexBoss("boss1")
+    BM.fight.codex = byId or (old and old.codex) or byUnit or byName or BM.CodexFind(BM.fight.name) or nil
+    BM.fight.codexBy = (byId and "encounter") or nil
+    -- Lernen nur, wenn zwei Wege dasselbe sagen: Name und Bossrahmen/Kampf.
+    local c = BM.fight.codex
+    -- Geheimer Name (Instanz): der Kampf heisst wie der Boss des Kompendiums.
+    if not BM.fight.name and type(c) == "table" then BM.fight.name = c.de or c.en end
+    BM.lastEnc = { id = id, name = BM.fight.name, codex = c,
+        how = (byId and "Encounter-Nummer") or (old and old.codex and "schon erkannt") or (byUnit and "Bossrahmen")
+            or (byName and "Name") or (c and "Ziel/Plakette") or nil }
+    if BID and not byId and type(c) == "table" and byName and byName.dungeon == c.dungeon and byName.boss == c.boss then
+        if BID.Learn(id, c) then BM.stats.learnedEnc = (BM.stats.learnedEnc or 0) + 1 end
+    elseif BID and not byId and type(c) == "table" and byUnit and not byUnit.part
+        and byUnit.dungeon == c.dungeon and byUnit.boss == c.boss then
+        if BID.Learn(id, c) then BM.stats.learnedEnc = (BM.stats.learnedEnc or 0) + 1 end
+    end
     -- 1.0.17.0 (Spieler: "beim zweiten Kampf kommen keine Faehigkeiten"):
     -- was der Kampf schon wusste, bleibt - Gegner, Ablauf, Zaehler.
     local same = old and (old.src == "engage" or old.src == "codex") and start == old.start
@@ -1210,6 +1229,8 @@ function BM.Engage()
             BM.stats.engaged = BM.stats.engaged + 1
             BM.fight = { name = type(n) == "string" and n or nil, start = Now(), src = "engage", instance = BM.InstanceName(),
                 codex = BM.CodexBoss(u) or BM.CodexFind(type(n) == "string" and n or nil) }
+            local c = BM.fight.codex
+            if not BM.fight.name and type(c) == "table" then BM.fight.name = c.de or c.en end
                     BM.Stop("pull")
             BM.LearnStart()
     BM.Refresh()
@@ -1230,51 +1251,26 @@ end
 
 BM.CODEX_UNITS = { "target", "focus", "mouseover", "boss1", "boss2", "boss3", "boss4", "boss5" }
 for i = 1, 40 do BM.CODEX_UNITS[#BM.CODEX_UNITS + 1] = "nameplate" .. i end
-local byName
 local function Lower(s) return type(s) == "string" and s:lower() or nil end
+-- 1.1.1.0: Namen kennt nur noch modules/bossid.lua (deutsch, englisch,
+-- Client) - hier bleibt der alte Zugriff fuer Aufrufer, die einen Namen haben.
 function BM.BossIndex()
-    if byName then return byName end
-    byName = {}
-    for npc, e in pairs(WeintCodex.BossNpcs or {}) do
-        local entry = { dungeon = e[1], boss = e[2], de = e[3], en = e[4], npc = npc }
-        if e[3] then byName[Lower(e[3])] = entry end
-        if e[4] then byName[Lower(e[4])] = byName[Lower(e[4])] or entry end
-        -- 1.0.17.3: zweiter deutscher Name (so heisst er im Client von Forever).
-        if e[5] then byName[Lower(e[5])] = byName[Lower(e[5])] or entry end
-    end
-    -- Bosse ohne Nummer: nur ueber den englischen Namen des Kompendiums.
-    for _, list in ipairs({ _G.WeintCodex_Dungeons or {}, _G.WeintCodex_ClassicDungeons or {} }) do
-        for _, d in ipairs(list) do
-            for _, b in ipairs(type(d.bosses) == "table" and d.bosses or {}) do
-                local k = Lower(b.name)
-                if k and not byName[k] then byName[k] = { dungeon = d.id, boss = b.id, en = b.name } end
-            end
-        end
-    end
-    return byName
+    local BID = WeintCodex.BossID
+    return setmetatable({}, { __index = function(_, k) return BID and BID.FromName(k) or nil end })
 end
 
 function BM.NpcOf(unit)
-    local g = _G.UnitGUID and Plain(_G.UnitGUID(unit))
-    if type(g) ~= "string" then return nil, nil end
-    local kind, npc = g:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)")
-    if kind ~= "Creature" and kind ~= "Vehicle" then return nil, g end
-    return tonumber(npc), g
+    local BID = WeintCodex.BossID
+    if BID then return BID.NpcOf(unit) end
+    return nil, nil
 end
 
--- Eintrag des Kompendiums fuer eine Einheit, oder nil.
+-- Eintrag des Kompendiums fuer eine Einheit, oder nil (modules/bossid.lua:
+-- NPC-Nummer, sonst Name nur unter den Bossen dieser Instanz).
 function BM.CodexBoss(unit)
-    if type(unit) ~= "string" or not (_G.UnitExists and K.Bool(_G.UnitExists(unit), false)) then return nil end
-    local npc, guid = BM.NpcOf(unit)
-    local e = npc and WeintCodex.BossNpcs and WeintCodex.BossNpcs[npc]
-    if e then return { dungeon = e[1], boss = e[2], de = e[3], en = e[4], npc = npc }, guid end
-    -- 1.0.8.0: weiterer Gegner desselben Kampfes (data/boss_npcs_ofa.lua) -
-    -- der Kampf zaehlt fuer den Boss des Kompendiums.
-    local p = npc and WeintCodex.BossNpcParts and WeintCodex.BossNpcParts[npc]
-    if p then return { dungeon = p[1], boss = p[2], en = p[3], npc = npc, part = true }, guid end
-    local n = _G.UnitName and Lower(Plain(_G.UnitName(unit)))
-    local hit = n and BM.BossIndex()[n]
-    return hit, guid
+    local BID = WeintCodex.BossID
+    if not BID then return nil end
+    return BID.FromUnit(unit)
 end
 
 -- Boss des Kompendiums ueber Ziel, Fokus, Bossrahmen und Plaketten - bei
@@ -1298,6 +1294,10 @@ function BM.CodexEngage(unit)
     if BM.fight then return nil end
     if not (_G.UnitAffectingCombat and K.Bool(_G.UnitAffectingCombat(unit), false)) then return nil end
     if not (_G.UnitCanAttack and K.Bool(_G.UnitCanAttack("player", unit), false)) then return nil end
+    -- 1.1.1.0: nur, wenn du selbst kaempfst - ein Boss, der gegen andere
+    -- kaempft, waehrend du vorbeilaeufst, ist nicht dein Kampf (und ohne
+    -- eigenen Kampf kaeme nie das Ende).
+    if not (K.Bool(_G.UnitAffectingCombat("player"), false) or K.InCombat()) then return nil end
     -- 1.0.5.43 (/wcui speicher): Bedrohung und Plaketten melden dieselben
     -- Gegner viele Male - wer kein Boss ist, wird nur einmal nachgesehen.
     local g0 = _G.UnitGUID and Plain(_G.UnitGUID(unit))
@@ -1313,8 +1313,9 @@ function BM.CodexEngage(unit)
     end
     local n = _G.UnitName and Plain(_G.UnitName(unit))
     BM.stats.codex = (BM.stats.codex or 0) + 1
-    BM.fight = { name = type(n) == "string" and n or e.de or e.en, start = Now(), src = "codex",
-        codex = e, guid = guid, instance = BM.InstanceName() }
+    BM.fight = { name = (not e.part and type(n) == "string" and n) or e.de or e.en or n, start = Now(), src = "codex",
+        codex = e, guid = guid, instance = BM.InstanceName(), seen = {} }
+    if type(guid) == "string" then BM.fight.seen[guid] = { part = e.part and true or false } end
     BM.Stop("pull")
     BM.LearnStart()
     BM.EffectAnnounce()
@@ -1357,12 +1358,29 @@ function BM.ScanSoon()
 end
 
 -- Tod des Bosses: an seinem GUID erkannt (Ziel, Plakette, Bossrahmen).
+-- 1.1.1.0: Kaempfe aus mehreren Gegnern (die Sieben, Sneed, Ring des
+-- Gesetzes): jeder Gegner des Kampfes wird gemerkt. Sieg ist der Tod des
+-- Bosses selbst; hat der Kampf keinen Hauptgegner (nur Teile), entscheidet
+-- das Ende: alle gesehenen tot.
 function BM.CodexHealth(unit)
     local f = BM.fight
-    if not f or not f.guid or f.killed or type(unit) ~= "string" then return nil end
+    if not f or f.killed or type(unit) ~= "string" then return nil end
     local g = _G.UnitGUID and Plain(_G.UnitGUID(unit))
-    if g ~= f.guid then return nil end
-    if _G.UnitIsDead and K.Bool(_G.UnitIsDead(unit), false) then f.killed = true return true end
+    if type(g) ~= "string" then return nil end
+    f.seen = f.seen or {}
+    local s = f.seen[g]
+    if not s then
+        if g ~= f.guid and not BM.IsFightUnit(unit) then return nil end
+        local npc = BM.NpcOf(unit)
+        local BID = WeintCodex.BossID
+        local e = BID and BID.Npc(npc)
+        s = { part = (e and e.part) and true or false }
+        f.seen[g] = s
+    end
+    if _G.UnitIsDead and K.Bool(_G.UnitIsDead(unit), false) then
+        s.dead = true
+        if not s.part then f.killed = true return true end
+    end
     return nil
 end
 
@@ -1375,12 +1393,33 @@ function BM.EngageEnd()
     if f.killed then return BM.Finish("kill") end
     if f.src == "codex" then
         -- Der Boss selbst, wo er noch zu sehen ist: tot = Sieg, lebt = Wipe.
-        for _, u in ipairs(f.guid and BM.CODEX_UNITS or {}) do
-            if _G.UnitGUID and Plain(_G.UnitGUID(u)) == f.guid then
-                if _G.UnitIsDead and K.Bool(_G.UnitIsDead(u), false) then return BM.Finish("kill") end
-                return BM.Finish("wipe")
+        local main = f.seen and f.guid and f.seen[f.guid]
+        if not (main and main.part) then
+            for _, u in ipairs(f.guid and BM.CODEX_UNITS or {}) do
+                if _G.UnitGUID and Plain(_G.UnitGUID(u)) == f.guid then
+                    if _G.UnitIsDead and K.Bool(_G.UnitIsDead(u), false) then return BM.Finish("kill") end
+                    return BM.Finish("wipe")
+                end
+            end
+            return BM.Finish(nil)
+        end
+        -- Nur Teile gesehen (die Sieben): lebt einer, Wipe; alle tot, Sieg.
+        for _, u in ipairs(BM.CODEX_UNITS) do BM.CodexHealth(u) end
+        local any, alive = false, false
+        for g, st in pairs(f.seen) do
+            any = true
+            if not st.dead then
+                local seenNow = false
+                for _, u in ipairs(BM.CODEX_UNITS) do
+                    if _G.UnitGUID and Plain(_G.UnitGUID(u)) == g then seenNow = true break end
+                end
+                if seenNow then alive = true end
             end
         end
+        local allDead = any
+        for _, st in pairs(f.seen) do if not st.dead then allDead = false end end
+        if f.killed or allDead then return BM.Finish("kill") end
+        if alive then return BM.Finish("wipe") end
         return BM.Finish(nil)
     end
     local alive, dead = false, false
@@ -1521,8 +1560,9 @@ function BM.IsFightUnit(unit)
     if f.guid and guid == f.guid then return true end
     local c = f.codex
     if not (npc and type(c) == "table") then return false end
-    local e = (WeintCodex.BossNpcs and WeintCodex.BossNpcs[npc]) or (WeintCodex.BossNpcParts and WeintCodex.BossNpcParts[npc])
-    return (e and e[1] == c.dungeon and e[2] == c.boss) and true or false
+    local BID = WeintCodex.BossID
+    local e = BID and BID.Npc(npc)
+    return (e and e.dungeon == c.dungeon and e.boss == c.boss) and true or false
 end
 
 -- Dieselbe Einheit unter zwei Namen (Plakette = Ziel oder Bossrahmen):
@@ -2286,6 +2326,55 @@ function BM.Demo()
     end
     BM.Refresh()
     return true
+end
+
+--------------------------------------------------
+-- /wcui bosse (1.1.1.0): was der Client offen sagt und wie erkannt wurde.
+--------------------------------------------------
+local function EntryText(e)
+    if type(e) ~= "table" then return "kein Boss" end
+    return string.format("%s/%s (%s)%s", tostring(e.dungeon), tostring(e.boss), tostring(e.de or e.en or "?"),
+        e.part and " · Teil des Kampfes" or "")
+end
+function BM.Report()
+    local out = {}
+    local function add(t) out[#out + 1] = t end
+    local BID = WeintCodex.BossID
+    if not BID then add("Boss-Erkennung nicht geladen.") return out end
+    local set, iid = BID.Here()
+    local list = {}
+    for d in pairs(set or {}) do list[#list + 1] = d end
+    table.sort(list)
+    add(string.format("Bosse-Bericht · Instanz %s · Nummer %s → %s", tostring(BM.InstanceName()), tostring(iid),
+        #list > 0 and table.concat(list, ", ") or "kein Dungeon des Codex"))
+    local n, e, i = BID.Counts()
+    local learned = 0
+    local sd = WeintCodex.SavedData
+    for _ in pairs(type(sd) == "table" and type(sd.bossEnc) == "table" and sd.bossEnc or {}) do learned = learned + 1 end
+    add(string.format("Bestand: %d NPC-Nummern, %d Encounter-Nummern (+%d gelernt), %d Instanzen", n, e, learned, i))
+    add(string.format("Bosskämpfe aktiv: %s · ENCOUNTER_START gezählt: %d", K.IsActive(KEY) and "ja" or "nein",
+        BM.stats.encounters or 0))
+    local le = BM.lastEnc
+    if le then
+        add(string.format("Letzter ENCOUNTER_START: Nummer %s · Name %s · %s · über %s", tostring(le.id),
+            tostring(le.name), EntryText(le.codex), tostring(le.how or "nichts")))
+    else
+        add("Letzter ENCOUNTER_START: keiner seit dem Laden")
+    end
+    local f = BM.fight
+    add("Laufender Kampf: " .. (f and string.format("%s · Schlüssel %s · Quelle %s", tostring(f.name),
+        tostring(BM.FightKey(f)), tostring(f.src)) or "keiner"))
+    for _, u in ipairs({ "target", "focus", "mouseover", "boss1", "boss2", "boss3" }) do
+        local r = BID.Probe(u)
+        if r.exists then
+            add(string.format("%s: GUID %s · Name %s · NPC %s · Stufe %s · %s%s → %s%s", u, r.guid, r.name,
+                tostring(r.npc), tostring(r.level), tostring(r.class),
+                type(r.bossMob) == "boolean" and (" · Boss laut Client: " .. (r.bossMob and "ja" or "nein")) or "",
+                EntryText(r.entry), r.how and (" über " .. r.how) or ""))
+        end
+    end
+    if not BID.Probe("target").exists then add("Kein Ziel – für den Abgleich einen Boss anvisieren.") end
+    return out
 end
 
 --------------------------------------------------

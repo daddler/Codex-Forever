@@ -3,7 +3,7 @@
 ## Notes: Raid Guide & Intelligence System — Forever Edition
 ## Author: Fabian
 ## IconTexture: Interface\AddOns\WeintCodex\media\ui\logo_64
-## Version: 1.1.0.11
+## Version: 1.1.1.0
 ## SavedVariables: WeintCodex_SavedData, WeintCompanionDB, WeintCompanionInboxDB, WeintCodex_WhispersAccount
 ## SavedVariablesPerCharacter: WeintCodex_Whispers, WeintCodex_Backup
 
@@ -145,6 +145,8 @@ data/boss_npcs.lua
 data/boss_npcs_forever.lua
 # Fehlende Boss-Nummern aus dem Abgleich mit OneForAll (1.0.8.0, erzeugt).
 data/boss_npcs_ofa.lua
+# Bosse ueber NPC-, Encounter- und Instanznummer (1.1.1.0, erzeugt); gelesen von modules/bossid.lua.
+data/boss_ids_nf.lua
 # Seltene Gegner (6.16.0.0, erzeugt); gelesen von ui/rares.lua.
 data/rares.lua
 # Buecher der Bibliothek (6.56.0.0, erzeugt); gelesen von modules/library.lua.
@@ -242,6 +244,8 @@ data/help.lua
 # modules/rolepanel.lua steht vor beiden Instanzseiten: Dungeons und
 # Schlachtzuege zeichnen ihre Rollen mit demselben Baustein.
 #
+# Bosse erkennen - eine Stelle fuer Bosskaempfe, Bossfenster, Plaketten (1.1.1.0).
+modules/bossid.lua
 modules/charakter.lua
 modules/trainer.lua
 # Klassenquests (6.15.0.0): zweiter Reiter unter Lehrer.

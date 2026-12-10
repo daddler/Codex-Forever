@@ -22,6 +22,16 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.1.0",
+        date    = "10.12.2026",
+        notes   = {
+            "|cff7C6CFFBosse in Dungeons werden über die Nummer des Kampfes erkannt|r – in Instanzen verrät das Spiel Namen und Kennung der Gegner oft nicht mehr. Jetzt reicht die Nummer, die es beim Kampfbeginn meldet – bekannt für die meisten Bosse aller Dungeons, der Rest wird beim Kämpfen gelernt, wo das Spiel genug verrät.",
+            "|cff7C6CFFKämpfe aus mehreren Gegnern zählen als einer|r – Die Sieben, Sneed mit Schredder, der Ring des Gesetzes. Der erste Tote ist kein Sieg mehr.",
+            "|cff7C6CFFKein Bosskampf mehr im Vorbeilaufen|r – ein Boss, der gegen andere kämpft, startet nur dann einen Kampf, wenn du selbst kämpfst. Namen zählen nur noch für Bosse der Instanz, in der du bist.",
+            "|cff7C6CFF/wcui bosse|r zeigt, was das Spiel über dein Ziel verrät und woran der Boss erkannt wurde.",
+        },
+    },
+    {
         version = "1.1.0.11",
         date    = "10.12.2026",
         notes   = {
