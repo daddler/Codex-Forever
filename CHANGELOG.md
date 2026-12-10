@@ -21,6 +21,9 @@ Bosszeiten aus Kampfaufzeichnungen (Warcraft Logs Forever) für Raids und Dungeo
 - `data/raids.lua`: Encounter 3485 (Ravus and Darlissa), 3487 (Del'lynar Songwood), 3489 (Khalith the Dreadspinner) aus den Ranglisten.
 - `load_test.lua`: Block „Bosszeiten: gemessen aus Kampfaufzeichnungen“ (Schlüssel = Codex-Boss, heile Fenster, Raid `sync = false`, Vorrang, Lebensschwellen); Classic- und Raidtest laufen ohne Messdaten.
 
+### Behoben
+- Wildtierkunde (`modules/beasts.lua`): die Suche verlor nach jedem Buchstaben den Fokus – `BL.Draw` versteckte die eigene Seite beim Neuzeichnen (wie 1.0.16.8 bei den Berufen). Die Seite bleibt jetzt stehen, ein Fokus kommt sicher zurück; `load_test.lua` prüft es.
+
 ### Offen
 - Ohne Messung: Ravus and Darlissa, Del'lynar Songwood, Sonya Darkhallow (keine Siege in den Ranglisten); The Restoration of Ala'ro, The Wild King (keine feste Zeit). Dungeons ohne alles: Lyn the Ignored, Mana Wraith, Deathless Marrow, Gill, Pyromancer Braxton, Umbra, Highland Horror, Lordaeron Captain, Mograine, Bruegal, Deviate Faerie Dragon. Encounter 3055 (Kormok) und 3478 („Deathless Guardian“) keinem Codex-Boss zuzuordnen.
 - Fenster aus 3–4 Kämpfen (Ruins of Lordaeron, Shadowfang Keep, City of Dalaran, Wailing Caverns) sind dünn belegt. Nichts davon im Spiel geprüft.

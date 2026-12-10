@@ -25924,6 +25924,19 @@ do
         BL.selected = 69
         BL.Draw()
         BL.ToggleFav(69)
+        -- 1.1.3.0: Tippen in der Suche zeichnet neu, ohne die eigene Seite zu
+        -- verstecken - sonst verliert das Feld nach jedem Buchstaben den Fokus.
+        local pg = BL.page
+        assert(pg and pg.Search, "Seite Wildtierkunde gezeichnet")
+        local cp = WeintCodex.ContentPanel
+        local hidden, oldHide, oldKids = 0, pg.Hide, cp.GetChildren
+        pg.Hide = function(self, ...) hidden = hidden + 1 return oldHide(self, ...) end
+        cp.GetChildren = function() return pg end
+        BL.query = "ashe"
+        BL.Draw()
+        pg.Hide, cp.GetChildren = oldHide, oldKids
+        assert(hidden == 0, "Seite versteckt sich beim Suchen selbst")
+        BL.query = ""
     end)
     G.UnitClass, G.UnitGUID, G.UnitName, G.UnitLevel, G.C_TooltipInfo, G.GetNumCrafts,
         G.GetCraftInfo, G.GetCraftDisplaySkillLine, G.C_Map = unpack(saved, 1, 9)

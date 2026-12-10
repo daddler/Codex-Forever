@@ -604,6 +604,7 @@ local function BuildPage()
         end
     end)
     page = f
+    BL.page = f          -- fuer Tests (wie BG.page)
     return f
 end
 
@@ -910,7 +911,25 @@ end
 
 function BL.Draw()
     local cp = WeintCodex.ContentPanel
-    for _, child in pairs({ cp:GetChildren() }) do child:Hide() end
+    -- 1.1.3.0 (Meldung: „Wenn ich hier ein Gebiet eingeben möchte, dann kann
+    -- ich hier auch wieder nur jeweils ein Buchstaben eingeben“): die eigene
+    -- Seite nicht kurz verstecken – das versteckte Suchfeld verlor nach jedem
+    -- Buchstaben den Fokus (wie 1.0.16.8 bei den Berufen). Hatte es ihn,
+    -- bekommt es ihn danach sicher zurück.
+    local eb = page and page.Search
+    local typing = eb and eb.HasFocus and eb:HasFocus() == true
+    for _, child in pairs({ cp:GetChildren() }) do
+        if child ~= page then child:Hide() end
+    end
+    if typing then
+        local function back()
+            if eb:IsVisible() and not (eb:HasFocus() == true) then
+                eb:SetFocus()
+                if eb.SetCursorPosition then pcall(eb.SetCursorPosition, eb, #(eb:GetText() or "")) end
+            end
+        end
+        if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(0, back) end
+    end
     local f = BuildPage()
     f:Show()
     WeintCodex.SetBreadcrumb("Lehrer", "Wildtierkunde")

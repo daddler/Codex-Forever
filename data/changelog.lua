@@ -27,6 +27,7 @@ WeintCodex_ChangelogData = {
         notes   = {
             "|cff7C6CFFVorhersage für fast alle Bosse – in Dungeons und Schlachtzügen|r: Die Zeiten ihrer Fähigkeiten stammen jetzt aus Kämpfen, die Spieler im Live-Spiel aufgezeichnet haben – bis zu 20 Siege je Boss. Das gilt für über 200 Dungeonbosse – in jedem Dungeon mindestens drei – und 17 Raidkämpfe, Onyxia eingeschlossen. Wo deine eigenen Kämpfe schon Zeiten haben, gehen diese weiter vor.",
             "|cff7C6CFFFähigkeiten bei bestimmtem Leben bleiben an ihrer Schwelle|r – ein Wutanfall bei 30 % kommt bei 30 %, nicht nach einer festen Zeit.",
+            "|cff7C6CFFWildtierkunde: in der Suche schreibst du wieder am Stück|r – vorher sprang das Feld nach jedem Buchstaben heraus.",
             "|cff7C6CFFMehr Bosse werden erkannt|r – darunter Ring of Law, die Sieben und Watchman Doomgrip in den Blackrocktiefen und die verlorenen Zwerge in Uldaman.",
             "|cff7C6CFFNoch ohne Vorhersage|r: Bosse, die selten jemand legt, und Bosse, deren Fähigkeiten keiner festen Zeit folgen – bei denen ist das gemessen, nicht vergessen. Bei Ravus and Darlissa, Del'lynar Songwood und Sonya Darkhallow fehlen noch genug Siege.",
         },
