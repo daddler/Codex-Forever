@@ -696,7 +696,7 @@ K.Register({
             B:Row({ type = "toggle", label = "Fenster mit Boss-Tipp beim Anvisieren",
                     get = function() local BT = WeintCodex.UIBossTarget return BT and BT.Enabled() or false end,
                     set = function(v) local BT = WeintCodex.UIBossTarget if BT then BT.SetEnabled(v) end end,
-                    description = "Ein kleines Fenster mit dem gesammelten Tipp, wenn du einen Boss als Ziel nimmst – derselbe Schalter wie auf der Bossseite." },
+                    description = "Ein kleines Fenster mit dem gesammelten Tipp, wenn du einen Boss als Ziel nimmst – für alle Bosse. Einzelne Bosse schaltest du im Kompendium auf ihrer Seite ab." },
                   { type = "toggle", label = "Einstimmungen verfolgen",
                     get = function() local OC = WeintCodex.UIOwnCooldowns return OC and OC.Get and OC.Get("attuneTracker") and true or false end,
                     set = function(v) local OC = WeintCodex.UIOwnCooldowns if OC and OC.Set then OC.Set("attuneTracker", v and true or false) end

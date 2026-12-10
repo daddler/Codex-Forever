@@ -38,6 +38,22 @@ function BT.Enabled()
     return sd.bossTargetPopup and true or false
 end
 
+-- 1.1.1.0 (Spieler: "nur wenn man im Kompendium den Haken fuer den Boss
+-- entfernt, soll es nicht mehr kommen"): Abschalten je Boss, dauerhaft.
+-- Das X schliesst nur, bis der Boss wieder ins Ziel kommt.
+function BT.BossOn(dungeon, boss)
+    local sd = SD()
+    local off = sd and type(sd.bossTargetOff) == "table" and sd.bossTargetOff[tostring(dungeon) .. "/" .. tostring(boss)]
+    return not off
+end
+function BT.SetBossOn(dungeon, boss, on)
+    local sd = SD()
+    if not sd then return end
+    sd.bossTargetOff = type(sd.bossTargetOff) == "table" and sd.bossTargetOff or {}
+    sd.bossTargetOff[tostring(dungeon) .. "/" .. tostring(boss)] = (not on) or nil
+    if not on and shownGuid and shownGuid:find(tostring(dungeon) .. "/" .. tostring(boss), 1, true) then BT.Hide() end
+end
+
 function BT.SetEnabled(on)
     local sd = SD()
     if sd then sd.bossTargetPopup = on and true or false end
@@ -49,6 +65,7 @@ end
 function BT.Content(codex, name)
     local J = WeintCodex.DungeonJournal
     if not (type(codex) == "table" and J) then return nil end
+    if not BT.BossOn(codex.dungeon, codex.boss) then BT.last = "für diesen Boss im Kompendium abgeschaltet" return nil end
     local tip = J.Tip and J.Tip(codex.dungeon, codex.boss) or nil
     local abil = {}
     local DP = WeintCodex.DungeonPages
@@ -146,6 +163,9 @@ end
 
 function BT.Update()
     if not BT.Enabled() then return BT.Hide() end
+    -- Neues Ziel: ein Schliessen per X gilt nicht mehr (1.1.1.0, Wunsch:
+    -- "soll immer wieder auftauchen, wenn man den Boss anvisiert").
+    closedGuid = nil
     local BM = WeintCodex.UIBossMod
     local codex, guid
     if BM and BM.CodexBoss then codex, guid = BM.CodexBoss("target") end
@@ -160,8 +180,6 @@ function BT.Update()
         return BT.Probe()
     end
     BT.EndProbe()
-    if guid and guid == closedGuid then return end
-    if guid ~= closedGuid then closedGuid = nil end
     local name = _G.UnitName and K.Plain(_G.UnitName("target"))
     if type(name) ~= "string" then name = BT.BossName(codex.dungeon, codex.boss) end
     local content = BT.Content(codex, name)
@@ -215,13 +233,13 @@ end
 
 -- Beim Kampfbeginn: die Encounter-Nummer nennt den Boss (offen gemessen bei
 -- Targorr) - das Fenster kommt, egal was im Ziel steht. Ein Schliessen per X
--- aus einem frueheren Versuch gilt nicht mehr (Spieler: "nach dem Reset kam
--- es bei Hamhock nicht mehr").
+-- gilt nur, solange derselbe Boss im Ziel bleibt.
 function BT.OnEncounter(codex)
     if not BT.Enabled() then return end
     if type(codex) ~= "table" or not codex.dungeon then codex = BT.FromGame() end
     if type(codex) ~= "table" then return end
-    closedGuid = nil
+    -- Gerade eben per X geschlossen, Boss noch im Ziel: nicht gleich wieder.
+    if closedGuid and closedGuid:find(codex.dungeon .. "/" .. codex.boss, 1, true) then return end
     local content = BT.Content(codex, BT.BossName(codex.dungeon, codex.boss))
     if content then
         BT.last = "beim Kampfbeginn über die Encounter-Nummer"

@@ -1932,16 +1932,19 @@ local function DrawTip(inner, y, w, dungeon, boss)
 end
 
 -- 1.0.17.0: Schalter fuer das kleine Fenster beim Anvisieren eines Bosses
--- (ui/bosstarget.lua) - Wunsch: "abschaltbar im Dungeonkompendium".
-local function DrawTargetToggle(inner, y, w)
+-- (ui/bosstarget.lua) - Wunsch: "abschaltbar im Dungeonkompendium". Seit
+-- 1.1.1.0 je Boss ("nur wenn man im Kompendium den Haken fuer den Boss
+-- entfernt"); der Schalter fuer alle Bosse steht unter Bosskaempfe.
+local function DrawTargetToggle(inner, y, w, dungeon, boss)
     local BTg = WeintCodex.UIBossTarget
-    if not BTg then return y end
+    if not (BTg and BTg.BossOn) then return y end
     local toggle = WeintCodex.CreateToggle(inner, {
         width       = w,
-        label       = "Fenster beim Anvisieren eines Bosses",
-        description = "Zeigt Tipp und Fähigkeiten, sobald ein Boss im Ziel ist.",
-        get = function() return BTg.Enabled() end,
-        set = function(v) BTg.SetEnabled(v) end,
+        label       = "Fenster beim Anvisieren dieses Bosses",
+        description = BTg.Enabled() and "Zeigt Tipp und Fähigkeiten, sobald er im Ziel ist – jedes Mal, auch nach dem Schließen."
+            or "Für alle Bosse ausgeschaltet (Einstellungen, Verweise & Seiten).",
+        get = function() return BTg.BossOn(dungeon.id, boss.id) end,
+        set = function(v) BTg.SetBossOn(dungeon.id, boss.id, v) end,
     })
     toggle:SetPoint("TOPLEFT", inner, "TOPLEFT", 0, y)
     toggle:SetPoint("TOPRIGHT", inner, "TOPRIGHT", 0, y)
@@ -3002,7 +3005,7 @@ local function DrawBossDetail(f, y, dungeon, boss)
 
             y = DrawTip(inner, y, w, dungeon, boss)
             y = DrawAbilities(inner, y, w, dungeon, boss)
-            y = DrawTargetToggle(inner, y, w)
+            y = DrawTargetToggle(inner, y, w, dungeon, boss)
             y = DrawLoot(inner, y, w, dungeon, boss)
 
             y = BodyHeading(inner, y, "Rollen")

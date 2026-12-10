@@ -28192,6 +28192,24 @@ do
     Check(ok, "Bossfenster ohne offenen Namen: Bossrahmen+Encounter ja, geraten nie" .. (ok and "" or (": " .. tostring(err))))
 end
 do
+    local BT = WeintCodex.UIBossTarget
+    local sd = WeintCodex.SavedData
+    local saved = sd.bossTargetOff
+    local ok, err = pcall(function()
+        local c = { dungeon = "the_stockade", boss = "targorr" }
+        sd.bossTargetOff = nil
+        assert(BT.BossOn("the_stockade", "targorr"), "ab Werk an")
+        assert(BT.Content(c, "Targorr"), "Inhalt da")
+        BT.SetBossOn("the_stockade", "targorr", false)
+        assert(not BT.BossOn("the_stockade", "targorr") and not BT.Content(c, "Targorr"), "je Boss aus")
+        assert(BT.BossOn("the_stockade", "hamhock"), "andere Bosse bleiben an")
+        BT.SetBossOn("the_stockade", "targorr", true)
+        assert(BT.Content(c, "Targorr") and next(sd.bossTargetOff) == nil, "wieder an, nichts liegen geblieben")
+    end)
+    sd.bossTargetOff = saved
+    Check(ok, "Bossfenster je Boss abschaltbar, X nur bis zum nächsten Anvisieren" .. (ok and "" or (": " .. tostring(err))))
+end
+do
     local BM, BTM = WeintCodex.UIBossMod, WeintCodex.UIBossTimers
     local sv = { _G.GetTime, _G.C_Spell, BM.fight }
     local ok, err = pcall(function()
