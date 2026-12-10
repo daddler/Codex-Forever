@@ -66,6 +66,14 @@ raid_npcs = {}            # Encounter -> {NPC-Nummer aus data/raids.lua}
 
 # -------------------------------------------------- Zugang, Abfragen
 
+class Denied(RuntimeError):
+    """Privater Bericht - der Schnittstelle nach nicht sichtbar."""
+
+
+def code_of(variables):
+    return str(variables.get("c") or variables.get("i") or "")
+
+
 class Api:
     def __init__(self, cache):
         self.cache = cache
@@ -90,7 +98,10 @@ class Api:
         key = hashlib.sha1((query + json.dumps(variables, sort_keys=True)).encode()).hexdigest()
         path = os.path.join(self.cache, key + ".json")
         if cached and os.path.exists(path):
-            return json.load(open(path))
+            data = json.load(open(path))
+            if data.get("__denied__"):
+                raise Denied(code_of(variables))
+            return data
         body = json.dumps({"query": query, "variables": variables}).encode()
         for attempt in range(5):
             req = urllib.request.Request(API_URL, data=body, headers={
@@ -107,6 +118,10 @@ class Api:
                     continue
                 raise
         if data.get("errors"):
+            if all("permission" in (e.get("message") or "") for e in data["errors"]):
+                if cached:                       # privater Bericht: merken, nicht wieder fragen
+                    json.dump({"__denied__": True}, open(path, "w"))
+                raise Denied(code_of(variables))
             raise RuntimeError(json.dumps(data["errors"])[:500])
         data = data["data"]
         if cached:
@@ -214,7 +229,10 @@ def segments_for(api, code, want, npcs=None):
     """Alle Abschnitte eines Berichts, deren Encounter in `want` liegt: Siege.
     Boss = Gegner mit Untertyp "Boss" - oder, wo WCL ihn nicht so fuehrt,
     mit einer NPC-Nummer des Codex fuer diesen Kampf (`npcs`: enc -> {npc})."""
-    rep = report(api, code)
+    try:
+        rep = report(api, code)
+    except Denied:
+        return []
     if not rep:
         return []
     actors = {a["id"]: a for a in rep["masterData"]["actors"]}
@@ -240,13 +258,19 @@ def more_dungeon_reports(api, raid_codes, known, enough, max_chars):
     `enough()` sagt, wann jeder Boss genug Kaempfe hat."""
     seen_chars = set()
     for code in raid_codes:
-        r = api.q("query($c:String){ reportData { report(code:$c) { rankedCharacters { id } } } }", {"c": code})
+        try:
+            r = api.q("query($c:String){ reportData { report(code:$c) { rankedCharacters { id } } } }", {"c": code})
+        except Denied:
+            continue
         for ch in (r["reportData"]["report"] or {}).get("rankedCharacters") or []:
             if ch["id"] in seen_chars or len(seen_chars) >= max_chars:
                 continue
             seen_chars.add(ch["id"])
-            d = api.q("query($i:Int){ characterData { character(id:$i) { recentReports(limit:100) { data { code zone { id } } } } } }",
-                      {"i": ch["id"]})
+            try:
+                d = api.q("query($i:Int){ characterData { character(id:$i) { recentReports(limit:100) { data { code zone { id } } } } } }",
+                          {"i": ch["id"]})
+            except Denied:
+                continue
             c = (d["characterData"] or {}).get("character")
             for x in ((c or {}).get("recentReports") or {}).get("data") or []:
                 if (x.get("zone") or {}).get("id") == DUNGEON_ZONE and x["code"] not in known:
