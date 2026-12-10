@@ -79,21 +79,30 @@ function BT.Of(codex)
     local live, logs = WeintCodex.BossTimersLive, WeintCodex.BossTimersLogs
     local hand = type(live) == "table" and live[k] or nil
     local meas = type(logs) == "table" and logs[k] or nil
-    if hand and meas then
+    if hand or meas then
         -- Von Hand geht vor (kennt Folgezauber, feste Zeitpunkte, Kanalisieren);
-        -- gemessen ergaenzt nur Zauber, die dort fehlen. Einmal je Boss gebaut.
+        -- gemessen ergaenzt nur Zauber, die dort fehlen. Lebensschwellen aus
+        -- Classic bleiben: eine Zeit ab Pull fuer einen Zauber, den der Boss bei
+        -- x % Leben wirkt, haengt am Schaden der Gruppe, nicht an einer Uhr.
+        -- Einmal je Boss gebaut.
         local m = BT.merged[k]
         if not m then
+            local classic = type(WeintCodex.BossTimers) == "table" and WeintCodex.BossTimers[k] or nil
+            local hp = {}
+            for _, e in ipairs(classic or {}) do if e[2] == "hp" then hp[e[1]] = e end end
             m = {}
             local have = {}
-            for _, e in ipairs(hand) do m[#m + 1] = e have[e[1]] = true end
-            for _, e in ipairs(meas) do if not have[e[1]] then m[#m + 1] = e end end
+            for _, e in ipairs(hand or {}) do m[#m + 1] = e have[e[1]] = true end
+            for _, e in ipairs(meas or {}) do
+                if not have[e[1]] then m[#m + 1] = hp[e[1]] or e have[e[1]] = true end
+            end
+            for _, e in ipairs(classic or {}) do
+                if e[2] == "hp" and not have[e[1]] then m[#m + 1] = e have[e[1]] = true end
+            end
             BT.merged[k] = m
         end
         return m, "live"
     end
-    if hand then return hand, "live" end
-    if meas then return meas, "live" end
     local all = WeintCodex.BossTimers
     if type(all) ~= "table" then return nil end
     return all[k], "classic"

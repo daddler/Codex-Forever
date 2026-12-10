@@ -28226,6 +28226,9 @@ end
 do
     local BM, BTM = WeintCodex.UIBossMod, WeintCodex.UIBossTimers
     local sv = { _G.GetTime, _G.C_Spell, BM.fight }
+    local logsKeep = WeintCodex.BossTimersLogs
+    WeintCodex.BossTimersLogs = nil          -- Classic allein pruefen; Messung hat ihren eigenen Block
+    for k in pairs(BTM.merged) do BTM.merged[k] = nil end
     local ok, err = pcall(function()
         local now = 100
         _G.GetTime = function() return now end
@@ -28261,6 +28264,8 @@ do
     for k in pairs(BM.timers) do BM.timers[k] = nil end
     for i = #BM.watch, 1, -1 do BM.watch[i] = nil end
     BTM.Stop()
+    for k in pairs(BTM.merged) do BTM.merged[k] = nil end
+    WeintCodex.BossTimersLogs = logsKeep
     Check(ok, "Vorhersage aus Classic: Fenster, eindeutig zuordnen, nie raten" .. (ok and "" or (": " .. tostring(err))))
 end
 do
@@ -28333,6 +28338,7 @@ do
     -- ergaenzt nur fehlende Zauber.
     local BT = WeintCodex.UIBossTimers
     local ok, err = pcall(function()
+        for k in pairs(BT.merged) do BT.merged[k] = nil end
         local logs = WeintCodex.BossTimersLogs
         assert(type(logs) == "table", "data/boss_timers_logs.lua geladen")
         local known, raids = {}, {}
@@ -28374,14 +28380,43 @@ do
                 for _, e in ipairs(logs[k]) do assert(ids[e[1]], k .. ": gemessener Zauber ergaenzt") end
             end
         end
-        for k in pairs(logs) do
+        -- Nur gemessen: die Messung vor Classic, aber Lebensschwellen aus
+        -- Classic bleiben - auch statt einer gemessenen Zeit desselben Zaubers.
+        local classic = WeintCodex.BossTimers
+        local hpKept, hpOver = 0, 0
+        for k, meas in pairs(logs) do
             if not live[k] then
                 local d, b = k:match("^([^/]+)/(.+)$")
                 local list, kind = BT.Of({ dungeon = d, boss = b })
-                assert(list == logs[k] and kind == "live", k .. ": gemessen vor Classic")
-                break
+                assert(kind == "live", k .. ": gemessen vor Classic")
+                local hp, byId = {}, {}
+                for _, e in ipairs(classic[k] or {}) do if e[2] == "hp" then hp[e[1]] = e end end
+                for _, e in ipairs(list) do
+                    assert(not byId[e[1]], k .. ": kein Zauber doppelt")
+                    byId[e[1]] = e
+                end
+                for _, e in ipairs(meas) do
+                    if hp[e[1]] then
+                        assert(byId[e[1]] == hp[e[1]], k .. ": Lebensschwelle statt Uhr")
+                        hpOver = hpOver + 1
+                    else
+                        assert(byId[e[1]] == e, k .. ": gemessener Zauber")
+                    end
+                end
+                for id, e in pairs(hp) do
+                    assert(byId[id] == e, k .. ": Lebensschwelle aus Classic bleibt")
+                    hpKept = hpKept + 1
+                end
+                for _, e in ipairs(classic[k] or {}) do
+                    if e[2] ~= "hp" and byId[e[1]] == e then error(k .. ": Classic-Uhr neben Messung") end
+                end
             end
         end
+        assert(hpKept > 0 and hpOver > 0, "Lebensschwellen gezaehlt: " .. hpKept .. "/" .. hpOver)
+        local tg = BT.Of({ dungeon = "the_stockade", boss = "targorr" })
+        local enr
+        for _, e in ipairs(tg) do if e[1] == 8599 then enr = e end end
+        assert(enr and enr[2] == "hp" and enr[3] == 30, "Targorr: Wutanfall bei 30 % bleibt")
         local _, l = BT.Count()
         assert(l >= n, "Zaehlung umfasst die Gemessenen")
     end)
