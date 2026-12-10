@@ -28302,6 +28302,8 @@ do
         local fl = BTM.state["Z1293569"]
         assert(fl and fl.idx == 1 and math.abs(fl.lo - 22.6) < 0.01, "erste Flut nach 22,6 s")
         BM.Stop("nxZ1293569")
+        local pop = WeintCodex.UIBossTarget.Content(BID.Encounter(3344), "Ancient of Decay")
+        assert(pop and pop.abilities[1] == "Z1258974", "Fenster beim Anvisieren nennt die Faehigkeit des Raidbosses")
     end)
     _G.GetTime, _G.C_Spell, BM.fight, BM.Opt = sv[1], sv[2], sv[3], sv[4]
     for k in pairs(BM.timers) do BM.timers[k] = nil end

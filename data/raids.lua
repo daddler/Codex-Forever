@@ -73,6 +73,9 @@ local LIVE = WeintCodex.Sources.LIVE_RAIDS
 -- alten Namen (die Kennung `id` bleibt, an ihr haengen Fortschritt und
 -- die Bossnotizen des Bots). `encounter = nil`: die Nummer ist noch von
 -- niemandem gemessen - nie geraten.
+-- `abilities`: Zaubernummern der Faehigkeiten (Naowh RaidTools; fuer Chillhowl,
+-- Well of Sorrow und Ancient of Decay, wo Naowh keine fuehrt, die Nummern aus
+-- den Bossdateien von DBM - nur Nummern). Namen und Texte liefert der Client.
 -- DIE REIHENFOLGE (`order`) bleibt die des Beta-Clients: Naowh nennt die
 -- seine ausdruecklich "die des Erfolgs, nicht bestaetigt", DBM fuehrt
 -- keine. Eine bessere Quelle gibt es nicht.
@@ -89,12 +92,14 @@ WeintCodex_Raids = {
         journalId = nil,
         bossSource = LIVE,
         bosses   = {
-            { id = "deepscar_matriarch",   name = "Chillhowl", was = "Deepscar Matriarch", order = 1, npc = 259867, encounter = 3491 },
+            { id = "deepscar_matriarch",   name = "Chillhowl", was = "Deepscar Matriarch", order = 1, npc = 259867, encounter = 3491,
+                abilities = { 1302882, 1302770, 1304936 } },
             { id = "khalith_dreadspinner", name = "Khalith the Dreadspinner", order = 2, npc = 259902 },
             { id = "amethrax",             name = "Amethrax",               order = 3, npc = 259907, encounter = 3484 },
             { id = "ravus_and_darlissa",   name = "Ravus and Darlissa",     order = 4, npc = 259905 },
             { id = "elder_tangleclaw",     name = "Elder Tangleclaw",       order = 5, npc = 259904, encounter = 3486 },
-            { id = "well_of_sorrow",       name = "Well of Sorrow",         order = 6, npc = 259866, encounter = 3483 },
+            { id = "well_of_sorrow",       name = "Well of Sorrow",         order = 6, npc = 259866, encounter = 3483,
+                abilities = { 1311134, 1293569, 1293400, 1293599, 1293604, 1293537 } },
             { id = "dellynar_songwood",    name = "Del'lynar Songwood",     order = 7, npc = 259911 },
             { id = "sonya_darkhallow",     name = "Sonya Darkhallow",       order = 8, npc = 259912, encounter = 3490 },
         },
@@ -112,17 +117,27 @@ WeintCodex_Raids = {
         bosses   = {
             { id = "bandalar",             name = "Bandalar",              order = 1, npc = 249790, encounter = 3337 },
             { id = "time_lost_battalion",  name = "Time-Lost Battalion",   order = 2, encounter = 3339 },
-            { id = "old_gloomlurker",      name = "Old Gloomlurker",       order = 3, npc = 250070, encounter = 3338 },
-            { id = "kathris_the_haunted",  name = "Kathris the Haunted",   order = 4, npc = 250077, encounter = 3346 },
-            { id = "elder_minderel",       name = "The Restoration of Ala'ro", was = "Elder Minderel", order = 5, npc = 253861, encounter = 3342 },
+            { id = "old_gloomlurker",      name = "Old Gloomlurker",       order = 3, npc = 250070, encounter = 3338,
+                abilities = { 1289927 } },
+            { id = "kathris_the_haunted",  name = "Kathris the Haunted",   order = 4, npc = 250077, encounter = 3346,
+                abilities = { 1269404, 1269546, 1269554, 1269555, 1270187, 1270427, 1270498, 1289434, 1289435, 1294620 } },
+            { id = "elder_minderel",       name = "The Restoration of Ala'ro", was = "Elder Minderel", order = 5, npc = 253861, encounter = 3342,
+                abilities = { 1288471, 1288559, 1290040, 1293889, 1300821, 1306811 } },
             { id = "council_of_thorns",    name = "Council of Thorns",     order = 6, npc = 250082, encounter = 3347 },
-            { id = "the_wild_king",        name = "The Wild King",         order = 7, npc = 250079, encounter = 3349 },
-            { id = "ancient_of_decay",     name = "Ancient of Decay",      order = 8, npc = 250076, encounter = 3344 },
-            { id = "sylvesteris_dusksong", name = "Sylvestris Dusksong", was = "Sylvesteris Dusksong", order = 9, npc = 257638, encounter = 3340 },
-            { id = "gharalis_the_abyssal", name = "Gharalis the Abyssal",  order = 10, npc = 250075, encounter = 3345 },
-            { id = "anara_chillwind",      name = "Priestess of the Eclipse", was = "Anara Chillwind", order = 11, npc = 249787, encounter = 3341 },
-            { id = "tracker_stillwind",    name = "Tracker Stillwind",     order = 12, npc = 250074, encounter = 3343 },
-            { id = "nythus_the_dreambound", name = "Nythus the Dreambound", order = 13, npc = 250078, encounter = 3348 },
+            { id = "the_wild_king",        name = "The Wild King",         order = 7, npc = 250079, encounter = 3349,
+                abilities = { 1269047, 1269150, 1269532, 1269585, 1269603, 1294510, 1298874 } },
+            { id = "ancient_of_decay",     name = "Ancient of Decay",      order = 8, npc = 250076, encounter = 3344,
+                abilities = { 1258974 } },
+            { id = "sylvesteris_dusksong", name = "Sylvestris Dusksong", was = "Sylvesteris Dusksong", order = 9, npc = 257638, encounter = 3340,
+                abilities = { 1272446, 1272606, 1272771, 1272794, 1272962, 1272973 } },
+            { id = "gharalis_the_abyssal", name = "Gharalis the Abyssal",  order = 10, npc = 250075, encounter = 3345,
+                abilities = { 1263738, 1287664 } },
+            { id = "anara_chillwind",      name = "Priestess of the Eclipse", was = "Anara Chillwind", order = 11, npc = 249787, encounter = 3341,
+                abilities = { 1271351, 1271352, 1286114, 1288388, 1293989 } },
+            { id = "tracker_stillwind",    name = "Tracker Stillwind",     order = 12, npc = 250074, encounter = 3343,
+                abilities = { 1287976, 1288972, 1289375, 1294269, 1294270, 1294273 } },
+            { id = "nythus_the_dreambound", name = "Nythus the Dreambound", order = 13, npc = 250078, encounter = 3348,
+                abilities = { 1270643, 1270648, 1319611 } },
         },
     },
 
@@ -139,7 +154,8 @@ WeintCodex_Raids = {
         journalId = nil,
         bossSource = LIVE,
         bosses   = {
-            { id = "onyxia", name = "Onyxia", order = 1, npc = 10184, encounter = 1084 },
+            { id = "onyxia", name = "Onyxia", order = 1, npc = 10184, encounter = 1084,
+                abilities = { 15847, 17086, 18392, 18435, 18500, 19633, 19983, 20019, 20279, 22191 } },
         },
     },
 
@@ -171,6 +187,16 @@ end
 -- Kennt das Addon die Bosse dieses Schlachtzugs? `false` heisst "noch
 -- nicht veröffentlicht" und darf nirgends als "hat keine Bosse"
 -- gelesen werden.
+-- 1.1.2.0: Zaubernummern der Faehigkeiten eines Raidbosses (nil: keine
+-- gesammelt - nicht "hat keine").
+function WeintCodex.RaidData.Abilities(raidId, bossId)
+    local raid = WeintCodex.RaidData.Get(raidId)
+    for _, b in ipairs(raid and raid.bosses or {}) do
+        if b.id == bossId then return type(b.abilities) == "table" and b.abilities or nil end
+    end
+    return nil
+end
+
 function WeintCodex.RaidData.HasBosses(raid)
     return type(raid) == "table"
         and type(raid.bosses) == "table"

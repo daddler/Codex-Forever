@@ -364,11 +364,17 @@ function WeintCodex.RolePanel.BossBlocks(instance, boss)
     local bossName = boss and boss.name or "?"
 
     blocks[#blocks + 1] = { type = "header", text = "Boss" }
-    blocks[#blocks + 1] = { type = "rows", rows = {
+    local rows = {
         { label = "Name",  value = bossName },
         { label = "Platz", value = (boss and boss.order or "?") .. ". Pull" },
         { label = "Instanz", value = instance and instance.name or "—" },
-    }}
+    }
+    -- 1.1.2.0: im Spiel heisst er anders als in der Beta - der alte Name
+    -- bleibt sichtbar, sonst sucht man ihn in alten Notizen vergeblich.
+    if boss and type(boss.was) == "string" then
+        table.insert(rows, 2, { label = "Früher", value = boss.was })
+    end
+    blocks[#blocks + 1] = { type = "rows", rows = rows }
 
     -- Die Herkunft der Bossliste gehört an den Boss, nicht nur an die
     -- Instanz: wer hier einen Namen liest, soll wissen, wie fest er
@@ -384,8 +390,28 @@ function WeintCodex.RolePanel.BossBlocks(instance, boss)
         and WeintCodex.RaidData.BossSourceLabel(instance)
     if sourceLabel then
         blocks[#blocks + 1] = { type = "text",
-            text = sourceLabel .. ". Namen und Reihenfolge sind von Blizzard "
-                .. "nicht bestätigt und können sich bis zum Erscheinen ändern.",
+            text = sourceLabel .. ". Von Blizzard nicht veröffentlicht – Namen "
+                .. "oder Reihenfolge können abweichen.",
+            color = "textFaint", size = 10 }
+    end
+
+    -- 1.1.2.0: Fähigkeiten - welche Zauber er hat, ist gesammelt
+    -- (`abilities` in data/raids.lua); den Namen nennt der Client. Nennt er
+    -- keinen, fällt die Zeile weg; ohne eine einzige kein Abschnitt.
+    local DP = WeintCodex.DungeonPages
+    local names = {}
+    for _, id in ipairs(boss and type(boss.abilities) == "table" and boss.abilities or {}) do
+        local n = DP and DP.AbilityText and DP.AbilityText(id)
+        if type(n) == "string" and n ~= "" then names[#names + 1] = n end
+        if #names >= 8 then break end
+    end
+    if #names > 0 then
+        blocks[#blocks + 1] = { type = "header", text = "Fähigkeiten" }
+        for _, n in ipairs(names) do
+            blocks[#blocks + 1] = { type = "text", text = "• " .. n, color = "textMuted", size = 11 }
+        end
+        blocks[#blocks + 1] = { type = "text",
+            text = "Namen aus dem Spiel; welcher Boss sie hat: von Spielern gesammelt.",
             color = "textFaint", size = 10 }
     end
 

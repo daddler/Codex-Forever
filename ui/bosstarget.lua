@@ -69,7 +69,11 @@ function BT.Content(codex, name)
     local tip = J.Tip and J.Tip(codex.dungeon, codex.boss) or nil
     local abil = {}
     local DP = WeintCodex.DungeonPages
-    for _, id in ipairs(J.Abilities and J.Abilities(codex.dungeon, codex.boss) or {}) do
+    -- 1.1.2.0: Raidbosse tragen ihre Faehigkeiten in data/raids.lua.
+    local RD = WeintCodex.RaidData
+    local ids = (codex.raid and RD and RD.Abilities and RD.Abilities(codex.dungeon, codex.boss))
+        or (J.Abilities and J.Abilities(codex.dungeon, codex.boss)) or {}
+    for _, id in ipairs(ids) do
         local n = DP and DP.AbilityText and DP.AbilityText(id)
         if type(n) == "string" and n ~= "" then
             abil[#abil + 1] = n

@@ -3,7 +3,7 @@
 --------------------------------------------------
 -- ERZEUGT von .github/scripts/import_naowh_bossids.py - nicht von Hand
 -- aendern; neu erzeugen. Herkunft (nur fuer Betreuer): Naowh Forever
--- Dungeon Journal 1.2.33 (Daten vom 5 Dec 2026, Build 1.60.1.71309),
+-- Dungeon Journal 1.2.33 (Daten vom 9 Dec 2026, Build 1.60.1.71346),
 -- Bosse mit NPC- und Encounter-Nummern aus den Clienttabellen, deutsche
 -- Namen aus Data/Names/deDE.lua; die Sieben der Blackrocktiefen aus Classic.
 -- Art `community`. Gelesen von modules/bossid.lua.
@@ -548,6 +548,8 @@ WeintCodex.BossIds = {
         [3600] = { "shapers_terrace", "vitrix" },
         [3644] = { "excavation_site", "highland_horror" },
         [3676] = { "the_deadmines", "miner_johnson" },
+        [3759] = { "dire_maul", "isalien" },
+        [3761] = { "lower_blackrock_spire", "mor_grayhoof" },
     },
     INSTANCE = {
         [33] = { "shadowfang_keep" },
