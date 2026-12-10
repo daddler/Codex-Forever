@@ -26,6 +26,10 @@
 -- Namen; ein offenes Fenster darf dort nur ein Kanalisieren fangen
 -- ("channel") oder gar keinen geheimen Zauber (false), sonst setzte jeder
 -- Schlag die Uhr zurueck.
+--
+-- 1.1.3.0: data/boss_timers_logs.lua - Zeiten aus Kampfaufzeichnungen von
+-- Spielern (erzeugt, `community`), fuer Raid- und Dungeonbosse. Reihenfolge:
+-- von Hand (boss_timers_live) vor gemessen (boss_timers_logs) vor Classic.
 --------------------------------------------------
 
 WeintCodex = WeintCodex or {}
@@ -71,6 +75,8 @@ function BT.Of(codex)
     local k = codex.dungeon .. "/" .. codex.boss
     local live = WeintCodex.BossTimersLive
     if type(live) == "table" and live[k] then return live[k], "live" end
+    local logs = WeintCodex.BossTimersLogs
+    if type(logs) == "table" and logs[k] then return logs[k], "live" end
     local all = WeintCodex.BossTimers
     if type(all) ~= "table" then return nil end
     return all[k], "classic"
@@ -228,10 +234,15 @@ function BT.Stop()
     for k in pairs(BT.follow) do BT.follow[k] = nil end
 end
 
--- Fuer /wcui bosse: Bosse mit Zeiten aus Classic, aus dem Live-Spiel.
+-- Fuer /wcui bosse: Bosse mit Zeiten aus Classic, aus dem Live-Spiel
+-- (von Hand und gemessen, jeder Boss einmal).
 function BT.Count()
-    local n, l = 0, 0
+    local n, l, seen = 0, 0, {}
     for _ in pairs(WeintCodex.BossTimers or {}) do n = n + 1 end
-    for _ in pairs(WeintCodex.BossTimersLive or {}) do l = l + 1 end
+    for _, t in ipairs({ WeintCodex.BossTimersLive or {}, WeintCodex.BossTimersLogs or {} }) do
+        for k in pairs(t) do
+            if not seen[k] then seen[k] = true l = l + 1 end
+        end
+    end
     return n, l
 end
