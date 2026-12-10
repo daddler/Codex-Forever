@@ -447,6 +447,8 @@ ui/bossmod.lua
 # Messdaten der Bosskaempfe still teilen (1.10.13.0, auf Wunsch)
 ui/bossshare.lua
 ui/bosstarget.lua
+# Meldungen des Spiels (Beute, Erfolge) verschieben (1.1.1.0).
+ui/alertmove.lua
 ui/pvpframes.lua
 ui/combataids.lua
 ui/everyday.lua

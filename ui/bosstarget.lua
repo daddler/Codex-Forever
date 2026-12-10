@@ -241,8 +241,8 @@ end
 -- (DP.Hold lehnt dann ab). Begleiter gleicher Stufe neben dem Boss zaehlen
 -- mit - das ist der bekannte Preis.
 --------------------------------------------------
-BT.NEAR = 30
-BT.PROBE_TIME = 3
+BT.NEAR = 45     -- 1.1.1.0: Jaeger ziehen aus 35-40 m (Targorr: "nicht naeher als 30 m")
+BT.PROBE_TIME = 6
 probe = { cands = {}, n = 0 }
 BT.probe = probe
 local pframe = CreateFrame("Frame")
@@ -263,7 +263,7 @@ function BT.Candidates(inst, level)
     if not (J and J.BOSS_LEVEL and pins and type(level) == "number") then return n end
     for _, p in ipairs(pins) do
         local l = J.BOSS_LEVEL[p[1]] and J.BOSS_LEVEL[p[1]][p[2]]
-        if l and level >= l[1] - 1 and level <= (l[2] or l[1]) + 1 then
+        if l and level >= l[1] and level <= (l[2] or l[1]) then  -- 1.1.1.0: genau, Hamhock hatte 3 Kandidaten
             n = n + 1
             probe.cands[n] = p
         end

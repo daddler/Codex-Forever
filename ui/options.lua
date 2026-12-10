@@ -2325,6 +2325,11 @@ local function SlashUI(msg)
             .. " – Bericht im Fenster, Strg+C kopiert.")
         return
     end
+    if msg == "meldungen" or msg == "alerts" then
+        local on = WeintCodex.UIAlertMove.Toggle()
+        print(WeintCodex.ColorText("accent", "[WeintCodex]") .. (on and " Meldungen: Platzhalter ziehen, Rechtsklick setzt zurück." or " Meldungen: Platzhalter ausgeblendet (nicht im Kampf)."))
+        return
+    end
     if msg == "bosse" or msg == "bosses" then
         K.ShowReport("Bosse", WeintCodex.UIBossMod.Report())
         print(WeintCodex.ColorText("accent", "[WeintCodex]") .. " Bosse-Bericht im Fenster, Strg+C kopiert.")
