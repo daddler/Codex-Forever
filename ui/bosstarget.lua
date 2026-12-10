@@ -260,7 +260,7 @@ end
 -- mit - das ist der bekannte Preis.
 --------------------------------------------------
 BT.NEAR = 45     -- 1.1.1.0: Jaeger ziehen aus 35-40 m (Targorr: "nicht naeher als 30 m")
-BT.PROBE_TIME = 6
+BT.PROBE_TIME = 12   -- 1.1.1.0: die erste Lage braucht Anlauf
 probe = { cands = {}, n = 0 }
 BT.probe = probe
 local pframe = CreateFrame("Frame")
@@ -319,24 +319,45 @@ end
 function BT.Near(inst)
     local DP = WeintCodex.UIDungeonPos
     local best, bestD
+    local d0, n0, fixed
     for i = 1, probe.n do
         local p = probe.cands[i]
         local b = DP.Bounds(inst, p[3])
         local u, v = DP.OnFloor(inst, p[3])
         if b and u then
+            fixed = true
             local dx = (u - p[4]) * (b[4] - b[3])
             local dy = (v - p[5]) * (b[2] - b[1])
             local d = math.sqrt(dx * dx + dy * dy)
+            if not d0 or d < d0 then d0, n0 = d, p end
             if d <= BT.NEAR and (not bestD or d < bestD) then best, bestD = p, d end
         end
     end
+    -- 1.1.1.0: fuer /wcui bosse - lag keine eigene Lage vor, oder war sie weit weg?
+    local x, y
+    if DP.Get then x, y = DP.Get(inst) end
+    probe.seen = probe.seen or {}
+    probe.seen.fix = fixed or false
+    probe.seen.raw = x and string.format("%.1f/%.1f", x, y) or nil
+    if d0 then probe.seen.d, probe.seen.boss = d0, n0[2] end
+    if n0 then probe.seen.uv = string.format("%.3f/%.3f", DP.OnFloor(inst, n0[3])) end
     return best
+end
+
+-- Was die Lage-Suche zuletzt sah (fuer den Bericht).
+function BT.LageText()
+    local s = probe.seen
+    if not s then return nil end
+    if not s.fix then
+        return s.raw and ("eigene Lage " .. s.raw .. ", aber nicht auf der Karte dieser Ebene") or "keine eigene Lage gemessen"
+    end
+    return string.format("nächster passender Boss %s in %d m (Lage %s auf der Karte)", tostring(s.boss), math.floor(s.d + 0.5), tostring(s.uv))
 end
 
 local function ProbeStep()
     if not probe.active then return end
     if K.InCombat() or _G.GetTime() - probe.t0 > BT.PROBE_TIME then
-        BT.last = (BT.last or "") .. string.format(" → nicht näher als %d m an einem Boss", BT.NEAR)
+        BT.last = (BT.last or "") .. " → " .. (BT.LageText() or string.format("nicht näher als %d m an einem Boss", BT.NEAR))
         return BT.EndProbe()
     end
     local p = BT.Near(probe.inst)
@@ -369,6 +390,7 @@ function BT.Probe()
         BT.last = (BT.last or "") .. " · Lage: Dungeonposition nicht verfügbar" return
     end
     BT.last = (BT.last or "") .. string.format(" · Lage: %d Kandidaten, suche %d s", probe.n, BT.PROBE_TIME)
+    probe.seen = nil
     probe.active, probe.inst, probe.t0 = true, inst, _G.GetTime()
     pframe:SetScript("OnUpdate", ProbeStep)
 end
