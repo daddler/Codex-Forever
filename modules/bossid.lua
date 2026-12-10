@@ -13,7 +13,7 @@
 --     gelten; Teile eines Kampfes (die Sieben, Sneed) fehlten.
 --
 -- Jetzt fragt jeder hier, in dieser Reihenfolge - die erste Antwort gilt:
---   1. Encounter-Nummer (ENCOUNTER_START)      data/boss_ids_nf.lua, gelernt
+--   1. Encounter-Nummer (ENCOUNTER_START)      data/boss_ids_nf.lua, data/boss_ids_logs.lua, gelernt
 --   2. NPC-Nummer aus dem GUID (sprachfrei)    data/boss_ids_nf.lua,
 --                                              data/boss_npcs*.lua
 --   3. Name, nur in einer Instanz und nur unter den Bossen DIESER Instanz
@@ -151,6 +151,10 @@ function BID.Encounter(id)
     local ids = WeintCodex.BossIds
     local e = ids and ids.ENCOUNTER and ids.ENCOUNTER[id]
     if e then return Entry(e[1], e[2]) end
+    -- 1.1.3.0: Nummern aus Kampfaufzeichnungen (erzeugt, nur wo der Bestand schweigt).
+    local logs = WeintCodex.BossIdsLogs
+    e = type(logs) == "table" and type(logs.ENCOUNTER) == "table" and logs.ENCOUNTER[id]
+    if e then return Entry(e[1], e[2]) end
     e = Raids().enc[id]
     if e then return Entry(e[1], e[2]) end
     local sd = WeintCodex.SavedData
@@ -168,6 +172,8 @@ function BID.Learn(id, e)
     if type(id) ~= "number" or type(e) ~= "table" or not e.dungeon or not e.boss then return false end
     local ids = WeintCodex.BossIds
     if ids and ids.ENCOUNTER and ids.ENCOUNTER[id] then return false end
+    local logs = WeintCodex.BossIdsLogs
+    if type(logs) == "table" and type(logs.ENCOUNTER) == "table" and logs.ENCOUNTER[id] then return false end
     if Raids().enc[id] then return false end
     local sd = WeintCodex.SavedData
     if type(sd) ~= "table" then return false end
@@ -310,6 +316,8 @@ function BID.Counts()
     local n, e, i = 0, 0, 0
     for _ in pairs(ids.NPC or {}) do n = n + 1 end
     for _ in pairs(ids.ENCOUNTER or {}) do e = e + 1 end
+    local logs = WeintCodex.BossIdsLogs
+    for _ in pairs(type(logs) == "table" and logs.ENCOUNTER or {}) do e = e + 1 end
     for _ in pairs(ids.INSTANCE or {}) do i = i + 1 end
     return n, e, i
 end

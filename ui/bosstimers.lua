@@ -188,9 +188,10 @@ function BT.Start()
             end
         end
     end
-    BT.stats.started = BT.stats.started + 1
+    if #list > 0 then BT.stats.started = BT.stats.started + 1 end   -- gemessen ohne Uhr: keine Vorhersage
     f._classic = n
     f._timerKind = kind
+    f._timerNone = f.codex and BT.NoClock(f.codex.dungeon .. "/" .. f.codex.boss) or nil
     return n
 end
 
@@ -260,15 +261,28 @@ function BT.Stop()
     for k in pairs(BT.follow) do BT.follow[k] = nil end
 end
 
+-- 1.1.3.0: gemessen, aber kein Zauber mit fester Zeit (`{ n = Kaempfe }` in
+-- data/boss_timers_logs.lua) - nicht dasselbe wie ungemessen.
+function BT.NoClock(k)
+    local logs = WeintCodex.BossTimersLogs
+    local m = type(logs) == "table" and logs[k] or nil
+    local live = WeintCodex.BossTimersLive
+    return type(m) == "table" and type(m.n) == "number" and #m == 0
+        and not (type(live) == "table" and live[k]) or false
+end
+
 -- Fuer /wcui bosse: Bosse mit Zeiten aus Classic, aus dem Live-Spiel
--- (von Hand und gemessen, jeder Boss einmal).
+-- (von Hand und gemessen, jeder Boss einmal) und gemessen ohne feste Zeit.
 function BT.Count()
-    local n, l, seen = 0, 0, {}
+    local n, l, none, seen = 0, 0, 0, {}
     for _ in pairs(WeintCodex.BossTimers or {}) do n = n + 1 end
     for _, t in ipairs({ WeintCodex.BossTimersLive or {}, WeintCodex.BossTimersLogs or {} }) do
         for k in pairs(t) do
-            if not seen[k] then seen[k] = true l = l + 1 end
+            if not seen[k] then
+                seen[k] = true
+                if BT.NoClock(k) then none = none + 1 else l = l + 1 end
+            end
         end
     end
-    return n, l
+    return n, l, none
 end

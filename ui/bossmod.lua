@@ -2420,11 +2420,12 @@ function BM.Report()
     end
     local BTM = WeintCodex.UIBossTimers
     if BTM then
-        local nc, nl = BTM.Count()
-        add(string.format("Zeiten: %d Bosse aus Classic, %d aus dem Live-Spiel · Kämpfe mit Vorhersage: %d · Zauber zugeordnet: %d · nicht eindeutig: %d%s",
-            nc, nl or 0, BTM.stats.started, BTM.stats.synced, BTM.stats.unmatched,
+        local nc, nl, nn = BTM.Count()
+        add(string.format("Zeiten: %d Bosse aus Classic, %d aus dem Live-Spiel, %d gemessen ohne feste Zeit · Kämpfe mit Vorhersage: %d · Zauber zugeordnet: %d · nicht eindeutig: %d%s",
+            nc, nl or 0, nn or 0, BTM.stats.started, BTM.stats.synced, BTM.stats.unmatched,
             f and string.format(" · dieser Kampf: %d Fähigkeiten (%s)", f._classic or 0,
-                f._timerKind == "live" and "Live" or (f._timerKind and "Classic" or "keine")) or ""))
+                f._timerNone and "Live, gemessen: keine feste Zeit"
+                or (f._timerKind == "live" and "Live" or (f._timerKind and "Classic" or "keine"))) or ""))
     end
     add(string.format("Zauber gesehen: %d · davon ohne offene Zeit: %d · ohne offenen Namen: %d%s", BM.stats.casts or 0,
         BM.stats.castSecret or 0, BM.stats.learnHidden or 0,

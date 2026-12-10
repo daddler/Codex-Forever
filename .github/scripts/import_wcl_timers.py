@@ -21,9 +21,23 @@ Welche Kaempfe:
   * Schlachtzuege: je Boss die Kaempfe aus den Ranglisten (nur Siege).
   * Dungeons: alle oeffentlichen Berichte der Zone "Dungeons"; je Boss die
     Abschnitte (dungeonPulls) mit Encounter-Nummer und Sieg.
-Zuordnung zum Codex nur ueber Encounter-Nummern (data/raids.lua,
+Zuordnung zum Codex ueber Encounter-Nummern (data/raids.lua,
 data/boss_ids_nf.lua) - fehlt einem Raidboss die Nummer, ueber den Namen
 der Begegnung bei Warcraft Logs (Name oder `was`).
+
+Seit 1.1.3.0 ausserdem (Wunsch: „mach 1, 2, 3 und die Markierung“):
+  1. Encounter-Nummern, die der Codex nicht kennt, werden gelernt, wenn in
+     mindestens 3 Siegen und >= 80 % davon die NPC-Nummer genau eines
+     Codex-Bosses ohne Nummer mitkaempft -> data/boss_ids_logs.lua
+     (gelesen von modules/bossid.lua nach data/boss_ids_nf.lua).
+  2. Bosse ohne Encounter-Nummer: ueber ihre NPC-Nummer in den Abschnitten
+     ohne Encounter; Kampfbeginn = Beginn des Abschnitts, Ende = Tod des
+     Bosses (ohne Tod kein Kampf).
+  3. Weitere Berichte ueber Besitzer und Gilden bekannter Berichte
+     (hoechstens --scan neue).
+  4. Bosse mit genug Kaempfen, aber ohne Zauber mit fester Zeit, stehen mit
+     `{ n = Kaempfe }` im Bestand: gemessen, keine Uhr - nicht dasselbe
+     wie ungemessen.
 
 Was gemessen wird, je Zauber eines Bosses (Zauberer mit Untertyp "Boss"):
   * Zeitpunkt = Beginn des Wirkens (begincast), sonst der Einsatz (cast),
@@ -54,6 +68,7 @@ import urllib.request
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "data", "boss_timers_logs.lua")
+OUT_IDS = os.path.join(ROOT, "data", "boss_ids_logs.lua")
 TOKEN_URL = "https://forever.warcraftlogs.com/oauth/token"
 API_URL = "https://www.warcraftlogs.com/api/v2/client"
 EXPANSION = 3001          # "Forever" bei Warcraft Logs
@@ -162,10 +177,11 @@ def codex_dungeon_encounters():
     part = part[:part.index("\n    },")]
     enc = {int(a): f"{b}/{c}" for a, b, c in re.findall(r'\[(\d+)\] = \{ "(\w+)", "(\w+)"', part)}
     npart = src[src.index("NPC = {"):src.index("ENCOUNTER = {")]
-    by_key = {}
+    by_key, npc_key = {}, {}
     for a, b, c in re.findall(r'\[(\d+)\] = \{ "(\w+)", "(\w+)"', npart):
         by_key.setdefault(f"{b}/{c}", set()).add(int(a))
-    return enc, {e: by_key.get(k, set()) for e, k in enc.items()}
+        npc_key[int(a)] = f"{b}/{c}"
+    return enc, {e: by_key.get(k, set()) for e, k in enc.items()}, npc_key
 
 
 def norm(s):
@@ -284,9 +300,129 @@ def more_dungeon_reports(api, raid_codes, known, enough, max_chars):
                 if (x.get("zone") or {}).get("id") == DUNGEON_ZONE and x["code"] not in known:
                     known.add(x["code"])
                     yield x["code"]
-            if enough():
+            if enough and enough():
                 return
     print(f"  Spieler durchsucht: {len(seen_chars)}")
+
+
+def rep_of(api, code):
+    try:
+        return report(api, code)
+    except Denied:
+        return None
+
+
+def learn_encounters(api, codes, enc, npc_key, min_kills=3, share=0.8):
+    """Encounter-Nummern, die der Codex nicht kennt: in jedem Sieg die Codex-
+    Bosse ohne Nummer, deren NPC mitkaempft. Gelernt, wenn ein Boss in
+    >= share der Siege dabei ist und kein zweiter auch."""
+    have = set(enc.values())
+    stats = {}
+    for code in codes:
+        rep = rep_of(api, code)
+        if not rep:
+            continue
+        actors = {a["id"]: a for a in rep["masterData"]["actors"]}
+        for f in rep["fights"]:
+            for p in f.get("dungeonPulls") or []:
+                e = (p.get("encounterID") or 0) % 50000
+                if not e or e in enc or not p.get("kill"):
+                    continue
+                keys = {npc_key.get(actors[n["id"]]["gameID"]) for n in p.get("enemyNPCs") or [] if n["id"] in actors}
+                keys = {k for k in keys if k and k not in have}
+                st = stats.setdefault(e, [0, {}])
+                st[0] += 1
+                for k in keys:
+                    st[1][k] = st[1].get(k, 0) + 1
+    learned = {}
+    for e, (n, c) in sorted(stats.items()):
+        top = sorted(c.items(), key=lambda x: -x[1])
+        if n >= min_kills and top and top[0][1] >= share * n and (len(top) == 1 or top[1][1] < share * n):
+            learned[e] = top[0][0]
+            print(f"  Encounter {e} gelernt: {top[0][0]} ({top[0][1]} von {n} Siegen)")
+        elif n >= min_kills:
+            print(f"  Encounter {e}: {n} Siege, keinem Codex-Boss eindeutig zuzuordnen")
+    return learned
+
+
+DEATHS_Q = """query($c:String,$f:[Int],$s:Float,$e:Float){ reportData { report(code:$c) {
+  events(fightIDs:$f, startTime:$s, endTime:$e, dataType:Deaths, hostilityType:Enemies, limit:10000) { data } } } }"""
+
+
+def npc_segments(api, code, rep, keys_npc, want):
+    """Bosse ohne Encounter-Nummer: Abschnitte ohne bekannte Encounter, in
+    denen ein NPC des Bosses mitkaempft und stirbt. Beginn = Beginn des
+    Abschnitts, Ende = Tod des Bosses (der letzte, bei mehreren NPCs)."""
+    actors = {a["id"]: a for a in rep["masterData"]["actors"]}
+    segs = []
+    for f in rep["fights"]:
+        for p in f.get("dungeonPulls") or []:
+            e = (p.get("encounterID") or 0) % 50000
+            if e in want:
+                continue
+            by_key = {}
+            for n in p.get("enemyNPCs") or []:
+                a = actors.get(n["id"])
+                if a and a["gameID"] in keys_npc:
+                    by_key.setdefault(keys_npc[a["gameID"]], set()).add(n["id"])
+            if not by_key:
+                continue
+            try:
+                d = api.q(DEATHS_Q, {"c": code, "f": [f["id"]], "s": p["startTime"], "e": p["endTime"]})
+            except (urllib.error.URLError, TimeoutError, Denied):
+                continue
+            died = {}
+            for x in d["reportData"]["report"]["events"]["data"]:
+                if x.get("type") == "death" and x.get("targetID") is not None:
+                    died[x["targetID"]] = max(died.get(x["targetID"], 0), x["timestamp"])
+            for k, ids in by_key.items():
+                if not all(i in died for i in ids):
+                    continue                      # Boss lebt noch: kein Sieg
+                end = max(died[i] for i in ids)
+                if end - p["startTime"] < 5000:
+                    continue
+                segs.append({"key": k, "code": code, "fight": f["id"], "enc": None,
+                             "start": p["startTime"], "end": end, "boss": sorted(ids)})
+    return segs
+
+
+OWNER_Q = "query($c:String){ reportData { report(code:$c) { owner { id } guild { id } } } }"
+BY_USER_Q = "query($u:Int,$z:Int){ reportData { reports(userID:$u, zoneID:$z, limit:100) { data { code } } } }"
+BY_GUILD_Q = "query($g:Int,$z:Int){ reportData { reports(guildID:$g, zoneID:$z, limit:100) { data { code } } } }"
+
+
+def owner_guild_reports(api, start, known, cap):
+    """Weitere Dungeonberichte: Besitzer und Gilden bekannter Berichte, und
+    deren Berichte wieder (Breitensuche), hoechstens `cap` neue."""
+    queue, seen_u, seen_g, found = list(start), set(), set(), 0
+    i = 0
+    while i < len(queue) and found < cap:
+        code = queue[i]
+        i += 1
+        try:
+            r = (api.q(OWNER_Q, {"c": code})["reportData"]["report"]) or {}
+        except (Denied, RuntimeError, urllib.error.URLError, TimeoutError):
+            continue
+        lists = []
+        u, g = (r.get("owner") or {}).get("id"), (r.get("guild") or {}).get("id")
+        if u and u not in seen_u:
+            seen_u.add(u)
+            lists.append((BY_USER_Q, {"u": u, "z": DUNGEON_ZONE}))
+        if g and g not in seen_g:
+            seen_g.add(g)
+            lists.append((BY_GUILD_Q, {"g": g, "z": DUNGEON_ZONE}))
+        for qq, v in lists:
+            try:
+                d = api.q(qq, v)["reportData"]["reports"]["data"]
+            except (Denied, RuntimeError, urllib.error.URLError, TimeoutError):
+                continue
+            for x in d:
+                if x["code"] not in known and found < cap:
+                    known.add(x["code"])
+                    queue.append(x["code"])
+                    found += 1
+                    yield x["code"]
+    print(f"  Besitzer {len(seen_u)}, Gilden {len(seen_g)} durchsucht")
 
 
 def dungeon_reports(api):
@@ -412,13 +548,14 @@ def main():
     ap.add_argument("--min", type=int, default=3, help="mindestens so viele Kaempfe je Boss")
     ap.add_argument("--players", type=int, default=600, help="hoechstens so viele Spieler nach Dungeonberichten fragen")
     ap.add_argument("--report", action="append", default=[], help="zusaetzlicher Bericht (Code)")
+    ap.add_argument("--scan", type=int, default=1500, help="hoechstens so viele neue Berichte ueber Besitzer und Gilden")
     a = ap.parse_args()
     api = Api(a.cache)
     print(f"Punkte frei in dieser Stunde: {api.budget():.0f}")
 
     rows = codex_raids()
     raid_found, raid_keys = raid_fights(api, rows, a.fights)
-    dkeys, dnpcs = codex_dungeon_encounters()
+    dkeys, dnpcs, npc_key = codex_dungeon_encounters()
 
     segs = {}                                        # Codex-Schluessel -> Abschnitte
     for enc, fl in raid_found.items():
@@ -430,37 +567,59 @@ def main():
         if not raid_found.get(enc):
             print(f"  ohne Sieg in den Ranglisten: {raid_keys[enc]}")
 
-    want = set(dkeys)
-    seen_seg = set()
-
-    def take(code):
-        for sg in segments_for(api, code, want, dnpcs):
-            k = dkeys[sg["enc"]]
-            sid = (sg["code"], sg["fight"], sg["start"])
-            if sid not in seen_seg and len(segs.get(k, [])) < a.fights:
-                seen_seg.add(sid)
-                segs.setdefault(k, []).append(sg)
-
-    def enough():
-        return all(len(segs.get(k, [])) >= a.fights for k in set(dkeys.values()))
-
+    # Berichte sammeln: Liste der Zone, Spieler der Raidberichte, dann
+    # Besitzer und Gilden aller bekannten Berichte.
     codes = dungeon_reports(api) + a.report
     known = set(codes)
-    for code in codes:
-        take(code)
     raid_codes = []
     for fl in raid_found.values():
         for code, _ in fl:
             if code not in raid_codes:
                 raid_codes.append(code)
-    extra = 0
-    for code in more_dungeon_reports(api, raid_codes, known, enough, a.players):
-        take(code)
-        extra += 1
-    print(f"Dungeonberichte: {len(codes)} aus der Liste, {extra} ueber die Spieler")
+    by_players = list(more_dungeon_reports(api, raid_codes, known, None, a.players))
+    codes += by_players
+    by_owner = list(owner_guild_reports(api, list(codes), known, a.scan))
+    codes += by_owner
+    print(f"Dungeonberichte: {len(codes)} ({len(by_players)} ueber Spieler, {len(by_owner)} ueber Besitzer/Gilden)")
+
+    # 1. Encounter-Nummern lernen, die der Codex nicht kennt.
+    learned = learn_encounters(api, codes, dkeys, npc_key)
+    for e, k in learned.items():
+        dkeys[e] = k
+        dnpcs[e] = {n for n, kk in npc_key.items() if kk == k}
+    want = set(dkeys)
+    with_enc = set(dkeys.values())
+    keys_npc = {n: k for n, k in npc_key.items() if k not in with_enc}
+
+    seen_seg = set()
+
+    def add(k, sg):
+        sid = (sg["code"], sg["fight"], sg["start"])
+        if sid not in seen_seg and len(segs.get(k, [])) < a.fights:
+            seen_seg.add(sid)
+            segs.setdefault(k, []).append(sg)
+
+    for code in codes:
+        for sg in segments_for(api, code, want, dnpcs):
+            add(dkeys[sg["enc"]], sg)
+    # 2. Bosse ohne Encounter-Nummer ueber die NPC-Nummer.
+    for code in codes:
+        if all(len(segs.get(k, [])) >= a.fights for k in set(keys_npc.values())):
+            break
+        rep = rep_of(api, code)
+        if not rep:
+            continue
+        if not any(n.get("gameID") in keys_npc for f in rep["fights"] for n in f.get("enemyNPCs") or []):
+            continue
+        for sg in npc_segments(api, code, rep, keys_npc, want):
+            if len(segs.get(sg["key"], [])) < a.fights:
+                add(sg["key"], sg)
     have = {k.split("/")[0] for k in segs}
-    for d in sorted({k.split("/")[0] for k in dkeys.values()} - have):
+    all_keys = set(dkeys.values()) | set(npc_key.values())
+    for d in sorted({k.split("/")[0] for k in all_keys} - have):
         print(f"  ohne jeden Kampf: {d}")
+    for k in sorted(set(npc_key.values()) - set(segs)):
+        print(f"  ohne Sieg in den Berichten: {k}")
 
     raid_ids = {r[0] for r in rows}
     result, report_lines = {}, []
@@ -481,6 +640,7 @@ def main():
         rows_, dropped = analyse(data)
         if not rows_:
             report_lines.append(f"  {k}: {len(data)} Kaempfe, kein Zauber mit fester Zeit")
+            result[k] = (len(data), [])
             continue
         result[k] = (len(data), rows_)
         report_lines.append(f"  {k}: {len(data)} Kaempfe, {len(rows_)} Zauber"
@@ -501,7 +661,10 @@ def main():
         "--   [\"Instanz/Boss\"] = {  -- Kaempfe",
         "--       { Zauber, erst_frueh, erst_spaet, wieder_frueh, wieder_spaet, Chance },  -- Sekunden",
         "--   }",
+        "--   [\"Instanz/Boss\"] = { n = Kaempfe },  -- gemessen, kein Zauber mit fester Zeit",
         "-- Raidbosse: sync = false (geheime Zauber stellen die Uhr nicht).",
+        "-- Bosse ohne Encounter-Nummer: Kampfbeginn = Beginn des Abschnitts bei",
+        "-- Warcraft Logs, Ende = Tod des Bosses.",
         "-- Zeit = Beginn des Wirkens ab Kampfbeginn. wieder_frueh = 0: nur der erste",
         "-- Einsatz hat eine Uhr. Gelesen von ui/bosstimers.lua (nach",
         "-- data/boss_timers_live.lua, vor data/boss_timers_classic.lua).",
@@ -512,6 +675,9 @@ def main():
     ]
     for k in sorted(result):
         n, rws = result[k]
+        if not rws:
+            lines.append(f'    ["{k}"] = {{ n = {n} }},  -- gemessen, keine feste Zeit')
+            continue
         lines.append(f'    ["{k}"] = {{  -- {n} Kaempfe')
         # Raidbosse wirken viele Zauber mit geheimem Namen: dort faengt ein
         # offenes Fenster keinen geheimen Zauber (sync = false), sonst setzte
@@ -522,8 +688,32 @@ def main():
         lines.append("    },")
     lines.append("}")
     open(OUT, "w", encoding="utf-8").write("\n".join(lines) + "\n")
+    ids = [
+        "--------------------------------------------------",
+        "-- WeintCodex :: Encounter-Nummern aus Kampfaufzeichnungen (1.1.3.0)",
+        "--------------------------------------------------",
+        "-- ERZEUGT von .github/scripts/import_wcl_timers.py - nicht von Hand",
+        "-- aendern. Quelle (fuer Betreuer): Warcraft Logs Forever, oeffentliche",
+        "-- Berichte (Stand " + time.strftime("%d.%m.%Y") + "). Eine Nummer steht hier, wenn",
+        "-- data/boss_ids_nf.lua sie nicht kennt und in >= 3 Siegen (>= 80 %) die",
+        "-- NPC-Nummer genau eines Codex-Bosses mitkaempfte. Art `community`.",
+        "--   ENCOUNTER[id] = { Dungeon, Boss }   (ENCOUNTER_START des Spiels)",
+        "-- Gelesen von modules/bossid.lua nach data/boss_ids_nf.lua.",
+        "--------------------------------------------------",
+        "",
+        "WeintCodex = WeintCodex or {}",
+        "WeintCodex.BossIdsLogs = {",
+        "    ENCOUNTER = {",
+    ]
+    for e in sorted(learned):
+        d, b = learned[e].split("/")
+        ids.append(f'        [{e}] = {{ "{d}", "{b}" }},')
+    ids += ["    },", "}"]
+    open(OUT_IDS, "w", encoding="utf-8").write("\n".join(ids) + "\n")
     print("\n".join(report_lines))
-    print(f"{len(result)} Bosse geschrieben nach {os.path.relpath(OUT, ROOT)}")
+    print(f"{sum(1 for v in result.values() if v[1])} Bosse mit Zeiten, "
+          f"{sum(1 for v in result.values() if not v[1])} ohne feste Zeit nach {os.path.relpath(OUT, ROOT)}; "
+          f"{len(learned)} Encounter nach {os.path.relpath(OUT_IDS, ROOT)}")
     print(f"Punkte frei: {api.budget():.0f}")
 
 

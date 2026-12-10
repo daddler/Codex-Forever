@@ -28349,11 +28349,16 @@ do
         for _, t in pairs({ WeintCodex.BossIds.NPC, WeintCodex.BossIds.ENCOUNTER }) do
             for _, v in pairs(t) do if v[2] then known[v[1] .. "/" .. v[2]] = true end end
         end
-        local n = 0
+        local n, none = 0, 0
         for k, list in pairs(logs) do
             n = n + 1
             assert(known[k], "Boss des Codex: " .. k)
             local seen = {}
+            if #list == 0 then
+                -- gemessen, keine feste Zeit: nur die Zahl der Kaempfe
+                assert(type(list.n) == "number" and list.n >= 3, k .. ": ohne Zauber nur mit Zahl der Kaempfe")
+                none = none + 1
+            end
             for _, e in ipairs(list) do
                 assert(type(e[1]) == "number" and not seen[e[1]], k .. ": Zauber einmal")
                 seen[e[1]] = true
@@ -28417,8 +28422,30 @@ do
         local enr
         for _, e in ipairs(tg) do if e[1] == 8599 then enr = e end end
         assert(enr and enr[2] == "hp" and enr[3] == 30, "Targorr: Wutanfall bei 30 % bleibt")
-        local _, l = BT.Count()
-        assert(l >= n, "Zaehlung umfasst die Gemessenen")
+        local _, l, nn = BT.Count()
+        assert(l + nn >= n and nn == none, "Zaehlung umfasst die Gemessenen, ohne feste Zeit getrennt")
+        -- Gemessen ohne feste Zeit: kein Fenster, aber Lebensschwellen aus
+        -- Classic bleiben, und der Kampf sagt es.
+        for k, list in pairs(logs) do
+            if #list == 0 and not live[k] then
+                assert(BT.NoClock(k), k .. ": ohne feste Zeit erkannt")
+                local d, b = k:match("^([^/]+)/(.+)$")
+                local got = BT.Of({ dungeon = d, boss = b })
+                for _, e in ipairs(got) do assert(e[2] == "hp", k .. ": nur Lebensschwellen") end
+            end
+        end
+        -- Encounter-Nummern aus Kampfaufzeichnungen: nur wo der Bestand
+        -- schweigt, nur Codex-Bosse, und die Erkennung findet sie.
+        local il = WeintCodex.BossIdsLogs
+        assert(type(il) == "table" and type(il.ENCOUNTER) == "table", "data/boss_ids_logs.lua geladen")
+        local BID = WeintCodex.BossID
+        for id, v in pairs(il.ENCOUNTER) do
+            assert(not WeintCodex.BossIds.ENCOUNTER[id], "Nummer " .. id .. " nicht doppelt")
+            assert(known[v[1] .. "/" .. v[2]], "Nummer " .. id .. ": Boss des Codex")
+            local e = BID.Encounter(id)
+            assert(e and e.dungeon == v[1] and e.boss == v[2], "Nummer " .. id .. " erkannt")
+            assert(BID.Learn(id, { dungeon = "x", boss = "y" }) == false, "Nummer " .. id .. " nicht ueberlernt")
+        end
     end)
     Check(ok, "Bosszeiten: gemessen aus Kampfaufzeichnungen, von Hand geht vor" .. (ok and "" or (": " .. tostring(err))))
 end
