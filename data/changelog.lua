@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.3.0",
+        date    = "10.12.2026",
+        notes   = {
+            "|cff7C6CFFVorhersage für fast alle Bosse – in Dungeons und Schlachtzügen|r: Die Zeiten ihrer Fähigkeiten stammen jetzt aus Kämpfen, die Spieler im Live-Spiel aufgezeichnet haben – bis zu 20 Siege je Boss. Das gilt für fast 200 Dungeonbosse und 17 Raidkämpfe, Onyxia eingeschlossen. Wo deine eigenen Kämpfe schon Zeiten haben, gehen diese weiter vor.",
+            "|cff7C6CFFFähigkeiten bei bestimmtem Leben bleiben an ihrer Schwelle|r – ein Wutanfall bei 30 % kommt bei 30 %, nicht nach einer festen Zeit.",
+            "|cff7C6CFFNoch ohne Vorhersage|r: Bosse, die selten jemand legt oder deren Fähigkeiten keiner festen Zeit folgen. Bei Ravus and Darlissa, Del'lynar Songwood und Sonya Darkhallow fehlen noch genug Siege.",
+        },
+    },
+    {
         version = "1.1.2.0",
         date    = "10.12.2026",
         notes   = {

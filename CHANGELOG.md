@@ -9,6 +9,20 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.3.0] – 2026-12-10
+
+Bosszeiten aus Kampfaufzeichnungen (Warcraft Logs Forever) für Raids und Dungeons.
+
+### Neu
+- `data/boss_timers_logs.lua` **erzeugt** von `.github/scripts/import_wcl_timers.py` aus öffentlichen Berichten von Warcraft Logs Forever (API v2, nur Zahlen: Encounter, Zauber, Zeitpunkte; `community`). 214 Bosse: 17 der 22 Raidkämpfe, 197 von 264 Dungeonbossen, alle 29 Dungeons mit Kämpfen. Raids über die Siege der Ranglisten, Dungeons über `dungeonPulls` der Berichte, gefunden über die Zone und die zuletzt hochgeladenen Berichte von 600 Spielern (634 Berichte). Erster Einsatz p10–p90 (unter 5 Kämpfen min–max), Wiederholung nur wenn eng, Begleitzauber entfernt, höchstens 6 Zauber je Boss; Raideinträge `sync = false`.
+- `ui/bosstimers.lua` (`BTM.Of`): von Hand vor gemessen vor Classic; Lebensschwellen aus Classic bleiben, auch statt einer gemessenen Zeit desselben Zaubers (`BTM.merged`). `BTM.Count` zählt Hand und Messung zusammen.
+- `data/raids.lua`: Encounter 3485 (Ravus and Darlissa), 3487 (Del'lynar Songwood), 3489 (Khalith the Dreadspinner) aus den Ranglisten.
+- `load_test.lua`: Block „Bosszeiten: gemessen aus Kampfaufzeichnungen“ (Schlüssel = Codex-Boss, heile Fenster, Raid `sync = false`, Vorrang, Lebensschwellen); Classic- und Raidtest laufen ohne Messdaten.
+
+### Offen
+- Ohne Messung: Ravus and Darlissa, Del'lynar Songwood, Sonya Darkhallow (keine Siege in den Ranglisten); The Restoration of Ala'ro, The Wild King (keine feste Zeit); Dungeonbosse ohne Encounter-Nummer, mit < 3 Siegen oder ohne feste Zeit. Encounter 2797 und 2791 aus den Berichten kennt der Codex nicht.
+- Fenster aus 3–4 Kämpfen (Ruins of Lordaeron, Shadowfang Keep, City of Dalaran, Wailing Caverns) sind dünn belegt. Nichts davon im Spiel geprüft.
+
 ## [1.1.2.0] – 2026-12-10
 
 Update_10_12: alle Addons des Drafts durchgesehen.

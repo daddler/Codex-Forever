@@ -36,7 +36,8 @@ Vanilla r839 (All Rights Reserved – **nur Nummern**) für Encounter 3483
 of Decay.
 
 Je Boss jetzt: `npc`, `encounter` (fehlt = von niemandem gemessen, nie
-geraten), `abilities` (Zaubernummern; Name und Text liefert der Client),
+geraten; 3485, 3487, 3489 seit 1.1.3.0 aus den Encounter-Nummern der
+Ranglisten von Warcraft Logs Forever), `abilities` (Zaubernummern; Name und Text liefert der Client),
 `was` (Name im Beta-Client). Je Schlachtzug: `instance` (8. Wert von
 `GetInstanceInfo`) und `lootKey` (Bereich in `data/loot.lua`).
 
@@ -62,13 +63,16 @@ Erkennung im Kampf (`modules/bossid.lua`): Raidbosse sind Einträge wie
 Dungeonbosse, `dungeon` = Kennung des Schlachtzugs, dazu `raid = true`.
 `BM.LooksLikeBoss` nimmt bei Raidbossen den Totenkopf (Stufe −1) – Stufe
 und Feindschaft gibt der Client offen heraus. Vorhersage:
-`data/boss_timers_live.lua` (von Hand, nur Zahlen), siehe
+`data/boss_timers_live.lua` (von Hand, nur Zahlen) und seit 1.1.3.0
+`data/boss_timers_logs.lua` (erzeugt aus Kampfaufzeichnungen von Warcraft
+Logs Forever, nur Zahlen, 17 der 22 Raidkämpfe), siehe
 `docs/systems/ui.md`, Abschnitt *Bosskämpfe*. Beute: `data/loot.lua`
 (AtlasLootClassic 1.6.5, erste Beute für elf Bosse), auf der Bossseite
 höchstens 16 Namen vom Client.
 
-Nicht übernommen: die Zeiten von Onyxia (gelten nur mit Kampflog, auf
-Forever nutzt die Vorlage sie selbst nicht); Code, Texte und Töne von
+Nicht übernommen: die Zeiten von Onyxia aus DBM (gelten nur mit Kampflog,
+auf Forever nutzt die Vorlage sie selbst nicht – Onyxias Zeiten kommen seit
+1.1.3.0 aus 20 aufgezeichneten Siegen); Code, Texte und Töne von
 DBM/BigWigs (Lizenz). Gemeinsames Teilen der Messdaten (`WCBM`) gilt
 weiter nur für Dungeonbosse.
 
