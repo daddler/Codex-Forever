@@ -441,8 +441,8 @@ local function ViewDiagnose(y)
 
     -- Ausdrücklich ein Text und keine Null: "noch nicht veröffentlicht"
     -- ist die Auskunft, eine 0 wäre eine Behauptung. Und eine Zahl
-    -- allein wäre hier inzwischen auch eine: die Listen stammen aus
-    -- dem Beta-Client, also steht der Vorbehalt in derselben Zeile.
+    -- allein wäre hier inzwischen auch eine: die Listen sind seit dem
+    -- 10.12.2026 gesammelt, also steht der Vorbehalt in derselben Zeile.
     local bossValue
     if not bosses then
         bossValue = WeintCodex.ColorText("textDim", "noch nicht veröffentlicht")
@@ -450,7 +450,7 @@ local function ViewDiagnose(y)
         bossValue = tostring(bosses)
     else
         bossValue = bosses .. " "
-            .. WeintCodex.ColorText("textDim", "(vorläufig)")
+            .. WeintCodex.ColorText("textDim", "(gesammelt)")
     end
     y = Info(y, "Bosse", bossValue)
 
@@ -465,12 +465,10 @@ local function ViewDiagnose(y)
     y = Info(y, "Spezialisierungen",
         tostring(#(WeintCodex_Specs or {})))
 
-    y = Note(y, "Die Bosslisten der Schlachtzüge stammen aus dem"
-        .. " Beta-Client und sind von Blizzard nicht bestätigt — Namen"
-        .. " und Reihenfolge können sich bis zum Erscheinen ändern. Zu"
-        .. " den Dungeonbossen und zu Onyxias Hort liegt nichts vor;"
-        .. " WeintCodex trägt sie nach und erfindet sie bis dahin"
-        .. " nicht. Was eine Rolle an einem Boss zu tun hat, weiß das"
+    y = Note(y, "Die Bosslisten der Schlachtzüge sind seit dem Start"
+        .. " am 09.12.2026 von Spielern im Spiel gesammelt — Blizzard"
+        .. " hat sie nicht veröffentlicht, einzelne Namen oder die"
+        .. " Reihenfolge können abweichen. Was eine Rolle an einem Boss zu tun hat, weiß das"
         .. " Addon nur, wenn der Bot es geliefert hat. Verzauberungen,"
         .. " Sockel, Umschmieden, Simmen und WeakAuras gibt es in"
         .. " dieser Fassung gar nicht.", "textDim")

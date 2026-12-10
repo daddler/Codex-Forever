@@ -90,6 +90,18 @@ S.BETA_69913 = {
     label = "Beta-Client 1.60.1.69913",
 }
 
+-- Die Schlachtzuege seit dem Start am 09.12.2026 (Update 10.12.2026):
+-- Encounter- und NPC-Nummern und die Namen der Kaempfe, wie sie der
+-- Live-Client 1.60.1.71309 fuehrt - gelesen von Spieler-Addons, nicht
+-- von uns. Darum `community`, nicht `release`: Blizzard hat keine Liste
+-- veroeffentlicht.
+S.LIVE_RAIDS = {
+    kind  = "community",
+    build = "1.60.1.71309",
+    date  = "10.12.2026",
+    label = "von Spielern gesammelt",
+}
+
 -- Was Blizzard auf der BlizzCon 2026 gezeigt hat. Die neun Dungeons
 -- mit Name, Gebiet und Stufenbereich stammen von dort; ebenso die
 -- zwei Bosse der Drowned City, die auf dem Messeboden spielbar war.

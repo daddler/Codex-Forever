@@ -124,9 +124,10 @@ local function InstanceInspector(raid, lock)
     if not known then
         bossValue, bossColor = "noch nicht bekannt", "textFaint"
     elseif source then
-        -- Die Zahl steht da, aber nicht allein: "8 (vorläufig)" ist
-        -- eine andere Aussage als "8".
-        bossValue, bossColor = #raid.bosses .. " (vorläufig)", "textNormal"
+        -- Die Zahl steht da, aber nicht allein: "8 (gesammelt)" ist
+        -- eine andere Aussage als "8" (10.12.2026: seit dem Start der
+        -- Schlachtzüge von Spielern gesammelt, nicht mehr vorläufig).
+        bossValue, bossColor = #raid.bosses .. " (gesammelt)", "textNormal"
     else
         bossValue, bossColor = tostring(#raid.bosses), "textNormal"
     end
@@ -149,10 +150,10 @@ local function InstanceInspector(raid, lock)
             title    = "Woher die Bossliste stammt",
             subtitle = source,
             lines    = {
-                "Aus den Dateien des Beta-Clients, nicht aus",
-                "einer Ankündigung. Namen und Reihenfolge",
-                "sind nicht bestätigt und ändern sich von",
-                "Build zu Build.",
+                "Namen seit dem Start am 09.12.2026",
+                "von Spielern im Spiel gesammelt. Die",
+                "Reihenfolge stammt noch aus der Beta",
+                "und ist nicht gemessen.",
             },
         }
     end
@@ -321,7 +322,7 @@ local function DrawInstance(f, raid)
         -- Der ehrliche Leerzustand. Er sagt, WARUM nichts da ist und
         -- ab wann etwas da sein wird.
         hintText = "Welche Bosse in " .. raid.name .. " stehen, ist noch nicht "
-            .. "veröffentlicht – auch im Beta-Client steht dazu keine Liste. "
+            .. "bekannt – auch seit dem Start hat niemand eine Liste gesammelt. "
             .. "WeintCodex trägt sie nach, sobald sie feststehen, und "
             .. "erfindet sie bis dahin nicht."
         hintNote = "Schlachtzüge öffnen am " .. (raid.opensAt or "—")

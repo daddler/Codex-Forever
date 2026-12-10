@@ -18,6 +18,14 @@
 -- ab jetzt. Ohne Beobachtung wird das Fenster nur breiter, nie geraten enger.
 -- Eigene Messung (SavedData.bossLearn) geht vor: steht eine Leiste fuer
 -- denselben Zauber schon, bleibt sie.
+--
+-- 1.1.2.0: Schlachtzuege. data/boss_timers_live.lua traegt im Live-Spiel
+-- gemessene Zeiten (`community`) und geht dem Classic-Bestand vor. Dazu
+-- drei Formen: Folgezauber ("after": nach dem Ausloeser), feste Zeitpunkte
+-- ab Pull ("seq") und `sync` - Raidbosse wirken viele Zauber mit geheimem
+-- Namen; ein offenes Fenster darf dort nur ein Kanalisieren fangen
+-- ("channel") oder gar keinen geheimen Zauber (false), sonst setzte jeder
+-- Schlag die Uhr zurueck.
 --------------------------------------------------
 
 WeintCodex = WeintCodex or {}
@@ -30,6 +38,7 @@ local Plain = K.Plain
 BT.SLACK = 1.5          -- s: so weit ausserhalb des Fensters zaehlt ein Zauber noch
 BT.DEDUP = 2            -- s: Start und Erfolg desselben Zaubers einmal
 BT.state = {}           -- Faehigkeiten dieses Kampfes
+BT.follow = {}          -- Ausloeser-Zauber -> { { Zauber, frueh, spaet }, ... }
 BT.stats = { started = 0, synced = 0, unmatched = 0 }
 
 local function Now() return _G.GetTime() end
@@ -58,9 +67,13 @@ local function SpellIcon(id)
 end
 
 function BT.Of(codex)
+    if type(codex) ~= "table" or not codex.dungeon or not codex.boss then return nil end
+    local k = codex.dungeon .. "/" .. codex.boss
+    local live = WeintCodex.BossTimersLive
+    if type(live) == "table" and live[k] then return live[k], "live" end
     local all = WeintCodex.BossTimers
-    if type(codex) ~= "table" or type(all) ~= "table" then return nil end
-    return all[codex.dungeon .. "/" .. codex.boss]
+    if type(all) ~= "table" then return nil end
+    return all[k], "classic"
 end
 
 local Show
@@ -82,6 +95,13 @@ Show = function(a)
         local v = t._v
         t.onEnd = function()
             if t._v ~= v then return end
+            -- Feste Zeitpunkte: der naechste, gesehen oder nicht.
+            if a.seq then
+                a.idx = a.idx + 1
+                local t = a.seq[a.idx]
+                if t then a.lo, a.hi = a.t0 + t, a.t0 + t + a.spread Show(a) end
+                return
+            end
             -- Nicht gesehen: wiederholt er, liegt das naechste Fenster
             -- zwischen "frueh nach dem fruehesten" und "spaet nach dem spaetesten".
             if a.rlo > 0 then
@@ -96,20 +116,39 @@ end
 function BT.Start()
     local BM = WeintCodex.UIBossMod
     for k in pairs(BT.state) do BT.state[k] = nil end
+    for k in pairs(BT.follow) do BT.follow[k] = nil end
     local f = BM and BM.fight
     if not (f and BM.Opt("bossLearn")) then return 0 end
-    local list = BT.Of(f.codex)
+    local list, kind = BT.Of(f.codex)
     if not list then return 0 end
     local n = 0
     local t0 = f.start or Now()
     for _, e in ipairs(list) do
         local name = SpellName(e[1])
         if name and not BM.timers[("nx" .. name)] then
-            if e[2] == "hp" then
+            local fol = (e[2] == "after" and { e[3], e[4], e[5] }) or e.after
+            if fol then
+                local l = BT.follow[fol[1]] or {}
+                l[#l + 1] = { id = e[1], name = name, lo = fol[2], hi = math.max(fol[3] or fol[2], fol[2]), sync = e.sync }
+                BT.follow[fol[1]] = l
+            end
+            if e[2] == "after" then
+                n = n + 1
+            elseif e[2] == "hp" then
                 BM.watch[#BM.watch + 1] = { spell = name, kind = "hp", at = e[3], icon = SpellIcon(e[1]), armed = true }
                 n = n + 1
+            elseif e[2] == "seq" then
+                local first = type(e[3]) == "table" and e[3][1]
+                if first then
+                    local a = { id = e[1], name = name, icon = SpellIcon(e[1]), seq = e[3], idx = 1, t0 = t0,
+                        spread = e[4] or 0, lo = t0 + first, hi = t0 + first + (e[4] or 0), rlo = 0, rhi = 0,
+                        sync = e.sync, kind = kind }
+                    BT.state[name] = a
+                    Show(a)
+                    n = n + 1
+                end
             else
-                local a = { id = e[1], name = name, icon = SpellIcon(e[1]),
+                local a = { id = e[1], name = name, icon = SpellIcon(e[1]), kind = kind, sync = e.sync,
                     lo = t0 + e[2], hi = t0 + math.max(e[3], e[2]), rlo = e[4] or 0, rhi = math.max(e[5] or 0, e[4] or 0) }
                 BT.state[name] = a
                 Show(a)
@@ -119,12 +158,28 @@ function BT.Start()
     end
     BT.stats.started = BT.stats.started + 1
     f._classic = n
+    f._timerKind = kind
     return n
 end
 
 -- Ein Zauber des Bosses (Name offen oder geheim). Offene Nummer: direkt die
--- Faehigkeit. Sonst: genau eine Faehigkeit, deren Fenster jetzt offen ist.
-function BT.Cast(spellID)
+-- Faehigkeit. Sonst: genau eine Faehigkeit, deren Fenster jetzt offen ist
+-- und die einen geheimen Zauber dieser Art annimmt (`sync`).
+local function Follow(id, now)
+    local BM = WeintCodex.UIBossMod
+    for _, fo in ipairs(BT.follow[id] or {}) do
+        local a = BT.state[fo.name]
+        if not a or a.rlo == 0 then
+            a = a or { id = fo.id, name = fo.name, icon = SpellIcon(fo.id), rlo = 0, rhi = 0, sync = fo.sync }
+            a.lo, a.hi, a.at = now + fo.lo, now + fo.hi, nil
+            BT.state[fo.name] = a
+            BM.Stop("nx" .. fo.name)
+            Show(a)
+        end
+    end
+end
+
+function BT.Cast(spellID, channel)
     local BM = WeintCodex.UIBossMod
     if not (BM and BM.fight) then return nil end
     local any = false
@@ -135,11 +190,15 @@ function BT.Cast(spellID)
     spellID = Plain(spellID)
     if type(spellID) == "number" then
         for _, a in pairs(BT.state) do if a.id == spellID then hit = a end end
-        if not hit then return nil end
+        if not hit then
+            if BT.follow[spellID] then Follow(spellID, now) end
+            return nil
+        end
     else
         local n = 0
         for _, a in pairs(BT.state) do
-            if now >= a.lo - BT.SLACK and now <= a.hi + BT.SLACK and not (a.at and now - a.at < BT.DEDUP) then
+            local takes = (a.sync == nil) or (a.sync == "channel" and channel)
+            if takes and now >= a.lo - BT.SLACK and now <= a.hi + BT.SLACK and not (a.at and now - a.at < BT.DEDUP) then
                 hit, n = a, n + 1
             end
         end
@@ -148,23 +207,31 @@ function BT.Cast(spellID)
     if hit.at and now - hit.at < BT.DEDUP then return hit end
     hit.at = now
     BT.stats.synced = BT.stats.synced + 1
-    if hit.rlo > 0 then
+    if hit.seq then
+        hit.idx = hit.idx + 1
+        local t = hit.seq[hit.idx]
+        if t then hit.lo, hit.hi = hit.t0 + t, hit.t0 + t + hit.spread Show(hit)
+        else BT.state[hit.name] = nil BM.Stop("nx" .. hit.name) end
+    elseif hit.rlo > 0 then
         hit.lo, hit.hi = now + hit.rlo, now + hit.rhi
         Show(hit)
     else
         BT.state[hit.name] = nil
         BM.Stop("nx" .. hit.name)
     end
+    Follow(hit.id, now)
     return hit
 end
 
 function BT.Stop()
     for k in pairs(BT.state) do BT.state[k] = nil end
+    for k in pairs(BT.follow) do BT.follow[k] = nil end
 end
 
--- Fuer /wcui bosse.
+-- Fuer /wcui bosse: Bosse mit Zeiten aus Classic, aus dem Live-Spiel.
 function BT.Count()
-    local n = 0
+    local n, l = 0, 0
     for _ in pairs(WeintCodex.BossTimers or {}) do n = n + 1 end
-    return n
+    for _ in pairs(WeintCodex.BossTimersLive or {}) do l = l + 1 end
+    return n, l
 end

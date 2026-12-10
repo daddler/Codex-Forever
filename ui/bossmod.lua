@@ -1582,6 +1582,12 @@ function BM.LooksLikeBoss(unit, c)
         local ok, v = pcall(_G.UnitIsBossMob, unit)
         if ok and Plain(v) == true then return true end
     end
+    -- 1.1.2.0: Raidbosse tragen den Totenkopf (Stufe -1); Stufe und
+    -- Feindschaft gibt der Client offen heraus, auch wo Name und GUID geheim sind.
+    if c.raid then
+        local lv = _G.UnitLevel and Plain(_G.UnitLevel(unit))
+        return lv == -1
+    end
     local J = WeintCodex.DungeonJournal
     local l = J and J.BOSS_LEVEL and J.BOSS_LEVEL[c.dungeon] and J.BOSS_LEVEL[c.dungeon][c.boss]
     if not l then return false end
@@ -1751,7 +1757,7 @@ function BM.CastStart(unit, channel)
         BM.stats.castSecret = BM.stats.castSecret + 1
         -- 1.1.1.0: geheim - das Ereignis zaehlt trotzdem fuer die Fenster aus Classic.
         local BTM = WeintCodex.UIBossTimers
-        if BTM then BTM.Cast(nil) end
+        if BTM then BTM.Cast(nil, channel) end
         return nil
     end
     -- Kanalisiert: 7. Wert, sonst der 8.: "nicht unterbrechbar".
@@ -2385,7 +2391,7 @@ function BM.Report()
     for d in pairs(set or {}) do list[#list + 1] = d end
     table.sort(list)
     add(string.format("Bosse-Bericht · Instanz %s · Nummer %s → %s", tostring(BM.InstanceName()), tostring(iid),
-        #list > 0 and table.concat(list, ", ") or "kein Dungeon des Codex"))
+        #list > 0 and table.concat(list, ", ") or "keine Instanz des Codex"))
     local n, e, i = BID.Counts()
     local learned = 0
     local sd = WeintCodex.SavedData
@@ -2414,9 +2420,11 @@ function BM.Report()
     end
     local BTM = WeintCodex.UIBossTimers
     if BTM then
-        add(string.format("Zeiten aus Classic: %d Bosse · Kämpfe mit Vorhersage: %d · Zauber zugeordnet: %d · nicht eindeutig: %d%s",
-            BTM.Count(), BTM.stats.started, BTM.stats.synced, BTM.stats.unmatched,
-            f and string.format(" · dieser Kampf: %d Fähigkeiten", f._classic or 0) or ""))
+        local nc, nl = BTM.Count()
+        add(string.format("Zeiten: %d Bosse aus Classic, %d aus dem Live-Spiel · Kämpfe mit Vorhersage: %d · Zauber zugeordnet: %d · nicht eindeutig: %d%s",
+            nc, nl or 0, BTM.stats.started, BTM.stats.synced, BTM.stats.unmatched,
+            f and string.format(" · dieser Kampf: %d Fähigkeiten (%s)", f._classic or 0,
+                f._timerKind == "live" and "Live" or (f._timerKind and "Classic" or "keine")) or ""))
     end
     add(string.format("Zauber gesehen: %d · davon ohne offene Zeit: %d · ohne offenen Namen: %d%s", BM.stats.casts or 0,
         BM.stats.castSecret or 0, BM.stats.learnHidden or 0,

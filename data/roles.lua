@@ -167,6 +167,30 @@ end
 -- ausdrücklich nil und nicht eine leere Liste, damit die Oberfläche
 -- "gesperrt" von "nichts geliefert" unterscheiden kann.
 
+-- 1.1.2.0: Vier Raidbosse heissen seit dem Start live anders als in der
+-- Beta (`was` in data/raids.lua). Notizen, die der Bot noch unter dem
+-- alten Namen geliefert hat, gelten weiter - sonst stünde bei Chillhowl
+-- "nichts geliefert", obwohl die Gilde zur Deepscar Matriarch etwas hat.
+-- Der neue Name gewinnt, wenn beide da sind.
+local wasOf
+local function Entry(data, bossName)
+    local entry = data[bossName]
+    if type(entry) == "table" then return entry end
+    if not wasOf then
+        wasOf = {}
+        local raids = WeintCodex.RaidData and WeintCodex.RaidData.All and WeintCodex.RaidData.All()
+        for _, raid in ipairs(type(raids) == "table" and raids or {}) do
+            for _, boss in ipairs(raid.bosses or {}) do
+                if boss.was and boss.name then wasOf[boss.name] = boss.was end
+            end
+        end
+    end
+    local old = wasOf[bossName]
+    entry = old and data[old]
+    if type(entry) == "table" then return entry end
+    return nil
+end
+
 local function TipsAllowed()
     if not (WeintCodex.Access and WeintCodex.Access.Can) then return true end
     return WeintCodex.Access.Can("bossguides.tips")
@@ -191,7 +215,7 @@ function WeintCodex.Roles.Tips(bossName, role)
     local data = sd and sd.bossData
     if type(data) ~= "table" then return nil end
 
-    local entry = data[bossName]
+    local entry = Entry(data, bossName)
     if type(entry) ~= "table" then return nil end
 
     local tips = entry[role]
@@ -210,7 +234,7 @@ function WeintCodex.Roles.HasTips(bossName)
     local data = sd and sd.bossData
     if type(data) ~= "table" then return false end
 
-    local entry = data[bossName]
+    local entry = Entry(data, bossName)
     if type(entry) ~= "table" then return false end
 
     for _, role in ipairs(WeintCodex.Roles.ORDER) do

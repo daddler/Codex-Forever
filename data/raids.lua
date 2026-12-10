@@ -21,8 +21,10 @@
 --
 --   `bossSource = nil`   keine Liste. Die Oberfläche sagt "noch nicht
 --                        bekannt" - wie bisher.
---   `bossSource.kind`    "beta"    aus dem Beta-Client, vorläufig.
---                        "release" von Blizzard bestätigt.
+--   `bossSource.kind`    "beta"      aus dem Beta-Client, vorläufig.
+--                        "community" seit 10.12.2026: im Live-Client
+--                                    von Spielern gesammelt.
+--                        "release"   von Blizzard bestätigt.
 --
 -- Eine vorläufige Liste wird überall als vorläufig ausgewiesen. Sie
 -- zu zeigen und dabei so zu tun, als stünde sie fest, wäre genau der
@@ -60,7 +62,20 @@
 -- spaetere Client-Update 1.60.1.69913 hat an den Encounterdaten
 -- nichts geaendert, und eine hochgezaehlte Buildnummer waere eine
 -- Pruefung, die nie stattgefunden hat.
-local BETA_CLIENT = WeintCodex.Sources.BETA_69876
+local BETA_CLIENT = WeintCodex.Sources.BETA_69876   -- nur noch fuer die Reihenfolge, siehe unten
+local LIVE = WeintCodex.Sources.LIVE_RAIDS
+
+-- UPDATE 10.12.2026: Die Schlachtzuege sind seit dem 09.12.2026 offen.
+-- Namen, Encounter- und NPC-Nummern stammen jetzt aus dem Live-Client
+-- (gelesen von Naowh Forever 1.9.4, RaidTools/Data/Raids.lua, MIT, und
+-- DBM-Raids-Vanilla r839, nur Nummern) - Herkunft `community`.
+-- Vier Kaempfe heissen live anders als im Beta-Client: `was` haelt den
+-- alten Namen (die Kennung `id` bleibt, an ihr haengen Fortschritt und
+-- die Bossnotizen des Bots). `encounter = nil`: die Nummer ist noch von
+-- niemandem gemessen - nie geraten.
+-- DIE REIHENFOLGE (`order`) bleibt die des Beta-Clients: Naowh nennt die
+-- seine ausdruecklich "die des Erfolgs, nicht bestaetigt", DBM fuehrt
+-- keine. Eine bessere Quelle gibt es nicht.
 
 WeintCodex_Raids = {
 
@@ -70,17 +85,18 @@ WeintCodex_Raids = {
         size     = 10,
         release  = "Erscheinungsinhalt",
         opensAt  = "09.12.2026",
+        instance = 3052,
         journalId = nil,
-        bossSource = BETA_CLIENT,
+        bossSource = LIVE,
         bosses   = {
-            { id = "deepscar_matriarch",   name = "Deepscar Matriarch",     order = 1 },
-            { id = "khalith_dreadspinner", name = "Khalith the Dreadspinner", order = 2 },
-            { id = "amethrax",             name = "Amethrax",               order = 3 },
-            { id = "ravus_and_darlissa",   name = "Ravus and Darlissa",     order = 4 },
-            { id = "elder_tangleclaw",     name = "Elder Tangleclaw",       order = 5 },
-            { id = "well_of_sorrow",       name = "Well of Sorrow",         order = 6 },
-            { id = "dellynar_songwood",    name = "Del'lynar Songwood",     order = 7 },
-            { id = "sonya_darkhallow",     name = "Sonya Darkhallow",       order = 8 },
+            { id = "deepscar_matriarch",   name = "Chillhowl", was = "Deepscar Matriarch", order = 1, npc = 259867, encounter = 3491 },
+            { id = "khalith_dreadspinner", name = "Khalith the Dreadspinner", order = 2, npc = 259902 },
+            { id = "amethrax",             name = "Amethrax",               order = 3, npc = 259907, encounter = 3484 },
+            { id = "ravus_and_darlissa",   name = "Ravus and Darlissa",     order = 4, npc = 259905 },
+            { id = "elder_tangleclaw",     name = "Elder Tangleclaw",       order = 5, npc = 259904, encounter = 3486 },
+            { id = "well_of_sorrow",       name = "Well of Sorrow",         order = 6, npc = 259866, encounter = 3483 },
+            { id = "dellynar_songwood",    name = "Del'lynar Songwood",     order = 7, npc = 259911 },
+            { id = "sonya_darkhallow",     name = "Sonya Darkhallow",       order = 8, npc = 259912, encounter = 3490 },
         },
     },
 
@@ -90,41 +106,41 @@ WeintCodex_Raids = {
         size     = 20,
         release  = "Erscheinungsinhalt",
         opensAt  = "09.12.2026",
+        instance = 2981,
         journalId = nil,
-        bossSource = BETA_CLIENT,
+        bossSource = LIVE,
         bosses   = {
-            { id = "bandalar",             name = "Bandalar",              order = 1 },
-            { id = "time_lost_battalion",  name = "Time-Lost Battalion",   order = 2 },
-            { id = "old_gloomlurker",      name = "Old Gloomlurker",       order = 3 },
-            { id = "kathris_the_haunted",  name = "Kathris the Haunted",   order = 4 },
-            { id = "elder_minderel",       name = "Elder Minderel",        order = 5 },
-            { id = "council_of_thorns",    name = "Council of Thorns",     order = 6 },
-            { id = "the_wild_king",        name = "The Wild King",         order = 7 },
-            { id = "ancient_of_decay",     name = "Ancient of Decay",      order = 8 },
-            { id = "sylvesteris_dusksong", name = "Sylvesteris Dusksong",  order = 9 },
-            { id = "gharalis_the_abyssal", name = "Gharalis the Abyssal",  order = 10 },
-            { id = "anara_chillwind",      name = "Anara Chillwind",       order = 11 },
-            { id = "tracker_stillwind",    name = "Tracker Stillwind",     order = 12 },
-            { id = "nythus_the_dreambound", name = "Nythus the Dreambound", order = 13 },
+            { id = "bandalar",             name = "Bandalar",              order = 1, npc = 249790, encounter = 3337 },
+            { id = "time_lost_battalion",  name = "Time-Lost Battalion",   order = 2, encounter = 3339 },
+            { id = "old_gloomlurker",      name = "Old Gloomlurker",       order = 3, npc = 250070, encounter = 3338 },
+            { id = "kathris_the_haunted",  name = "Kathris the Haunted",   order = 4, npc = 250077, encounter = 3346 },
+            { id = "elder_minderel",       name = "The Restoration of Ala'ro", was = "Elder Minderel", order = 5, npc = 253861, encounter = 3342 },
+            { id = "council_of_thorns",    name = "Council of Thorns",     order = 6, npc = 250082, encounter = 3347 },
+            { id = "the_wild_king",        name = "The Wild King",         order = 7, npc = 250079, encounter = 3349 },
+            { id = "ancient_of_decay",     name = "Ancient of Decay",      order = 8, npc = 250076, encounter = 3344 },
+            { id = "sylvesteris_dusksong", name = "Sylvestris Dusksong", was = "Sylvesteris Dusksong", order = 9, npc = 257638, encounter = 3340 },
+            { id = "gharalis_the_abyssal", name = "Gharalis the Abyssal",  order = 10, npc = 250075, encounter = 3345 },
+            { id = "anara_chillwind",      name = "Priestess of the Eclipse", was = "Anara Chillwind", order = 11, npc = 249787, encounter = 3341 },
+            { id = "tracker_stillwind",    name = "Tracker Stillwind",     order = 12, npc = 250074, encounter = 3343 },
+            { id = "nythus_the_dreambound", name = "Nythus the Dreambound", order = 13, npc = 250078, encounter = 3348 },
         },
     },
 
     {
-        -- ONYXIAS HORT BLEIBT LEER, und das ist die Probe aufs Exempel.
-        -- Dass Onyxia die einzige Bossin ihres Horts ist, weiss jeder
-        -- aus zwanzig Jahren Azeroth - im Beta-Client steht für diese
-        -- Instanz aber keine Encounter-Liste, und Blizzard hat zu
-        -- Änderungen am Kampf nichts gesagt. "Weiss man doch" ist
-        -- keine Quelle. Sobald der Client eine Liste führt, steht sie
-        -- hier, mit ihrer Herkunft daneben.
+        -- ONYXIAS HORT war leer, solange keine Quelle eine Liste fuehrte
+        -- ("weiss man doch" ist keine). Seit dem Start fuehrt der
+        -- Live-Client den Kampf: Encounter 1084, NPC 10184.
         id       = "onyxias_hort",
         name     = "Onyxias Hort",
         size     = 40,
         release  = "Erscheinungsinhalt",
         opensAt  = "09.12.2026",
+        instance = 249,
         journalId = nil,
-        bossSource = nil,
-        bosses   = {},
+        bossSource = LIVE,
+        bosses   = {
+            { id = "onyxia", name = "Onyxia", order = 1, npc = 10184, encounter = 1084 },
+        },
     },
 
 }

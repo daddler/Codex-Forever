@@ -38,6 +38,32 @@ local function Plain(v)
     return v
 end
 
+-- 1.1.2.0: Schlachtzuege. Seit dem Start (09.12.2026) fuehrt data/raids.lua
+-- je Boss NPC- und Encounter-Nummer, je Schlachtzug die Instanznummer
+-- (gesammelt, `community`). Ein Raidboss ist ein Eintrag wie ein Dungeonboss:
+-- `dungeon` = Kennung des Schlachtzugs, dazu `raid = true`.
+local raidIdx
+local function Raids()
+    if raidIdx then return raidIdx end
+    raidIdx = { npc = {}, enc = {}, inst = {}, name = {} }
+    local RD = WeintCodex.RaidData
+    for _, r in ipairs(RD and RD.All and RD.All() or {}) do
+        if type(r.instance) == "number" then raidIdx.inst[r.instance] = { [r.id] = true } end
+        for _, b in ipairs(r.bosses or {}) do
+            local e = { r.id, b.id, b.name }
+            if type(b.npc) == "number" then raidIdx.npc[b.npc] = e end
+            if type(b.encounter) == "number" then raidIdx.enc[b.encounter] = e end
+            raidIdx.name[r.id .. "/" .. b.id] = b.name
+        end
+    end
+    return raidIdx
+end
+function BID.IsRaid(dungeon)
+    if type(dungeon) ~= "string" then return false end
+    for _, set in pairs(Raids().inst) do if set[dungeon] then return true end end
+    return false
+end
+
 -- Name zum Vergleich: klein, ohne Satzzeichen und Leerraum, ohne Artikel.
 local UPPER = { ["Ä"] = "ä", ["Ö"] = "ö", ["Ü"] = "ü" }
 function BID.Norm(s)
@@ -75,15 +101,18 @@ function BID.DeName(dungeon, boss)
             end
         end
     end
-    return deOf[(dungeon or "") .. "/" .. (boss or "")]
+    local k = (dungeon or "") .. "/" .. (boss or "")
+    return deOf[k] or Raids().name[k]
 end
 
 local function Entry(dungeon, boss, npc, part)
     local B = WeintCodex.BossNpcs
     local main = npc and B and B[npc]
     local en = main and main[2] == boss and main[4] or nil
+    local raid = BID.IsRaid(dungeon) or nil
+    if raid and not en then en = Raids().name[dungeon .. "/" .. boss] end
     return { dungeon = dungeon, boss = boss, de = BID.DeName(dungeon, boss), en = en, npc = npc,
-             part = part and true or nil }
+             part = part and true or nil, raid = raid }
 end
 
 -- 2. NPC-Nummer -> Eintrag. Die Clienttabellen (boss_ids_nf) vor der Beute.
@@ -92,6 +121,8 @@ function BID.Npc(npc)
     local ids = WeintCodex.BossIds
     local e = ids and ids.NPC and ids.NPC[npc]
     if e then return Entry(e[1], e[2], npc, e[3]) end
+    e = Raids().npc[npc]
+    if e then return Entry(e[1], e[2], npc) end
     e = WeintCodex.BossNpcs and WeintCodex.BossNpcs[npc]
     if e then return Entry(e[1], e[2], npc, false) end
     e = WeintCodex.BossNpcParts and WeintCodex.BossNpcParts[npc]
@@ -120,6 +151,8 @@ function BID.Encounter(id)
     local ids = WeintCodex.BossIds
     local e = ids and ids.ENCOUNTER and ids.ENCOUNTER[id]
     if e then return Entry(e[1], e[2]) end
+    e = Raids().enc[id]
+    if e then return Entry(e[1], e[2]) end
     local sd = WeintCodex.SavedData
     local l = type(sd) == "table" and type(sd.bossEnc) == "table" and sd.bossEnc[id]
     if type(l) == "string" then
@@ -135,6 +168,7 @@ function BID.Learn(id, e)
     if type(id) ~= "number" or type(e) ~= "table" or not e.dungeon or not e.boss then return false end
     local ids = WeintCodex.BossIds
     if ids and ids.ENCOUNTER and ids.ENCOUNTER[id] then return false end
+    if Raids().enc[id] then return false end
     local sd = WeintCodex.SavedData
     if type(sd) ~= "table" then return false end
     sd.bossEnc = type(sd.bossEnc) == "table" and sd.bossEnc or {}
@@ -156,7 +190,10 @@ function BID.Here()
     local id = BID.InstanceID()
     local ids = WeintCodex.BossIds
     local list = id and ids and ids.INSTANCE and ids.INSTANCE[id]
-    if not list then return nil, id end
+    if not list then
+        if id and Raids().inst[id] then return Raids().inst[id], id end
+        return nil, id
+    end
     if not hereSets[id] then
         local set = {}
         for _, d in ipairs(list) do set[d] = true end
@@ -202,6 +239,11 @@ function BID.Names()
                 AddName(b.name, d.id, b.id) AddName(b.nameAlt, d.id, b.id) AddName(b.alt, d.id, b.id)
             end
         end
+    end
+    -- Schlachtzuege: Live-Name und der aus der Beta (`was`).
+    local RD = WeintCodex.RaidData
+    for _, r in ipairs(RD and RD.All and RD.All() or {}) do
+        for _, b in ipairs(r.bosses or {}) do AddName(b.name, r.id, b.id) AddName(b.was, r.id, b.id) end
     end
     return byName
 end

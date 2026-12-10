@@ -149,6 +149,8 @@ data/boss_npcs_ofa.lua
 data/boss_ids_nf.lua
 # Zeiten der Bossfaehigkeiten aus den Kampfskripten von Classic (1.1.1.0, erzeugt); gelesen von ui/bosstimers.lua.
 data/boss_timers_classic.lua
+# Zeiten der Raidbosse aus dem Live-Spiel (1.1.2.0, von Hand, nur Zahlen); gelesen von ui/bosstimers.lua.
+data/boss_timers_live.lua
 # Seltene Gegner (6.16.0.0, erzeugt); gelesen von ui/rares.lua.
 data/rares.lua
 # Buecher der Bibliothek (6.56.0.0, erzeugt); gelesen von modules/library.lua.

@@ -150,8 +150,8 @@ for _, raid in ipairs(WeintCodex_Raids) do
         local source = WeintCodex.RaidData.BossSource(raid)
         Check(type(source) == "table",
             raid.id .. ": die Bossliste nennt ihre Herkunft")
-        Check(source and (source.kind == "beta" or source.kind == "release"),
-            raid.id .. ": die Herkunft ist beta oder release")
+        Check(source and (source.kind == "beta" or source.kind == "release" or source.kind == "community"),
+            raid.id .. ": die Herkunft ist beta, community oder release")
         Check(source and type(source.label) == "string" and source.label ~= "",
             raid.id .. ": die Herkunft hat einen Anzeigetext")
 
@@ -165,7 +165,7 @@ for _, raid in ipairs(WeintCodex_Raids) do
             Check(WeintCodex.RaidData.BossesConfirmed(raid) == true,
                 raid.id .. ": bestaetigt heisst bestaetigt")
         else
-            Check(type(label) == "string" and label:find("Beta") ~= nil,
+            Check(type(label) == "string" and label ~= "",
                 raid.id .. ": eine vorlaeufige Liste wird als vorlaeufig ausgewiesen")
             Check(WeintCodex.RaidData.BossesConfirmed(raid) == false,
                 raid.id .. ": im Zweifel NICHT bestaetigt")

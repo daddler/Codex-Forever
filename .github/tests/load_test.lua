@@ -402,6 +402,20 @@ do
     EveryBoss("mit gesperrtem Zugriffsprofil")
     WeintCodex.Access.Can = realCan
 
+    -- 1.1.2.0: Notizen unter dem Beta-Namen gelten fuer den Live-Namen
+    -- (`was` in data/raids.lua) - aber nicht umgekehrt, und der neue
+    -- Name gewinnt.
+    _G.WeintCodex_SavedData.bossData = {
+        ["Deepscar Matriarch"] = { tank = { "alt" } },
+    }
+    Check(WeintCodex.Roles.HasTips("Chillhowl"),
+        "Notizen zur Deepscar Matriarch gelten fuer Chillhowl")
+    Check(WeintCodex.Roles.Tips("Chillhowl", "tank")[1] == "alt",
+        "Chillhowl liest die Tank-Notiz unter dem alten Namen")
+    _G.WeintCodex_SavedData.bossData["Chillhowl"] = { tank = { "neu" } }
+    Check(WeintCodex.Roles.Tips("Chillhowl", "tank")[1] == "neu",
+        "der Live-Name gewinnt vor dem alten")
+
     _G.WeintCodex_SavedData.bossData = {}
 end
 
@@ -28248,6 +28262,51 @@ do
     for i = #BM.watch, 1, -1 do BM.watch[i] = nil end
     BTM.Stop()
     Check(ok, "Vorhersage aus Classic: Fenster, eindeutig zuordnen, nie raten" .. (ok and "" or (": " .. tostring(err))))
+end
+do
+    -- 1.1.2.0: Schlachtzuege - erkannt ueber Encounter/NPC/Instanz, Zeiten aus dem Live-Spiel.
+    local BM, BTM, BID = WeintCodex.UIBossMod, WeintCodex.UIBossTimers, WeintCodex.BossID
+    local sv = { _G.GetTime, _G.C_Spell, BM.fight, BM.Opt }
+    local ok, err = pcall(function()
+        local e = BID.Encounter(3491)
+        assert(e and e.dungeon == "barrow_deeps" and e.boss == "deepscar_matriarch" and e.raid, "Chillhowl ueber Encounter")
+        assert(e.de == "Chillhowl", "Name des Raidbosses: " .. tostring(e.de))
+        local o = BID.Npc(10184)
+        assert(o and o.dungeon == "onyxias_hort" and o.boss == "onyxia" and o.raid, "Onyxia ueber NPC")
+        assert(BID.FromName("Deepscar Matriarch", { barrow_deeps = true }).boss == "deepscar_matriarch", "alter Name findet den Boss")
+        assert(not BID.Learn(3491, e), "bekannte Raid-Encounter werden nicht gelernt")
+        local now = 0
+        _G.GetTime = function() return now end
+        _G.C_Spell = { GetSpellName = function(id) return "Z" .. id end, GetSpellTexture = function() return 1 end }
+        BM.Opt = function() return true end
+        for k in pairs(BM.timers) do BM.timers[k] = nil end
+        BM.fight = { start = 0, codex = e }
+        local list, kind = BTM.Of(e)
+        assert(list and kind == "live", "Live-Zeiten vor Classic")
+        assert(BTM.Start() == 3, "drei Faehigkeiten bei Chillhowl")
+        assert(math.abs(BM.timers["nxZ1302882"].ends - 32.9) < 0.01, "Squall fruehestens nach 32,9 s")
+        -- Ein geheimer Zauber (kein Kanalisieren) im Squall-Fenster: nie Squall.
+        now = 35
+        assert(not BTM.Cast(nil, false), "geheimer Schlag ist kein Squall")
+        local a = BTM.Cast(nil, true)
+        assert(a and a.id == 1302882 and math.abs(a.lo - 85.5) < 0.01, "Kanalisieren = Squall, neu verankert")
+        assert(BM.timers["nxZ1304936"] and math.abs(BM.timers["nxZ1304936"].ends - 46) < 0.01, "Furious Smash 11 s nach Squall")
+        assert(BTM.state["Z1302770"] and math.abs(BTM.state["Z1302770"].lo - 53.1) < 0.01, "Toss 18,1 s nach Squall")
+        -- Well of Sorrow: feste Zeitpunkte, geheime Zauber gleichen nie ab.
+        now = 0
+        for k in pairs(BM.timers) do BM.timers[k] = nil end
+        BM.fight = { start = 0, codex = BID.Encounter(3483) }
+        assert(BTM.Start() == 3, "drei Faehigkeiten am Well of Sorrow")
+        now = 23
+        assert(not BTM.Cast(nil, true) and not BTM.Cast(nil, false), "ohne Bosseinheit: nur die Uhr")
+        local fl = BTM.state["Z1293569"]
+        assert(fl and fl.idx == 1 and math.abs(fl.lo - 22.6) < 0.01, "erste Flut nach 22,6 s")
+        BM.Stop("nxZ1293569")
+    end)
+    _G.GetTime, _G.C_Spell, BM.fight, BM.Opt = sv[1], sv[2], sv[3], sv[4]
+    for k in pairs(BM.timers) do BM.timers[k] = nil end
+    BTM.Stop()
+    Check(ok, "Schlachtzuege: Erkennung und Zeiten aus dem Live-Spiel" .. (ok and "" or (": " .. tostring(err))))
 end
 do
     local K, E = WeintCodex.UIKit, WeintCodex.UIEditMode
