@@ -478,6 +478,20 @@ Rezepte · Gilde · Planer · Merkliste · Abklingzeiten.
   setzt `NF_FIX.lf` (Lernstufe, in der beide übereinstimmen, vor dem Bestand,
   OneForAll gilt danach weiter) und nimmt Rezepte ohne bekannte Herkunft auf,
   wenn beide sie kennen (Pirschersteak, Großes Hummerbankett).
+- **Vorsicht beim Neuerzeugen (Update_10_12, 1.1.2.0):** Crafter's Journal liegt
+  in keinem Draft mehr. `import_naowh_prof.py` und `import_recipesources.py`
+  ohne zweiten Ordner werfen `NF_FIX.lf`, `NF_ADD` und die Händler/Quests der
+  zweiten Stimme weg (gesehen: −322 Zeilen). Darum: alten und neuen Stand von
+  Naowh/QuestieDB je **ohne** zweiten Ordner erzeugen und vergleichen – nur wenn
+  sich dabei etwas ändert, gezielt übernehmen. Am 10.12. war beides gleich,
+  die Dateien blieben.
+- **Dritte Stimme für Lücken (1.1.2.0):** `data/professions_wt.lua` (`P.WT_SRC`,
+  **erzeugt** von `.github/scripts/import_wt_recipesources.py` über
+  `wt_rs_dump.lua` aus „What's Training? – Recipe Sources“ 12.0.0, Teil
+  Camelot = Forever, MIT, nur Daten, `community`). Nur Rezepte des Bestands,
+  zu denen `NF_SRC` keine Herkunft außer Kosten kennt (54): Händler (ohne
+  Preis), Gegner (ohne Chance), Bosse, Quests mit Geber und Lage, Weltbeute.
+  `PRO.NFSources` hängt die Zeilen an. Lehrer nicht (die kennt der Bestand).
   Prüfen Rezept für Rezept: Codex-Stand mit `PRO.Recipes/Vendors/OtherSources`
   ausgeben und gegen beide Quellen vergleichen.
 

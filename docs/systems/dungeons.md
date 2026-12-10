@@ -1290,6 +1290,16 @@ Punkt hätte die Luft für den nächsten Bereich aufgebraucht. Siehe
   erledigt meldet.
 - **Schlüssel:** `steps` je Fraktion (OneForAll `Data/DungeonKeys.lua`),
   Titel und „erledigt“ vom Client.
+- **Update_10_12 (1.1.2.0):** neu im Draft DBM (Core, Raids-Vanilla) und
+  BigWigs (mit BigWigs_Forever) – beide All Rights Reserved; auf Wunsch des
+  Besitzers („IDs und Zeiten übernehmen“) **nur Nummern**: Encounter-, NPC- und
+  Zaubernummern sowie gemessene Sekunden der Raidkämpfe
+  (`data/boss_timers_live.lua`, `data/raids.lua`), nie Code, Text oder Ton.
+  ProfessionMaster (All Rights Reserved) nicht übernommen – das Teilen der
+  Berufe macht `WCPR` selbst. Quest Item Cleaner liegt nicht mehr im Draft:
+  `data/questitems.lua` bleibt auf dem alten Stand. ShortestPathForever 1.57.1:
+  Geländekarten neu (`import_nav.py`). WhatsTraining_RecipeSources (MIT):
+  siehe `docs/systems/character.md`, *Dritte Stimme für Lücken*.
 - **Nicht übernommen** (Lizenz): DungeonNav (All Rights Reserved),
   Quest Item Cleaner (All Rights Reserved), ForeverDungeonJournal (keine
   Lizenz), Crafter's Journal (keine Lizenz); Naowhs Auktionspreis-Feed

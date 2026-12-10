@@ -9,6 +9,28 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.2.0] – 2026-12-10
+
+Update_10_12: alle Addons des Drafts durchgesehen.
+
+### Neu
+- Schlachtzüge live (seit 09.12.2026): `S.LIVE_RAIDS` (`data/sources.lua`, `community`, Live-Client 1.60.1.71309) ersetzt den Beta-Client als Quelle aller drei Listen. Je Boss `npc`, `encounter` (fehlt = ungemessen), `abilities`, `was` (Beta-Name); je Schlachtzug `instance` und `lootKey`. Umbenannt (Kennung bleibt): Chillhowl, The Restoration of Ala'ro, Sylvestris Dusksong, Priestess of the Eclipse. Onyxias Hort: Onyxia (Encounter 1084, NPC 10184). Herkunft (nur Betreuer): Naowh Forever 1.9.4 RaidTools (MIT); DBM-Raids-Vanilla r839 nur Nummern (Encounter 3483, Zauber dreier Kämpfe). Reihenfolge weiter aus der Beta – keine bessere Quelle.
+- `data_test.lua`: Raidquelle darf `community` sein; Vorbehalt-Etikett nicht mehr an „Beta“ gebunden.
+- Bot-Notizen unter dem Beta-Namen gelten für den Live-Namen (`data/roles.lua`, `Entry`), der neue gewinnt. Bossseite: „Früher: …“, Fähigkeiten (Namen vom Client, höchstens 8), Beute (höchstens 16, Namen vom Client).
+- `modules/bossid.lua`: Raidbosse über Encounter, NPC, Instanz und Namen (auch `was`); Einträge mit `raid = true`, bekannte Raid-Encounter werden nicht gelernt. `BM.LooksLikeBoss`: Raidboss = Stufe −1.
+- `data/boss_timers_live.lua` (von Hand, nur Zahlen, `community`): Chillhowl, Well of Sorrow, Ancient of Decay. `ui/bosstimers.lua`: Live vor Classic, Formen `"after"`, `"seq"`, `sync` (`"channel"`/`false`), `BTM.Cast(id, channel)`; `/wcui bosse` zählt Live und Classic getrennt.
+- Fenster beim Anvisieren: Fähigkeiten der Raidbosse (`RaidData.Abilities`).
+- `data/loot.lua` neu erzeugt (AtlasLootClassic 1.6.5): Bereiche „Hyjal Summit“, „Barrow Deeps“, „Onyxias Hort (Forever)“ mit Beute für elf Bosse.
+- `data/professions_wt.lua` **erzeugt** von `.github/scripts/import_wt_recipesources.py` (+ `wt_rs_dump.lua`) aus „What's Training? – Recipe Sources“ 12.0.0 (Camelot, MIT, nur Daten): Herkunft für 54 Rezepte ohne Naowh-Herkunft; `PRO.NFSources` hängt sie an.
+
+### Geändert
+- Spielertexte zu Raids (Raidseite, Einstellungen „Über“, Tour): „von Spielern gesammelt“ statt „aus dem Beta-Client“, Onyxias Hort nicht mehr leer.
+- Neu erzeugt: `data/questdb.lua` (QuestieDB 1.1.13), `data/questmissable.lua`, `data/nav/*` (ShortestPathForever 1.57.1), `data/boss_ids_nf.lua` (Isalien, Mor Grayhoof), `data/dungeon_journal_nf.lua` (Stand 9 Dec 2026). `questie_blacklist.lua`: neue Abfrage `IsInvasionActiveForCurrentFlavor` (Forever: keine).
+- Unverändert nach Vergleich alt/neu: Berufe (Naowh), Rezeptquellen (QuestieDB), OneForAll 6.13, MapUtils 1.10.26, Naowh QoL/Combat/Training.
+
+### Nicht übernommen
+- DBM/BigWigs: Code, Texte, Töne (All Rights Reserved); Onyxias Zeiten (nur mit Kampflog gültig). ProfessionMaster, DungeonNav (All Rights Reserved), ForeverDungeonJournal (keine Lizenz). Quest Item Cleaner fehlt im Draft – `data/questitems.lua` bleibt.
+
 ## [1.1.1.0] – 2026-12-10
 
 ### Neu

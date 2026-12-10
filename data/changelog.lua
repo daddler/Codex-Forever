@@ -22,6 +22,18 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.2.0",
+        date    = "10.12.2026",
+        notes   = {
+            "|cff7C6CFFDie Schlachtzüge sind offen – und WeintCodex kennt sie aus dem Spiel|r: Barrow Deeps, Hyjal Summit und jetzt auch Onyxias Hort mit Onyxia. Vier Bosse heißen im Spiel anders als in der Beta – etwa Chillhowl statt Deepscar Matriarch. Der alte Name steht auf der Bossseite dabei, und Notizen deiner Gilde unter dem alten Namen gelten weiter.",
+            "|cff7C6CFFRaidbosse werden im Kampf erkannt|r – über die Nummer des Kampfes, auch wenn das Spiel den Namen verschweigt. Das Fenster beim Anvisieren und die Bossseite nennen ihre Fähigkeiten, mit Namen und Text aus dem Spiel.",
+            "|cff7C6CFFVorhersage für die ersten Raidkämpfe|r – Chillhowl, Well of Sorrow und Ancient of Decay, mit Zeiten, die Spieler im Live-Spiel gemessen haben. Bei Chillhowl richtet sich die Leiste nach der einen Fähigkeit, die er kanalisiert – seine Folgeangriffe zählen ab da. Für die übrigen Raidbosse gibt es noch keine Messung – deine eigenen Kämpfe füllen sie.",
+            "|cff7C6CFFErste Raidbeute|r – für elf Bosse, soweit gesammelt: im Beutebuch unter Schlachtzüge und direkt auf der Bossseite.",
+            "|cff7C6CFFBerufe: Herkunft für 54 Rezepte, die bisher ohne standen|r – Händler, Quests mit Geber und Lage, Gegner und Bosse.",
+            "|cff7C6CFFDaten aufgefrischt|r – Quests (Hexenmeister-Ketten), Wegfindung im Gelände.",
+        },
+    },
+    {
         version = "1.1.1.0",
         date    = "10.12.2026",
         notes   = {

@@ -3,8 +3,9 @@
 ## Der Bestand
 
 `data/raids.lua` führt drei Schlachtzüge. Name, Gruppengrösse und
-Öffnungstermin sind angekündigt; die Bosslisten sind es nicht — für
-zwei der drei stehen sie im Beta-Client (siehe nächster Abschnitt).
+Öffnungstermin sind angekündigt; die Bosslisten sind es nicht — seit
+dem Start (09.12.2026) sind sie **im Live-Client gesammelt**
+(`community`, siehe nächster Abschnitt).
 
 Die Dungeons stehen daneben in `data/dungeons.lua` und haben eine
 eigene Seite: `docs/systems/dungeons.md`.
@@ -15,13 +16,63 @@ eigene Seite: `docs/systems/dungeons.md`.
 | `hyjal_summit` | Hyjal Summit | 20 | 09.12.2026 |
 | `onyxias_hort` | Onyxias Hort | 40 | 09.12.2026 |
 
-## Die Bosslisten: zwei vorläufig, eine leer
+## Die Bosslisten: seit dem Start gesammelt
 
 | Schlachtzug | Bosse | Zustand |
 |---|---|---|
-| Barrow Deeps | 8 | **vorläufig**, Beta-Client 1.60.1.69876 |
-| Hyjal Summit | 13 | **vorläufig**, Beta-Client 1.60.1.69876 |
-| Onyxias Hort | — | nicht bekannt |
+| Barrow Deeps | 8 | **gesammelt** (`community`), Live-Client 1.60.1.71309 |
+| Hyjal Summit | 13 | **gesammelt** (`community`), Live-Client 1.60.1.71309 |
+| Onyxias Hort | 1 | **gesammelt** (`community`): Onyxia, Encounter 1084, NPC 10184 |
+
+### Update 10.12.2026 (1.1.2.0)
+
+Die Schlachtzüge sind seit dem 09.12.2026 offen. `S.LIVE_RAIDS`
+(`data/sources.lua`, Art `community`) ersetzt `BETA_69876` als Quelle
+aller drei Listen. Herkunft (nur für Betreuer): Naowh Forever 1.9.4,
+`NaowhForever_RaidTools/Data/Raids.lua` (MIT, „generated from the Dungeon
+Journal's data“) für Namen, NPC-, Encounter- und Zaubernummern; DBM-Raids-
+Vanilla r839 (All Rights Reserved – **nur Nummern**) für Encounter 3483
+(Well of Sorrow) und die Zauber von Chillhowl, Well of Sorrow und Ancient
+of Decay.
+
+Je Boss jetzt: `npc`, `encounter` (fehlt = von niemandem gemessen, nie
+geraten), `abilities` (Zaubernummern; Name und Text liefert der Client),
+`was` (Name im Beta-Client). Je Schlachtzug: `instance` (8. Wert von
+`GetInstanceInfo`) und `lootKey` (Bereich in `data/loot.lua`).
+
+Vier Kämpfe heissen live anders, die Kennung `id` bleibt:
+
+| `id` | Beta | Live |
+|---|---|---|
+| `deepscar_matriarch` | Deepscar Matriarch | Chillhowl |
+| `elder_minderel` | Elder Minderel | The Restoration of Ala'ro |
+| `sylvesteris_dusksong` | Sylvesteris Dusksong | Sylvestris Dusksong |
+| `anara_chillwind` | Anara Chillwind | Priestess of the Eclipse |
+
+**Bot-Notizen unter dem alten Namen gelten weiter** (`data/roles.lua`,
+`Entry`): sonst stünde bei Chillhowl „nichts geliefert“, obwohl die
+Gilde zur Deepscar Matriarch etwas hat. Der neue Name gewinnt. Die
+Bossseite zeigt „Früher: …“.
+
+**Die Reihenfolge bleibt die des Beta-Clients.** Naowh nennt seine
+ausdrücklich „die des Erfolgs, nicht bestätigt“, DBM führt keine. Eine
+bessere Quelle gibt es nicht; der Text an der Liste sagt das.
+
+Erkennung im Kampf (`modules/bossid.lua`): Raidbosse sind Einträge wie
+Dungeonbosse, `dungeon` = Kennung des Schlachtzugs, dazu `raid = true`.
+`BM.LooksLikeBoss` nimmt bei Raidbossen den Totenkopf (Stufe −1) – Stufe
+und Feindschaft gibt der Client offen heraus. Vorhersage:
+`data/boss_timers_live.lua` (von Hand, nur Zahlen), siehe
+`docs/systems/ui.md`, Abschnitt *Bosskämpfe*. Beute: `data/loot.lua`
+(AtlasLootClassic 1.6.5, erste Beute für elf Bosse), auf der Bossseite
+höchstens 16 Namen vom Client.
+
+Nicht übernommen: die Zeiten von Onyxia (gelten nur mit Kampflog, auf
+Forever nutzt die Vorlage sie selbst nicht); Code, Texte und Töne von
+DBM/BigWigs (Lizenz). Gemeinsames Teilen der Messdaten (`WCBM`) gilt
+weiter nur für Dungeonbosse.
+
+### Bis 10.12.2026: aus dem Beta-Client
 
 Bis 5.0.0.0 war die Tabelle leer, weil über die Bosse von Forever
 nichts veröffentlicht war. Seit dem Beta-Start am 17.09.2026 liegen
@@ -58,13 +109,13 @@ zusammen: `none`, `provisional`, `partial`, `confirmed`. Er entscheidet
 dort über Ton **und** Text; „Bosslisten hinterlegt" in Grün über einem
 Bestand aus dem Beta-Client wäre zu viel versprochen.
 
-### Onyxias Hort bleibt leer
+### Onyxias Hort war leer – bis zum Start
 
 Dass Onyxia die einzige Bossin ihres Horts ist, weiss jeder aus zwanzig
-Jahren Azeroth. Im Beta-Client steht für diese Instanz trotzdem keine
-Encounter-Liste, und Blizzard hat zu Änderungen am Kampf nichts gesagt.
-**„Weiss man doch" ist keine Quelle.** Sobald der Client eine Liste
-führt, steht sie da, mit ihrer Herkunft daneben.
+Jahren Azeroth. Im Beta-Client stand für diese Instanz trotzdem keine
+Encounter-Liste, und die Tabelle blieb leer: **„Weiss man doch" ist
+keine Quelle.** Seit dem Start führt der Live-Client den Kampf
+(Encounter 1084, NPC 10184) – jetzt steht sie da, mit Herkunft.
 
 Dieselbe Grundentscheidung, dieselbe Begründung wie drüben:
 `../Companion-Forever/docs/systems/forever-data.md`.
