@@ -22,6 +22,7 @@ Bosszeiten aus Kampfaufzeichnungen (Warcraft Logs Forever) für Raids und Dungeo
 - `load_test.lua`: Block „Bosszeiten: gemessen aus Kampfaufzeichnungen“ (Schlüssel = Codex-Boss, heile Fenster, Raid `sync = false`, Vorrang, Lebensschwellen); Classic- und Raidtest laufen ohne Messdaten.
 
 ### Behoben
+- Bücher der Bibliothek (`data/books.lua`, `.github/scripts/import_foreverguide.py`): Abgleich mit Naowh Forever 1.9.4. Die letzte Belohnung (Quest 84394, beim Magierlehrer) verlangt 35 Bücher, nicht 30 (Naowh-README: Kommentare auf Wowhead Forever zu 84394, 28.11.2026, „exactly 35 hand-ins“; weiter `community`, von Spielern berichtet). Schlüssel `library30` → `library35`. 79092 Theocritus, 79093 Rumi, 79094 Ta'zo, 79095 Apothecary's Primer nehmen beide Bibliothekare an (Wowhead Forever, 07.11./24.11.2026; ForeverGuide führt sie je einer Fraktion) – `NF_LIBRARY_SIDE` im Importer. Je Fraktion jetzt 37 Bücher (vorher 35 – die 35er hieß damit faktisch „alle“). Die zwei Bücher, die es auf Forever nicht gibt (79953, 81951), standen nie im Bestand. `load_test.lua` prüft 35, 37 je Fraktion und die vier Bücher.
 - Wildtierkunde (`modules/beasts.lua`): die Suche verlor nach jedem Buchstaben den Fokus – `BL.Draw` versteckte die eigene Seite beim Neuzeichnen (wie 1.0.16.8 bei den Berufen). Die Seite bleibt jetzt stehen, ein Fokus kommt sicher zurück; `load_test.lua` prüft es.
 
 ### Offen

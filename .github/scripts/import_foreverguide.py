@@ -39,12 +39,21 @@ FG_DATE = "17.10.2026"
 # Data/Books.lua) - nur Fakten. Die 30-Buecher-Stufe kennt nur Naowh (dort
 # "reported", abzugeben beim Magierlehrer); die Mindeststufen 35 (25 Buecher)
 # nennen Naowh und OneForAll gleich, ForeverGuide 30; 20 (20 Buecher) nur Naowh.
-NF_LIBRARY_VERSION = "1.4.9"
+# 1.1.3.0 (Frage des Besitzers: "erst verfuegbar, wenn man alle Buecher
+# eingesammelt hat?"): Abgleich mit Naowh Forever 1.9.4. Die letzte Stufe
+# (84394) verlangt 35 Buecher, nicht 30 (Naowh-README: Kommentare zu 84394
+# auf Wowhead Forever, 28.11.2026, "exactly 35 hand-ins"; die Buecher fuer
+# den Magierlehrer zaehlen mit). Weiter "reported", also `community`.
+# Vier Buecher nehmen beide Bibliothekare an (Naowh-README: Wowhead Forever,
+# 07.11. und 24.11.2026) - ForeverGuide fuehrt sie je einer Fraktion.
+NF_LIBRARY_VERSION = "1.9.4"
 NF_LIBRARY_LEVEL = {"ring": 20, "library25": 35}
 NF_LIBRARY_EXTRA = [
-    {"key": "library30", "goal": 30, "quest": 84394, "items": [281637, 281636, 277202],
+    {"key": "library35", "goal": 35, "quest": 84394, "items": [281637, 281636, 277202],
      "minLevel": 50, "turnIn": "trainer"},
 ]
+# Abgabequest -> Fraktion (0 beide), geht vor ForeverGuide.
+NF_LIBRARY_SIDE = {79092: 0, 79093: 0, 79094: 0, 79095: 0}
 NF_LIBRARY_TRAINERS = {
     "Alliance": {"npc": 5497, "name": "Jennea Cannon", "map": 1453, "x": 49.5, "y": 86.0},
     "Horde": {"npc": 7825, "name": "Oran Snakewrithe", "map": 1458, "x": 73.5, "y": 32.5},
@@ -966,7 +975,8 @@ def build_books(fg):
     for b in fg["BOOKS"]:
         sp = (as_list(b.get("spawns")) or [[0, 0, 0]])[0]
         books.append({
-            "quest": int(b["quest"]), "item": int(b["item"]), "faction": fac.get(b.get("faction"), 0),
+            "quest": int(b["quest"]), "item": int(b["item"]),
+            "faction": NF_LIBRARY_SIDE.get(int(b["quest"]), fac.get(b.get("faction"), 0)),
             "name": b.get("en") or "", "map": int(sp[0]), "x": num(sp[1]), "y": num(sp[2]),
             "set": int(b.get("set") or 0),
         })
@@ -1007,8 +1017,9 @@ def write_books(bd):
     w("-- Gegenstandsnummern aus der Questie-Datenbank, abgeglichen mit der Beta).")
     w("-- Nur Fakten: Abgabequest, Gegenstand, Fraktion, englischer Name (im Spiel")
     w("-- nennt der Client seinen), Fundort; Belohnungsquests ab 10/20/25 Buechern.")
-    w("-- Abgleich mit Naowh Forever " + NF_LIBRARY_VERSION + ": die Stufe fuer 30 Buecher (beim")
-    w("-- Magierlehrer, `turnIn = \"trainer\"`) und die Mindeststufen 20/35.")
+    w("-- Abgleich mit Naowh Forever " + NF_LIBRARY_VERSION + ": die Stufe fuer 35 Buecher (beim")
+    w("-- Magierlehrer, `turnIn = \"trainer\"`), die Mindeststufen 20/35 und vier")
+    w("-- Buecher, die beide Fraktionen abgeben (`NF_LIBRARY_SIDE`).")
     w("-- OB ein Buch abgegeben ist, fragt WeintCodex den Client - nie der Bestand.")
     w("--------------------------------------------------")
     w("")
@@ -1032,7 +1043,7 @@ def write_books(bd):
         v = bd["librarians"][side]
         w(f"        {side} = {{ npc = {v['npc']}, name = {lua_str(v['name'])}, map = {v['map']}, x = {v['x']}, y = {v['y']} }},")
     w("    },")
-    w("    -- Magierlehrer: dort die Belohnung fuer 30 Buecher (Naowh Forever)")
+    w("    -- Magierlehrer: dort die Belohnung fuer 35 Buecher (Naowh Forever)")
     w("    trainers = {")
     for side in sorted(bd["trainers"]):
         v = bd["trainers"][side]

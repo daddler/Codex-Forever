@@ -20,7 +20,7 @@ WeintCodex.Library = {}
 local LB = WeintCodex.Library
 
 LB.REWARD_NAME = { neck = "Halskette", ring = "Ring", library25 = "Belohnung für 25 Bücher",
-                   library30 = "Belohnung für 30 Bücher" }
+                   library35 = "Belohnung für 35 Bücher" }
 
 local function Plain(v)
     local K = WeintCodex.UIKit
@@ -122,7 +122,7 @@ function LB.Librarian()
     return l.name, place, l
 end
 
--- Wo eine Belohnung abzuholen ist: beim Bibliothekar, die fuer 30 Buecher
+-- Wo eine Belohnung abzuholen ist: beim Bibliothekar, die fuer 35 Buecher
 -- beim Magierlehrer (`turnIn = "trainer"`). Name, Ort, Eintrag.
 function LB.TurnIn(r)
     if not (r and r.turnIn == "trainer") then return LB.Librarian() end

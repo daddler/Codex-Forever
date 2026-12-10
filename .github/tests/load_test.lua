@@ -23205,8 +23205,9 @@ do
 end
 
 -- 1.0.8.22: Belohnungen je Stufe (Bild aus dem Spiel: Bogen, Wappen,
--- Nachtlicht), Mindeststufe haelt "abholen" zurueck, 30 Buecher beim
--- Magierlehrer.
+-- Nachtlicht), Mindeststufe haelt "abholen" zurueck, 35 Buecher beim
+-- Magierlehrer (1.1.3.0: 35 statt 30; vier Buecher fuer beide Fraktionen,
+-- je Fraktion 37 erreichbar - die 35er heisst nicht "alle").
 do
     local G = _G
     local oQ, oF, oC, oL = G.C_QuestLog, G.UnitFactionGroup, G.C_Item, G.UnitLevel
@@ -23215,11 +23216,16 @@ do
         local by = {}
         for _, r in ipairs(D.rewards) do by[r.key] = r end
         assert(by.library25 and table.concat(by.library25.items, ",") == "277254,277258,277260", "25 Buecher: falsche Gegenstaende")
-        assert(by.library30 and by.library30.goal == 30 and by.library30.turnIn == "trainer", "30 Buecher fehlen")
+        assert(by.library35 and by.library35.goal == 35 and by.library35.turnIn == "trainer", "35 Buecher fehlen")
+        assert(not by.library30, "alte 30er-Stufe noch da")
+        local both = {}
+        for _, b in ipairs(D.books) do both[b[1]] = b[3] end
+        for _, q in ipairs({ 79092, 79093, 79094, 79095 }) do assert(both[q] == 0, "Buch " .. q .. " nur fuer eine Fraktion") end
         assert(by.library25.minLevel == 35 and by.ring.minLevel == 20, "Mindeststufen")
         G.UnitFactionGroup = function() return "Alliance", "Alliance" end
         G.C_Item = { GetItemCount = function() return 0 end }
         local mine = LB.Mine()
+        assert(#mine == 37, "Allianz: " .. #mine .. " Buecher statt 37")
         local doneSet = { [by.neck.quest] = true, [by.ring.quest] = true }
         for i = 1, 25 do doneSet[mine[i][1]] = true end
         G.C_QuestLog = { IsQuestFlaggedCompleted = function(q) return doneSet[q] == true end }
@@ -23231,13 +23237,17 @@ do
         p = LB.Progress()
         assert(p.claim == by.library25 and not p.wait, "Stufe 35: 25er nicht abholbar")
         assert((LB.TurnIn(p.claim)) == "Garion Wendell", "25er nicht beim Bibliothekar")
-        for i = 26, 30 do doneSet[mine[i][1]] = true end
+        for i = 26, 34 do doneSet[mine[i][1]] = true end
         doneSet[by.library25.quest] = true
         G.UnitLevel = function() return 50 end
         p = LB.Progress()
-        assert(p.claim == by.library30, "30er nicht abholbar")
+        assert(not p.claim and p.next == by.library35, "34 Buecher: 35er schon abholbar")
+        assert(LB.Line(p):find("34 von 35", 1, true), "Zeile: " .. tostring(LB.Line(p)))
+        doneSet[mine[35][1]] = true
+        p = LB.Progress()
+        assert(p.claim == by.library35, "35er nicht abholbar")
         local who = LB.TurnIn(p.claim)
-        assert(who and who:find("Jennea Cannon", 1, true), "30er nicht beim Magierlehrer: " .. tostring(who))
+        assert(who and who:find("Jennea Cannon", 1, true), "35er nicht beim Magierlehrer: " .. tostring(who))
         local blocks, lists, texts = BP.RewardBlocks(), 0, {}
         for _, b in ipairs(blocks) do
             if b.type == "itemlist" then lists = lists + 1 assert(#b.items >= 2 and b.items[1].id, "Belohnungen ohne Gegenstaende") end
@@ -23249,7 +23259,7 @@ do
         BP.Show()
     end)
     G.C_QuestLog, G.UnitFactionGroup, G.C_Item, G.UnitLevel = oQ, oF, oC, oL
-    Check(ok, "Buecher: Belohnungen je Stufe, Mindeststufe, 30 Buecher beim Magierlehrer" .. (ok and "" or (": " .. tostring(err))))
+    Check(ok, "Buecher: Belohnungen je Stufe, Mindeststufe, 35 Buecher beim Magierlehrer" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.0.8.10: Ruf-Belohnungen als Seite unter "Entdecken" statt Kopierfenster

@@ -8,8 +8,9 @@
 -- Gegenstandsnummern aus der Questie-Datenbank, abgeglichen mit der Beta).
 -- Nur Fakten: Abgabequest, Gegenstand, Fraktion, englischer Name (im Spiel
 -- nennt der Client seinen), Fundort; Belohnungsquests ab 10/20/25 Buechern.
--- Abgleich mit Naowh Forever 1.4.9: die Stufe fuer 30 Buecher (beim
--- Magierlehrer, `turnIn = "trainer"`) und die Mindeststufen 20/35.
+-- Abgleich mit Naowh Forever 1.9.4: die Stufe fuer 35 Buecher (beim
+-- Magierlehrer, `turnIn = "trainer"`), die Mindeststufen 20/35 und vier
+-- Buecher, die beide Fraktionen abgeben (`NF_LIBRARY_SIDE`).
 -- OB ein Buch abgegeben ist, fragt WeintCodex den Client - nie der Bestand.
 --------------------------------------------------
 
@@ -18,10 +19,10 @@ WeintCodex.BooksData = {
     source = { kind = "community", date = "17.10.2026" },
     -- { Abgabequest, Gegenstand, Fraktion (0 beide, 1 Allianz, 2 Horde), Name, Karte, x, y [, genaue Lage] }
     books = {
-        { 79095, 208185, 2, "The Apothecary's Metaphysical Primer", 1420, 59.4, 52.3 },
+        { 79095, 208185, 0, "The Apothecary's Metaphysical Primer", 1420, 59.4, 52.3 },
         { 79096, 210177, 2, "Ataeric: On Arcane Curiosities", 1421, 43.4, 41.2 },
         { 78127, 209844, 0, "The Dalaran Digest, Vol. 23", 1421, 63.5, 63.1 },
-        { 79094, 207972, 2, "The Lessons of Ta'zo", 1454, 38.7, 78.4 },
+        { 79094, 207972, 0, "The Lessons of Ta'zo", 1454, 38.7, 78.4 },
         { 78145, 209847, 0, "Arcanic Systems Manual", 1413, 56.3, 8.8 },
         { 79097, 208800, 0, "Baxtan: On Destructive Magics", 1413, 62.7, 36.3 },
         { 78143, 209846, 0, "Secrets of the Dreamers", 1413, 46, 36.5 },
@@ -45,9 +46,9 @@ WeintCodex.BooksData = {
         { 81954, 220350, 0, "Venomous Journeys", 1425, 36, 72.8 },
         { 81955, 220352, 0, "A Mind of Metal", 1427, 37.8, 49.3 },
         { 81956, 220353, 0, "Conjurer's Codex", 1419, 55.4, 32.2 },
-        { 79092, 203755, 1, "Archmage Theocritus' Research Journal", 1429, 65.4, 70.1 },
+        { 79092, 203755, 0, "Archmage Theocritus' Research Journal", 1429, 65.4, 70.1 },
         { 79091, 203754, 1, "Archmage Antonidas: The Unabridged Autobiography", 1455, 75.7, 10.5 },
-        { 79093, 208860, 1, "Rumi of Gnomeregan: The Collected Works", 1432, 35.6, 48.9 },
+        { 79093, 208860, 0, "Rumi of Gnomeregan: The Collected Works", 1432, 35.6, 48.9 },
         { 84395, 228132, 0, "Undead Potatoes", 1422, 38.2, 54.6 },
         { 84396, 228133, 0, "Magma or Lava?", 1428, 26.4, 24.5 },
         { 84397, 228134, 0, "Northern Kalimdor - A Comprehensive Guide", 1448, 65.2, 3.3 },
@@ -61,13 +62,13 @@ WeintCodex.BooksData = {
         { key = "neck", goal = 10, quest = 78150, minLevel = 0, items = { 277203, 277204 } },
         { key = "ring", goal = 20, quest = 79536, minLevel = 20, items = { 281634, 281635 } },
         { key = "library25", goal = 25, quest = 82208, minLevel = 35, items = { 277254, 277258, 277260 } },
-        { key = "library30", goal = 30, quest = 84394, minLevel = 50, turnIn = "trainer", items = { 281637, 281636, 277202 } },
+        { key = "library35", goal = 35, quest = 84394, minLevel = 50, turnIn = "trainer", items = { 281637, 281636, 277202 } },
     },
     librarians = {
         Alliance = { npc = 211033, name = "Garion Wendell", map = 1453, x = 49, y = 86.4 },
         Horde = { npc = 211022, name = "Owen Thadd", map = 1458, x = 74, y = 32.4 },
     },
-    -- Magierlehrer: dort die Belohnung fuer 30 Buecher (Naowh Forever)
+    -- Magierlehrer: dort die Belohnung fuer 35 Buecher (Naowh Forever)
     trainers = {
         Alliance = { npc = 5497, name = "Jennea Cannon", map = 1453, x = 49.5, y = 86.0 },
         Horde = { npc = 7825, name = "Oran Snakewrithe", map = 1458, x = 73.5, y = 32.5 },

@@ -540,6 +540,16 @@ Seite „Bücher“ (`modules/books.lua`, 6.59.0.0): Bücher der Bibliothek aus
 `data/books.lua` (erzeugt, `community`), bewertet nach Stufe und Lage
 (`modules/library.lua`), Karte aus den Kacheln des Clients, Questpfeil.
 
+Belohnungen ab 10, 20, 25 und **35** Büchern (die letzte, Quest 84394, ab
+Stufe 50 beim Magierlehrer, `turnIn = "trainer"`). Bis 1.1.2.0 stand dort
+30 (Naowh Forever 1.4.9); seit 1.1.3.0 35 nach Naowh Forever 1.9.4, das sich
+auf Kommentare zu 84394 auf Wowhead Forever beruft (28.11.2026) – berichtet,
+nicht aus dem Client, daher `community`. Die Bücher für den Magierlehrer
+zählen mit. Vier Bücher (Theocritus, Rumi, Apothecary's Primer, Ta'zo)
+nehmen beide Bibliothekare an (`NF_LIBRARY_SIDE` im Importer, geht vor
+ForeverGuide); je Fraktion sind es 37 Bücher. Zwei Bücher gibt es auf
+Forever nicht (79953, 81951) – sie stehen nicht im Bestand.
+
 **Seit 1.4.0.0** steht darunter in der Unternavigation „Schlafsack“: die
 versteckte Questreihe zum Gemütlichen Schlafsack (`data/sleepingbag.lua`,
 `modules/sleepingbag.lua`), je Fraktion sieben Schritte plus die

@@ -31,7 +31,7 @@ BP.MAP_RATIO = 668 / 1002
 BP.cat = "all"
 -- Kurz unter den Marken: 20 und 25 liegen nah beieinander (Bild: die
 -- Beschriftungen liefen ineinander).
-BP.SHORT = { neck = "Halskette", ring = "Ring", library25 = "Bonus", library30 = "Bonus" }
+BP.SHORT = { neck = "Halskette", ring = "Ring", library25 = "Bonus", library35 = "Bonus" }
 BP.sel = nil            -- Abgabequest des gewaehlten Buches
 
 local page
