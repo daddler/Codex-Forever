@@ -2119,21 +2119,33 @@ function K.RegisterMover(frame, key, label, default, opts)
         bg:SetColorTexture(hc[1], hc[2], hc[3], 0.22)
         ov.bg = bg
         ov.edge = K.Border(ov, 1, hc[1], hc[2], hc[3], 0.9, "ARTWORK")
-        local t = K.NewText(ov, 11)
-        t:SetFont(F.sansSemi, 11, "OUTLINE")
-        t:SetPoint("CENTER", ov, "CENTER", 0, 0)
+        -- 1.1.1.0 (Spieler: "so viele, dass man nicht erkennt, wo man was
+        -- hat"): Name klein oben links statt gross in der Mitte - mittig
+        -- lagen die Namen uebereinander. Passt er nicht, nur beim Zeigen.
+        local t = K.NewText(ov, 10)
+        t:SetFont(F.sansSemi, 10, "OUTLINE")
+        t:SetPoint("TOPLEFT", ov, "TOPLEFT", 3, -2)
+        t:SetJustifyH("LEFT")
         t:SetTextColor(unpack(C.textBright))
         t:SetText(label)
+        ov.label = t
         -- Immer der zuletzt angemeldete Rahmen (m.frame), nicht der beim
         -- ersten Anmelden: Rahmen des Spiels koennen neu entstehen (6.9.1.0).
         ov:SetScript("OnDragStart", function()
-            if m.secure and K.InCombat() then return end
-            m.frame:SetMovable(true)
-            m.frame:StartMoving()
-            K.dragging = key
-            K.Fire("moverDrag", key)
+            -- 1.1.1.0 (Spieler: "man bekommt meist einen anderen Balken an die
+            -- Maus"): liegt der angewaehlte Rahmen unter dem Zeiger, zieht man
+            -- ihn - egal, welche Flaeche oben liegt (Auswahl per Mausrad).
+            local k = K.DragTarget(key)
+            local dm = movers[k]
+            if dm.secure and K.InCombat() then return end
+            dm.frame:SetMovable(true)
+            dm.frame:StartMoving()
+            K.dragging = k
+            K.Fire("moverDrag", k)
         end)
         ov:SetScript("OnDragStop", function()
+            local key = K.dragging or key
+            local m = movers[key]
             local frame = m.frame
             frame:StopMovingOrSizing()
             K.dragging = nil
@@ -2176,13 +2188,25 @@ function K.RegisterMover(frame, key, label, default, opts)
             K.ApplyPosition(key)
             Placed(key)
         end)
+        if ov.EnableMouseWheel then ov:EnableMouseWheel(true) end
+        ov:SetScript("OnMouseWheel", function(_, delta) K.CycleMover(delta) end)
         ov:SetScript("OnEnter", function(self)
+            K.hovered = key
+            K.PaintLabels()
             GameTooltip:SetOwner(self, "ANCHOR_TOP")
             GameTooltip:SetText(label, 1, 1, 1)
+            local n = K.MoversUnderCursor()
+            if n > 1 then
+                GameTooltip:AddLine(string.format("%d Rahmen liegen hier übereinander – Mausrad wählt den nächsten.", n), 1, 0.82, 0, true)
+            end
             GameTooltip:AddLine("Ziehen verschiebt, Pfeiltasten schieben genau (Umschalt: 8). Rechtsklick oder Doppelklick: Einstellungen. Umschalt+Rechtsklick: zurück an den Standardplatz.", 0.7, 0.7, 0.75, true)
             GameTooltip:Show()
         end)
-        ov:SetScript("OnLeave", function() GameTooltip:Hide() end)
+        ov:SetScript("OnLeave", function()
+            if K.hovered == key then K.hovered = nil end
+            K.PaintLabels()
+            GameTooltip:Hide()
+        end)
         ov:Hide()
         m.overlay = ov
     end
@@ -2192,7 +2216,7 @@ function K.RegisterMover(frame, key, label, default, opts)
 
     m.enabled = true
     K.ApplyPosition(key)
-    if unlocked then m.overlay:Show() end
+    if unlocked and K.MoverVisible(key) then m.overlay:Show() K.StackMovers() end
 end
 
 -- Ziehen ohne Gestaltungsmodus (6.19.1.0, Fluestern: "das Fenster ist
@@ -2222,7 +2246,7 @@ function K.SetMoverEnabled(key, on)
     local m = movers[key]
     if not m then return end
     m.enabled = on and true or false
-    if unlocked and m.enabled then m.overlay:Show() else m.overlay:Hide() end
+    if unlocked and m.enabled and K.MoverVisible(key) then m.overlay:Show() else m.overlay:Hide() end
 end
 
 -- Angewaehlt: heller Grund, weisser Rand. Genau einer.
@@ -2232,15 +2256,139 @@ local function PaintMover(key)
     if not (ov and ov.bg) then return end
     local on = (key == selected)
     local a = K.Highlight()
-    ov.bg:SetColorTexture(a[1], a[2], a[3], on and 0.4 or 0.22)
-    if on then ov.edge:SetColor(1, 1, 1, 1) else ov.edge:SetColor(a[1], a[2], a[3], 0.9) end
+    ov.bg:SetColorTexture(a[1], a[2], a[3], on and 0.4 or (selected and 0.1 or 0.22))
+    if on then ov.edge:SetColor(1, 1, 1, 1) else ov.edge:SetColor(a[1], a[2], a[3], selected and 0.45 or 0.9) end
+    -- Angewaehlt: ganz oben, damit Ziehen ihn trifft.
+    if on and ov.SetFrameLevel then ov:SetFrameLevel(K.MOVER_TOP) end
+end
+
+--------------------------------------------------
+-- 1.1.1.0: Ordnung im Gestaltungsmodus (Spieler: "nicht erkennbar, wo man
+-- was hat ... man bekommt meist einen anderen Balken an die Maus, wenn sie
+-- uebereinander sind")
+--   * kleinere Flaechen liegen ueber groesseren (K.StackMovers);
+--   * Mausrad ueber einer Stelle waehlt reihum die Rahmen darunter;
+--   * Ziehen nimmt den angewaehlten Rahmen, wenn er unter dem Zeiger liegt;
+--   * ein Filter (ui/editmode.lua, Liste "Rahmen") zeigt nur ein Thema;
+--   * Namen klein oben links, nur wo sie passen - sonst beim Zeigen.
+--------------------------------------------------
+K.MOVER_BASE, K.MOVER_TOP = 10, 400
+K.moverFilter = nil      -- function(key) -> bool, nil = alle
+
+function K.MoverVisible(key)
+    local f = K.moverFilter
+    if not f then return true end
+    local ok, v = pcall(f, key)
+    return ok and v and true or false
+end
+
+local function Area(m)
+    local f = m.overlay
+    local w, h = f and f.GetWidth and f:GetWidth(), f and f.GetHeight and f:GetHeight()
+    w, h = K.Plain(w), K.Plain(h)
+    if type(w) ~= "number" or type(h) ~= "number" then return 0 end
+    return w * h
+end
+
+local stackList = {}
+local function ByAreaDesc(a, b)
+    local x, y = Area(movers[a]), Area(movers[b])
+    if x ~= y then return x > y end
+    return a < b
+end
+function K.StackMovers()
+    for i = #stackList, 1, -1 do stackList[i] = nil end
+    for key, m in pairs(movers) do
+        if m.enabled and m.overlay then stackList[#stackList + 1] = key end
+    end
+    table.sort(stackList, ByAreaDesc)
+    local step = math.max(1, math.floor((K.MOVER_TOP - K.MOVER_BASE - 10) / math.max(1, #stackList)))
+    for i, key in ipairs(stackList) do
+        local ov = movers[key].overlay
+        if ov.SetFrameLevel then ov:SetFrameLevel(K.MOVER_BASE + (i - 1) * step) end
+    end
+    if selected and movers[selected] and movers[selected].overlay.SetFrameLevel then
+        movers[selected].overlay:SetFrameLevel(K.MOVER_TOP)
+    end
+    K.PaintLabels()
+    return #stackList
+end
+
+-- Welche sichtbaren Rahmen liegen unter dem Zeiger (kleinste zuerst).
+local under = {}
+K.under = under
+local function ByAreaAsc(a, b) return ByAreaDesc(b, a) end
+function K.MoversUnderCursor()
+    for i = #under, 1, -1 do under[i] = nil end
+    for key, m in pairs(movers) do
+        local ov = m.overlay
+        if m.enabled and ov and ov:IsShown() and ov.IsMouseOver and ov:IsMouseOver() then
+            under[#under + 1] = key
+        end
+    end
+    table.sort(under, ByAreaAsc)
+    return #under
+end
+
+function K.CycleMover(delta)
+    local n = K.MoversUnderCursor()
+    if n == 0 then return nil end
+    local idx = 0
+    for i, k in ipairs(under) do if k == selected then idx = i end end
+    idx = idx + ((delta or 1) < 0 and 1 or -1)
+    if idx < 1 then idx = n elseif idx > n then idx = 1 end
+    K.SelectMover(under[idx])
+    K.StackMovers()
+    return under[idx]
+end
+
+function K.DragTarget(key)
+    local m = selected and selected ~= key and movers[selected]
+    local ov = m and m.overlay
+    if ov and m.enabled and ov:IsShown() and ov.IsMouseOver and ov:IsMouseOver() then return selected end
+    return key
+end
+
+-- Namen: angewaehlt und unter dem Zeiger immer, sonst nur, wo sie passen.
+function K.PaintLabels()
+    for key, m in pairs(movers) do
+        local ov = m.overlay
+        local t = ov and ov.label
+        if t then
+            local show = key == selected or key == K.hovered
+            if not show then
+                local tw = K.Plain(t.GetStringWidth and t:GetStringWidth())
+                local w, h = K.Plain(ov:GetWidth()), K.Plain(ov:GetHeight())
+                show = type(tw) == "number" and type(w) == "number" and type(h) == "number" and tw + 6 <= w and h >= 14
+            end
+            t:SetShown(show and true or false)
+        end
+    end
+end
+
+-- Filter setzen (nil = alle) und die Flaechen danach zeigen.
+function K.SetMoverFilter(fn)
+    K.moverFilter = fn
+    if selected and not K.MoverVisible(selected) then K.SelectMover(nil) end
+    if not unlocked then return end
+    for key, m in pairs(movers) do
+        if m.overlay then m.overlay:SetShown((m.enabled and K.MoverVisible(key)) and true or false) end
+    end
+    K.StackMovers()
 end
 
 function K.SelectMover(key)
     local old = selected
     selected = key
-    if old then PaintMover(old) end
-    if key then PaintMover(key) end
+    -- Alle neu: mit einer Auswahl treten die anderen zurueck.
+    if (old == nil) ~= (key == nil) then
+        for k in pairs(movers) do PaintMover(k) end
+    else
+        if old then PaintMover(old) end
+        if key then PaintMover(key) end
+    end
+    if old and old ~= key and unlocked then K.StackMovers() end
+    if K.PaintLabels then K.PaintLabels() end
     K.Fire("moverSelect", key)
 end
 
@@ -2312,17 +2460,18 @@ function K.SetUnlocked(on)
     end
     unlocked = on and true or false
     if not unlocked then K.SelectMover(nil) end
-    for _, m in pairs(movers) do
+    for mkey, m in pairs(movers) do
         if unlocked and m.enabled then
             -- Ein Rahmen, der gerade nichts zeigt (kein Ziel, keine Quest),
             -- hat trotzdem einen Platz - den soll man sehen koennen.
             if m.frame.WCShowForUnlock then m.frame:WCShowForUnlock(true) end
-            m.overlay:Show()
+            m.overlay:SetShown(K.MoverVisible(mkey))
         else
             if m.frame.WCShowForUnlock then m.frame:WCShowForUnlock(false) end
             m.overlay:Hide()
         end
     end
+    if unlocked then K.StackMovers() end
     K.Fire("unlock", unlocked)
     return true
 end

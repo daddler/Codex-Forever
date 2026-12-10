@@ -234,7 +234,7 @@ function E.UpdateInfo()
         if pos then E.ShowCoords(pos.x, pos.y, pos.point) else E.coords:Hide() end
     end
     if not key then
-        info:SetText("Rahmen anklicken zum Auswählen · ziehen verschiebt · Pfeiltasten schieben genau (Umschalt: 8) · Rechtsklick: Einstellungen · Esc: fertig")
+        info:SetText("Rahmen anklicken oder links in der Liste wählen · Mausrad wechselt zwischen übereinanderliegenden · ziehen verschiebt · Pfeiltasten genau · Rechtsklick: Einstellungen · Esc: fertig")
         return
     end
     local pos, label = K.MoverPosition(key)
@@ -1115,11 +1115,164 @@ hookEvents:SetScript("OnEvent", WeintCodex.Measured("Bearbeitungsmodus", functio
     if E.HookGame() then self:UnregisterAllEvents() end
 end))
 
+
+--------------------------------------------------
+-- 1.1.1.0: Liste "Rahmen" (Spieler: "Der Gestaltungsmodus muss
+-- uebersichtlicher werden ... man erkennt gar nicht, wo man was hat").
+-- Links eine Liste nach Themen: ein Thema zeigt nur dessen Flaechen auf dem
+-- Bildschirm (K.SetMoverFilter), darunter seine Rahmen - ein Klick waehlt
+-- genau diesen, auch wenn er unter einem anderen liegt. "Alle" zeigt wieder
+-- alles. Zeilen einmal gebaut und wiederverwendet.
+--------------------------------------------------
+E.CATEGORIES = {
+    { id = "units", label = "Einheiten", match = { "uf_", "gf_", "cotank", "arenaframes", "bgenemies", "focuscast", "raidtools" } },
+    { id = "boss", label = "Bosse & Gruppe", match = { "boss", "damagemeter", "healer", "dispel", "paladinbuffs", "threat",
+        "combattimer" } },
+    { id = "combat", label = "Eigener Kampf", match = { "gcd", "swing", "procs", "ocd_", "cooldowns", "combatalert", "selftext",
+        "spellhistory", "druidmana", "talenthint", "stealthwarn", "reminders", "summontimes", "bufftimes", "trinketbar",
+        "consumables" } },
+    { id = "info", label = "Unterwegs & Info", match = { "gbar_minimap", "questarrow", "compass", "flighttimer", "fps",
+        "durability", "lootfeed", "rarealert", "attunements", "crafttimer", "messenger", "rollwatch" } },
+    { id = "bars", label = "Leisten & Menüs", match = { "gbar_", "hud_", "gearbar", "xpbar", "bags" } },
+}
+E.OTHER = { id = "other", label = "Weitere" }
+
+function E.CategoryOf(key)
+    if type(key) ~= "string" then return E.OTHER.id end
+    for _, c in ipairs(E.CATEGORIES) do
+        for _, p in ipairs(c.match) do
+            if key:sub(1, #p) == p then return c.id end
+        end
+    end
+    return E.OTHER.id
+end
+
+E.list = { cat = nil }
+local panel
+local rows, catRows = {}, {}
+E.listRows = rows
+local ROW_H = 18
+
+local function Members(cat)
+    local out = {}
+    for key, m in pairs(K.movers) do
+        if m.enabled and E.CategoryOf(key) == cat then out[#out + 1] = key end
+    end
+    table.sort(out, function(a, b) return tostring(K.movers[a].label) < tostring(K.movers[b].label) end)
+    return out
+end
+
+local function CatLabel(c, n) return string.format("%s  (%d)", c.label, n) end
+
+function E.SetCategory(cat)
+    E.list.cat = cat
+    if cat then
+        K.SetMoverFilter(function(key) return E.CategoryOf(key) == cat end)
+    else
+        K.SetMoverFilter(nil)
+    end
+    E.FillList()
+end
+
+local function AllCats()
+    local t = {}
+    for _, c in ipairs(E.CATEGORIES) do t[#t + 1] = c end
+    t[#t + 1] = E.OTHER
+    return t
+end
+
+function E.FillList()
+    if not panel then return end
+    local y = -34
+    local sel = K.SelectedMover()
+    catRows.all:SetText(E.list.cat and "Alle zeigen" or "Alle (gewählt)")
+    for i, c in ipairs(AllCats()) do
+        local b = catRows[i]
+        local members = Members(c.id)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, y)
+        b:SetText((E.list.cat == c.id and "▾ " or "▸ ") .. CatLabel(c, #members))
+        b:SetShown(#members > 0)
+        if #members > 0 then y = y - (ROW_H + 4) end
+        if E.list.cat == c.id then
+            for j, key in ipairs(members) do
+                local r = rows[j]
+                if not r then
+                    r = WeintCodex.CreateButton(panel, { text = "", kind = "ghost", height = ROW_H, size = 10, width = E.LIST_W - 28 })
+                    rows[j] = r
+                    r:SetScript("OnClick", function(self)
+                        K.SelectMover(self.key)
+                        K.StackMovers()
+                        E.FillList()
+                    end)
+                end
+                r.key = key
+                r:SetText((key == sel and "● " or "") .. tostring(K.movers[key].label))
+                r:ClearAllPoints()
+                r:SetPoint("TOPLEFT", panel, "TOPLEFT", 20, y)
+                r:Show()
+                y = y - ROW_H
+            end
+            for j = #members + 1, #rows do rows[j]:Hide() end
+            y = y - 6
+        end
+    end
+    if not E.list.cat then for j = 1, #rows do rows[j]:Hide() end end
+    panel:SetHeight(-y + 8)
+end
+
+E.LIST_W = 230
+function E.BuildList()
+    if panel then return panel end
+    panel = CreateFrame("Frame", "WeintCodexDesignList", UIParent)
+    panel:SetFrameStrata("FULLSCREEN_DIALOG")
+    panel:SetWidth(E.LIST_W)
+    panel:SetPoint("LEFT", UIParent, "LEFT", 16, 40)
+    panel:EnableMouse(true)
+    panel:SetMovable(true)
+    panel:SetClampedToScreen(true)
+    panel:RegisterForDrag("LeftButton")
+    panel:SetScript("OnDragStart", function(self) self:StartMoving() end)
+    panel:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() end)
+    K.Kachel(panel)
+    local t = K.NewText(panel, 12)
+    t:SetPoint("TOPLEFT", panel, "TOPLEFT", 10, -9)
+    t:SetTextColor(unpack(C.textBright))
+    t:SetText("Rahmen")
+    catRows.all = WeintCodex.CreateButton(panel, { text = "", kind = "secondary", height = 20, size = 10, width = 96 })
+    catRows.all:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -8, -6)
+    catRows.all:SetScript("OnClick", function() E.SetCategory(nil) end)
+    for i, c in ipairs(AllCats()) do
+        local b = WeintCodex.CreateButton(panel, { text = c.label, kind = "secondary", height = ROW_H + 2, size = 11, width = E.LIST_W - 16 })
+        b:SetScript("OnClick", function()
+            if E.list.cat == c.id then E.SetCategory(nil) else E.SetCategory(c.id) end
+        end)
+        catRows[i] = b
+    end
+    panel:Hide()
+    return panel
+end
+
+function E.ShowList(on)
+    if on then
+        E.BuildList()
+        E.list.cat = nil
+        K.SetMoverFilter(nil)
+        E.FillList()
+        panel:Show()
+    elseif panel then
+        panel:Hide()
+        K.moverFilter = nil
+    end
+end
+
 K.Listen(function(kind, a)
     if kind == "unlock" then
         if a then E.Enter() else E.Leave() end
+        pcall(E.ShowList, a and true or false)
     elseif kind == "moverSelect" then
         E.UpdateInfo()
+        if panel and panel:IsShown() then E.FillList() end
     elseif kind == "moverOpen" then
         E.OpenSettings(a)
     end

@@ -1318,6 +1318,7 @@ Seit 6.2.0.0:
   roter Rahmen für den eingerückten Knopf des Spiels, saß schief) ist
   eine flache Fläche im Akzent über dem Symbol (0,3); ein Haken auf
   `SetAtlas`/`SetTexture` hält es so. Rot bleibt der Reichweite.
+  **Seit 1.1.1.0 Ordnung:** Liste „Rahmen“ links nach Themen (`E.CATEGORIES`, Zuordnung über den Anfang des Schlüssels, Rest „Weitere“), Filter auf ein Thema (`K.SetMoverFilter`), Klick in der Liste wählt. Kleinere Flächen über größeren (`K.StackMovers`, Rahmenebenen `K.MOVER_BASE`…`K.MOVER_TOP`), Mausrad wählt reihum unter dem Zeiger (`K.CycleMover`, `IsMouseOver`), Ziehen nimmt den angewählten unter dem Zeiger (`K.DragTarget`). Namen oben links, nur wo sie passen (`K.PaintLabels`).
 
 **6.3.0.1–6.3.0.3 (Beta-Test):** Plaketten-Auren an ihrem Platz statt
 umgehängt (kein `GetPoint` auf eingeschränkte Rahmen); Aktionsleisten mit

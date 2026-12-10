@@ -28249,6 +28249,53 @@ do
     BTM.Stop()
     Check(ok, "Vorhersage aus Classic: Fenster, eindeutig zuordnen, nie raten" .. (ok and "" or (": " .. tostring(err))))
 end
+do
+    local K, E = WeintCodex.UIKit, WeintCodex.UIEditMode
+    local ok, err = pcall(function()
+        assert(E.CategoryOf("uf_player") == "units" and E.CategoryOf("bossbars") == "boss"
+            and E.CategoryOf("gcd") == "combat" and E.CategoryOf("gbar_minimap") == "info"
+            and E.CategoryOf("hud_micro") == "bars" and E.CategoryOf("xyz") == "other", "Themen")
+        assert(K.SetUnlocked(true), "Entsperren")
+        -- Filter: nur Einheiten sichtbar
+        E.SetCategory("units")
+        local shownOther = false
+        for key, m in pairs(K.movers) do
+            if m.enabled and m.overlay:IsShown() and E.CategoryOf(key) ~= "units" then shownOther = true end
+        end
+        assert(not shownOther, "Filter zeigt nur ein Thema")
+        assert(E.listRows[1] and E.listRows[1]:IsShown(), "Liste zeigt die Rahmen des Themas")
+        E.listRows[1]:GetScript("OnClick")(E.listRows[1])
+        assert(K.SelectedMover() == E.listRows[1].key, "Klick in der Liste waehlt")
+        E.SetCategory(nil)
+        -- Uebereinander: zwei Flaechen unter dem Zeiger, kleinere oben, Mausrad wechselt
+        local a, b = K.movers.uf_player, K.movers.uf_target
+        local sa, sb = a.overlay.IsMouseOver, b.overlay.IsMouseOver
+        local wa, wb = a.overlay.GetWidth, b.overlay.GetWidth
+        local only = {}
+        for key, m in pairs(K.movers) do
+            if m.overlay then only[key] = m.overlay.IsMouseOver; m.overlay.IsMouseOver = function() return false end end
+        end
+        a.overlay.IsMouseOver = function() return true end
+        b.overlay.IsMouseOver = function() return true end
+        a.overlay.GetWidth = function() return 300 end
+        b.overlay.GetWidth = function() return 50 end
+        K.SelectMover(nil)
+        K.StackMovers()
+        assert(b.overlay:GetFrameLevel() > a.overlay:GetFrameLevel(), "kleinere Flaeche oben")
+        assert(K.MoversUnderCursor() == 2, "zwei unter dem Zeiger")
+        local first = K.CycleMover(-1)
+        local second = K.CycleMover(-1)
+        assert(first ~= second and (first == "uf_player" or first == "uf_target"), "Mausrad wechselt")
+        K.SelectMover("uf_player")
+        assert(K.DragTarget("uf_target") == "uf_player", "Ziehen nimmt den angewaehlten unter dem Zeiger")
+        for key, f in pairs(only) do K.movers[key].overlay.IsMouseOver = f end
+        a.overlay.GetWidth, b.overlay.GetWidth = wa, wb
+        K.SetUnlocked(false)
+        assert(not K.moverFilter, "Filter beim Verlassen weg")
+    end)
+    if K.IsUnlocked() then K.SetUnlocked(false) end
+    Check(ok, "Gestaltungsmodus: Themen-Liste, kleinere Flaeche oben, Mausrad, Ziehen nimmt die Auswahl" .. (ok and "" or (": " .. tostring(err))))
+end
 end
 
 -- Bosskaempfe: Suche und Zeitstrahl auf der Seite "Bosse" (1.10.12.0)
