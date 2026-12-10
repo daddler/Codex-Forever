@@ -24,6 +24,8 @@ nicht zusammen.
 - Kampfname bei geheimem Namen: der Name des Bosses statt keinem.
 - Plaketten: Bossrahmen (`UnitIsUnit` mit `boss1–5`) und `UnitIsBossMob` (auf Forever ungemessen) zählen als Boss.
 - Fenster beim Anvisieren eines Bosses (Spieler: „kein PopUp, wenn man einen Boss anvisiert“): bei geheimem Namen/GUID zusätzlich `BT.FromGame` – Ziel im Bossrahmen eines Kampfes mit bekannter Encounter-Nummer, oder `UnitIsBossMob` und genau ein Boss der Instanz passt zur Stufe (mehrere → keiner). Beim `ENCOUNTER_START` öffnet `BT.OnEncounter` das Fenster, wenn der Boss im Ziel steht. `/wcui bosse` sagt, warum das Fenster kam oder nicht (`BT.last`).
+- Bossfenster nach einem Neustart des Dungeons (Spieler: „nach dem Reset kam es bei Hamhock nicht mehr“): `ENCOUNTER_START` öffnet das Fenster jetzt immer über die Encounter-Nummer und hebt ein früheres Schließen per X auf; ein Add im Ziel schließt es im Kampf nicht.
+- Zeitleiste blieb leer („Noch nichts angekündigt“): GUID und Name des Bosses sind in Instanzen geheim, alte Dungeons haben keine Bossrahmen – Zauber des Bosses zählten nie als seine, gelernt wurde nichts. `BM.LooksLikeBoss`: ohne Nummer zählt eine Einheit als Boss des Kampfes, wenn `UnitIsBossMob` es sagt oder sie angreifbar, Elite und genau auf der Stufe des Bosses ist (`J.BOSS_LEVEL`). Preis: Begleiter derselben Stufe zählen mit. `/wcui bosse` zählt gesehene Zauber, solche ohne offene Zeit und ohne offenen Namen.
 
 ## [1.1.0.11] – 2026-12-10
 

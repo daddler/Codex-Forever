@@ -28173,6 +28173,20 @@ do
         assert(not c2 and BT.last == "Spiel sagt nicht, ob Boss", "ohne Kampf nichts geraten: " .. tostring(BT.last))
         _G.UnitIsBossMob = function() return false end
         assert(not BT.FromGame() and BT.last == "Spiel sagt: kein Boss")
+        local lv, cls = 28, "elite"
+        local sv = { _G.UnitLevel, _G.UnitClassification, _G.UnitCanAttack, _G.UnitIsPlayer }
+        _G.UnitIsBossMob = nil
+        _G.UnitLevel = function() return lv end
+        _G.UnitClassification = function() return cls end
+        _G.UnitCanAttack = function() return true end
+        _G.UnitIsPlayer = function() return false end
+        local hh = { dungeon = "the_stockade", boss = "hamhock" }
+        assert(BM.LooksLikeBoss("target", hh), "Hamhock: Elite auf Bossstufe")
+        lv = 25
+        assert(not BM.LooksLikeBoss("target", hh), "Aufruehrer Stufe 25 ist nicht Hamhock")
+        lv, cls = 28, "normal"
+        assert(not BM.LooksLikeBoss("target", hh), "kein Elite, kein Boss")
+        _G.UnitLevel, _G.UnitClassification, _G.UnitCanAttack, _G.UnitIsPlayer = sv[1], sv[2], sv[3], sv[4]
     end)
     _G.UnitExists, _G.UnitIsUnit, _G.UnitIsBossMob, _G.UnitName, _G.UnitGUID, BM.fight = save[1], save[2], save[3], save[4], save[5], save[6]
     Check(ok, "Bossfenster ohne offenen Namen: Bossrahmen+Encounter ja, geraten nie" .. (ok and "" or (": " .. tostring(err))))

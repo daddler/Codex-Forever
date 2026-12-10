@@ -1088,7 +1088,7 @@ function BM.EncounterStart(id, name, difficulty)
         how = (byId and "Encounter-Nummer") or (old and old.codex and "schon erkannt") or (byUnit and "Bossrahmen")
             or (byName and "Name") or (c and "Ziel/Plakette") or nil }
     local BT = WeintCodex.UIBossTarget
-    if BT and BT.OnEncounter then pcall(BT.OnEncounter) end
+    if BT and BT.OnEncounter then pcall(BT.OnEncounter, c) end
     if BID and not byId and type(c) == "table" and byName and byName.dungeon == c.dungeon and byName.boss == c.boss then
         if BID.Learn(id, c) then BM.stats.learnedEnc = (BM.stats.learnedEnc or 0) + 1 end
     elseif BID and not byId and type(c) == "table" and byUnit and not byUnit.part
@@ -1561,10 +1561,36 @@ function BM.IsFightUnit(unit)
     local npc, guid = BM.NpcOf(unit)
     if f.guid and guid == f.guid then return true end
     local c = f.codex
-    if not (npc and type(c) == "table") then return false end
+    if not (type(c) == "table") then return false end
+    if not npc then return BM.LooksLikeBoss(unit, c) end
     local BID = WeintCodex.BossID
     local e = BID and BID.Npc(npc)
     return (e and e.dungeon == c.dungeon and e.boss == c.boss) and true or false
+end
+
+-- 1.1.1.0 (Spieler: "Faehigkeiten werden nicht in der Timeline gezeigt"):
+-- in Instanzen sind GUID und Name geheim, alte Dungeons haben keine Bossrahmen
+-- - der Boss war fuer das Lernen unsichtbar. Ohne Nummer zaehlt eine Einheit
+-- als der Boss des laufenden Kampfes, wenn das Spiel sie Boss nennt
+-- (UnitIsBossMob) oder sie angreifbar, Elite und genau auf der Stufe dieses
+-- Bosses ist (J.BOSS_LEVEL, Bereich ohne Spielraum). Preis: ein Begleiter
+-- derselben Stufe zaehlt mit. Adds anderer Stufe (Hamhocks Aufruehrer) nicht.
+function BM.LooksLikeBoss(unit, c)
+    if _G.UnitIsPlayer and K.Bool(_G.UnitIsPlayer(unit), false) then return false end
+    if not (_G.UnitCanAttack and K.Bool(_G.UnitCanAttack("player", unit), false)) then return false end
+    if _G.UnitIsBossMob then
+        local ok, v = pcall(_G.UnitIsBossMob, unit)
+        if ok and Plain(v) == true then return true end
+    end
+    local J = WeintCodex.DungeonJournal
+    local l = J and J.BOSS_LEVEL and J.BOSS_LEVEL[c.dungeon] and J.BOSS_LEVEL[c.dungeon][c.boss]
+    if not l then return false end
+    local cls = _G.UnitClassification and Plain(_G.UnitClassification(unit))
+    if cls ~= "elite" and cls ~= "worldboss" and cls ~= "rareelite" then return false end
+    local lv = _G.UnitLevel and Plain(_G.UnitLevel(unit))
+    if type(lv) ~= "number" then return false end
+    if lv == -1 then return cls == "worldboss" end
+    return lv >= l[1] and lv <= (l[2] or l[1])
 end
 
 -- Dieselbe Einheit unter zwei Namen (Plakette = Ziel oder Bossrahmen):
@@ -2375,6 +2401,9 @@ function BM.Report()
                 EntryText(r.entry), r.how and (" über " .. r.how) or ""))
         end
     end
+    add(string.format("Zauber gesehen: %d · davon ohne offene Zeit: %d · ohne offenen Namen: %d%s", BM.stats.casts or 0,
+        BM.stats.castSecret or 0, BM.stats.learnHidden or 0,
+        f and string.format(" · in diesem Kampf gelernt: %d", f._casts or 0) or ""))
     local BT = WeintCodex.UIBossTarget
     add("Fenster beim Anvisieren: " .. tostring(BT and BT.last or "noch kein Ziel gewechselt"))
     if not BID.Probe("target").exists then add("Kein Ziel – für den Abgleich einen Boss anvisieren.") end

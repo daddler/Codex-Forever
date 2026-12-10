@@ -24,7 +24,7 @@ BT.WIDTH = 300
 BT.MAX_ABILITIES = 6
 
 local frame, closedGuid, shownGuid
-local Instance, probe -- unten gesetzt (1.1.1.1 nutzt beide schon in BT.FromGame)
+local Instance, probe -- unten gesetzt (1.1.1.0 nutzt beide schon in BT.FromGame)
 
 local function SD()
     local sd = WeintCodex.SavedData
@@ -150,8 +150,10 @@ function BT.Update()
     local codex, guid
     if BM and BM.CodexBoss then codex, guid = BM.CodexBoss("target") end
     if codex then BT.last = "erkannt über Nummer/Name" end
-    -- 1.1.1.1: Name und GUID geheim (Instanz) - was das Spiel trotzdem sagt.
+    -- 1.1.1.0: Name und GUID geheim (Instanz) - was das Spiel trotzdem sagt.
     if not codex then codex, guid = BT.FromGame() end
+    -- Im Kampf bleibt das Fenster des Kampfes stehen, auch wenn ein Add ins Ziel kommt.
+    if not codex and BM and BM.fight and type(shownGuid) == "string" and shownGuid:find("^enc:") then return end
     if not codex then
         closedGuid = nil
         BT.Hide()
@@ -167,7 +169,7 @@ function BT.Update()
     BT.Show(content, guid)
 end
 
--- 1.1.1.1 (Spieler: "kein PopUp, wenn man einen Boss anvisiert"): ohne
+-- 1.1.1.0 (Spieler: "kein PopUp, wenn man einen Boss anvisiert"): ohne
 -- offenen Namen zwei Wege, die das Spiel selbst beantwortet:
 --  * das Ziel steht im Bossrahmen (boss1-5) eines laufenden Kampfes, dessen
 --    Encounter-Nummer den Boss nennt (gemessen offen bei Targorr, 1.1.1.0);
@@ -186,7 +188,7 @@ function BT.FromGame()
     if not (_G.UnitExists and K.Bool(_G.UnitExists(u), false)) then BT.last = "kein Ziel" return nil end
     local BM = WeintCodex.UIBossMod
     local f = BM and BM.fight
-    if f and type(f.codex) == "table" and IsBossFrame(u) then
+    if f and type(f.codex) == "table" and (IsBossFrame(u) or (BM.LooksLikeBoss and BM.LooksLikeBoss(u, f.codex))) then
         BT.last = "erkannt über Bossrahmen + Encounter-Nummer"
         return f.codex, "enc:" .. f.codex.dungeon .. "/" .. f.codex.boss
     end
@@ -211,13 +213,20 @@ function BT.FromGame()
     return nil
 end
 
--- Beim Kampfbeginn: steht der Boss im Ziel, gleich das Fenster.
-function BT.OnEncounter()
+-- Beim Kampfbeginn: die Encounter-Nummer nennt den Boss (offen gemessen bei
+-- Targorr) - das Fenster kommt, egal was im Ziel steht. Ein Schliessen per X
+-- aus einem frueheren Versuch gilt nicht mehr (Spieler: "nach dem Reset kam
+-- es bei Hamhock nicht mehr").
+function BT.OnEncounter(codex)
     if not BT.Enabled() then return end
-    local codex, key = BT.FromGame()
-    if not codex or key == closedGuid then return end
+    if type(codex) ~= "table" or not codex.dungeon then codex = BT.FromGame() end
+    if type(codex) ~= "table" then return end
+    closedGuid = nil
     local content = BT.Content(codex, BT.BossName(codex.dungeon, codex.boss))
-    if content then BT.Show(content, key) end
+    if content then
+        BT.last = "beim Kampfbeginn über die Encounter-Nummer"
+        BT.Show(content, "enc:" .. codex.dungeon .. "/" .. codex.boss)
+    end
 end
 
 --------------------------------------------------
