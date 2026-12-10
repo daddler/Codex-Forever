@@ -116,6 +116,14 @@ class Api:
                     print("  Grenze der Schnittstelle erreicht - warte 10 min", file=sys.stderr)
                     time.sleep(600)
                     continue
+                if e.code in (409, 500, 502, 503, 504) and attempt < 4:
+                    time.sleep(15 * (attempt + 1))      # Server ueberlastet: kurz warten
+                    continue
+                raise
+            except (urllib.error.URLError, TimeoutError):
+                if attempt < 4:
+                    time.sleep(15 * (attempt + 1))
+                    continue
                 raise
         if data.get("errors"):
             if all("permission" in (e.get("message") or "") for e in data["errors"]):
@@ -461,13 +469,21 @@ def main():
         if len(fl) < a.min:
             report_lines.append(f"  {k}: nur {len(fl)} Kaempfe - ausgelassen")
             continue
-        data = [((s["end"] - s["start"]) / 1000.0, casts(api, s)) for s in fl]
+        data = []
+        for s in fl:
+            try:
+                data.append(((s["end"] - s["start"]) / 1000.0, casts(api, s)))
+            except (urllib.error.URLError, TimeoutError, Denied) as e:
+                print(f"  {k}: Kampf {s['code']}#{s['fight']} uebersprungen ({e})", file=sys.stderr)
+        if len(data) < a.min:
+            report_lines.append(f"  {k}: nur {len(data)} lesbare Kaempfe - ausgelassen")
+            continue
         rows_, dropped = analyse(data)
         if not rows_:
-            report_lines.append(f"  {k}: {len(fl)} Kaempfe, kein Zauber mit fester Zeit")
+            report_lines.append(f"  {k}: {len(data)} Kaempfe, kein Zauber mit fester Zeit")
             continue
-        result[k] = (len(fl), rows_)
-        report_lines.append(f"  {k}: {len(fl)} Kaempfe, {len(rows_)} Zauber"
+        result[k] = (len(data), rows_)
+        report_lines.append(f"  {k}: {len(data)} Kaempfe, {len(rows_)} Zauber"
                             + (f" (Begleitzauber weg: {dropped})" if dropped else ""))
         for r in rows_:
             report_lines.append(f"      {r[0]}: erst {r[1]}-{r[2]}, wieder {r[3]}-{r[4]}, {r[5]} %, "
