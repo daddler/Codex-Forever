@@ -9,7 +9,10 @@
 --   ["Instanz/Boss"] = {  -- Kaempfe
 --       { Zauber, erst_frueh, erst_spaet, wieder_frueh, wieder_spaet, Chance },  -- Sekunden
 --   }
+--   ["Instanz/Boss"] = { n = Kaempfe },  -- gemessen, kein Zauber mit fester Zeit
 -- Raidbosse: sync = false (geheime Zauber stellen die Uhr nicht).
+-- Bosse ohne Encounter-Nummer: Kampfbeginn = Beginn des Abschnitts bei
+-- Warcraft Logs, Ende = Tod des Bosses.
 -- Zeit = Beginn des Wirkens ab Kampfbeginn. wieder_frueh = 0: nur der erste
 -- Einsatz hat eine Uhr. Gelesen von ui/bosstimers.lua (nach
 -- data/boss_timers_live.lua, vor data/boss_timers_classic.lua).
@@ -20,6 +23,7 @@ WeintCodex.BossTimersLogs = {
     ["alcaz_island_prison/blazeroar"] = {  -- 9 Kaempfe
         { 18399, 6.4, 11.7, 10.8, 17.2, 100 },
     },
+    ["alcaz_island_prison/katerina_the_cleaner"] = { n = 8 },  -- gemessen, keine feste Zeit
     ["alcaz_island_prison/overseer_wrex"] = {  -- 13 Kaempfe
         { 9128, 5.9, 7.9, 0, 0, 100 },
         { 16856, 12.9, 15.4, 0, 0, 100 },
@@ -64,6 +68,7 @@ WeintCodex.BossTimersLogs = {
     ["blackfathom_deeps/gelihast"] = {  -- 3 Kaempfe
         { 6533, 4.7, 6.3, 6.3, 15.7, 100 },
     },
+    ["blackfathom_deeps/old_serrakis"] = { n = 3 },  -- gemessen, keine feste Zeit
     ["blackfathom_deeps/twilight_lord_kelris"] = {  -- 20 Kaempfe
         { 8399, 14.3, 14.3, 0, 0, 100 },
     },
@@ -92,6 +97,7 @@ WeintCodex.BossTimersLogs = {
         { 1243080, 49.8, 49.8, 0, 0, 100 },
         { 1243068, 60.8, 60.8, 0, 0, 100 },
     },
+    ["blackmaw_hold/moontouched_wanderer"] = { n = 9 },  -- gemessen, keine feste Zeit
     ["blackmaw_hold/unbound_spirit"] = {  -- 20 Kaempfe
         { 1248008, 37.3, 37.3, 15.8, 15.9, 100 },
         { 1248131, 129.9, 129.9, 0, 0, 100 },
@@ -106,6 +112,7 @@ WeintCodex.BossTimersLogs = {
         { 1242907, 4.9, 4.9, 7.3, 8.5, 100 },
         { 1242884, 11, 11, 20.7, 20.7, 100 },
     },
+    ["blackrock_depths/ambassador_flamelash"] = { n = 20 },  -- gemessen, keine feste Zeit
     ["blackrock_depths/baelgar"] = {  -- 20 Kaempfe
         { 13895, 8.6, 12.5, 4.8, 9.3, 100 },
     },
@@ -156,6 +163,7 @@ WeintCodex.BossTimersLogs = {
         { 15668, 5.9, 8.7, 7.3, 12.2, 100 },
         { 15593, 11.9, 22.5, 0, 0, 100 },
     },
+    ["blackrock_depths/panzor"] = { n = 3 },  -- gemessen, keine feste Zeit
     ["blackrock_depths/phalanx"] = {  -- 20 Kaempfe
         { 15588, 8.4, 15.9, 9.7, 12, 85 },
         { 14099, 9.6, 25.7, 0, 0, 100 },
@@ -172,9 +180,19 @@ WeintCodex.BossTimersLogs = {
     ["blackrock_depths/ribbly_screwspigot"] = {  -- 20 Kaempfe
         { 12540, 4.5, 11.8, 0, 0, 100 },
     },
+    ["blackrock_depths/ring_of_law"] = { n = 20 },  -- gemessen, keine feste Zeit
+    ["blackrock_depths/the_seven"] = {  -- 20 Kaempfe
+        { 15245, 3.6, 13.3, 10.3, 17.6, 50 },
+        { 12493, 4.7, 11.3, 7.3, 15.5, 50 },
+        { 12742, 4.8, 14.6, 0, 0, 55 },
+    },
     ["blackrock_depths/warder_stilgiss"] = {  -- 20 Kaempfe
         { 12675, 0, 2.5, 0, 0, 100 },
         { 15042, 4.6, 13.9, 7.2, 11.1, 100 },
+    },
+    ["blackrock_depths/watchman_doomgrip"] = {  -- 20 Kaempfe
+        { 11971, 6.1, 14.6, 6.8, 18.6, 100 },
+        { 15504, 18.3, 32.9, 0, 0, 100 },
     },
     ["city_of_dalaran/arcane_anomaly"] = {  -- 3 Kaempfe
         { 1240682, 7.1, 20.3, 0, 0, 100 },
@@ -326,11 +344,13 @@ WeintCodex.BossTimersLogs = {
         { 11082, 12.2, 20.4, 0, 0, 80 },
         { 11085, 18.2, 25.3, 0, 0, 100 },
     },
+    ["gnomeregan/grubbis"] = { n = 5 },  -- gemessen, keine feste Zeit
     ["gnomeregan/thermaplugg"] = {  -- 20 Kaempfe
         { 10101, 11, 11, 22, 22, 100 },
         { 11518, 34.2, 34.2, 0, 0, 100 },
         { 11130, 70.7, 70.7, 13.3, 13.3, 100 },
     },
+    ["gnomeregan/viscous_fallout"] = { n = 5 },  -- gemessen, keine feste Zeit
     ["hall_of_thanes/durgen_dirgehammer"] = {  -- 5 Kaempfe
         { 11977, 7.1, 8.5, 18.2, 20.8, 75 },
         { 25710, 9.4, 11.3, 7.3, 9.4, 100 },
@@ -373,6 +393,7 @@ WeintCodex.BossTimersLogs = {
         { 1280634, 20.3, 20.8, 20.6, 23, 100, sync = false },
         { 1289137, 35.1, 36.1, 69.8, 70.5, 100, sync = false },
     },
+    ["hyjal_summit/elder_minderel"] = { n = 20 },  -- gemessen, keine feste Zeit
     ["hyjal_summit/gharalis_the_abyssal"] = {  -- 20 Kaempfe
         { 1263726, 8.1, 8.7, 0, 0, 100, sync = false },
         { 1263086, 11.8, 12.2, 0, 0, 100, sync = false },
@@ -405,6 +426,7 @@ WeintCodex.BossTimersLogs = {
         { 1272794, 50.5, 58.5, 0, 0, 100, sync = false },
         { 1272982, 61.7, 71.9, 9.7, 12.2, 100, sync = false },
     },
+    ["hyjal_summit/the_wild_king"] = { n = 6 },  -- gemessen, keine feste Zeit
     ["hyjal_summit/time_lost_battalion"] = {  -- 20 Kaempfe
         { 1290729, 10.9, 18.4, 0, 0, 100, sync = false },
         { 1291019, 30.2, 39.7, 0, 0, 100, sync = false },
@@ -420,6 +442,11 @@ WeintCodex.BossTimersLogs = {
         { 1288850, 52.1, 56.3, 0, 0, 100, sync = false },
         { 1285990, 56.7, 57.1, 0, 0, 100, sync = false },
         { 1288908, 61.6, 61.9, 0, 0, 100, sync = false },
+    },
+    ["kroldok_stronghold/bossman_toof"] = {  -- 8 Kaempfe
+        { 16856, 3.8, 6.7, 11.6, 14.6, 100 },
+        { 16244, 7.1, 11.7, 0, 0, 100 },
+        { 15548, 10.9, 15, 0, 0, 88 },
     },
     ["kroldok_stronghold/nargurk"] = {  -- 7 Kaempfe
         { 1280356, 4.1, 7.9, 18.5, 29.6, 100 },
@@ -565,6 +592,7 @@ WeintCodex.BossTimersLogs = {
         { 15548, 7.5, 10.6, 0, 0, 100 },
         { 9128, 8.4, 16, 0, 0, 100 },
     },
+    ["razorfen_kraul/roogug"] = { n = 5 },  -- gemessen, keine feste Zeit
     ["ruins_of_lordaeron/bjork"] = {  -- 3 Kaempfe
         { 14099, 8.8, 12.3, 6.1, 14.6, 100 },
     },
@@ -581,6 +609,7 @@ WeintCodex.BossTimersLogs = {
     ["ruins_of_lordaeron/viktor_the_vile"] = {  -- 4 Kaempfe
         { 3358, 14.6, 23.2, 0, 0, 100 },
     },
+    ["ruins_of_lordaeron/witherfang"] = { n = 4 },  -- gemessen, keine feste Zeit
     ["scarlet_monastery/arcanist_doan"] = {  -- 7 Kaempfe
         { 9433, 0.9, 6.9, 0, 0, 100 },
         { 8988, 7.1, 18.5, 0, 0, 86 },
@@ -607,9 +636,20 @@ WeintCodex.BossTimersLogs = {
     ["scarlet_monastery/interrogator_vishas"] = {  -- 5 Kaempfe
         { 2767, 2.4, 11.5, 6.1, 14.9, 100 },
     },
+    ["scarlet_monastery/whitemane"] = { n = 10 },  -- gemessen, keine feste Zeit
+    ["scholomance/blood_steward"] = {  -- 4 Kaempfe
+        { 12493, 5.8, 16.8, 5.9, 12.5, 100 },
+        { 22371, 9, 18.5, 0, 0, 75 },
+    },
     ["scholomance/darkmaster_gandling"] = {  -- 20 Kaempfe
         { 12040, 9.8, 19.5, 7.4, 18.3, 100 },
         { 18702, 17.4, 34.2, 36.6, 37.4, 100 },
+    },
+    ["scholomance/darkreaver"] = {  -- 12 Kaempfe
+        { 429688, 13.6, 26.3, 0, 0, 75 },
+        { 17393, 14, 22.1, 0, 0, 100 },
+        { 15754, 26.9, 40.2, 6.5, 17.6, 83 },
+        { 23261, 51.3, 71.1, 0, 0, 100 },
     },
     ["scholomance/instructor_malicia"] = {  -- 20 Kaempfe
         { 17831, 14.6, 29.3, 0, 0, 100 },
@@ -671,6 +711,7 @@ WeintCodex.BossTimersLogs = {
         { 7803, 2.5, 12.4, 0, 0, 100 },
         { 7621, 18.3, 28, 23.2, 24.4, 50 },
     },
+    ["shadowfang_keep/arugals_voidwalker"] = { n = 4 },  -- gemessen, keine feste Zeit
     ["shadowfang_keep/baron_silverlaine"] = {  -- 4 Kaempfe
         { 7068, 0, 5.5, 23.2, 26.8, 100 },
     },
@@ -685,9 +726,11 @@ WeintCodex.BossTimersLogs = {
         { 7483, 22, 27.9, 0, 0, 75 },
         { 7484, 27.9, 32.8, 0, 0, 100 },
     },
+    ["shadowfang_keep/razorclaw"] = { n = 4 },  -- gemessen, keine feste Zeit
     ["shadowfang_keep/rethilgore"] = {  -- 4 Kaempfe
         { 7295, 9.8, 11.9, 4.8, 11, 100 },
     },
+    ["shadowfang_keep/wolf_master_nandos"] = { n = 4 },  -- gemessen, keine feste Zeit
     ["shapers_terrace/bolt"] = {  -- 20 Kaempfe
         { 1310513, 3.3, 3.3, 6.1, 7.4, 100 },
         { 15588, 5.7, 5.7, 13.1, 13.8, 100 },
@@ -748,6 +791,8 @@ WeintCodex.BossTimersLogs = {
         { 15754, 9.1, 23.6, 0, 0, 100 },
         { 15708, 10.1, 28.4, 0, 0, 85 },
     },
+    ["stratholme/baroness_anastari"] = { n = 20 },  -- gemessen, keine feste Zeit
+    ["stratholme/black_guard_swordsmith"] = { n = 20 },  -- gemessen, keine feste Zeit
     ["stratholme/cannon_master_willey"] = {  -- 20 Kaempfe
         { 16496, 0, 0, 26.8, 26.8, 100 },
         { 17279, 6.1, 6.1, 6.1, 6.1, 100 },
@@ -756,6 +801,10 @@ WeintCodex.BossTimersLogs = {
     },
     ["stratholme/crimson_hammersmith"] = {  -- 20 Kaempfe
         { 17445, 12.7, 23.3, 13.4, 24, 100 },
+    },
+    ["stratholme/fras_siabi"] = {  -- 20 Kaempfe
+        { 7964, 7.4, 7.4, 17.1, 17.1, 100 },
+        { 17294, 11.1, 11.1, 0, 0, 100 },
     },
     ["stratholme/hearthsinger_forresten"] = {  -- 20 Kaempfe
         { 16798, 6.2, 14.5, 0, 0, 80 },
@@ -884,6 +933,11 @@ WeintCodex.BossTimersLogs = {
         { 15801, 0, 6.4, 0, 0, 100 },
         { 16006, 8.4, 21, 0, 0, 58 },
     },
+    ["uldaman/the_lost_dwarves"] = {  -- 20 Kaempfe
+        { 6268, 6, 9.5, 6.1, 10.9, 80 },
+        { 14516, 8, 17.3, 14, 24.2, 70 },
+        { 8242, 8.2, 25.7, 10.4, 23.3, 100 },
+    },
     ["upper_blackrock_spire/general_drakkisath"] = {  -- 20 Kaempfe
         { 16789, 1.2, 4.9, 0, 0, 100 },
         { 15588, 8.9, 24.2, 0, 0, 100 },
@@ -891,6 +945,10 @@ WeintCodex.BossTimersLogs = {
         { 15754, 11.6, 28.4, 0, 0, 100 },
         { 12097, 13.8, 29, 0, 0, 100 },
     },
+    ["upper_blackrock_spire/goraluk_anvilcrack"] = {  -- 20 Kaempfe
+        { 15580, 10.2, 26.4, 0, 0, 100 },
+    },
+    ["upper_blackrock_spire/jed_runewatcher"] = { n = 20 },  -- gemessen, keine feste Zeit
     ["upper_blackrock_spire/lord_valthalak"] = {  -- 20 Kaempfe
         { 27286, 6, 9.8, 0, 0, 100 },
         { 27249, 10.9, 16.4, 10.9, 17.7, 100 },
@@ -899,6 +957,7 @@ WeintCodex.BossTimersLogs = {
     ["upper_blackrock_spire/pyroguard_emberseer"] = {  -- 20 Kaempfe
         { 16536, 3.6, 10.4, 0, 0, 100 },
     },
+    ["upper_blackrock_spire/solakar_flamewreath"] = { n = 20 },  -- gemessen, keine feste Zeit
     ["upper_blackrock_spire/the_beast"] = {  -- 20 Kaempfe
         { 16636, 0, 16.1, 7.1, 13.4, 100 },
         { 16785, 6.4, 24.6, 8.7, 19.7, 100 },
@@ -913,6 +972,8 @@ WeintCodex.BossTimersLogs = {
         { 13736, 29, 40.1, 0, 0, 85 },
         { 15754, 30, 47.8, 0, 0, 65 },
     },
+    ["wailing_caverns/kresh"] = { n = 6 },  -- gemessen, keine feste Zeit
+    ["wailing_caverns/lady_anacondra"] = { n = 20 },  -- gemessen, keine feste Zeit
     ["wailing_caverns/lord_cobrahn"] = {  -- 3 Kaempfe
         { 7965, 7.1, 20.7, 0, 0, 100 },
     },
@@ -930,6 +991,7 @@ WeintCodex.BossTimersLogs = {
         { 7967, 6, 14.7, 17.1, 19.5, 100 },
         { 7399, 12, 17, 0, 0, 100 },
     },
+    ["wailing_caverns/skum"] = { n = 3 },  -- gemessen, keine feste Zeit
     ["wailing_caverns/verdan"] = {  -- 3 Kaempfe
         { 8142, 15.6, 28.9, 23.5, 23.5, 100 },
     },
