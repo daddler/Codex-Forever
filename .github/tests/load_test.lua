@@ -4001,6 +4001,14 @@ do
         DM.askUntil = 0
         assert(DM.WhereAmI() == false and not DM.Asking(), "misst im Kampf")
         _G.InCombatLockdown = oI
+        -- 1.1.0.11: bei laufender Lage misst ein Klick neu
+        local DPm = WeintCodex.UIDungeonPos
+        local oS, stopped = DPm.Stop, false
+        DPm.Stop = function() stopped = true end
+        local oW = DM.PosWanted
+        DM.PosWanted = function() return true end
+        assert(DM.WhereAmI() == true and stopped and DM.follow, "laufende Lage: Klick misst nicht neu")
+        DM.PosWanted, DPm.Stop = oW, oS
         local src = io.open(ROOT .. "/ui/dungeonmap.lua"):read("*a")
         assert(src:find('"Wo bin ich?"', 1, true), "Knopf fehlt")
     end)

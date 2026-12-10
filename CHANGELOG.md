@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.0.11] – 2026-12-10
+
+### Geändert
+- Dungeonkarte: „Wo bin ich?“ auch mit `dungeonPos` an (nicht bei ruhender Lage, nie im Kampf). Dann `DP.Stop()` und neuer Beginn, der Lageplan folgt wieder der eigenen Ebene (`MM.manual = false`).
+
 ## [1.1.0.10] – 2026-12-09
 
 ### Neu

@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.0.11",
+        date    = "10.12.2026",
+        notes   = {
+            "|cff7C6CFF„Wo bin ich?“ immer da|r – auch bei eingeschalteter eigener Lage: ein Klick verwirft alte Messwerte, misst neu und holt den Lageplan auf deine Ebene.",
+        },
+    },
+    {
         version = "1.1.0.10",
         date    = "09.12.2026",
         notes   = {
