@@ -9502,7 +9502,8 @@ end
 -- Zahl je Gegenstand; Tooltip mit Preis, Menge, Tag, Stapel; je Seite.
 do
     local G = _G
-    local names = { "C_AuctionHouse", "AuctionHouseFrame", "UnitFactionGroup", "C_Container", "print", "Enum" }
+    local names = { "C_AuctionHouse", "AuctionHouseFrame", "UnitFactionGroup", "C_Container", "print", "Enum",
+                    "hooksecurefunc", "C_Timer", "InCombatLockdown" }
     local saved = {}
     for i, n in ipairs(names) do saved[i] = G[n] end
     local K = WeintCodex.UIKit
@@ -9678,7 +9679,10 @@ do
         for _ = 1, AP.REPLICATE_WAIT - 1 do AP.Step(1) end
         assert(AP.Phase() == "replicate", "zu frueh aufgegeben")
         AP.Step(1)
-        assert(AP.Phase() == "browse" and calls.query == 2 and (st.noReplicate or 0) > os.time(), "keine Suche nach dem Schweigen")
+        -- 1.1.3.0: einmal Schweigen sperrt den Vollscan nicht (vorher drei
+        -- Tage); eine spaete Antwort wird noch gelesen.
+        assert(AP.Phase() == "browse" and calls.query == 2 and st.noReplicate == nil and st.silent == 1
+            and (AP.lateUntil or 0) > os.time(), "keine Suche nach dem Schweigen")
         results = { { itemKey = { itemID = 400 }, minPrice = 5000, totalQuantity = 3 },
                     { itemKey = { itemID = 100 }, minPrice = 70, totalQuantity = 12 } }
         ready = false
@@ -9720,11 +9724,11 @@ do
         assert(fresh and fresh[1][2]:find("^ab "), "frischer Preis nicht als Angebot")
         st.items[320], st.items[321], st.full = nil, nil, fullSaved
 
-        -- 3. Drei Tage lang gleich die Suche; ohne neue Seite nach AP.STALL s
-        -- ist Schluss - ohne Ergebnis ehrlich gesagt.
+        -- 3. Keine 15 Minuten nach dem Schweigen gleich die Suche; ohne neue
+        -- Seite nach AP.STALL s ist Schluss - ohne Ergebnis ehrlich gesagt.
         full, results = false, {}
         AP.Start()
-        assert(calls.replicate == 2 and AP.Phase() == "browse" and table.concat(AP.log, " "):find("zuletzt nicht", 1, true),
+        assert(calls.replicate == 2 and AP.Phase() == "browse" and table.concat(AP.log, " "):find("keine 15 Minuten", 1, true),
             "Vollscan trotz Schweigen")
         AP.Step(AP.STALL)
         assert(not AP.Scanning() and AP.last.ok == false and lines[#lines]:find("keine Preise", 1, true), "Stillstand")
@@ -9761,6 +9765,95 @@ do
         AP.OnItem(gt, { id = 800 })
         assert(tl[1] == "Auktionshaus (neutral) = ab 5" .. AC.silver .. " 55" .. AC.copper, "neutral im Tooltip: " .. tostring(tl[1]))
 
+        -- 7. (1.1.3.0) Besser scannen, fuer alle frischer.
+        map = 1454
+        do
+            local oHook, oTimer, oEnum, oCombat = G.hooksecurefunc, G.C_Timer, G.Enum, G.InCombatLockdown
+            local timers = {}
+            G.C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
+            G.hooksecurefunc = function(obj, name, fn)
+                local orig = obj[name]
+                obj[name] = function(...) local r = { orig(...) } fn(...) return unpack(r) end
+            end
+            G.Enum = { AuctionHouseSortOrder = { Price = 0, Name = 1 },
+                       AuctionHouseFilter = { PoorQuality = 1, CommonQuality = 2, UncommonQuality = 3, RareQuality = 4, EpicQuality = 5, LegendaryQuality = 6 } }
+            local q1 = AP.Query(1)
+            assert(#q1.filters == 6 and #q1.sorts == 2, "Suche: Qualitaeten/Sortierung fehlen")
+            AP._hookedAH = nil
+            Fire("AUCTION_HOUSE_SHOW")
+            assert(AP._hookedAH == G.C_AuctionHouse and #timers == 1, "Haken oder Scan beim Oeffnen fehlen")
+            -- a) Dreimal hintereinander Schweigen: erst dann ruht der Vollscan einen Tag.
+            st.silent, st.noReplicate, st.replicateAt, repN = 2, nil, 0, 0
+            AP.Start()
+            for _ = 1, AP.REPLICATE_WAIT do AP.Step(1) end
+            assert(AP.Phase() == "browse" and (st.noReplicate or 0) > os.time() and (st.noReplicate or 0) <= os.time() + AP.SILENT_PAUSE
+                and st.silent == nil, "dreimal Schweigen ohne Pause")
+            -- b) Die Antwort kommt doch, mitten in der Suche: Vollscan gelesen, Suche vorbei.
+            rep, repN = { { 1001, 2, 900 } }, 1
+            Fire("REPLICATE_ITEM_LIST_UPDATE")
+            assert(AP.Phase() == "read", "spaete Antwort nicht gelesen: " .. tostring(AP.Phase()))
+            AP.Step(0)
+            assert(not AP.Scanning() and st.via == "Vollscan" and select(1, Get(1001)) == 450 and st.n == 1, "spaete Antwort nicht abgelegt")
+            st.noReplicate = nil
+            -- c) Eine andere Suche mitten in der seitenweisen Suche: unvollstaendig, nicht "alles".
+            local fullBefore2 = st.full
+            AP.Start()
+            assert(AP.Phase() == "browse", "nicht die Suche (15 Minuten)")
+            results, full = { { itemKey = { itemID = 1002 }, minPrice = 5, totalQuantity = 1 } }, false
+            Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+            G.C_AuctionHouse.SendBrowseQuery({ searchString = "" })  -- der Spieler oder ein anderes Addon
+            assert(not AP.Scanning() and st.full == fullBefore2 and AP.last.full == false and st.items[1002],
+                "fremde Suche als vollstaendig gelesen")
+            assert(table.concat(AP.log, " "):find("andere Suche", 1, true), "fremde Suche nicht im Protokoll")
+            -- ... und ohne eigene Treffer: abgebrochen, ehrlich gesagt.
+            AP.Start()
+            G.C_AuctionHouse.SearchForFavorites = function() end
+            AP._hookedAH = nil
+            AP.HookClient()
+            G.C_AuctionHouse.SearchForFavorites()
+            assert(not AP.Scanning() and AP.last.ok == false and lines[#lines]:find("andere Suche", 1, true), "Favoriten nicht erkannt")
+            -- d) Die Suche wird abgelehnt.
+            AP.Start()
+            Fire("AUCTION_HOUSE_BROWSE_FAILURE")
+            assert(not AP.Scanning(), "Ablehnung nicht beendet")
+            -- e) Ein anderes Addon fragt den Vollscan an: 15 Minuten zaehlen, mitgelesen.
+            st.replicateAt = 0
+            local before = calls.replicate
+            G.C_AuctionHouse.ReplicateItems()
+            assert(st.replicateAt >= os.time() - 1 and (AP.foreignPending or 0) > os.time(), "fremder Vollscan nicht gemerkt")
+            rep, repN = { { 1003, 1, 77 } }, 1
+            Fire("REPLICATE_ITEM_LIST_UPDATE")
+            assert(AP.Scanning() and AP.Phase() == "read", "fremder Vollscan nicht mitgelesen")
+            AP.Step(0)
+            assert(not AP.Scanning() and select(1, Get(1003)) == 77 and AP.foreignPending == nil, "fremder Vollscan nicht abgelegt")
+            Fire("REPLICATE_ITEM_LIST_UPDATE")
+            assert(not AP.Scanning(), "derselbe Vollscan zweimal gelesen")
+            AP.Start()
+            assert(calls.replicate == before + 1 and AP.Phase() == "browse", "eigener Vollscan trotz fremdem: " .. calls.replicate)
+            AP.Step(AP.STALL)
+            -- f) Beim Oeffnen: nur wenn alt, nur ueber den Vollscan, leise.
+            AP.foreignAt, st.replicateAt = nil, 0
+            st.full, st.shared = os.time() - 60, nil
+            assert(AP.AutoScan() == false, "Scan beim Oeffnen trotz frischem Stand")
+            st.full, st.shared = os.time() - AP.AUTO_AGE - 60, { at = os.time() - 60 }
+            assert(AP.AutoScan() == false, "Scan beim Oeffnen trotz frischem Stand der Gilde")
+            st.shared = nil
+            K.Set("comfort", "ahAutoScan", false)
+            assert(AP.AutoScan() == false, "Scan beim Oeffnen trotz Schalter")
+            K.Set("comfort", "ahAutoScan", true)
+            local nLines, q0 = #lines, calls.query
+            assert(AP.AutoScan() == true and AP.Phase() == "replicate", "kein Vollscan beim Oeffnen")
+            repN = 0
+            for _ = 1, AP.REPLICATE_WAIT do AP.Step(1) end
+            assert(not AP.Scanning() and #lines == nLines and calls.query == q0, "Scan beim Oeffnen: Suche oder Meldung nach Schweigen")
+            st.full = os.time() - AP.AUTO_AGE - 60
+            assert(AP.AutoScan() == false and not AP.Scanning(), "Scan beim Oeffnen ohne Vollscan (Suche)")
+            timers[1]()
+            assert(not AP.Scanning(), "Zeitgeber beim Oeffnen startet die Suche")
+            st.silent, st.noReplicate, AP.lateUntil, AP._hookedAH = nil, nil, nil, nil
+            G.hooksecurefunc, G.C_Timer, G.Enum, G.InCombatLockdown = oHook, oTimer, oEnum, oCombat
+        end
+
         -- Nach 30 Tagen faellt es heraus.
         st.items[900] = AP.Pack(1, 1, AP.Day() - AP.KEEP_DAYS - 1)
         AP.Prune(st)
@@ -9789,9 +9882,10 @@ do
     K.BestMap = savedBest
     AP.BATCH = savedBatch
     AP.OnOwnScanHook = savedHook
+    AP._hookedAH, AP.lateUntil, AP.foreignAt, AP.foreignPending = nil, nil, nil, nil
     K.Set("comfort", "ahPrices", false)
     WeintCodex.SavedData.auction = savedAuction
-    Check(ok, "Auktionspreise: Vollscan, Suche nach Schweigen, Drosselung, eigene Suche, Tooltip, Stapel, neutral, 30 Tage"
+    Check(ok, "Auktionspreise: Vollscan, Suche nach Schweigen, Drosselung, eigene Suche, Tooltip, Stapel, neutral, 30 Tage, spaete Antwort, fremde Suche, mitlesen, beim Oeffnen"
         .. (ok and "" or (": " .. tostring(err))))
 end
 

@@ -1431,16 +1431,44 @@ Eintrags und `store.full`, ohne eigenes Feld).
    Taktgeber, der nur während eines Scans läuft (`AP.Step`). Fertig mit
    `REPLICATE_ITEM_LIST_UPDATE` – oder ohne Ereignis, wenn
    `GetNumReplicateItems` zweimal dieselbe Zahl nennt.
-2. **Suche**, wenn der Server nach `AP.REPLICATE_WAIT` = 35 s schweigt
-   (laut ForeverGuide tut er das auf Forever manchmal); dann drei Tage
-   lang gleich die Suche (`store.noReplicate`). `SendBrowseQuery` mit
-   leerem Text (zwei Formen, `AP.Query`), weitere Seiten
+2. **Suche**, wenn der Server nach `AP.REPLICATE_WAIT` = 60 s schweigt
+   (bis 1.1.2.0 35 s; OneForAll hat am 22.11.2026 gemessen, dass der
+   Server nach dem Einloggen länger als 15 s braucht, Naowh Forever wartet
+   ebenfalls 60 s). Kommt die Antwort innerhalb von `AP.LATE` = 180 s doch
+   noch, wird sie gelesen – mitten in der Suche (die dann endet) oder beim
+   nächsten Öffnen. Gesperrt wird der Vollscan erst nach `AP.SILENT_MAX` = 3
+   Mal Schweigen hintereinander, für `AP.SILENT_PAUSE` = 1 Tag
+   (`store.silent`, `store.noReplicate`); bis 1.1.2.0 sperrte schon einmal
+   Schweigen drei Tage. Drei Tage gelten nur noch, wenn der Vollscan
+   antwortet, aber nichts lesbar ist (geheim). `SendBrowseQuery` mit
+   leerem Text (zwei Formen, `AP.Query`; die erste seit 1.1.3.0 mit allen
+   Qualitäten und nach Preis, dann Name sortiert), weitere Seiten
    (`RequestMoreBrowseResults`) erst, wenn das Auktionshaus Anfragen
    nimmt; fertig mit `HasFullBrowseResults`, sonst nach `AP.STALL` =
-   15 s ohne Seite **unvollständig** (dann setzt der Scan kein `full`).
+   30 s ohne Seite **unvollständig** (dann setzt der Scan kein `full`).
    Nebenwirkung: die Liste im Auktionshaus zeigt dabei, was die Suche
-   bringt.
+   bringt. **Eine andere Suche** (der Spieler tippt, Favoriten, ein
+   anderes Addon: Haken an `SendBrowseQuery`, `SearchForFavorites`,
+   `SearchForItemKeys`) oder `AUCTION_HOUSE_BROWSE_FAILURE` beendet sie
+   als unvollständig – bis 1.1.2.0 las WeintCodex deren Treffer als
+   vollständigen Scan, und jeder andere Gegenstand galt als „nicht mehr im
+   Angebot“.
 3. **Nebenbei** die eigene Suche des Spielers (`ahPassive`).
+
+**Seit 1.1.3.0 außerdem** (Verhalten nach Naowh Forever und OneForAll,
+kein Code):
+
+- **Mitlesen** (`AP.Capture`, `AP.HookClient`): die 15 Minuten gelten für
+  alle Addons zusammen. Ruft ein anderes Addon `ReplicateItems`, merkt
+  WeintCodex die Zeit (`AP.foreignAt`, `store.replicateAt` – sonst fragte
+  es selbst, bekam nichts und hielt den Server für stumm) und liest die
+  Antwort wie einen eigenen Vollscan; der geht dann auch an die Gilde.
+- **Beim Öffnen scannen** (`ahAutoScan`, ab Werk an, `AP.AutoScan`):
+  `AP.AUTO_DELAY` = 2 s nach dem Öffnen, wenn der letzte Stand – eigener
+  vollständiger Scan oder ganzer Scan der Gilde (`store.shared.at`) –
+  älter als `AP.AUTO_AGE` = 30 min ist; **nur** über den Vollscan, nie
+  seitenweise (die Suche stört, was der Spieler tippt), nie im Kampf,
+  ohne Meldung bei Schweigen.
 
 **Gemessen (6.18.0.1, Beta-Test):** der Vollscan antwortet auf Forever,
 mit Ereignis – 66.155 Angebote, 2.982 Gegenstände, ohne Fehler. Die
