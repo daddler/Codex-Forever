@@ -2607,6 +2607,7 @@ lebt es von den Ereignissen des Spiels; genau die nutzt WeintCodex.
   `c:<Dungeon>/<Boss>`; Tod über `UNIT_HEALTH` am GUID; ohne GUID am Ende
   „unbekannt“, nie geraten.
 - **Bosse erkennen an einer Stelle (1.1.1.0, `modules/bossid.lua`,
+- **Vorhersage aus den Kampfskripten (1.1.1.0, `ui/bosstimers.lua`).** Gemessen im Verlies: Name und Zeit der Bosszauber kommen in Dungeons geheim, `UnitIsBossMob` sagt bei Targorr/Hamhock „nein“ – selbst lernen geht dort nicht. Die alten Bosse laufen nach Skripten; `data/boss_timers_classic.lua` (**erzeugt**, `import_classic_timers.py`, ACID für CMaNGOS-Classic, GPL, nur Daten, `classic`) trägt erster Einsatz/Wiederholung je Zauber als Fenster und Lebensschwellen, gegengeprüft mit den Fähigkeiten je NPC aus den Clienttabellen (Naowh). Leiste „~“ bis frühestens, „jederzeit“ bis spätestens; ungesehen wird das nächste Fenster breiter (früh+früh, spät+spät), nie enger. Ein Zauberereignis des Bosses (Name egal) verankert neu, wenn genau ein Fenster offen ist. Eigene Messung (`bossLearn`) geht vor. Lebensschwellen wirken nur, wo das Leben offen ist. **Ungemessen:** ob Forever die Zeiten von Classic übernommen hat.
   Wunsch: „Die Bosserkennung funktioniert immer noch nicht richtig in den
   Dungeons“):** in Instanzen gibt der Client Name und GUID der Gegner oft
   **geheim** heraus (gemessen 1.0.17.6 bei Targorr) – NPC-Nummer und

@@ -1749,6 +1749,9 @@ function BM.CastStart(unit, channel)
     startMS, endMS = Plain(startMS), Plain(endMS)
     if type(name) == "nil" or type(startMS) ~= "number" or type(endMS) ~= "number" or endMS <= startMS then
         BM.stats.castSecret = BM.stats.castSecret + 1
+        -- 1.1.1.0: geheim - das Ereignis zaehlt trotzdem fuer die Fenster aus Classic.
+        local BTM = WeintCodex.UIBossTimers
+        if BTM then BTM.Cast(nil) end
         return nil
     end
     -- Kanalisiert: 7. Wert, sonst der 8.: "nicht unterbrechbar".
@@ -2079,6 +2082,9 @@ function BM.LearnStart()
             end
         end
     end
+    -- 1.1.1.0: was der Spieler noch nicht gemessen hat, aus den Skripten von Classic.
+    local BTM = WeintCodex.UIBossTimers
+    if BTM and BM.fight then n = n + BTM.Start() end
     if BM.fight then BM.fight._pred = n end
     return n
 end
@@ -2249,10 +2255,15 @@ function BM.CastSucceeded(unit, spellID)
             name = ok and Plain(n) or nil
         end
     end
+    local BTM = WeintCodex.UIBossTimers
     if type(name) ~= "string" then
-        if BM.CastUnit(unit) then BM.LearnCast(unit, nil) end
+        if BM.CastUnit(unit) then
+            BM.LearnCast(unit, nil)
+            if BTM then BTM.Cast(spellID) end
+        end
         return nil
     end
+    if BTM and BM.CastUnit(unit) then BTM.Cast(spellID) end
     -- Dieselbe Leiste, die gerade lief (Ende eines gewirkten Zaubers): schon
     -- gezaehlt. Nach 15 s gilt der Vermerk nicht mehr (unterbrochen o. ae.).
     if castStarted[unit] == name and Now() - (castStartedAt[unit] or 0) < 15 then
@@ -2400,6 +2411,12 @@ function BM.Report()
                 type(r.bossMob) == "boolean" and (" · Boss laut Client: " .. (r.bossMob and "ja" or "nein")) or "",
                 EntryText(r.entry), r.how and (" über " .. r.how) or ""))
         end
+    end
+    local BTM = WeintCodex.UIBossTimers
+    if BTM then
+        add(string.format("Zeiten aus Classic: %d Bosse · Kämpfe mit Vorhersage: %d · Zauber zugeordnet: %d · nicht eindeutig: %d%s",
+            BTM.Count(), BTM.stats.started, BTM.stats.synced, BTM.stats.unmatched,
+            f and string.format(" · dieser Kampf: %d Fähigkeiten", f._classic or 0) or ""))
     end
     add(string.format("Zauber gesehen: %d · davon ohne offene Zeit: %d · ohne offenen Namen: %d%s", BM.stats.casts or 0,
         BM.stats.castSecret or 0, BM.stats.learnHidden or 0,

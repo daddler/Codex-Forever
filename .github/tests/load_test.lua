@@ -28191,6 +28191,46 @@ do
     _G.UnitExists, _G.UnitIsUnit, _G.UnitIsBossMob, _G.UnitName, _G.UnitGUID, BM.fight = save[1], save[2], save[3], save[4], save[5], save[6]
     Check(ok, "Bossfenster ohne offenen Namen: Bossrahmen+Encounter ja, geraten nie" .. (ok and "" or (": " .. tostring(err))))
 end
+do
+    local BM, BTM = WeintCodex.UIBossMod, WeintCodex.UIBossTimers
+    local sv = { _G.GetTime, _G.C_Spell, BM.fight }
+    local ok, err = pcall(function()
+        local now = 100
+        _G.GetTime = function() return now end
+        _G.C_Spell = { GetSpellName = function(id) return ({ [3391] = "Hauen", [8599] = "Wutanfall", [421] = "Kettenblitzschlag", [6742] = "Kampfrausch" })[id] end,
+            GetSpellTexture = function() return 1 end }
+        local t = WeintCodex.BossTimers["the_stockade/targorr"]
+        assert(t and t[1][1] == 3391, "Targorr hat Zeiten aus Classic")
+        local wasActive = BM.Opt
+        BM.Opt = function() return true end
+        for k in pairs(BM.timers) do BM.timers[k] = nil end
+        for i = #BM.watch, 1, -1 do BM.watch[i] = nil end
+        BM.fight = { start = 100, codex = { dungeon = "the_stockade", boss = "hamhock" } }
+        local n = BTM.Start()
+        assert(n == 2 and BM.timers["nxKettenblitzschlag"] and BM.timers["nxKampfrausch"], "zwei Leisten fuer Hamhock: " .. n)
+        assert(math.abs(BM.timers["nxKettenblitzschlag"].ends - 105.8) < 0.01, "Kettenblitz fruehestens nach 5,8 s")
+        -- Beide Fenster offen (5,8-8,1 und 5,8-9,7): geheimer Zauber -> nicht eindeutig
+        now = 107
+        assert(not BTM.Cast(nil), "zwei offene Fenster: nicht raten")
+        -- Offene Nummer: eindeutig, naechstes Fenster ab jetzt
+        local a = BTM.Cast(421)
+        assert(a and math.abs(a.lo - (107 + 12.9)) < 0.01, "Kettenblitz neu verankert")
+        -- jetzt nur noch Kampfrausch offen -> geheimer Zauber gehoert ihm
+        now = 108
+        local b = BTM.Cast(nil)
+        assert(b and b.name == "Kampfrausch", "einziges offenes Fenster")
+        BM.fight = { start = 100, codex = { dungeon = "the_stockade", boss = "targorr" } }
+        for k in pairs(BM.timers) do BM.timers[k] = nil end
+        n = BTM.Start()
+        assert(n == 2 and BM.watch[#BM.watch].spell == "Wutanfall" and BM.watch[#BM.watch].at == 30, "Wutanfall unter 30 %")
+        BM.Opt = wasActive
+    end)
+    _G.GetTime, _G.C_Spell, BM.fight = sv[1], sv[2], sv[3]
+    for k in pairs(BM.timers) do BM.timers[k] = nil end
+    for i = #BM.watch, 1, -1 do BM.watch[i] = nil end
+    BTM.Stop()
+    Check(ok, "Vorhersage aus Classic: Fenster, eindeutig zuordnen, nie raten" .. (ok and "" or (": " .. tostring(err))))
+end
 end
 
 -- Bosskaempfe: Suche und Zeitstrahl auf der Seite "Bosse" (1.10.12.0)

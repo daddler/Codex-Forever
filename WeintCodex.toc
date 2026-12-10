@@ -147,6 +147,8 @@ data/boss_npcs_forever.lua
 data/boss_npcs_ofa.lua
 # Bosse ueber NPC-, Encounter- und Instanznummer (1.1.1.0, erzeugt); gelesen von modules/bossid.lua.
 data/boss_ids_nf.lua
+# Zeiten der Bossfaehigkeiten aus den Kampfskripten von Classic (1.1.1.0, erzeugt); gelesen von ui/bosstimers.lua.
+data/boss_timers_classic.lua
 # Seltene Gegner (6.16.0.0, erzeugt); gelesen von ui/rares.lua.
 data/rares.lua
 # Buecher der Bibliothek (6.56.0.0, erzeugt); gelesen von modules/library.lua.
@@ -447,6 +449,8 @@ ui/bossmod.lua
 # Messdaten der Bosskaempfe still teilen (1.10.13.0, auf Wunsch)
 ui/bossshare.lua
 ui/bosstarget.lua
+# Vorhersage aus den Kampfskripten - Fenster, Abgleich mit geheimen Zaubern (1.1.1.0).
+ui/bosstimers.lua
 # Meldungen des Spiels (Beute, Erfolge) verschieben (1.1.1.0).
 ui/alertmove.lua
 ui/pvpframes.lua

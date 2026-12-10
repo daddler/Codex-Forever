@@ -17,6 +17,7 @@ nicht zusammen.
 - Gelernte Encounter-Nummern (`SavedData.bossEnc`): nur Nummern, die der Bestand nicht kennt, und nur, wenn Name in der Instanz und Bossrahmen/Kampf denselben Boss sagen.
 - `/wcui bosse` (`BM.Report`, `BID.Probe`): Instanznummer → Dungeon, Bestand, letzter `ENCOUNTER_START` mit Weg der Zuordnung, je Einheit GUID/Name offen oder geheim, NPC, Stufe, Einstufung, `UnitIsBossMob`.
 
+- Vorhersage aus den Kampfskripten (`ui/bosstimers.lua`, `data/boss_timers_classic.lua` **erzeugt** von `.github/scripts/import_classic_timers.py` aus ACID für CMaNGOS-Classic, GPL, nur Daten, Art `classic`): je Boss erster Einsatz und Wiederholung als Fenster (früh–spät), Lebensschwellen über `BM.watch`. Gegenprobe mit den Fähigkeiten je NPC aus den Clienttabellen (Naowh Forever): nur Zauber, die der Boss in Forever noch hat (47 verworfen). 158 von 264 Bossen, die neuen Forever-Dungeons und Bosse mit eigenem Skript (Thaurissan, Thermaplugg u. a.) nicht. Leiste „~“ bis zum frühesten Einsatz, dann „jederzeit“ bis zum spätesten; ein Zauber des Bosses – auch mit geheimem Namen – verankert neu, wenn genau ein Fenster offen ist (`BTM.Cast`), sonst wird nichts geraten. Eigene Messung geht vor. `/wcui bosse` zählt Zuordnungen.
 - Meldungen des Spiels verschieben (`ui/alertmove.lua`, `/wcui meldungen`): ziehbarer Platzhalter für `AlertFrame` (Beute „Ihr habt erhalten“, Erfolge), Rechtsklick zurück, `SavedData.alertPos`, nie im Kampf, nach `AlertFrame:UpdateAnchors` erneut gesetzt.
 
 ### Behoben
