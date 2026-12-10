@@ -35,8 +35,10 @@ Was gemessen wird, je Zauber eines Bosses (Zauberer mit Untertyp "Boss"):
 Ausgelassen: Nahkampf (1), Zauber in weniger als der Haelfte der Kaempfe,
 weniger als 3 Einsaetze insgesamt, Abstand im Mittel unter 5 s, und
 Begleitzauber (>= 80 % der Einsaetze binnen 0,6 s nach einem behaltenen).
-Schwankt die Wiederholung zu stark (spaet > 3 x frueh), gilt nur der erste
-Einsatz - der Rest haengt dann an Phasen oder Leben, das misst keine Uhr.
+Streut der erste Einsatz um mehr als 20 s, faellt der Zauber weg. Schwankt
+die Wiederholung zu stark (spaet > 3 x frueh oder um mehr als 15 s), gilt
+nur der erste Einsatz - der Rest haengt dann an Phasen oder Leben, das misst
+keine Uhr.
 """
 import argparse
 import base64
@@ -57,6 +59,9 @@ API_URL = "https://www.warcraftlogs.com/api/v2/client"
 EXPANSION = 3001          # "Forever" bei Warcraft Logs
 DUNGEON_ZONE = 3000
 MAX_SPELLS = 6
+FIRST_SPREAD = 20         # erster Einsatz streut mehr: keine Uhr, ausgelassen
+REPEAT_SPREAD = 15        # Wiederholung streut mehr: nur der erste Einsatz
+raid_npcs = {}            # Encounter -> {NPC-Nummer aus data/raids.lua}
 
 
 # -------------------------------------------------- Zugang, Abfragen
@@ -118,20 +123,26 @@ class Api:
 def codex_raids():
     lua = ('WeintCodex={} dofile("data/sources.lua") dofile("data/raids.lua") '
            'for _,r in ipairs(WeintCodex.RaidData.All()) do for _,b in ipairs(r.bosses or {}) do '
-           'print(r.id.."\\t"..b.id.."\\t"..(b.encounter or "").."\\t"..b.name.."\\t"..(b.was or "")) end end')
+           'print(r.id.."\\t"..b.id.."\\t"..(b.encounter or "").."\\t"..b.name.."\\t"..(b.was or "").."\\t"..(b.npc or "")) end end')
     out = subprocess.run(["lua5.1", "-e", lua], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     rows = []
     for line in out.splitlines():
-        raid, boss, enc, name, was = line.split("\t")
-        rows.append((raid, boss, int(enc) if enc else None, name, was))
+        raid, boss, enc, name, was, npc = line.split("\t")
+        rows.append((raid, boss, int(enc) if enc else None, name, was, int(npc) if npc else None))
     return rows
 
 
 def codex_dungeon_encounters():
+    """Encounter -> "Dungeon/Boss" und Encounter -> {NPC-Nummern dieses Bosses}."""
     src = open(os.path.join(ROOT, "data", "boss_ids_nf.lua"), encoding="utf-8").read()
     part = src[src.index("ENCOUNTER = {"):]
     part = part[:part.index("\n    },")]
-    return {int(a): f"{b}/{c}" for a, b, c in re.findall(r'\[(\d+)\] = \{ "(\w+)", "(\w+)"', part)}
+    enc = {int(a): f"{b}/{c}" for a, b, c in re.findall(r'\[(\d+)\] = \{ "(\w+)", "(\w+)"', part)}
+    npart = src[src.index("NPC = {"):src.index("ENCOUNTER = {")]
+    by_key = {}
+    for a, b, c in re.findall(r'\[(\d+)\] = \{ "(\w+)", "(\w+)"', npart):
+        by_key.setdefault(f"{b}/{c}", set()).add(int(a))
+    return enc, {e: by_key.get(k, set()) for e, k in enc.items()}
 
 
 def norm(s):
@@ -158,7 +169,8 @@ def raid_fights(api, rows, per_boss):
             wcl.setdefault(game, []).append(e["id"])
             names[norm(e["name"])] = game
     found, keys = {}, {}
-    for raid, boss, enc, name, was in rows:
+    global raid_npcs
+    for raid, boss, enc, name, was, npc in rows:
         if enc is None:
             enc = names.get(norm(name)) or names.get(norm(was))
             if enc:
@@ -167,6 +179,7 @@ def raid_fights(api, rows, per_boss):
             print(f"  ohne Nummer: {raid}/{boss}")
             continue
         keys[enc] = f"{raid}/{boss}"
+        raid_npcs[enc] = {npc} if npc else set()
         fights = []
         for rid in wcl.get(enc, [enc]):
             page = 1
@@ -197,22 +210,51 @@ def report(api, code):
     return api.q(REPORT_Q, {"c": code})["reportData"]["report"]
 
 
-def segments_for(api, code, want):
-    """Alle Abschnitte eines Berichts, deren Encounter in `want` liegt: Siege."""
+def segments_for(api, code, want, npcs=None):
+    """Alle Abschnitte eines Berichts, deren Encounter in `want` liegt: Siege.
+    Boss = Gegner mit Untertyp "Boss" - oder, wo WCL ihn nicht so fuehrt,
+    mit einer NPC-Nummer des Codex fuer diesen Kampf (`npcs`: enc -> {npc})."""
     rep = report(api, code)
     if not rep:
         return []
-    bosses = {a["id"] for a in rep["masterData"]["actors"] if a["subType"] == "Boss"}
+    actors = {a["id"]: a for a in rep["masterData"]["actors"]}
     segs = []
     for f in rep["fights"]:
         parts = [f] + (f.get("dungeonPulls") or [])
         for p in parts:
-            if p.get("encounterID") in want and p.get("kill"):
-                ids = {n["id"] for n in (p.get("enemyNPCs") or [])} & bosses
+            enc = (p.get("encounterID") or 0) % 50000      # Onyxia: 251084 -> 1084
+            if enc in want and p.get("kill"):
+                mine = (npcs or {}).get(enc, set())
+                ids = {n["id"] for n in (p.get("enemyNPCs") or [])
+                       if n["id"] in actors and (actors[n["id"]]["subType"] == "Boss"
+                                                 or actors[n["id"]]["gameID"] in mine)}
                 if ids:
-                    segs.append({"code": code, "fight": f["id"], "enc": p["encounterID"],
+                    segs.append({"code": code, "fight": f["id"], "enc": enc,
                                  "start": p["startTime"], "end": p["endTime"], "boss": sorted(ids)})
     return segs
+
+
+def more_dungeon_reports(api, raid_codes, known, enough, max_chars):
+    """Weitere Dungeonberichte: die Spieler der Raidberichte und ihre zuletzt
+    hochgeladenen Berichte (die Liste der Zone gibt nur einen Bruchteil her).
+    `enough()` sagt, wann jeder Boss genug Kaempfe hat."""
+    seen_chars = set()
+    for code in raid_codes:
+        r = api.q("query($c:String){ reportData { report(code:$c) { rankedCharacters { id } } } }", {"c": code})
+        for ch in (r["reportData"]["report"] or {}).get("rankedCharacters") or []:
+            if ch["id"] in seen_chars or len(seen_chars) >= max_chars:
+                continue
+            seen_chars.add(ch["id"])
+            d = api.q("query($i:Int){ characterData { character(id:$i) { recentReports(limit:100) { data { code zone { id } } } } } }",
+                      {"i": ch["id"]})
+            c = (d["characterData"] or {}).get("character")
+            for x in ((c or {}).get("recentReports") or {}).get("data") or []:
+                if (x.get("zone") or {}).get("id") == DUNGEON_ZONE and x["code"] not in known:
+                    known.add(x["code"])
+                    yield x["code"]
+            if enough():
+                return
+    print(f"  Spieler durchsucht: {len(seen_chars)}")
 
 
 def dungeon_reports(api):
@@ -301,7 +343,9 @@ def analyse(fights):
             continue
         kept.append(s)
     rows = []
-    for s in kept[:MAX_SPELLS]:
+    for s in kept:
+        if len(rows) >= MAX_SPELLS:
+            break
         ts = spells[s]["times"]
         first = [t[0] for t in ts]
         flo, fhi = pct(first, 0.1, 0.9)
@@ -312,9 +356,11 @@ def analyse(fights):
         multi = sum(1 for t in ts if len(t) >= 2)
         rlo = rhi = 0
         note = ""
+        if fhi - flo > FIRST_SPREAD:
+            continue                     # Beginn haengt an Phase/Leben - keine Uhr
         if gaps and multi >= len(ts) / 2:
             rlo, rhi = pct(gaps, 0.1, 0.9)
-            if rhi > 3 * rlo:
+            if rhi > 3 * rlo or rhi - rlo > REPEAT_SPREAD:
                 rlo = rhi = 0
                 note = "Wiederholung unregelmaessig"
         rows.append((s, round(flo, 1), round(fhi, 1), round(rlo, 1), round(rhi, 1), chance,
@@ -332,27 +378,57 @@ def main():
     ap.add_argument("--cache", default=os.path.join(os.path.expanduser("~"), ".cache", "wcl_timers"))
     ap.add_argument("--fights", type=int, default=20, help="hoechstens so viele Kaempfe je Boss")
     ap.add_argument("--min", type=int, default=3, help="mindestens so viele Kaempfe je Boss")
+    ap.add_argument("--players", type=int, default=600, help="hoechstens so viele Spieler nach Dungeonberichten fragen")
+    ap.add_argument("--report", action="append", default=[], help="zusaetzlicher Bericht (Code)")
     a = ap.parse_args()
     api = Api(a.cache)
     print(f"Punkte frei in dieser Stunde: {api.budget():.0f}")
 
     rows = codex_raids()
     raid_found, raid_keys = raid_fights(api, rows, a.fights)
-    dkeys = codex_dungeon_encounters()
+    dkeys, dnpcs = codex_dungeon_encounters()
 
     segs = {}                                        # Codex-Schluessel -> Abschnitte
     for enc, fl in raid_found.items():
         for code, fid in fl:
-            for s in segments_for(api, code, {enc}):
+            for s in segments_for(api, code, {enc}, raid_npcs):
                 if s["fight"] == fid:
                     segs.setdefault(raid_keys[enc], []).append(s)
-    codes = dungeon_reports(api)
-    print(f"Dungeonberichte: {len(codes)}")
+    for enc in raid_keys:
+        if not raid_found.get(enc):
+            print(f"  ohne Sieg in den Ranglisten: {raid_keys[enc]}")
+
+    want = set(dkeys)
+    seen_seg = set()
+
+    def take(code):
+        for sg in segments_for(api, code, want, dnpcs):
+            k = dkeys[sg["enc"]]
+            sid = (sg["code"], sg["fight"], sg["start"])
+            if sid not in seen_seg and len(segs.get(k, [])) < a.fights:
+                seen_seg.add(sid)
+                segs.setdefault(k, []).append(sg)
+
+    def enough():
+        return all(len(segs.get(k, [])) >= a.fights for k in set(dkeys.values()))
+
+    codes = dungeon_reports(api) + a.report
+    known = set(codes)
     for code in codes:
-        for s in segments_for(api, code, set(dkeys)):
-            k = dkeys[s["enc"]]
-            if len(segs.get(k, [])) < a.fights:
-                segs.setdefault(k, []).append(s)
+        take(code)
+    raid_codes = []
+    for fl in raid_found.values():
+        for code, _ in fl:
+            if code not in raid_codes:
+                raid_codes.append(code)
+    extra = 0
+    for code in more_dungeon_reports(api, raid_codes, known, enough, a.players):
+        take(code)
+        extra += 1
+    print(f"Dungeonberichte: {len(codes)} aus der Liste, {extra} ueber die Spieler")
+    have = {k.split("/")[0] for k in segs}
+    for d in sorted({k.split("/")[0] for k in dkeys.values()} - have):
+        print(f"  ohne jeden Kampf: {d}")
 
     raid_ids = {r[0] for r in rows}
     result, report_lines = {}, []

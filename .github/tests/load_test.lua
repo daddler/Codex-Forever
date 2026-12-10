@@ -28267,6 +28267,10 @@ do
     -- 1.1.2.0: Schlachtzuege - erkannt ueber Encounter/NPC/Instanz, Zeiten aus dem Live-Spiel.
     local BM, BTM, BID = WeintCodex.UIBossMod, WeintCodex.UIBossTimers, WeintCodex.BossID
     local sv = { _G.GetTime, _G.C_Spell, BM.fight, BM.Opt }
+    -- Nur die Zeiten von Hand: die gemessenen prueft der Block "Bosszeiten".
+    local logsSaved = WeintCodex.BossTimersLogs
+    WeintCodex.BossTimersLogs = nil
+    for k in pairs(BTM.merged) do BTM.merged[k] = nil end
     local ok, err = pcall(function()
         local e = BID.Encounter(3491)
         assert(e and e.dungeon == "barrow_deeps" and e.boss == "deepscar_matriarch" and e.raid, "Chillhowl ueber Encounter")
@@ -28308,6 +28312,7 @@ do
     _G.GetTime, _G.C_Spell, BM.fight, BM.Opt = sv[1], sv[2], sv[3], sv[4]
     for k in pairs(BM.timers) do BM.timers[k] = nil end
     BTM.Stop()
+    WeintCodex.BossTimersLogs = logsSaved
     Check(ok, "Schlachtzuege: Erkennung und Zeiten aus dem Live-Spiel" .. (ok and "" or (": " .. tostring(err))))
 end
 do
@@ -28320,6 +28325,67 @@ do
         assert(s.quests[1].giver and s.quests[1].giver[1] == "Trenton Lighthammer", "Questgeber mit Lage")
     end)
     Check(ok, "Rezeptherkunft: Luecken aus der dritten Sammlung" .. (ok and "" or (": " .. tostring(err))))
+end
+do
+    -- 1.1.3.0: gemessene Zeiten aus Kampfaufzeichnungen (erzeugt). Jeder
+    -- Schluessel ist ein Boss des Codex, jede Zeile eine heile Uhr; Raidbosse
+    -- stellen die Uhr nie mit geheimen Zaubern; von Hand geht vor, gemessen
+    -- ergaenzt nur fehlende Zauber.
+    local BT = WeintCodex.UIBossTimers
+    local ok, err = pcall(function()
+        local logs = WeintCodex.BossTimersLogs
+        assert(type(logs) == "table", "data/boss_timers_logs.lua geladen")
+        local known, raids = {}, {}
+        for _, r in ipairs(WeintCodex.RaidData.All()) do
+            raids[r.id] = true
+            for _, b in ipairs(r.bosses or {}) do known[r.id .. "/" .. b.id] = true end
+        end
+        for _, t in pairs({ WeintCodex.BossIds.NPC, WeintCodex.BossIds.ENCOUNTER }) do
+            for _, v in pairs(t) do if v[2] then known[v[1] .. "/" .. v[2]] = true end end
+        end
+        local n = 0
+        for k, list in pairs(logs) do
+            n = n + 1
+            assert(known[k], "Boss des Codex: " .. k)
+            local seen = {}
+            for _, e in ipairs(list) do
+                assert(type(e[1]) == "number" and not seen[e[1]], k .. ": Zauber einmal")
+                seen[e[1]] = true
+                assert(e[2] >= 0 and e[3] >= e[2], k .. ": erster Einsatz frueh <= spaet")
+                assert(e[4] >= 0 and e[5] >= e[4], k .. ": Wiederholung frueh <= spaet")
+                assert(e[6] >= 1 and e[6] <= 100, k .. ": Chance 1..100")
+                if raids[k:match("^[^/]+")] then assert(e.sync == false, k .. ": Raid ohne geheime Zauber") end
+            end
+        end
+        assert(n >= 20, "genug Bosse gemessen (" .. n .. ")")
+        -- Von Hand und gemessen: erst von Hand, dann nur fehlende.
+        local live = WeintCodex.BossTimersLive
+        for k, hand in pairs(live) do
+            if logs[k] then
+                local d, b = k:match("^([^/]+)/(.+)$")
+                local list, kind = BT.Of({ dungeon = d, boss = b })
+                assert(kind == "live", "Art live")
+                for i, e in ipairs(hand) do assert(list[i] == e, k .. ": von Hand zuerst") end
+                local ids = {}
+                for _, e in ipairs(list) do
+                    assert(not ids[e[1]], k .. ": kein Zauber doppelt")
+                    ids[e[1]] = true
+                end
+                for _, e in ipairs(logs[k]) do assert(ids[e[1]], k .. ": gemessener Zauber ergaenzt") end
+            end
+        end
+        for k in pairs(logs) do
+            if not live[k] then
+                local d, b = k:match("^([^/]+)/(.+)$")
+                local list, kind = BT.Of({ dungeon = d, boss = b })
+                assert(list == logs[k] and kind == "live", k .. ": gemessen vor Classic")
+                break
+            end
+        end
+        local _, l = BT.Count()
+        assert(l >= n, "Zaehlung umfasst die Gemessenen")
+    end)
+    Check(ok, "Bosszeiten: gemessen aus Kampfaufzeichnungen, von Hand geht vor" .. (ok and "" or (": " .. tostring(err))))
 end
 do
     local K, E = WeintCodex.UIKit, WeintCodex.UIEditMode

@@ -29,7 +29,8 @@
 --
 -- 1.1.3.0: data/boss_timers_logs.lua - Zeiten aus Kampfaufzeichnungen von
 -- Spielern (erzeugt, `community`), fuer Raid- und Dungeonbosse. Reihenfolge:
--- von Hand (boss_timers_live) vor gemessen (boss_timers_logs) vor Classic.
+-- von Hand (boss_timers_live) vor gemessen (boss_timers_logs) vor Classic;
+-- hat ein Boss beides, ergaenzt die Messung die Zauber, die von Hand fehlen.
 --------------------------------------------------
 
 WeintCodex = WeintCodex or {}
@@ -70,13 +71,29 @@ local function SpellIcon(id)
     return nil
 end
 
+BT.merged = {}
+
 function BT.Of(codex)
     if type(codex) ~= "table" or not codex.dungeon or not codex.boss then return nil end
     local k = codex.dungeon .. "/" .. codex.boss
-    local live = WeintCodex.BossTimersLive
-    if type(live) == "table" and live[k] then return live[k], "live" end
-    local logs = WeintCodex.BossTimersLogs
-    if type(logs) == "table" and logs[k] then return logs[k], "live" end
+    local live, logs = WeintCodex.BossTimersLive, WeintCodex.BossTimersLogs
+    local hand = type(live) == "table" and live[k] or nil
+    local meas = type(logs) == "table" and logs[k] or nil
+    if hand and meas then
+        -- Von Hand geht vor (kennt Folgezauber, feste Zeitpunkte, Kanalisieren);
+        -- gemessen ergaenzt nur Zauber, die dort fehlen. Einmal je Boss gebaut.
+        local m = BT.merged[k]
+        if not m then
+            m = {}
+            local have = {}
+            for _, e in ipairs(hand) do m[#m + 1] = e have[e[1]] = true end
+            for _, e in ipairs(meas) do if not have[e[1]] then m[#m + 1] = e end end
+            BT.merged[k] = m
+        end
+        return m, "live"
+    end
+    if hand then return hand, "live" end
+    if meas then return meas, "live" end
     local all = WeintCodex.BossTimers
     if type(all) ~= "table" then return nil end
     return all[k], "classic"
