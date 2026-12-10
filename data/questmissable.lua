@@ -1,7 +1,7 @@
 -- Erzeugt von .github/scripts/import_questmissable.py - nicht von Hand aendern.
 -- Dungeonquests, die sich schliessen, sobald eine andere erledigt ist (Vorquest
 -- der anderen oder sich gegenseitig ausschliessend). OneForAll (GPL-3.0, nur
--- Daten), dort aus QuestieDB 8957fe7 (2026-12-08) (tools/questie/load.lua). Art `community`.
+-- Daten), dort aus QuestieDB 04f4649 (2026-12-09) (tools/questie/load.lua). Art `community`.
 -- [Quest] = { schliessende Quest, ... }
 WeintCodex = WeintCodex or {}
 WeintCodex.QuestMissable = {

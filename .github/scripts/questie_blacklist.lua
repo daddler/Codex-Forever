@@ -20,6 +20,9 @@ Questie = { Debug = function() end, IsForever = true }
 -- gesperrt bleibt, was vorher galt; die Phasen sind Questies Vermutung
 -- ueber den Zeitplan, nicht der Client.
 CP.BlacklistForeverQuestsByPhase = function(q) return q end
+-- Questie 12.20 (Update_10_12): Invasionen je Spielart abgefragt. Auf
+-- Forever gibt es keine - gesperrt wie vorher (siehe unten).
+CP.IsInvasionActiveForCurrentFlavor = function() return false end
 dofile(path)
 local t = mods.QuestieQuestBlacklist:Load()
 local ids = {}
