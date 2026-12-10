@@ -848,6 +848,10 @@ function PRO.NFSources(spell)
     if not spell then return nil end
     if nfCache[spell] ~= nil then return nfCache[spell] or nil end
     local raw = P and P.NF_SRC and P.NF_SRC[spell]
+    -- 1.1.2.0: wo Naowh nur Kosten (oder nichts) kennt, die dritte Sammlung
+    -- (data/professions_wt.lua) dahinter - erzeugt nur fuer solche Luecken.
+    local wt = P and P.WT_SRC and P.WT_SRC[spell]
+    if type(wt) == "string" then raw = (type(raw) == "string" and (raw .. "\n") or "") .. wt end
     if type(raw) ~= "string" then nfCache[spell] = false return nil end
     local out = { vendors = {}, sellers = {}, drops = {}, bosses = {}, quests = {} }
     for line in raw:gmatch("[^\n]+") do

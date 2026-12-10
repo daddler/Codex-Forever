@@ -28311,6 +28311,17 @@ do
     Check(ok, "Schlachtzuege: Erkennung und Zeiten aus dem Live-Spiel" .. (ok and "" or (": " .. tostring(err))))
 end
 do
+    -- 1.1.2.0: dritte Sammlung fuer Herkunftsluecken der Rezepte.
+    local PRO = WeintCodex.Professions
+    local ok, err = pcall(function()
+        assert(WeintCodex.ProfessionData.WT_SRC, "data/professions_wt.lua geladen")
+        local s = PRO.NFSources(9972)
+        assert(s and s.quests[1] and s.quests[1].id == 2773, "Quest als Herkunft aus der dritten Sammlung")
+        assert(s.quests[1].giver and s.quests[1].giver[1] == "Trenton Lighthammer", "Questgeber mit Lage")
+    end)
+    Check(ok, "Rezeptherkunft: Luecken aus der dritten Sammlung" .. (ok and "" or (": " .. tostring(err))))
+end
+do
     local K, E = WeintCodex.UIKit, WeintCodex.UIEditMode
     local ok, err = pcall(function()
         assert(E.CategoryOf("uf_player") == "units" and E.CategoryOf("bossbars") == "boss"

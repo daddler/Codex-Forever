@@ -120,6 +120,8 @@ data/professions.lua
 data/professions_su.lua
 data/recipe_sources.lua
 data/professions_nf.lua
+# Herkunft der Rezepte, die der Abgleich oben nicht kennt (1.1.2.0, erzeugt).
+data/professions_wt.lua
 # Kisten fuer die Haendlergunst (1.0.12.0, erzeugt von .github/scripts/import_favorcrates.py); gelesen von modules/proftools.lua.
 data/favorcrates.lua
 # Sammelberufe skillen (1.0.12.1, von Hand nach OneForAll); gelesen von modules/proftools.lua.
