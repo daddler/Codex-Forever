@@ -84,6 +84,7 @@ WeintCodex_Raids = {
 
     {
         id       = "barrow_deeps",
+        lootKey  = "BarrowDeepsRaid",   -- Bereich in data/loot.lua (1.1.2.0)
         name     = "Barrow Deeps",
         size     = 10,
         release  = "Erscheinungsinhalt",
@@ -107,6 +108,7 @@ WeintCodex_Raids = {
 
     {
         id       = "hyjal_summit",
+        lootKey  = "MountHyjal",   -- Bereich in data/loot.lua (1.1.2.0)
         name     = "Hyjal Summit",
         size     = 20,
         release  = "Erscheinungsinhalt",
@@ -146,6 +148,7 @@ WeintCodex_Raids = {
         -- ("weiss man doch" ist keine). Seit dem Start fuehrt der
         -- Live-Client den Kampf: Encounter 1084, NPC 10184.
         id       = "onyxias_hort",
+        lootKey  = "OnyxiasLairNew",   -- Bereich in data/loot.lua (1.1.2.0)
         name     = "Onyxias Hort",
         size     = 40,
         release  = "Erscheinungsinhalt",

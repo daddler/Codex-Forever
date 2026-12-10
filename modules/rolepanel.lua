@@ -415,6 +415,32 @@ function WeintCodex.RolePanel.BossBlocks(instance, boss)
             color = "textFaint", size = 10 }
     end
 
+    -- 1.1.2.0: Beute des Raidbosses, soweit gesammelt (data/loot.lua,
+    -- Bereich `lootKey`). Gefunden über den Namen - im Beutebestand steht
+    -- teils noch der aus der Beta (`was`). Namen liefert der Client.
+    local LB = WeintCodex.LootBook
+    local n = instance and instance.lootKey and LB and LB.FindInstance and LB.FindInstance(instance.lootKey)
+    local items
+    for _, b in ipairs(n and LB.Bosses(n) or {}) do
+        if boss and (b.name == boss.name or (boss.was and b.name == boss.was)) then items = b.items end
+    end
+    if items and #items > 0 then
+        blocks[#blocks + 1] = { type = "header", text = "Beute (" .. #items .. ")" }
+        local loading = false
+        for i, it in ipairs(items) do
+            if i > 16 then break end
+            local info = LB.Info(it.id) or {}
+            local name = type(info.name) == "string" and info.name or nil
+            if not name then loading = true end
+            blocks[#blocks + 1] = { type = "text", text = "• " .. (name or "lädt …"),
+                color = name and "textMuted" or "textFaint", size = 11 }
+        end
+        if loading and LB.WaitForNames then LB.WaitForNames() end
+        blocks[#blocks + 1] = { type = "text",
+            text = "Von Spielern gesammelt; Namen aus dem Spiel. Alles unter Beute.",
+            color = "textFaint", size = 10 }
+    end
+
     blocks[#blocks + 1] = { type = "divider" }
     blocks[#blocks + 1] = { type = "header", text = "Was die Rollen tun" }
 
