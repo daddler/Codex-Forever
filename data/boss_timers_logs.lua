@@ -351,22 +351,22 @@ WeintCodex.BossTimersLogs = {
         { 11130, 70.7, 70.7, 13.3, 13.3, 100 },
     },
     ["gnomeregan/viscous_fallout"] = { n = 5 },  -- gemessen, keine feste Zeit
-    ["hall_of_thanes/durgen_dirgehammer"] = {  -- 5 Kaempfe
-        { 11977, 7.1, 8.5, 18.2, 20.8, 75 },
-        { 25710, 9.4, 11.3, 7.3, 9.4, 100 },
+    ["hall_of_thanes/durgen_dirgehammer"] = {  -- 6 Kaempfe
+        { 11977, 7.1, 11.3, 19.4, 22, 80 },
+        { 25710, 9.4, 13.3, 7.6, 10.1, 100 },
     },
-    ["hall_of_thanes/faldrim_anvilmar"] = {  -- 7 Kaempfe
-        { 13860, 6.4, 7.9, 0, 0, 86 },
-        { 1292602, 7.2, 15.9, 0, 0, 86 },
+    ["hall_of_thanes/faldrim_anvilmar"] = {  -- 8 Kaempfe
+        { 1292602, 5.8, 15.4, 0, 0, 88 },
+        { 13860, 6.5, 8.6, 0, 0, 88 },
     },
-    ["hall_of_thanes/magmatus"] = {  -- 6 Kaempfe
-        { 11970, 5, 8.4, 7.6, 9.9, 100 },
-        { 1293228, 8.5, 10.5, 0, 0, 100 },
+    ["hall_of_thanes/magmatus"] = {  -- 7 Kaempfe
+        { 11970, 4.3, 8.3, 7.8, 11.9, 100 },
+        { 1293228, 8.5, 10.4, 0, 0, 100 },
     },
-    ["hall_of_thanes/plunder"] = {  -- 5 Kaempfe
-        { 11130, 6.1, 8.4, 15.9, 19.9, 75 },
+    ["hall_of_thanes/plunder"] = {  -- 6 Kaempfe
+        { 11130, 6.1, 8.5, 15.8, 19.2, 80 },
         { 22911, 10.9, 28.4, 0, 0, 100 },
-        { 21055, 12.1, 13.8, 0, 0, 100 },
+        { 21055, 11.6, 13.8, 0, 0, 100 },
     },
     ["hyjal_summit/anara_chillwind"] = {  -- 20 Kaempfe
         { 1271351, 5.2, 6.1, 0, 0, 100, sync = false },
@@ -842,8 +842,8 @@ WeintCodex.BossTimersLogs = {
         { 12887, 7.3, 18.5, 0, 0, 100 },
         { 6524, 10, 19.1, 0, 0, 82 },
     },
-    ["sunken_temple/dreamscythe"] = {  -- 15 Kaempfe
-        { 12884, 3, 11.5, 10, 14.9, 100 },
+    ["sunken_temple/dreamscythe"] = {  -- 16 Kaempfe
+        { 12884, 2.2, 11.4, 10.2, 14.7, 100 },
     },
     ["sunken_temple/eranikus"] = {  -- 20 Kaempfe
         { 12891, 9.2, 21.4, 19.5, 25.6, 100 },
