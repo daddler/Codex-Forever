@@ -370,6 +370,9 @@ K.Register({
                     description = "Rahmen, Pergament und Holz der Karte (M) weg – die Karte selbst bleibt, wie sie ist." },
                   { type = "toggle", label = "Fehlende Verzauberungen zeigen", key = "enchantHint",
                     description = "Im Charakterfenster: ein Punkt an jedem Platz ohne Verzauberung, für jeden Platz, den die Verzauberkunst bedienen kann. Beim Leveln dezent, auf Stufe 60 deutlich." })
+            B:Row({ type = "toggle", label = "Stufe und Verzauberung neben den Plätzen", key = "slotInfo",
+                    description = "Im Charakterfenster: neben jedem Platz die Gegenstandsstufe in der Farbe der Qualität und darunter die Verzauberung, oben die durchschnittliche Gegenstandsstufe. Aus: die Stufe klein auf dem Symbol." },
+                  { type = "empty" })
             B:Note("Was in einem Fenster noch nach Holz aussieht, nennt /wcui fenster – Maus über das Fenster halten und abschicken. Der Bericht kommt in einem Fenster zum Kopieren.")
             -- 6.10.4.0: Verschieben ist immer an - hier steht nur, wie es geht.
             B:Note("Fenster verschieben: mit der linken Maustaste an einer freien Stelle ziehen (Titel, Rand). Der Platz gilt, bis du das Fenster schließt – danach öffnet es wieder an seinem gewohnten Platz. Umschalt + Rechtsklick setzt ein offenes Fenster sofort zurück.")

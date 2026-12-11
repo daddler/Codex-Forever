@@ -23412,14 +23412,43 @@ do
         head.GetID = function() return 1 end
         local neck = CreateFrame("Button", "CharacterNeckSlot")
         neck.GetID = function() return 2 end
+        -- 1.1.11.0: neben dem Platz, darunter die Verzauberung; oben der Durchschnitt.
+        local oT, oA = G.C_TooltipInfo, G.GetAverageItemLevel
+        local EN = WeintCodex.UIEnchants
+        local oState = EN.state
+        G.C_TooltipInfo = { GetInventoryItem = function(_, id)
+            if id == 1 then return { lines = { { leftText = "Kopf der Eule" }, { leftText = "Verzaubert: Beweglichkeit +8" } } } end
+            return { lines = { { leftText = "Halskette" } } }
+        end }
+        EN.state = { NeckSlot = "missing" }
+        G.GetAverageItemLevel = function() return 63.1, 62.25 end
+        K.Set("general", "slotInfo", true)
         CI.Update()
-        assert(CI.labels[head]:GetText() == "27", "Stufe am Kopf fehlt")
-        assert(CI.labels[neck]:GetText() == "", "keine Stufe gemeldet, trotzdem Zahl")
+        local lh, ln = CI.labels[head], CI.labels[neck]
+        assert(lh.lvl:GetText() == "27", "Stufe am Kopf fehlt")
+        assert(lh.side == "RIGHT", "Kopf: Schrift nicht rechts daneben: " .. tostring(lh.side))
+        assert(lh.ench:GetText() == "Beweglichkeit +8", "Verzauberung fehlt: " .. tostring(lh.ench:GetText()))
+        assert(ln.lvl:GetText() == "", "keine Stufe gemeldet, trotzdem Zahl")
+        assert(ln.ench:GetText() == "ohne Verzauberung", "fehlende Verzauberung nicht genannt")
+        if CI.avg then
+            local t = CI.avg:GetText() or ""
+            assert(t:find("62,25", 1, true) and t:find("möglich 63,10", 1, true), "Durchschnitt: " .. t)
+            G.GetAverageItemLevel = function() return 0, 0 end
+            CI.Update()
+            assert((CI.avg:GetText() or "") == "", "Durchschnitt 0 als Stufe gezeigt")
+        end
+        assert(CI.Format(62.25) == "62,25" and CI.Format(60) == "60,00", "Dezimalkomma")
+        K.Set("general", "slotInfo", false)
+        CI.Update()
+        assert(lh.side == "ON" and lh.lvl:GetText() == "27" and lh.ench:GetText() == "", "aus: Stufe auf dem Symbol, ohne Zeile")
+        K.Set("general", "slotInfo", true)
+        EN.state = oState
+        G.C_TooltipInfo, G.GetAverageItemLevel = oT, oA
         assert(rawget(head, "ilvl") == nil, "Feld in den Knopf des Spiels geschrieben")
         G.C_Item, G.ItemLocation, G.GetInventoryItemQuality, G.CharacterHeadSlot, K.UIEnabled = oI, oL, oQ, oH, oE
         G.CharacterNeckSlot = nil
     end)
-    Check(ok, "Charakterfenster: Gegenstandsstufe vom Client, keine 0" .. (ok and "" or (": " .. tostring(err))))
+    Check(ok, "Charakterfenster: Gegenstandsstufe vom Client, keine 0; Verzauberung daneben; Durchschnitt" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 6.60.2.0: Routenplaner - ferne feste Orte bestimmen den Fussweg nicht.
