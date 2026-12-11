@@ -431,6 +431,18 @@ Check("Waffe", function(add)
     else
         add("", "   GetWeaponEnchantInfo: gibt es nicht")
     end
+    -- 1.1.10.0: alle Verzauberungen je Hand mit ihrer Art (Imbue/Temporary).
+    if R and R.WeaponEnchants then
+        for _, hand in ipairs({ "main", "off" }) do
+            local list, typed = R.WeaponEnchants(hand)
+            local parts = {}
+            for _, e in ipairs(list or {}) do
+                parts[#parts + 1] = tostring(e.kind or "?") .. " " .. (e.left and (math.floor(e.left / 60000) .. " min") or "?")
+            end
+            add("", "   " .. (hand == "main" and "Haupthand" or "Nebenhand") .. (typed and " (mit Art)" or " (ohne Art)") .. ": "
+                .. (list and (#parts > 0 and table.concat(parts, ", ") or "nichts") or "keine Auskunft"))
+        end
+    end
     local ti = _G.C_TooltipInfo
     if ti and ti.GetInventoryItem then
         local ok, data = pcall(ti.GetInventoryItem, "player", 16)

@@ -3,7 +3,7 @@
 ## Notes: Raid Guide & Intelligence System — Forever Edition
 ## Author: Fabian
 ## IconTexture: Interface\AddOns\WeintCodex\media\ui\logo_64
-## Version: 1.1.9.0
+## Version: 1.1.10.0
 ## SavedVariables: WeintCodex_SavedData, WeintCompanionDB, WeintCompanionInboxDB, WeintCodex_WhispersAccount
 ## SavedVariablesPerCharacter: WeintCodex_Whispers, WeintCodex_Backup
 
@@ -184,6 +184,8 @@ data/dungeonpins.lua
 data/dungeonmarks.lua
 # Karten der neuen Forever-Dungeons (Santiago Reyes, 1.0.5.43).
 data/dungeonmaps_forever.lua
+# Karten der Forever-Schlachtzuege aus Kacheln des Clients (1.1.10.0, erzeugt, MapUtils).
+data/raidmaps.lua
 # Geistheiler und Uebergaenge auf der Weltkarte (6.21.0.0, erzeugt); gelesen von ui/mapmarks.lua.
 data/mapmarks.lua
 # Kraftorte der Skyborne (1.0.12.1, erzeugt von .github/scripts/import_skyborne.py); gelesen von ui/mapmarks.lua.

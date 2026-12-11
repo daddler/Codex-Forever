@@ -97,6 +97,7 @@ R.KINDS = {
     { value = "buff",     text = "Buff fehlt" },
     { value = "weapon",   text = "Waffe ohne Verzauberung" },
     { value = "oil",      text = "Zauberöl auf der Waffe" },
+    { value = "stone",    text = "Feuer- oder Zauberstein auf der Waffe" },
     { value = "pet",      text = "Begleiter fehlt" },
     { value = "happy",    text = "Begleiter nicht glücklich" },
     { value = "proc",     text = "Buff/Proc anzeigen" },
@@ -201,7 +202,7 @@ function R.Suggestions(class)
         out = { { kind = "pet" }, { kind = "ammo", min = R.DEFAULT_MIN.ammo },
                 { kind = "happy", below = R.DEFAULT_BELOW } }
     elseif class == "WARLOCK" then
-        out = { { kind = "pet" } }
+        out = { { kind = "pet" }, { kind = "weapon", hand = "main", stone = true } }
     end
     -- 6.33.3.0 (Beta-Test): Zauberoele der Verzauberer staerken Schaden
     -- und Heilung - fuer Zauberwirker eine Waffenverzauberung wie Gifte.
@@ -304,7 +305,7 @@ end
 function R.KindReady(rule, class)
     class = class or rule.class or PlayerClass()
     local need = R.KIND_NEEDS[class] and R.KIND_NEEDS[class][rule.kind]
-    if not need or rule.oil then return true end
+    if not need or rule.oil or rule.stone then return true end
     if need.level then
         local lvl = PlayerLevel()
         if type(lvl) == "number" and lvl < need.level then return false end
@@ -334,7 +335,7 @@ function R.UnlockLevel(rule, class)
     local need
     if rule.kind == "buff" and (rule.learned or R.AllTooLow(rule, class)) then
         need = MinLevel(rule.any or { rule.spell })
-    elseif R.CLASS_KINDS[rule.kind] and not rule.oil then
+    elseif R.CLASS_KINDS[rule.kind] and not rule.oil and not rule.stone then
         local kn = R.KIND_NEEDS[class] and R.KIND_NEEDS[class][rule.kind]
         need = kn and (kn.level or MinLevel(kn.any))
     end
@@ -412,7 +413,8 @@ function R.Applies(rule, class)
     elseif R.CLASS_KINDS[rule.kind] then
         for _, sg in ipairs(R.Suggestions(class)) do
             if sg.kind == rule.kind and (rule.kind ~= "weapon" or (sg.hand == rule.hand
-                and (sg.oil and true or false) == (rule.oil and true or false))) then return true end
+                and (sg.oil and true or false) == (rule.oil and true or false)
+                and (sg.stone and true or false) == (rule.stone and true or false))) then return true end
         end
         return false
     end
@@ -456,6 +458,25 @@ function R.SeedClass(list, class)
     return not has
 end
 
+-- 1.1.10.0 (Hexenmeister: "Feuerstein ... die Namen vertauscht"; Wunsch:
+-- "dass alles separat gemessen wird"): die Regel "Feuer- oder Zauberstein"
+-- kommt einmal je Account zu den Regeln eines Hexenmeisters, der schon
+-- Regeln hat (SeedClass greift fuer ihn nicht mehr). Geloescht bleibt sie
+-- geloescht.
+function R.SeedStone(list, class)
+    if type(list) ~= "table" then return false end
+    class = class or PlayerClass()
+    if class ~= "WARLOCK" or Opt("seededStone") then return false end
+    local has = false
+    for _, rule in ipairs(list) do
+        if rule.kind == "weapon" and rule.stone then has = true break end
+    end
+    if not has then list[#list + 1] = { kind = "weapon", hand = "main", stone = true, class = "WARLOCK" } end
+    K.Set(KEY, "seededStone", true)
+    K.Set(KEY, "rules", list)
+    return not has
+end
+
 local function CopyRules(list)
     local out = {}
     for i, rule in ipairs(list) do
@@ -484,6 +505,7 @@ local function SameRule(a, b)
     -- Waffe des Schurken doppelt).
     return a.kind == b.kind and a.hand == b.hand and a.spell == b.spell and a.item == b.item
         and (a.oil and true or false) == (b.oil and true or false)
+        and (a.stone and true or false) == (b.stone and true or false)
         and (a.class == b.class or a.class == nil or b.class == nil)
 end
 
@@ -1010,6 +1032,88 @@ function R.OilInBags()
     end
 end
 
+-- Feuer- und Zaubersteine (1.1.10.0), staerkster zuerst; Gegenstaende und
+-- "herstellen"-Zauber aus Classic (Art classic). Auf Forever liegen sie
+-- nicht in der Nebenhand, sondern werden auf die Waffe gelegt - eine
+-- Verzauberung der Art "Imbue" (wie Gifte und Schamanenbuffs), neben der
+-- ein Oel oder Wetzstein ("Temporary") liegen kann. So steht es in der
+-- Beschreibung von Naowh Forever (Zauber- und Verzauberungstabellen des
+-- Clients 1.60.1.71037); im Spiel nicht selbst gemessen.
+R.STONES = { 13701, 13700, 13699, 1254, 13603, 13602, 5522 }
+R.STONE_CREATE = { 17953, 17952, 17951, 6366, 17728, 17727, 2362 }
+function R.StoneInBags()
+    for _, id in ipairs(R.STONES) do
+        local n = ItemCount(id)
+        if n and n > 0 then return id end
+    end
+end
+
+-- Alle Verzauberungen einer Waffe: { { kind = "imbue"|"temp"|nil, left = ms }, ... }
+-- und ob die Art bekannt ist. nil = der Client sagt nichts (oder geheim).
+-- 1.1.10.0: Die alte Abfrage GetWeaponEnchantInfo() nennt je Hand nur die
+-- ERSTE Verzauberung - lagen Feuerstein und Oel zusammen, sah die
+-- Erinnerung nur eine davon, und "Oel laeuft ab" blieb nach neuem Oel
+-- stehen. C_Item.GetWeaponEnchantInfo(0|1) nennt alle mit ihrer Art.
+function R.WeaponEnchants(hand)
+    local ci = _G.C_Item
+    if ci and ci.GetWeaponEnchantInfo then
+        local ok, list = pcall(ci.GetWeaponEnchantInfo, hand == "off" and 1 or 0)
+        if ok and type(list) == "table" and not K.IsSecret(list) then
+            local E = _G.Enum and _G.Enum.ItemEnchantType
+            local imbue, temp = E and K.Plain(E.Imbue), E and K.Plain(E.Temporary)
+            local out = {}
+            for _, e in pairs(list) do
+                if type(e) == "table" then
+                    local has = K.Plain(e.hasEnchant)
+                    if type(has) == "nil" then return nil end
+                    if has then
+                        local et, left = K.Plain(e.enchantType), K.Plain(e.timeLeft)
+                        local kind = (type(et) == "number" and et == imbue and "imbue")
+                            or (type(et) == "number" and et == temp and "temp") or nil
+                        out[#out + 1] = { kind = kind, left = type(left) == "number" and left or nil }
+                    end
+                end
+            end
+            return out, true
+        end
+    end
+    if not _G.GetWeaponEnchantInfo then return nil end
+    local ok, hasMain, mainExp, _, _, hasOff, offExp = pcall(_G.GetWeaponEnchantInfo)
+    if not ok then return nil end
+    local has, exp
+    if hand == "off" then has, exp = K.Plain(hasOff), K.Plain(offExp)
+    else has, exp = K.Plain(hasMain), K.Plain(mainExp) end
+    if type(has) == "nil" then return nil end
+    if not has then return {}, false end
+    return { { left = type(exp) == "number" and exp or nil } }, false
+end
+
+-- Welche Art eine Waffenregel misst: Oel -> "temp", Stein -> "imbue",
+-- Gift/Schamanenbuff -> "imbue", sonst jede.
+R.IMBUE_CLASSES = { ROGUE = true, SHAMAN = true }
+function R.EnchantKind(rule)
+    if rule.oil then return "temp" end
+    if rule.stone then return "imbue" end
+    local class = (rule.class ~= R.ALL and rule.class) or PlayerClass()
+    if R.IMBUE_CLASSES[class] then return "imbue" end
+    return nil
+end
+
+-- Liegt eine Verzauberung dieser Art? has, laengste Restzeit (ms), Art bekannt.
+function R.WeaponHas(hand, want)
+    local list, typed = R.WeaponEnchants(hand)
+    if not list then return nil end
+    local has, exp = false, nil
+    for _, e in ipairs(list) do
+        -- Unbekannte Art (alter Client) zaehlt fuer jede Regel - wie bisher.
+        if not want or not e.kind or e.kind == want then
+            has = true
+            if type(e.left) == "number" and (not exp or e.left > exp) then exp = e.left end
+        end
+    end
+    return has, exp, typed
+end
+
 function R.ItemName(id)
     local ci = _G.C_Item
     local f = (ci and ci.GetItemNameByID) or (ci and ci.GetItemInfo) or _G.GetItemInfo
@@ -1101,7 +1205,7 @@ end
 -- eine Aura gleichen Namens auf dir (so fuehren neuere Clients die Buffs),
 -- der Kern des Namens im Tooltip der Waffe, oder dort eine Zeile mit
 -- Restzeit ("(30 Min.)") - die hat nur eine zeitweise Verzauberung.
-function R.WeaponTipHas(slot, names)
+function R.WeaponTipHas(slot, names, namesOnly)
     if names then
         local any = {}
         for i, id in ipairs(R.SHAMAN_IMBUES) do any[i] = tostring(id) end
@@ -1121,7 +1225,7 @@ function R.WeaponTipHas(slot, names)
     for i, l in ipairs(data.lines) do
         local t = K.Plain(l.leftText)
         if type(t) == "string" and i > 1 then
-            if t:find("%(%d+ [Mm]in") or t:find("%(%d+ [Ss]ek") or t:find("%(%d+ sec") then return true end
+            if not namesOnly and (t:find("%(%d+ [Mm]in") or t:find("%(%d+ [Ss]ek") or t:find("%(%d+ sec")) then return true end
             for _, n in ipairs(names or {}) do
                 if t:find(R.ImbueStem(n), 1, true) then return true end
             end
@@ -1143,23 +1247,39 @@ function R.Check(rule)
         end
         return nil
     elseif kind == "weapon" then
-        if not _G.GetWeaponEnchantInfo or not HasWeapon(rule.hand) then return nil end
-        local ok, hasMain, mainExp, _, _, hasOff, offExp = pcall(_G.GetWeaponEnchantInfo)
-        if not ok then return nil end
-        local has, exp
-        if rule.hand == "off" then has, exp = K.Plain(hasOff), K.Plain(offExp)
-        else has, exp = K.Plain(hasMain), K.Plain(mainExp) end
-        if has == nil then return nil end
+        if not HasWeapon(rule.hand) then return nil end
+        local want = R.EnchantKind(rule)
+        local has, exp, typed = R.WeaponHas(rule.hand, want)
+        if type(has) == "nil" then return nil end
         local imbues = R.ImbueNames()
-        if not has and R.WeaponTipHas(rule.hand == "off" and 17 or 16, imbues) then return nil end
+        -- Mit bekannter Art zaehlt im Tooltip nur der Name des Buffs - eine
+        -- Zeile "(30 Min.)" kann auch das Oel sein.
+        if not has and want ~= "temp" and not rule.stone
+           and R.WeaponTipHas(rule.hand == "off" and 17 or 16, imbues, typed) then return nil end
+        local function Oils(id)
+            for _, o in ipairs(R.OILS) do if o == id then return true end end
+            return false
+        end
+        local function Stones(id)
+            for _, o in ipairs(R.STONES) do if o == id then return true end end
+            return false
+        end
         if not has and rule.oil then
             local oil = R.OilInBags()
             if not oil then return nil end
             return { text = (R.ItemName(oil) or "Zauberöl") .. " auftragen", icon = ItemIcon(oil),
-                     pick = { hand = rule.hand, items = R.BagItems(function(id)
-                         for _, o in ipairs(R.OILS) do if o == id then return true end end
-                         return false
-                     end) } }
+                     pick = { hand = rule.hand, items = R.BagItems(Oils) } }
+        end
+        if not has and rule.stone then
+            local stone = R.StoneInBags()
+            if stone then
+                return { text = (R.ItemName(stone) or "Feuerstein") .. " auf die Waffe legen", icon = ItemIcon(stone),
+                         pick = { hand = rule.hand, items = R.BagItems(Stones) } }
+            end
+            -- Ohne Stein: nur, wenn das Herstellen sicher gelernt ist.
+            if R.LearnedAny(R.STONE_CREATE) ~= true then return nil end
+            return { text = "Kein Feuer- oder Zauberstein auf der Waffe – erst einen herstellen",
+                     icon = ItemIcon(R.STONES[1]) }
         end
         if not has then
             if imbues then
@@ -1173,8 +1293,21 @@ function R.Check(rule)
         end
         local limit = (Opt("weaponMinutes") or 5) * 60000
         if type(exp) == "number" and exp < limit then
+            local mins = math.max(1, math.floor(exp / 60000 + 0.5))
+            -- Je Art ein eigener Name - "noch 3 min" sagt, WAS ablaeuft.
+            if rule.oil then
+                local items = R.BagItems(Oils)
+                return { text = string.format("Zauberöl: noch %d min", mins),
+                         icon = items[1] and ItemIcon(items[1]) or nil,
+                         pick = #items > 0 and { hand = rule.hand, items = items } or nil }
+            elseif rule.stone then
+                local items = R.BagItems(Stones)
+                return { text = string.format("Feuer-/Zauberstein: noch %d min", mins),
+                         icon = items[1] and ItemIcon(items[1]) or nil,
+                         pick = #items > 0 and { hand = rule.hand, items = items } or nil }
+            end
             local items = R.BagItems(R.IsWeaponItem)
-            return { text = string.format("Waffe (%s): noch %d min", WeaponText(rule.hand), math.max(1, math.floor(exp / 60000 + 0.5))),
+            return { text = string.format("Waffe (%s): noch %d min", WeaponText(rule.hand), mins),
                      pick = #items > 0 and { hand = rule.hand, items = items } or nil }
         end
         return nil
@@ -1368,11 +1501,11 @@ function R.WeaponHandFor(weapons)
 end
 
 -- Liegt auf dieser Hand schon eine zeitweise Verzauberung?
+-- 1.1.10.0: nur Verzauberungen der Art "Temporary" (Oel, Wetzstein) -
+-- ein Feuerstein oder Gift belegt diesen Platz nicht.
 local function HandEnchanted(hand)
-    if not _G.GetWeaponEnchantInfo then return false end
-    local ok, hasMain, _, _, _, hasOff = pcall(_G.GetWeaponEnchantInfo)
-    if not ok then return false end
-    return K.Bool(hand == "off" and hasOff or hasMain, false)
+    local has = R.WeaponHas(hand, "temp")
+    return has == true
 end
 
 local function TooltipText(id)
@@ -2523,6 +2656,7 @@ local function Enable()
         if event == "PLAYER_ENTERING_WORLD" and not R.seededNow then
             R.seededNow = true
             R.SeedClass(Opt("rules"))
+            R.SeedStone(Opt("rules"))
         end
         if event == "SPELL_UPDATE_COOLDOWN" or event == "SPELL_UPDATE_CHARGES" then
             R.Schedule(false, false, true)
@@ -2634,6 +2768,8 @@ function R.BaseRuleText(rule)
         return kind .. ": " .. tostring(name) .. known
     elseif rule.kind == "weapon" and rule.oil then
         return "Zauberöl auf der Waffe (wenn eins in der Tasche liegt)"
+    elseif rule.kind == "weapon" and rule.stone then
+        return "Feuer- oder Zauberstein auf der Waffe"
     elseif rule.kind == "weapon" then
         return kind .. " (" .. WeaponText(rule.hand) .. ")"
     elseif rule.kind == "happy" then
@@ -2661,6 +2797,9 @@ function R.AddDraft()
         -- Eine Waffenregel, die nur meldet, wenn ein Oel in der Tasche liegt;
         -- welches, sucht sie selbst (R.OILS, staerkstes zuerst).
         rule.kind, rule.hand, rule.oil = "weapon", "main", true
+    elseif draft.kind == "stone" then
+        -- 1.1.10.0: Feuer- oder Zauberstein, getrennt vom Oel gemessen.
+        rule.kind, rule.hand, rule.stone = "weapon", "main", true
     elseif draft.kind == "happy" then
         rule.below = Below(draft)
     elseif R.NeedsItem(draft.kind) then

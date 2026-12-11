@@ -1,0 +1,182 @@
+--------------------------------------------------
+-- WeintCodex :: Karten der Forever-Schlachtzuege (Bildnummern des Clients)
+--------------------------------------------------
+-- ERZEUGT von .github/scripts/import_raidmaps.py - nicht von Hand aendern.
+-- HERKUNFT (nur fuer Betreuer): MapUtils 1.10.33 (GPL-3.0),
+-- data/forever/instances.lua - nur Zahlen: welche Kachel des Clients an
+-- welcher Stelle einer Ebene liegt. Art `community`. Die Bilder liegen im
+-- Client; WeintCodex liefert keines aus. Laesst sich eine Kachel nicht
+-- setzen, zeigt ui/dungeonmap.lua keine Karte (nie ein gruenes Rechteck).
+--   MAPS[Instanz] = { name, floors = { { name, w, h, flip = 180 Grad,
+--       place = { { Bildnummer, x, y, Breite, Hoehe }, ... } } } }
+-- Ergaenzt WeintCodex.DungeonMapData.MAPS, ersetzt dort nichts.
+-- Bosspunkte aus shared/InstancePins/instance_map_pins.lua derselben
+-- Fassung (nur Lage + NPC-Nummer, ueber die NPC-Nummer in data/raids.lua
+-- dem Boss zugeordnet; Lage `community`, im Spiel nicht geprueft):
+--   WeintCodex.RaidPins[Instanz] = { { Schlachtzug, Boss, Ebene, x, y, "n" }, ... }
+-- Getrennt von WeintCodex.DungeonPins: dort ist Feld 1 ein Dungeon.
+--------------------------------------------------
+
+WeintCodex = WeintCodex or {}
+WeintCodex.RaidMapData = {
+    SOURCE = { kind = "community", label = "Kartenkacheln des Spiels, von Spielern zusammengestellt" },
+    MAPS = {
+        [2981] = { name = "Hyjal Summit", raid = true, floors = {
+            { name = "Hyjal Summit", w = 1280, h = 1024, place = {
+                { 7268890, 0, 0, 256, 256 },
+                { 7268892, 256, 0, 256, 256 },
+                { 7268950, 512, 0, 256, 256 },
+                { 7268952, 768, 0, 256, 256 },
+                { 7268954, 1024, 0, 256, 256 },
+                { 7268898, 0, 256, 256, 256 },
+                { 7268900, 256, 256, 256, 256 },
+                { 7268956, 512, 256, 256, 256 },
+                { 7268958, 768, 256, 256, 256 },
+                { 7268960, 1024, 256, 256, 256 },
+                { 7268906, 0, 512, 256, 256 },
+                { 7268908, 256, 512, 256, 256 },
+                { 7268962, 512, 512, 256, 256 },
+                { 7268964, 768, 512, 256, 256 },
+                { 7268966, 1024, 512, 256, 256 },
+                { 7268914, 0, 768, 256, 256 },
+                { 7268916, 256, 768, 256, 256 },
+                { 7268968, 512, 768, 256, 256 },
+                { 7268970, 768, 768, 256, 256 },
+                { 7268972, 1024, 768, 256, 256 },
+            } },
+            { name = "Hyjal Caverns", w = 2752, h = 1230, place = {
+                { 8415710, 0, 768, 256, 256 },
+                { 8415714, 256, 768, 256, 256 },
+                { 8415717, 512, 768, 256, 256 },
+                { 8415719, 768, 768, 256, 256 },
+                { 8415721, 1024, 768, 256, 256 },
+                { 8415723, 0, 512, 256, 256 },
+                { 8415725, 256, 512, 256, 256 },
+                { 8415727, 512, 512, 256, 256 },
+                { 8415729, 768, 512, 256, 256 },
+                { 8415731, 1024, 512, 256, 256 },
+                { 8415733, 0, 256, 256, 256 },
+                { 8415735, 256, 256, 256, 256 },
+                { 8415737, 512, 256, 256, 256 },
+                { 8415739, 768, 256, 256, 256 },
+                { 8415741, 1024, 256, 256, 256 },
+                { 8415743, 0, 0, 256, 256 },
+                { 8415745, 256, 0, 256, 256 },
+                { 8415747, 512, 0, 256, 256 },
+                { 8415749, 768, 0, 256, 256 },
+                { 8415751, 1024, 0, 256, 256 },
+                { 8111052, 1933, 973, 256, 256 },
+                { 8415656, 2189, 973, 256, 256 },
+                { 8111054, 1677, 717, 256, 256 },
+                { 8111056, 1933, 717, 256, 256 },
+                { 8415667, 2189, 717, 256, 256 },
+                { 8415673, 2445, 717, 256, 256 },
+                { 8415676, 1677, 461, 256, 256 },
+                { 8415680, 1933, 461, 256, 256 },
+                { 8415684, 2189, 461, 256, 256 },
+                { 8415693, 1677, 205, 256, 256 },
+                { 8415698, 1933, 205, 256, 256 },
+                { 8415701, 2189, 205, 256, 256 },
+                { 8111042, 2240, 531, 256, 256 },
+                { 8111044, 2496, 531, 256, 256 },
+                { 8111046, 2240, 275, 256, 256 },
+                { 8111048, 2496, 275, 256, 256 },
+                { 8111122, 1213, 539, 256, 256 },
+                { 8111124, 1469, 539, 256, 256 },
+                { 8111132, 1213, 283, 256, 256 },
+                { 8111134, 1469, 283, 256, 256 },
+            } },
+            { name = "Emerald Antechamber", w = 843, h = 768, flip = true, place = {
+                { 8112652, 512, 0, 256, 256 },
+                { 8112657, 256, 0, 256, 256 },
+                { 8415383, 0, 0, 256, 256 },
+                { 8112660, 512, 256, 256, 256 },
+                { 8112665, 256, 256, 256, 256 },
+                { 8415385, 0, 256, 256, 256 },
+                { 8415387, 512, 512, 256, 256 },
+                { 8415389, 256, 512, 256, 256 },
+                { 8112669, 586, 159, 256, 256 },
+            } },
+            { name = "Dreambound Pinnacle", w = 1280, h = 1280, place = {
+                { 7303510, 0, 0, 256, 256 },
+                { 7303512, 256, 0, 256, 256 },
+                { 7303570, 512, 0, 256, 256 },
+                { 7303572, 768, 0, 256, 256 },
+                { 7303574, 1024, 0, 256, 256 },
+                { 7303518, 0, 256, 256, 256 },
+                { 7303520, 256, 256, 256, 256 },
+                { 7303578, 512, 256, 256, 256 },
+                { 7303580, 768, 256, 256, 256 },
+                { 7303582, 1024, 256, 256, 256 },
+                { 7303622, 0, 512, 256, 256 },
+                { 7303624, 256, 512, 256, 256 },
+                { 7303682, 512, 512, 256, 256 },
+                { 7303684, 768, 512, 256, 256 },
+                { 7303686, 1024, 512, 256, 256 },
+                { 7303630, 0, 768, 256, 256 },
+                { 7303632, 256, 768, 256, 256 },
+                { 7303690, 512, 768, 256, 256 },
+                { 7303692, 768, 768, 256, 256 },
+                { 7303694, 1024, 768, 256, 256 },
+                { 7303638, 0, 1024, 256, 256 },
+                { 7303640, 256, 1024, 256, 256 },
+                { 7303698, 512, 1024, 256, 256 },
+                { 7303700, 768, 1024, 256, 256 },
+                { 7303702, 1024, 1024, 256, 256 },
+            } },
+        } },
+        [3052] = { name = "The Barrow Deeps", raid = true, floors = {
+            { name = "The Barrow Deeps", w = 1024, h = 768, place = {
+                { 7642971, 0, 0, 256, 256 },
+                { 7642973, 256, 0, 256, 256 },
+                { 7643021, 512, 0, 256, 256 },
+                { 7643023, 768, 0, 256, 256 },
+                { 7642977, 0, 256, 256, 256 },
+                { 7642979, 256, 256, 256, 256 },
+                { 7643025, 512, 256, 256, 256 },
+                { 7643027, 768, 256, 256, 256 },
+                { 7643055, 0, 512, 256, 256 },
+                { 7643057, 256, 512, 256, 256 },
+                { 7643089, 512, 512, 256, 256 },
+                { 7643091, 768, 512, 256, 256 },
+            } },
+        } },
+    },
+}
+
+WeintCodex.RaidPins = {
+    [2981] = {
+        { "hyjal_summit", "tracker_stillwind", 1, 0.200, 0.590, "n" },
+        { "hyjal_summit", "elder_minderel", 1, 0.270, 0.632, "n" },
+        { "hyjal_summit", "anara_chillwind", 1, 0.322, 0.492, "n" },
+        { "hyjal_summit", "bandalar", 1, 0.374, 0.368, "n" },
+        { "hyjal_summit", "old_gloomlurker", 1, 0.466, 0.227, "n" },
+        { "hyjal_summit", "ancient_of_decay", 1, 0.513, 0.370, "n" },
+        { "hyjal_summit", "sylvesteris_dusksong", 1, 0.754, 0.367, "n" },
+        { "hyjal_summit", "gharalis_the_abyssal", 2, 0.277, 0.454, "n" },
+        { "hyjal_summit", "kathris_the_haunted", 2, 0.889, 0.471, "n" },
+        { "hyjal_summit", "nythus_the_dreambound", 3, 0.480, 0.305, "n" },
+        { "hyjal_summit", "council_of_thorns", 3, 0.548, 0.305, "n" },
+        { "hyjal_summit", "the_wild_king", 4, 0.447, 0.597, "n" },
+    },
+    [3052] = {
+        { "barrow_deeps", "well_of_sorrow", 1, 0.225, 0.373, "n" },
+        { "barrow_deeps", "khalith_dreadspinner", 1, 0.363, 0.240, "n" },
+        { "barrow_deeps", "deepscar_matriarch", 1, 0.388, 0.510, "n" },
+        { "barrow_deeps", "amethrax", 1, 0.490, 0.510, "n" },
+        { "barrow_deeps", "elder_tangleclaw", 1, 0.510, 0.749, "n" },
+        { "barrow_deeps", "dellynar_songwood", 1, 0.543, 0.386, "n" },
+        { "barrow_deeps", "ravus_and_darlissa", 1, 0.553, 0.640, "n" },
+        { "barrow_deeps", "sonya_darkhallow", 1, 0.710, 0.346, "n" },
+    },
+}
+
+-- In den Bestand der Dungeonkarten einhaengen (nur, wo noch keine Karte steht).
+do
+    local D = WeintCodex.DungeonMapData
+    if type(D) == "table" and type(D.MAPS) == "table" then
+        for id, m in pairs(WeintCodex.RaidMapData.MAPS) do
+            if not D.MAPS[id] then D.MAPS[id] = m end
+        end
+    end
+end

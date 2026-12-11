@@ -9,6 +9,20 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.10.0] – 2026-12-11
+
+Öl und Feuerstein getrennt gemessen; Karten der Schlachtzüge aus MapUtils.
+
+### Behoben
+- Spieler (Hexenmeister): mit Feuerstein auf der Waffe ging die Öl-Erinnerung nach frischem Zauberöl nicht weg, „noch 3 min“. Auf Forever liegt der Feuer-/Zauberstein als Verzauberung der Art *Imbue* (2 h) auf der Waffe, Öle/Wetzsteine als *Temporary* – beide zugleich; das alte `GetWeaponEnchantInfo()` nennt nur die erste je Hand. Neu `R.WeaponEnchants`/`R.WeaponHas` (`ui/reminders.lua`) über `C_Item.GetWeaponEnchantInfo(0|1)` mit `Enum.ItemEnchantType`, je Regel die gewünschte Art (`R.EnchantKind`: Öl → temp, Stein/Schurke/Schamane → imbue). Ohne Art aus dem Client zählt jede Verzauberung wie bisher. Texte je Art. `BT.MainHandEnchant` (`ui/bufftimes.lua`) fragt nach *imbue*; `/wcui prüfen` listet je Hand die Arten.
+
+### Neu
+- Wunsch: „dass alles separat gemessen wird“ – Art `stone` („Feuer- oder Zauberstein auf der Waffe“) mit eigener Regel, Vorschlag für Hexenmeister, einmalig für bestehende nachgetragen (`R.SeedStone`).
+- Wunsch: „bau die Raidkarten aus MapUtils ein“. `data/raidmaps.lua`, **erzeugt** von `.github/scripts/import_raidmaps.py` aus MapUtils (GPL-3.0, nur Daten: Bildnummern der Kacheln mit Lage, Bosspunkte mit NPC-Nummer; `community`): Hyjal Summit (4 Ebenen) und Barrow Deeps. Neue Ebenenart `place` in `ui/dungeonmap.lua` (frei gesetzte Kacheln, `flip` für 180°). Bosspunkte als `WeintCodex.RaidPins`, getrennt von den Dungeonpunkten; 20 Punkte, Hyjal ohne Time-Lost Battalion (keine NPC-Nummer bekannt). Knopf „Karte öffnen“ auf der Schlachtzugseite (`DM.ShowInstance`).
+
+### Nicht im Spiel geprüft
+- Die Arten der Waffenverzauberung stammen aus der Beschreibung der Schnittstelle in NaowhForever, nicht aus einer eigenen Messung. Ob der Client die Kachelnummern der Raidkarten so setzt und ob die Bosspunkte sitzen, ist nicht gesehen.
+
 ## [1.1.9.0] – 2026-12-11
 
 Seelenstein-Erinnerung nur mit Heiler in der Gruppe.

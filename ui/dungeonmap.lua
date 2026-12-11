@@ -173,6 +173,23 @@ local function Layout()
     view.page:ClearAllPoints()
     view.page:SetPoint("CENTER")
     local fl = view.map and view.floor and view.map.floors[view.floor]
+    -- 1.1.10.0: Schlachtzug-Ebene aus Gelaende-Kacheln (data/raidmaps.lua):
+    -- jede Kachel an ihrer Stelle im Bild w x h, bei `flip` um 180 Grad gedreht.
+    if fl and fl.place then
+        local s = math.min(w / fl.w, h / fl.h)
+        view.page:SetSize(fl.w * s, fl.h * s)
+        for k, p in ipairs(fl.place) do
+            local t = view.tiles[k]
+            if t then
+                t:SetSize(p[4] * s, p[5] * s)
+                t:ClearAllPoints()
+                t:SetPoint("TOPLEFT", view.page, "TOPLEFT", p[2] * s, -p[3] * s)
+                if fl.flip then t:SetTexCoord(1, 0, 1, 0) else t:SetTexCoord(0, 1, 0, 1) end
+            end
+        end
+        if DM.PlacePins then DM.PlacePins() end
+        return
+    end
     if fl and fl.files then
         -- 1.0.5.38: gezeichnete Karte, 1024 breit, in zwei Bildern (512 + 256 Zeilen).
         local ph = fl.h or 684
@@ -192,7 +209,8 @@ local function Layout()
     end
     local s = math.min(w / DM.PIC_W, h / DM.PIC_H)
     view.page:SetSize(DM.PIC_W * s, DM.PIC_H * s)
-    for i, t in ipairs(view.tiles) do
+    for i = 1, math.min(12, #view.tiles) do
+        local t = view.tiles[i]
         local col, row = (i - 1) % 4, math.floor((i - 1) / 4)
         local tw, th = math.min(256, DM.PIC_W - col * 256), math.min(256, DM.PIC_H - row * 256)
         t:SetSize(tw * s, th * s)
@@ -211,6 +229,12 @@ function DM.Pins(inst, floor)
     for _, p in ipairs(type(all) == "table" and all[inst] or {}) do
         -- Ebene 0 (Lageplan): alle, die sich in Weltkoordinaten umrechnen lassen.
         if p[3] == floor or (floor == 0 and DM.PinWorld(inst, p)) then out[#out + 1] = p end
+    end
+    -- 1.1.10.0: Raidbosse (data/raidmaps.lua), getrennt gefuehrt - Feld 1
+    -- ist dort der Schlachtzug, kein Dungeon. Kein Lageplan fuer Raids.
+    local raids = WeintCodex.RaidPins
+    for _, p in ipairs(type(raids) == "table" and raids[inst] or {}) do
+        if p[3] == floor then out[#out + 1] = p end
     end
     return out
 end
@@ -251,6 +275,11 @@ end
 function DM.Boss(dungeonId, bossId)
     local D = WeintCodex.DungeonData
     local d = D and D.Get and D.Get(dungeonId)
+    -- 1.1.10.0: sonst ein Schlachtzug (Bosspunkte der Raidkarten).
+    if not d then
+        local R = WeintCodex.RaidData
+        d = R and R.Get and R.Get(dungeonId)
+    end
     for _, b in ipairs(d and d.bosses or {}) do
         if b.id == bossId then return b, d end
     end
@@ -282,12 +311,19 @@ function DM.InstOf(dungeonId)
     return nil
 end
 function DM.HasMap(dungeonId) return DM.InstOf(dungeonId) ~= nil end
+-- 1.1.10.0: Schlachtzuege tragen ihre Instanznummer selbst (data/raids.lua).
+function DM.HasInstance(inst)
+    local d = Data()
+    return type(inst) == "number" and d and d.MAPS and d.MAPS[inst] ~= nil or false
+end
 
 -- Oeffnet die Weltkarte mit der Dungeonkarte darueber (nicht im Kampf: das
 -- Spiel oeffnet seine Karte dann nicht zuverlaessig).
 function DM.ShowDungeon(dungeonId)
-    local inst = DM.InstOf(dungeonId)
-    if not inst or K.InCombat() then return false end
+    return DM.ShowInstance(DM.InstOf(dungeonId))
+end
+function DM.ShowInstance(inst)
+    if not DM.HasInstance(inst) or K.InCombat() then return false end
     DM.forced = inst
     hiddenFor = nil
     local wm = _G.WorldMapFrame
@@ -304,6 +340,12 @@ end
 -- Rechtsklick: Codex auf diesem Boss.
 function DM.OpenBoss(dungeonId, bossId)
     local CL = WeintCodex.UICodexLinks
+    -- 1.1.10.0: Raidboss -> Schlachtzugseite.
+    local R, RP = WeintCodex.RaidData, WeintCodex.RaidPages
+    if R and R.Get and R.Get(dungeonId) and RP and RP.Select then
+        if CL and CL.Open then return CL.Open("raids", function() RP.Select(dungeonId, bossId) end) end
+        return false
+    end
     local function pre()
         local DP = WeintCodex.DungeonPages
         if DP and DP.Select then DP.Select(dungeonId, bossId) end
@@ -606,6 +648,12 @@ function DM.ShowFloor(i)
     if MMm then MMm.Hide() end
     local f = m.floors[i]
     local list = f.files or f.tiles
+    if f.place then
+        -- 1.1.10.0: so viele Kacheln, wie die Ebene hat (Hyjal: bis 40).
+        list = {}
+        for k, p in ipairs(f.place) do list[k] = p[1] end
+        for k = #view.tiles + 1, #list do view.tiles[k] = view.page:CreateTexture(nil, "ARTWORK") end
+    end
     for k, t in ipairs(view.tiles) do
         if list[k] then
             local ok, res = pcall(t.SetTexture, t, list[k])

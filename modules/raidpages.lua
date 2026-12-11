@@ -312,6 +312,16 @@ local function DrawInstance(f, raid)
     hintTitle:SetTextColor(C.textBright[1], C.textBright[2], C.textBright[3])
     hintTitle:SetText("Bosse")
 
+    -- 1.1.10.0: die Karte des Schlachtzugs (data/raidmaps.lua) auch von hier.
+    local DM = WeintCodex.UIDungeonMap
+    if DM and DM.HasInstance and DM.HasInstance(raid.instance) then
+        local mapBtn = WeintCodex.CreateButton(hint, { text = "Karte öffnen", kind = "secondary", height = 26,
+            tooltip = "Öffnet die Weltkarte mit der Karte dieses Schlachtzugs darüber – auch von außerhalb.",
+            onClick = function() DM.ShowInstance(raid.instance) end })
+        mapBtn:SetWidth(140)
+        mapBtn:SetPoint("TOPRIGHT", hint, "TOPRIGHT", -16, -10)
+    end
+
     local hintText, hintNote
     if known then
         hintText = #raid.bosses .. " Bosse stehen links in der Spalte. Ein Klick "

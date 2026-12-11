@@ -8453,8 +8453,9 @@ do
         assert(#R.Suggestions("HUNTER") == 4 and R.Suggestions("HUNTER")[1].kind == "pet"
             and R.Suggestions("HUNTER")[2].kind == "ammo" and R.Suggestions("HUNTER")[3].kind == "happy",
             "Jaeger ohne Begleiter-, Munitions- und Laune-Vorschlag")
-        assert(#R.Suggestions("WARLOCK") == 3 and R.Suggestions("WARLOCK")[1].kind == "pet"
-            and R.Suggestions("WARLOCK")[2].oil,
+        -- 1.1.10.0: dazu Feuer-/Zauberstein, getrennt vom Oel.
+        assert(#R.Suggestions("WARLOCK") == 4 and R.Suggestions("WARLOCK")[1].kind == "pet"
+            and R.Suggestions("WARLOCK")[2].stone and R.Suggestions("WARLOCK")[3].oil,
             "Hexenmeister mit Laune-Vorschlag (Daemonen haben keine)")
         assert(#R.Suggestions("WARRIOR") == 0, "Krieger mit Buff, der Wut kostet")
         -- 6.26.13.0: Dauerbuffs je Klasse - jede Klasse ausser Krieger und
@@ -13404,6 +13405,51 @@ do
         _G.UnitGroupRolesAssigned, _G.UnitGUID, _G.NotifyInspect, _G.CanInspect = unpack(saved, 1, 14)
     if PB then PB.specOf, PB.inspectQ, PB.inspecting, PB.On = pbSaved[1], pbSaved[2], pbSaved[3], pbSaved[4] end
     Check(ok, "Erinnerungen: Seelenstein fuer Hexenmeister in der Gruppe" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.10.0 (Hexenmeister: Oel neu aufgetragen, "noch 3 min" blieb stehen -
+-- es war der Feuerstein; Wunsch: alles getrennt messen).
+do
+    local R = WeintCodex.UIReminders
+    local saved = { _G.UnitClass, _G.C_Item, _G.Enum, _G.GetWeaponEnchantInfo, _G.GetInventoryItemID, _G.GetItemCount, _G.C_TooltipInfo }
+    local ok, err = pcall(function()
+        _G.UnitClass = function() return "Hexenmeister", "WARLOCK" end
+        _G.GetInventoryItemID = function(_, slot) return slot == 16 and 2000 or nil end
+        _G.C_TooltipInfo = nil
+        _G.Enum = _G.Enum or {}
+        local oldEnum = _G.Enum.ItemEnchantType
+        _G.Enum.ItemEnchantType = { Permanent = 0, Temporary = 1, Imbue = 2 }
+        local list = {}
+        _G.C_Item = {
+            GetWeaponEnchantInfo = function(slot) return slot == 0 and list or {} end,
+            GetItemInfoInstant = function(id) return id, nil, nil, nil, nil, id == 2000 and 2 or 0 end,
+        }
+        -- Alte Abfrage: nennt nur die erste (den Feuerstein mit 3 min).
+        _G.GetWeaponEnchantInfo = function() return true, 180000, 0, 0, false end
+        _G.GetItemCount = function() return 0 end
+        local oil = { kind = "weapon", hand = "main", oil = true, class = "WARLOCK" }
+        local stone = { kind = "weapon", hand = "main", stone = true, class = "WARLOCK" }
+        list[1] = { hasEnchant = true, enchantType = 2, timeLeft = 180000 }    -- Feuerstein, 3 min
+        list[2] = { hasEnchant = true, enchantType = 1, timeLeft = 1800000 }   -- frisches Oel, 30 min
+        assert(not R.Check(oil), "frisches Oel meldet trotzdem 'laeuft ab'")
+        local h = R.Check(stone)
+        assert(h and h.text:find("Feuer", 1, true) and h.text:find("3 min", 1, true), "Feuerstein-Restzeit nicht genannt")
+        -- Nur der Stein, kein Oel: die Oel-Regel sieht kein Oel (ohne Oel in der Tasche still).
+        list[2] = nil
+        assert(not R.Check(oil), "Oelregel ohne Oel in der Tasche")
+        _G.GetItemCount = function(id) return id == 20749 and 1 or 0 end
+        local o = R.Check(oil)
+        assert(o and o.text:find("auftragen", 1, true), "fehlendes Oel nicht erkannt, obwohl der Stein liegt")
+        -- Nur Oel, kein Stein: die Steinregel meldet - getrennt vom Oel.
+        list[1] = { hasEnchant = true, enchantType = 1, timeLeft = 1800000 }
+        _G.GetItemCount = function(id) return id == 13700 and 1 or 0 end
+        local s = R.Check(stone)
+        assert(s and s.text:find("auf die Waffe legen", 1, true), "fehlender Stein nicht erkannt, obwohl Oel liegt")
+        assert(R.SeedStone and R.EnchantKind(stone) == "imbue" and R.EnchantKind(oil) == "temp", "Arten falsch zugeordnet")
+        _G.Enum.ItemEnchantType = oldEnum
+    end)
+    _G.UnitClass, _G.C_Item, _G.Enum, _G.GetWeaponEnchantInfo, _G.GetInventoryItemID, _G.GetItemCount, _G.C_TooltipInfo = unpack(saved, 1, 7)
+    Check(ok, "Erinnerungen: Oel und Feuerstein getrennt gemessen" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.0.16.4: Hoechststufe fuers Erfahrungsessen nie ueber 60.
@@ -25068,10 +25114,25 @@ do
                         assert(fh and fh:read(4) == "BLP2", "Bild fehlt: " .. rel)
                         fh:close()
                     end
+                elseif f.place then
+                    -- 1.1.10.0: Schlachtzug aus Gelaende-Kacheln - jede liegt im Bild.
+                    assert(type(f.w) == "number" and type(f.h) == "number" and #f.place > 0, "Raidkarte ohne Masse in " .. id)
+                    for _, pl in ipairs(f.place) do
+                        assert(type(pl[1]) == "number" and pl[2] >= 0 and pl[3] >= 0 and pl[2] < f.w and pl[3] < f.h,
+                            "Kachel ausserhalb des Bildes in " .. id)
+                    end
                 else
                     assert(#f.tiles == 12, "Ebene ohne 12 Kacheln in " .. id)
                 end
             end
+        end
+        -- 1.1.10.0 (Wunsch: "bau die Raidkarten aus MapUtils ein"): Hyjal mit
+        -- vier Ebenen, Barrow Deeps mit einer - unter den Instanznummern aus
+        -- data/raids.lua.
+        local RD = WeintCodex.RaidData
+        for _, r in ipairs(RD.All()) do
+            if r.id == "hyjal_summit" then assert(D.MAPS[r.instance] and #D.MAPS[r.instance].floors == 4, "Hyjal: Karte fehlt") end
+            if r.id == "barrow_deeps" then assert(D.MAPS[r.instance] and #D.MAPS[r.instance].floors == 1, "Barrow Deeps: Karte fehlt") end
         end
         local oII, oGI, oWM = _G.IsInInstance, _G.GetInstanceInfo, _G.WorldMapFrame
         -- Ebenen des Spiels und Zeichnungen allein (ohne Lageplan, 1.0.11.0 eigener Test).
@@ -25089,6 +25150,42 @@ do
         assert(DM.Refresh() == true and DM.view:IsShown(), "gezeichnete Karte nicht gezeigt")
         assert(DM.view.credit:IsShown() and DM.view.credit:GetText():find("Santiago Reyes", 1, true), "Nennung nicht gezeigt")
         assert(DM.view.tiles[1]:IsShown() and DM.view.tiles[2]:IsShown() and not DM.view.tiles[3]:IsShown(), "falsche Kacheln")
+        -- 1.1.10.0: Hyjal - die Hoehlen haben 40 Kacheln, mehr als die zwoelf Plaetze.
+        _G.GetInstanceInfo = function() return "Hyjal", "raid", 1, "", 20, 0, false, 2981 end
+        assert(DM.Refresh() == true and DM.view:IsShown(), "Raidkarte nicht gezeigt")
+        DM.ShowFloor(2)
+        local cav = D.MAPS[2981].floors[2]
+        assert(#DM.view.tiles >= #cav.place and DM.view.tiles[#cav.place]:IsShown(), "Hoehlen: Kacheln fehlen")
+        DM.Layout()
+        DM.ShowFloor(1)
+        assert(not DM.view.tiles[#cav.place]:IsShown(), "Kacheln der vorigen Ebene bleiben stehen")
+        -- Bosspunkte der Raids: jeder kennt seinen Boss, liegt auf einer Ebene der Karte.
+        local RP, rn = WeintCodex.RaidPins, 0
+        for inst, list in pairs(RP or {}) do
+            for _, p in ipairs(list) do
+                rn = rn + 1
+                assert(WeintCodex.RaidData.Get(p[1]) and DM.Boss(p[1], p[2]), "Raidpunkt ohne Boss: " .. tostring(p[2]))
+                assert(D.MAPS[inst].floors[p[3]], "Raidpunkt auf fehlender Ebene: " .. p[2])
+                assert(p[4] > 0 and p[4] < 1 and p[5] > 0 and p[5] < 1 and p[6] == "n", "Raidpunkt falsch: " .. p[2])
+            end
+        end
+        assert(rn == 20, "Raidpunkte: " .. rn)
+        local seen1 = 0
+        for _, p in ipairs(RP[2981]) do if p[3] == 1 then seen1 = seen1 + 1 end end
+        DM.view.page:SetSize(640, 512)
+        assert(DM.PlacePins() == seen1 and DM.pinList[1]:IsShown() and DM.pinList[1].num:GetText() ~= "",
+            "Raidbosse nicht auf der Karte: " .. tostring(DM.PlacePins()))
+        assert(WeintCodex.DungeonPins[2981] == nil, "Raidpunkte unter den Dungeonpunkten")
+        -- Raidseite: Karte ueber die Instanznummer des Schlachtzugs.
+        local seen = 0
+        for _, r in ipairs(WeintCodex.RaidData.All()) do
+            if r.instance == 2981 or r.instance == 3052 then
+                assert(DM.HasInstance(r.instance), "Raid ohne Karte: " .. tostring(r.name))
+                seen = seen + 1
+            end
+        end
+        assert(seen == 2, "Raids mit Karte: " .. seen)
+        assert(not DM.HasInstance(nil) and not DM.HasInstance(99999), "Karte ohne Bestand angeboten")
         _G.GetInstanceInfo = function() return "Neu", "party", 1, "", 5, 0, false, 99999 end
         assert(DM.Refresh() == false and not DM.view:IsShown(), "Karte ohne Bestand gezeigt")
         _G.IsInInstance, _G.GetInstanceInfo, _G.WorldMapFrame = oII, oGI, oWM

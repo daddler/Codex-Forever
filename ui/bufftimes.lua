@@ -447,6 +447,15 @@ end
 
 -- Haupthand verzaubert? Rest in Sekunden, false oder nil (unbekannt).
 function BT.MainHandEnchant()
+    -- 1.1.10.0: nur Verzauberungen der Art "Imbue" (Schamanenbuff) - ein Oel
+    -- daneben verlaengerte sonst die Uhr des Buffs.
+    local R = WeintCodex.UIReminders
+    if R and R.WeaponHas then
+        local has, ms = R.WeaponHas("main", "imbue")
+        if type(has) == "nil" or K.IsSecret(ms) then return nil end
+        if not has then return false end
+        return type(ms) == "number" and ms / 1000 or nil
+    end
     if not _G.GetWeaponEnchantInfo then return nil end
     local ok, has, ms = pcall(_G.GetWeaponEnchantInfo)
     if not ok or K.IsSecret(has) or K.IsSecret(ms) then return nil end
