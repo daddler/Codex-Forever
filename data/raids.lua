@@ -73,9 +73,14 @@ local LIVE = WeintCodex.Sources.LIVE_RAIDS
 -- alten Namen (die Kennung `id` bleibt, an ihr haengen Fortschritt und
 -- die Bossnotizen des Bots). `encounter = nil`: die Nummer ist noch von
 -- niemandem gemessen - nie geraten.
--- `abilities`: Zaubernummern der Faehigkeiten (Naowh RaidTools; fuer Chillhowl,
--- Well of Sorrow und Ancient of Decay, wo Naowh keine fuehrt, die Nummern aus
--- den Bossdateien von DBM - nur Nummern). Namen und Texte liefert der Client.
+-- `abilities`: Zaubernummern der Faehigkeiten (Naowh RaidTools). Seit
+-- 1.1.8.0 (Update_11_12) aus Naowh Forever 1.9.7: die Listen sind dort neu
+-- gefasst (jetzt auch Barrow Deeps, Bandalar, Council of Thorns, Time-Lost
+-- Battalion) und stimmen mit den Bossdateien von BigWigs_Forever 12.1.2 und
+-- DBM-Raids-Forever r840 ueberein (nur Nummern verglichen). Uebernommen wie
+-- dort, auch wo Naowh alte Nummern gestrichen hat. Ohne Liste bleiben
+-- Del'lynar Songwood, Ravus and Darlissa, Sonya Darkhallow - niemand fuehrt
+-- eine. Namen und Texte liefert der Client.
 -- DIE REIHENFOLGE (`order`) bleibt die des Beta-Clients: Naowh nennt die
 -- seine ausdruecklich "die des Erfolgs, nicht bestaetigt", DBM fuehrt
 -- keine. Eine bessere Quelle gibt es nicht.
@@ -90,9 +95,14 @@ local LIVE = WeintCodex.Sources.LIVE_RAIDS
 --                  nennen dieselbe Stelle; es ist die aus Classic.
 --   barrow_deeps,  Mount Hyjal (2482) - NUR Dungeon Journal 3.0.5 nennt eine
 --   hyjal_summit   Lage (70, 62 und 85, 33 - runde Werte, eher ungefaehr);
---                  OneForAll 6.13.0 bestaetigt nur die Zone. Eine zweite
---                  Quelle fuer die Stelle gab es am 11.12.2026 nicht. Wer im
---                  Spiel eine genauere abliest, ersetzt sie hier.
+--                  OneForAll 6.13.0 bestaetigt nur die Zone. Update_11_12
+--                  (11.12.2026): MapUtils 1.10.33 (pins.lua) nennt Barrow
+--                  Deeps an derselben Stelle (70, 62 - vielleicht
+--                  abgeschrieben, also keine echte Bestaetigung), Hyjal aber
+--                  bei 89, 32 statt 85, 33. Zwei Sammlungen, zwei Stellen -
+--                  ohne dritte Quelle oder Messung im Spiel bleibt die alte;
+--                  der Unterschied ist klein (wenige Prozent der Karte). Wer
+--                  im Spiel eine genauere abliest, ersetzt sie hier.
 
 WeintCodex_Raids = {
 
@@ -109,13 +119,16 @@ WeintCodex_Raids = {
         bossSource = LIVE,
         bosses   = {
             { id = "deepscar_matriarch",   name = "Chillhowl", was = "Deepscar Matriarch", order = 1, npc = 259867, encounter = 3491,
-                abilities = { 1302882, 1302770, 1304936 } },
-            { id = "khalith_dreadspinner", name = "Khalith the Dreadspinner", order = 2, npc = 259902, encounter = 3489 },
-            { id = "amethrax",             name = "Amethrax",               order = 3, npc = 259907, encounter = 3484 },
+                abilities = { 1302623, 1302987, 1302770, 1304936, 1302882, 1311628, 1305338, 1302609 } },
+            { id = "khalith_dreadspinner", name = "Khalith the Dreadspinner", order = 2, npc = 259902, encounter = 3489,
+                abilities = { 1308207, 1292327, 1292328, 1308194 } },
+            { id = "amethrax",             name = "Amethrax",               order = 3, npc = 259907, encounter = 3484,
+                abilities = { 1305867, 1322304, 1304518, 1305127, 1306262 } },
             { id = "ravus_and_darlissa",   name = "Ravus and Darlissa",     order = 4, npc = 259905, encounter = 3485 },
-            { id = "elder_tangleclaw",     name = "Elder Tangleclaw",       order = 5, npc = 259904, encounter = 3486 },
+            { id = "elder_tangleclaw",     name = "Elder Tangleclaw",       order = 5, npc = 259904, encounter = 3486,
+                abilities = { 1302131, 1298801, 1298962, 1299020, 1298920, 1301177, 1302496 } },
             { id = "well_of_sorrow",       name = "Well of Sorrow",         order = 6, npc = 259866, encounter = 3483,
-                abilities = { 1311134, 1293569, 1293400, 1293599, 1293604, 1293537 } },
+                abilities = { 1293569, 1311134, 1293599, 1293400, 1311670, 1293604, 1335469 } },
             { id = "dellynar_songwood",    name = "Del'lynar Songwood",     order = 7, npc = 259911, encounter = 3487 },
             { id = "sonya_darkhallow",     name = "Sonya Darkhallow",       order = 8, npc = 259912, encounter = 3490 },
         },
@@ -133,27 +146,30 @@ WeintCodex_Raids = {
         entrances = { { map = 2482, x = 0.850, y = 0.330 } },   -- Mount Hyjal
         bossSource = LIVE,
         bosses   = {
-            { id = "bandalar",             name = "Bandalar",              order = 1, npc = 249790, encounter = 3337 },
-            { id = "time_lost_battalion",  name = "Time-Lost Battalion",   order = 2, encounter = 3339 },
+            { id = "bandalar",             name = "Bandalar",              order = 1, npc = 249790, encounter = 3337,
+                abilities = { 1250494, 1250316, 1250381, 1250387 } },
+            { id = "time_lost_battalion",  name = "Time-Lost Battalion",   order = 2, encounter = 3339,
+                abilities = { 1290729, 1291019, 1291080, 1291107, 1291148 } },
             { id = "old_gloomlurker",      name = "Old Gloomlurker",       order = 3, npc = 250070, encounter = 3338,
-                abilities = { 1289927 } },
+                abilities = { 1271848, 1315307, 1306438 } },
             { id = "kathris_the_haunted",  name = "Kathris the Haunted",   order = 4, npc = 250077, encounter = 3346,
-                abilities = { 1269404, 1269546, 1269554, 1269555, 1270187, 1270427, 1270498, 1289434, 1289435, 1294620 } },
+                abilities = { 1269404, 1269546, 1269872, 1270498 } },
             { id = "elder_minderel",       name = "The Restoration of Ala'ro", was = "Elder Minderel", order = 5, npc = 253861, encounter = 3342,
-                abilities = { 1288471, 1288559, 1290040, 1293889, 1300821, 1306811 } },
-            { id = "council_of_thorns",    name = "Council of Thorns",     order = 6, npc = 250082, encounter = 3347 },
+                abilities = { 1288490, 1306794, 1307882, 1293889, 1289916, 1288561, 1286043 } },
+            { id = "council_of_thorns",    name = "Council of Thorns",     order = 6, npc = 250082, encounter = 3347,
+                abilities = { 1289129, 1289133, 1280634, 1289145, 1289136, 1289137, 1289128 } },
             { id = "the_wild_king",        name = "The Wild King",         order = 7, npc = 250079, encounter = 3349,
                 abilities = { 1269047, 1269150, 1269532, 1269585, 1269603, 1294510, 1298874 } },
             { id = "ancient_of_decay",     name = "Ancient of Decay",      order = 8, npc = 250076, encounter = 3344,
-                abilities = { 1258974 } },
+                abilities = { 1258572, 1258747, 1258974 } },
             { id = "sylvesteris_dusksong", name = "Sylvestris Dusksong", was = "Sylvesteris Dusksong", order = 9, npc = 257638, encounter = 3340,
-                abilities = { 1272446, 1272606, 1272771, 1272794, 1272962, 1272973 } },
+                abilities = { 1272771, 1272758, 1272959, 1272973, 1272982 } },
             { id = "gharalis_the_abyssal", name = "Gharalis the Abyssal",  order = 10, npc = 250075, encounter = 3345,
-                abilities = { 1263738, 1287664 } },
+                abilities = { 1263726, 1263086, 1298627, 1263129 } },
             { id = "anara_chillwind",      name = "Priestess of the Eclipse", was = "Anara Chillwind", order = 11, npc = 249787, encounter = 3341,
-                abilities = { 1271351, 1271352, 1286114, 1288388, 1293989 } },
+                abilities = { 1271351, 1270650, 1286114, 1271632, 1288388, 1271352, 1270651 } },
             { id = "tracker_stillwind",    name = "Tracker Stillwind",     order = 12, npc = 250074, encounter = 3343,
-                abilities = { 1287976, 1288972, 1289375, 1294269, 1294270, 1294273 } },
+                abilities = { 1287976, 1288972, 1288961, 1288850, 1285990, 1288908 } },
             { id = "nythus_the_dreambound", name = "Nythus the Dreambound", order = 13, npc = 250078, encounter = 3348,
                 abilities = { 1270643, 1270648, 1319611 } },
         },

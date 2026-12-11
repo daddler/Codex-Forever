@@ -20,6 +20,14 @@ Seite „Bosse“ wie DBM/BigWigs: jeder Boss, jede Fähigkeit, einzeln einstell
 - Nie gesehene Fähigkeit = Entwurf (`BM.RecOf`), in `SavedData.bossLearn` erst mit der ersten Einstellung (`BM.Keep`). Tabelle mit Symbol und Kurzform (`BM.Tags`), „~ zuerst nach …“ aus dem Bestand (`BM.CatalogText`), Erklärung mit Herkunft („aus Classic“ / „von Spielern gesammelt“), „Wie vorhergesagt (…)“ unter Ankündigen.
 - Vorhersage aus dem Bestand folgt der Einstellung (`BT.Prefs`, `ui/bosstimers.lua`): „aus“ → keine Leiste, Ton vorher/Vorwarnung/Herunterzählen an der „~“-Leiste, große Warnung beim Öffnen des Fensters; eine eigene Lebens-/Energieschwelle ersetzt die Vorhersage.
 
+### Daten (Update_11_12, 11.12.2026)
+- `data/raids.lua`: `abilities` aller Raidbosse aus Naowh Forever 1.9.7 (`RaidTools/Data/Raids.lua`, MIT) – neu für Chillhowl, Khalith, Amethrax, Elder Tangleclaw, Bandalar, Time-Lost Battalion, Council of Thorns; neu gefasst für die übrigen (Naowh hat alte Nummern gestrichen, übernommen wie dort). Stimmen mit den Bossdateien von BigWigs_Forever 12.1.2 und DBM-Raids-Forever r840 überein (nur Nummern verglichen). Ohne Liste bleiben Del'lynar Songwood, Ravus and Darlissa, Sonya Darkhallow.
+- Bosszeiten **nicht** geändert: DBM-Raids-Forever r840 misst neu Bandalar, Gharalis, Kathris und Old Gloomlurker (1–7 Pulls); `data/boss_timers_logs.lua` hat für alle 20 Kämpfe je Boss und stimmt auf Zehntel überein. Kathris' Seelenfessel hängt am Leben des Bosses, das geheim ist – keine Uhr.
+- Eingänge: MapUtils 1.10.33 nennt Barrow Deeps wie bisher (70, 62), Hyjal bei 89, 32 statt 85, 33 (Dungeon Journal 3.0.7 unverändert). Ohne dritte Quelle bleibt die alte Stelle, im Kommentar vermerkt.
+- `data/loot.lua` neu erzeugt (AtlasLootClassic 1.6.6): Onyxias Hort (Forever) mit mehr Gegenständen; die Classic-Beute von Onyxia ist aus der Vorlage entfernt und damit auch hier.
+- `data/dungeon_journal_ofa.lua` (OneForAll 6.14.0): weitere Vorquests in Questketten. `data/questmissable.lua`: Stand QuestieDB.
+- Alle übrigen Importer gegen die neuen Fassungen gelaufen (Naowh 1.9.7, Dungeon Journal 3.0.7, ShortestPathForever 1.58.1, ProfessionMaster 7.3.7, DungeonNav 2.5.1): keine Änderung.
+
 ### Nicht geändert
 - Ton und große Warnung **beim Wirken** brauchen weiter den offenen Zaubernamen – in Dungeons gibt das Spiel ihn oft nicht heraus. Nicht im Spiel geprüft.
 
