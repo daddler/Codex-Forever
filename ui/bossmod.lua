@@ -2666,91 +2666,394 @@ local function BuildSounds(B)
 end
 
 --------------------------------------------------
--- Reiter 4: Bosse - je Boss und Faehigkeit festlegen, wann sie kommt.
--- Grundlage ist die eigene Messung (SavedData.bossLearn); was der Spieler
--- eintraegt (rec.edit), gilt davor. Nichts davon kommt aus fremden Daten.
+-- Reiter 4: Bosse - je Boss und Faehigkeit festlegen, wann und wie sie
+-- angekuendigt wird. Grundlage ist die eigene Messung (SavedData.bossLearn);
+-- was der Spieler eintraegt (rec.edit), gilt davor.
+-- 1.1.8.0 (Wunsch: "wie DBM oder BigWigs: nach der Bossauswahl eine
+-- Auflistung der Faehigkeiten, individuell einstellen - Toene, wichtige
+-- Meldung, Countdown"): Bereich -> Instanz -> Boss aus dem Kompendium, auch
+-- ohne eigenen Kampf; die Faehigkeiten kommen zusaetzlich aus dem Bestand
+-- (data/boss_abilities.lua, `abilities` in data/raids.lua, die Zeiten in
+-- data/boss_timers_*.lua) - nur Zaubernummern, Name und Symbol vom Client.
+-- Eine Faehigkeit, die noch nie gesehen wurde, steht erst mit der ersten
+-- Einstellung in SavedData.bossLearn (BM.RecOf).
 --------------------------------------------------
 
-BM.sel = { inst = nil, boss = nil, spell = nil }
+BM.sel = { band = nil, inst = nil, boss = nil, spell = nil }
 BM.listPage = 1
 local NO_INST = "Ohne Instanz"
+
+local function SpellName(id)
+    local BTM = WeintCodex.UIBossTimers
+    return BTM and BTM.SpellName and BTM.SpellName(id) or nil
+end
+local function SpellIcon(id)
+    local BTM = WeintCodex.UIBossTimers
+    return BTM and BTM.SpellIcon and BTM.SpellIcon(id) or nil
+end
+local function DeName(code)
+    local BID = WeintCodex.BossID
+    local d, b
+    if type(code) == "string" then d, b = code:match("^([^/]+)/(.+)$") end
+    return d and BID and BID.DeName and BID.DeName(d, b) or nil
+end
+
+BM.BANDS = {
+    { value = "low",   text = "Dungeons bis Stufe 29" },
+    { value = "mid",   text = "Dungeons Stufe 30–49" },
+    { value = "high",  text = "Dungeons ab Stufe 50" },
+    { value = "raid",  text = "Schlachtzüge" },
+    { value = "other", text = "Weitere – selbst gemessen" },
+}
+
+-- Alle Instanzen des Kompendiums mit ihren Bossen, einmal gebaut.
+local catalog
+function BM.Catalog()
+    if catalog then return catalog end
+    catalog = { inst = {}, byId = {}, boss = {} }
+    local function Add(id, name, bosses, band, lvl)
+        if type(id) ~= "string" or catalog.byId[id] or type(bosses) ~= "table" or #bosses == 0 then return end
+        local inst = { value = "d:" .. id, id = id, name = type(name) == "string" and name or id, band = band, lvl = lvl, bosses = {} }
+        for i, b in ipairs(bosses) do
+            if type(b) == "table" and type(b.id) == "string" then
+                local code = id .. "/" .. b.id
+                inst.bosses[#inst.bosses + 1] = { value = "c:" .. code, code = code,
+                    text = DeName(code) or b.name or b.id, order = tonumber(b.order) or i }
+                catalog.boss[code] = inst
+            end
+        end
+        table.sort(inst.bosses, function(a, b) if a.order ~= b.order then return a.order < b.order end return a.text < b.text end)
+        catalog.byId[id] = inst
+        catalog.inst[#catalog.inst + 1] = inst
+    end
+    for _, list in ipairs({ _G.WeintCodex_Dungeons or {}, _G.WeintCodex_ClassicDungeons or {} }) do
+        for _, d in ipairs(list) do
+            local lvl = tonumber(d.minLevel) or 0
+            Add(d.id, d.name, d.bosses, lvl < 30 and "low" or lvl < 50 and "mid" or "high", lvl)
+        end
+    end
+    local RD = WeintCodex.RaidData
+    for _, r in ipairs(RD and RD.All and RD.All() or {}) do Add(r.id, r.name, r.bosses, "raid", 60) end
+    table.sort(catalog.inst, function(a, b) if a.lvl ~= b.lvl then return a.lvl < b.lvl end return a.name < b.name end)
+    return catalog
+end
 
 function BM.Bosses()
     local sd = WeintCodex.SavedData
     return type(sd) == "table" and type(sd.bossLearn) == "table" and sd.bossLearn or {}
 end
-local function InstOf(st) return type(st._inst) == "string" and st._inst or NO_INST end
-
--- Reihenfolge der Bosse wie im Kompendium ("dungeon/boss" -> Platz).
-local compOrder
-local function CompOrder(code)
-    if not compOrder then
-        compOrder = {}
-        for _, list in ipairs({ _G.WeintCodex_Dungeons or {}, _G.WeintCodex_ClassicDungeons or {} }) do
-            for _, d in ipairs(list) do
-                for i, b in ipairs(type(d.bosses) == "table" and d.bosses or {}) do
-                    compOrder[tostring(d.id) .. "/" .. tostring(b.id)] = b.order or i
-                end
+-- "Dungeon/Boss" eines gemessenen Bosses (oder eines Schluessels "c:...").
+function BM.CodeOf(key, st)
+    if type(st) == "table" and type(st._codex) == "string" then return st._codex end
+    return type(key) == "string" and key:match("^c:(.+)$") or nil
+end
+-- Name im Client -> Instanz des Kompendiums: aus gemessenen Bossen, die
+-- beides kennen, und aus der Instanz, in der du gerade bist.
+local function InstMap()
+    local m, rev, votes = {}, {}, {}
+    -- Mehrheit der Bosse je Name (ein falsch erkannter Boss kippt nichts),
+    -- bei Gleichstand die kleinere Kennung - nie die Reihenfolge von pairs.
+    for _, st in pairs(BM.Bosses()) do
+        if type(st) == "table" and type(st._inst) == "string" then
+            local d = type(st._codex) == "string" and st._codex:match("^([^/]+)/")
+            if d and BM.Catalog().byId[d] then
+                local v = votes[st._inst] or {}
+                votes[st._inst] = v
+                v[d] = (v[d] or 0) + 1
             end
         end
     end
-    return type(code) == "string" and compOrder[code] or nil
-end
-
--- Instanzen: wo du gerade bist zuerst, dann zuletzt besucht zuerst.
-function BM.InstItems()
+    for name, v in pairs(votes) do
+        local best, bn
+        for d, n in pairs(v) do
+            if not bn or n > bn or (n == bn and d < best) then best, bn = d, n end
+        end
+        m[name] = best
+        if not rev[best] or name < rev[best] then rev[best] = name end
+    end
     local here = BM.InstanceName()
-    local last, out = {}, {}
-    for _, st in pairs(BM.Bosses()) do
-        if type(st) == "table" then
-            local i = InstOf(st)
-            last[i] = math.max(last[i] or 0, tonumber(st._last) or 0)
+    local BID = WeintCodex.BossID
+    if type(here) == "string" and not m[here] and BID and BID.Here then
+        local ok, set = pcall(BID.Here)
+        if ok and type(set) == "table" then
+            for _, inst in ipairs(BM.Catalog().inst) do
+                if set[inst.id] then m[here] = inst.id rev[inst.id] = rev[inst.id] or here break end
+            end
         end
     end
-    for i, t in pairs(last) do
-        out[#out + 1] = { value = i, text = (i == here) and (i .. " (hier)") or i, last = (i == here) and math.huge or t }
+    return m, rev
+end
+local function InstOf(st, map)
+    local code = BM.CodeOf(nil, st)
+    local d = code and code:match("^([^/]+)/")
+    if d and BM.Catalog().byId[d] then return "d:" .. d end
+    local i = type(st._inst) == "string" and st._inst or NO_INST
+    if map and map[i] then return "d:" .. map[i] end
+    return "i:" .. i
+end
+BM.InstOf = InstOf
+-- Anzeigename einer Instanz: wie im Client, wenn bekannt, sonst das Kompendium.
+function BM.InstText(value, rev)
+    if type(value) ~= "string" then return "" end
+    local d = value:match("^d:(.+)$")
+    if not d then return value:sub(3) end
+    if not rev then local _ _, rev = InstMap() end
+    local inst = BM.Catalog().byId[d]
+    return rev[d] or (inst and inst.name) or d
+end
+function BM.HereInst()
+    local here = BM.InstanceName()
+    if type(here) ~= "string" then return nil end
+    local map = InstMap()
+    return map[here] and ("d:" .. map[here]) or ("i:" .. here)
+end
+local function BandOf(value)
+    local d = type(value) == "string" and value:match("^d:(.+)$")
+    local inst = d and BM.Catalog().byId[d]
+    return inst and inst.band or "other"
+end
+BM.BandOf = BandOf
+
+function BM.BandItems()
+    local out = {}
+    for _, b in ipairs(BM.BANDS) do
+        local any = b.value ~= "other"
+        if not any then
+            local map = InstMap()
+            for _, st in pairs(BM.Bosses()) do
+                if type(st) == "table" and InstOf(st, map):sub(1, 2) == "i:" then any = true break end
+            end
+        end
+        if any then out[#out + 1] = { value = b.value, text = b.text } end
     end
-    table.sort(out, function(a, b) if a.last ~= b.last then return a.last > b.last end return a.value < b.value end)
     return out
 end
--- Bosse einer Instanz: in der Reihenfolge des Kompendiums, sonst nach Name.
-function BM.BossItems()
+-- Instanzen des gewaehlten Bereichs: das Kompendium nach Stufe; unter
+-- "Weitere" was gemessen wurde und zu keiner Instanz des Kompendiums passt,
+-- zuletzt besucht zuerst. Wo du gerade bist, steht "(hier)".
+function BM.InstItems()
+    local band = BM.sel.band
+    local map, rev = InstMap()
+    local here = BM.HereInst()
     local out = {}
+    if band == "other" then
+        local last = {}
+        for _, st in pairs(BM.Bosses()) do
+            if type(st) == "table" then
+                local v = InstOf(st, map)
+                if v:sub(1, 2) == "i:" then last[v] = math.max(last[v] or 0, tonumber(st._last) or 0) end
+            end
+        end
+        for v, t in pairs(last) do
+            out[#out + 1] = { value = v, text = (v == here) and (v:sub(3) .. " (hier)") or v:sub(3), last = (v == here) and math.huge or t }
+        end
+        table.sort(out, function(a, b) if a.last ~= b.last then return a.last > b.last end return a.value < b.value end)
+        return out
+    end
+    for _, inst in ipairs(BM.Catalog().inst) do
+        if inst.band == band then
+            local text = BM.InstText(inst.value, rev)
+            out[#out + 1] = { value = inst.value, text = (inst.value == here) and (text .. " (hier)") or text }
+        end
+    end
+    return out
+end
+-- Bosse einer Instanz: die des Kompendiums in seiner Reihenfolge, dazu
+-- gemessene, die das Kompendium nicht kennt.
+function BM.BossItems()
+    local out, have = {}, {}
+    local d = type(BM.sel.inst) == "string" and BM.sel.inst:match("^d:(.+)$")
+    local inst = d and BM.Catalog().byId[d]
+    for _, b in ipairs(inst and inst.bosses or {}) do
+        local st = BM.Bosses()[b.value]
+        out[#out + 1] = { value = b.value, text = (type(st) == "table" and type(st._name) == "string") and st._name or b.text, order = b.order }
+        have[b.value] = true
+    end
+    local map = InstMap()
     for key, st in pairs(BM.Bosses()) do
-        if type(st) == "table" and InstOf(st) == BM.sel.inst then
-            out[#out + 1] = { value = key, text = type(st._name) == "string" and st._name or key,
-                              order = CompOrder(st._codex) or 999 }
+        if type(st) == "table" and not have[key] and InstOf(st, map) == BM.sel.inst then
+            local code = BM.CodeOf(key, st)
+            if not (code and BM.Catalog().boss[code]) then
+                out[#out + 1] = { value = key, text = type(st._name) == "string" and st._name or key, order = 999 }
+            end
         end
     end
     table.sort(out, function(a, b) if a.order ~= b.order then return a.order < b.order end return a.text < b.text end)
     return out
 end
+
+-- Zaubernummern aus dem Bestand fuer einen Boss: Zeiten (boss_timers_*),
+-- Faehigkeiten der Dungeons (boss_abilities) und der Schlachtzuege (raids).
+local raidAbil
+function BM.CatalogSpells(code)
+    local out, seen = {}, {}
+    if type(code) ~= "string" then return out end
+    local function add(id) if type(id) == "number" and id > 0 and not seen[id] then seen[id] = true out[#out + 1] = id end end
+    local BTM = WeintCodex.UIBossTimers
+    local d, b = code:match("^([^/]+)/(.+)$")
+    local list = BTM and BTM.Of and d and BTM.Of({ dungeon = d, boss = b })
+    for _, e in ipairs(type(list) == "table" and list or {}) do add(e[1]) end
+    for _, id in ipairs((WeintCodex.BossAbilities or {})[code] or {}) do add(id) end
+    if not raidAbil then
+        raidAbil = {}
+        local RD = WeintCodex.RaidData
+        for _, r in ipairs(RD and RD.All and RD.All() or {}) do
+            for _, rb in ipairs(r.bosses or {}) do
+                if type(rb.abilities) == "table" then raidAbil[r.id .. "/" .. rb.id] = rb.abilities end
+            end
+        end
+    end
+    for _, id in ipairs(raidAbil[code] or {}) do add(id) end
+    return out
+end
+-- Was der Bestand ueber die Zeit eines Zaubers weiss (ein Eintrag aus
+-- ui/bosstimers.lua) und woher ("live" = von Spielern gesammelt, "classic").
+function BM.CatalogEntry(code, id)
+    local BTM = WeintCodex.UIBossTimers
+    local d, b
+    if type(code) == "string" then d, b = code:match("^([^/]+)/(.+)$") end
+    if not (d and BTM and BTM.Of and type(id) == "number") then return nil end
+    local list, kind = BTM.Of({ dungeon = d, boss = b })
+    for _, e in ipairs(type(list) == "table" and list or {}) do
+        if e[1] == id then return e, kind end
+    end
+    return nil
+end
+local function Span(lo, hi)
+    local function s(v) return (string.format("%.1f", v):gsub("%.0$", ""):gsub("%.", ",")) end
+    if not hi or hi <= lo then return s(lo) .. " s" end
+    return s(lo) .. "–" .. s(hi) .. " s"
+end
+-- Die Vorhersage in Worten ("zuerst nach 5–20 s, dann alle 6–30 s").
+function BM.CatalogText(e)
+    if type(e) ~= "table" then return nil end
+    if e[2] == "hp" then return "unter " .. tostring(e[3]) .. " % Leben" end
+    if e[2] == "after" then
+        local n = SpellName(e[3])
+        return "nach " .. (n or "einem anderen Zauber") .. " (" .. Span(e[4] or 0, e[5]) .. ")"
+    end
+    if e[2] == "seq" then return "zu festen Zeiten nach dem Pull" end
+    if type(e[2]) ~= "number" then return nil end
+    local t = "zuerst nach " .. Span(e[2], e[3])
+    if (e[4] or 0) > 0 then t = t .. ", dann alle " .. Span(e[4], e[5]) end
+    return t
+end
+BM.KIND_TEXT = { live = "von Spielern gesammelt", classic = "aus Classic" }
+
 function BM.SpellItems()
-    local st = BM.sel.boss and BM.Bosses()[BM.sel.boss]
-    local out = {}
-    if type(st) ~= "table" then return out end
-    for spell, rec in pairs(st) do
-        if type(rec) == "table" and type(spell) == "string" and spell:sub(1, 1) ~= "_" then
-            out[#out + 1] = { value = spell, text = spell, first = rec.first or 9999 }
+    local key = BM.sel.boss
+    local st = key and BM.Bosses()[key]
+    local out, have = {}, {}
+    if type(st) == "table" then
+        for spell, rec in pairs(st) do
+            if type(rec) == "table" and type(spell) == "string" and spell:sub(1, 1) ~= "_" then
+                out[#out + 1] = { value = spell, text = spell, id = rec.id, first = rec.first or 9999 }
+                have[spell] = true
+            end
+        end
+    end
+    local code = BM.CodeOf(key, st)
+    for _, id in ipairs(BM.CatalogSpells(code)) do
+        local name = SpellName(id)
+        if name and not have[name] then
+            have[name] = true
+            local e = BM.CatalogEntry(code, id)
+            out[#out + 1] = { value = name, text = name, id = id, catalog = true,
+                first = (e and type(e[2]) == "number" and e[2]) or 9999.5 }
         end
     end
     table.sort(out, function(a, b) if a.first ~= b.first then return a.first < b.first end return a.text < b.text end)
     return out
 end
--- Vorbelegt: die Instanz, in der du bist, sonst die zuletzt besuchte; der
--- zuletzt gekaempfte Boss darin. Eine gueltige Wahl bleibt.
+
+-- Speicher eines Bosses; `create` legt ihn an (Boss des Kompendiums mit
+-- Schluessel und Namen - der erste Kampf ergaenzt Instanz und Zeit).
+function BM.StoreOf(key, create)
+    local sd = WeintCodex.SavedData
+    if type(sd) ~= "table" or type(key) ~= "string" then return nil end
+    local st = type(sd.bossLearn) == "table" and sd.bossLearn[key] or nil
+    if st or not create then return st end
+    sd.bossLearn = sd.bossLearn or {}
+    st = {}
+    local code = key:match("^c:(.+)$")
+    if code then st._codex, st._name = code, DeName(code) end
+    sd.bossLearn[key] = st
+    return st
+end
+-- Eine Faehigkeit: gemessen oder eingestellt aus dem Speicher; aus dem
+-- Bestand, nie gesehen, als Entwurf, der erst mit der ersten Einstellung
+-- gespeichert wird (Edit(rec, true)).
+local draftOf = setmetatable({}, { __mode = "k" })
+local drafts = {}
+function BM.RecOf(boss, spell, create)
+    if type(boss) ~= "string" or type(spell) ~= "string" then return nil end
+    local st = BM.Bosses()[boss]
+    local rec = type(st) == "table" and st[spell]
+    if type(rec) == "table" then return rec, st end
+    local id
+    for _, sid in ipairs(BM.CatalogSpells(BM.CodeOf(boss, st))) do
+        if SpellName(sid) == spell then id = sid break end
+    end
+    if not id then return nil, st end
+    local dk = boss .. "\1" .. spell
+    rec = drafts[dk]
+    if not rec then
+        rec = { id = id, icon = SpellIcon(id) }
+        drafts[dk], draftOf[rec] = rec, { boss, spell, dk }
+    end
+    if create then BM.Keep(rec) return rec, BM.Bosses()[boss] end
+    return rec, st
+end
+-- Entwurf -> Speicher.
+function BM.Keep(rec)
+    local o = rec and draftOf[rec]
+    if not o then return false end
+    local st = BM.StoreOf(o[1], true)
+    if not st then return false end
+    if type(st[o[2]]) ~= "table" then st[o[2]] = rec end
+    draftOf[rec], drafts[o[3]] = nil, nil
+    return true
+end
+function BM.IsDraft(rec) return rec ~= nil and draftOf[rec] ~= nil end
+
+-- Vorbelegt: die Instanz, in der du bist, sonst die des zuletzt gekaempften
+-- Bosses, sonst die erste des Kompendiums; darin der zuletzt gekaempfte
+-- Boss, sonst der erste. Eine gueltige Wahl bleibt.
 function BM.FixSelection()
     local function has(items, v) for _, it in ipairs(items) do if it.value == v then return true end end return false end
-    local insts = BM.InstItems()
-    if not has(insts, BM.sel.inst) then BM.sel.inst, BM.sel.boss, BM.sel.spell = insts[1] and insts[1].value, nil, nil end
+    local map = InstMap()
+    if not BM.sel.inst then
+        local here, best, bestT = BM.HereInst(), nil, nil
+        if here and here:sub(1, 2) == "d:" then
+            best = here
+        elseif here then
+            for _, st in pairs(BM.Bosses()) do
+                if type(st) == "table" and InstOf(st, map) == here then best = here break end
+            end
+        end
+        if not best then
+            for _, st in pairs(BM.Bosses()) do
+                local t = type(st) == "table" and tonumber(st._last) or nil
+                if t and (not bestT or t > bestT) then best, bestT = InstOf(st, map), t end
+            end
+        end
+        if not best and BM.Catalog().inst[1] then best = BM.Catalog().inst[1].value end
+        BM.sel.inst, BM.sel.boss, BM.sel.spell = best, nil, nil
+    end
+    BM.sel.band = BandOf(BM.sel.inst)
+    if not has(BM.InstItems(), BM.sel.inst) then
+        local insts = BM.InstItems()
+        BM.sel.inst, BM.sel.boss, BM.sel.spell = insts[1] and insts[1].value, nil, nil
+    end
     local bosses = BM.BossItems()
     if not has(bosses, BM.sel.boss) then
         local best, bestT
         for _, it in ipairs(bosses) do
-            local t = tonumber(BM.Bosses()[it.value]._last) or 0
-            if not bestT or t > bestT then best, bestT = it.value, t end
+            local st = BM.Bosses()[it.value]
+            local t = type(st) == "table" and tonumber(st._last) or nil
+            if t and (not bestT or t > bestT) then best, bestT = it.value, t end
         end
-        BM.sel.boss, BM.sel.spell, BM.listPage = best, nil, 1
+        BM.sel.boss, BM.sel.spell, BM.listPage = best or (bosses[1] and bosses[1].value), nil, 1
     end
     local BS = WeintCodex.UIBossShare
     local st = BM.sel.boss and BM.Bosses()[BM.sel.boss]
@@ -2759,9 +3062,17 @@ function BM.FixSelection()
     if not has(spells, BM.sel.spell) then BM.sel.spell = spells[1] and spells[1].value or nil end
 end
 function BM.SelRec()
-    local st = BM.sel.boss and BM.Bosses()[BM.sel.boss]
-    local rec = type(st) == "table" and BM.sel.spell and st[BM.sel.spell]
-    return type(rec) == "table" and rec or nil, st
+    local rec, st = BM.RecOf(BM.sel.boss, BM.sel.spell)
+    return rec, st
+end
+-- Bereich gewaehlt: erste Instanz darin (die, in der du bist, wenn sie dazu gehoert).
+function BM.SelectBand(v)
+    BM.sel.band = v
+    local here = BM.HereInst()
+    local insts = BM.InstItems()
+    local pick = insts[1] and insts[1].value
+    for _, it in ipairs(insts) do if it.value == here then pick = here end end
+    BM.sel.inst, BM.sel.boss, BM.sel.spell, BM.listPage = pick, nil, nil, 1
 end
 
 local function Secs(v) return v and (string.format("%.1f", v):gsub("%.0$", ""):gsub("%.", ",")) .. " s" or "–" end
@@ -2790,6 +3101,15 @@ function BM.Measured(rec, st)
     else
         lines[#lines + 1] = "Du hast diese Fähigkeit noch nicht gesehen."
     end
+    -- 1.1.8.0: was der Bestand ueber sie weiss.
+    local code = BM.CodeOf(BM.sel.boss, st)
+    local e, kind = BM.CatalogEntry(code, rec.id)
+    local ct = BM.CatalogText(e)
+    if ct then
+        lines[#lines + 1] = "Vorhersage (" .. (BM.KIND_TEXT[kind] or "von Spielern gesammelt") .. "): " .. ct .. "."
+    elseif (rec.n or 0) == 0 then
+        lines[#lines + 1] = "Keine Zeit bekannt: angekündigt wird sie, sobald der Boss sie wirkt und das Spiel den Namen nennt (in Dungeons oft nicht)."
+    end
     local sh = BM.SharedOf(rec, st)
     if sh then
         lines[#lines + 1] = "Andere Spieler (" .. sh.players .. "): zuerst nach " .. Secs(sh.first)
@@ -2800,7 +3120,10 @@ end
 
 -- Kopfzeile eines Bosses: Siege/Wipes dieses Charakters, Bestzeit, Kaempfe.
 function BM.BossSummary(key, st)
-    if type(st) ~= "table" then return "" end
+    if type(st) ~= "table" or (not st._pulls and not BM.TallyOf(key)) then
+        -- 1.1.8.0: Boss aus dem Kompendium, noch nie gekaempft.
+        return "Noch kein Kampf gegen diesen Boss gemessen. Die Fähigkeiten sind von Spielern gesammelt, Namen und Symbole kommen vom Spiel; Zeiten, wo bekannt, als Vorhersage mit „~“."
+    end
     local t = BM.TallyOf(key)
     local parts = {}
     parts[#parts + 1] = t and ((t.k or 0) .. ((t.k or 0) == 1 and " Sieg" or " Siege") .. ", " .. (t.w or 0) .. ((t.w or 0) == 1 and " Wipe" or " Wipes") .. " mit diesem Charakter")
@@ -2808,6 +3131,13 @@ function BM.BossSummary(key, st)
     if st._best then parts[#parts + 1] = "Bestzeit " .. BM.Format(st._best) end
     parts[#parts + 1] = Times(st._pulls or 0) .. " gemessen"
     return table.concat(parts, " · ") .. "."
+end
+-- Erster Eintrag unter "Ankuendigen": was ohne eigene Wahl gilt.
+function BM.AutoText(rec, st)
+    if (rec.n or 0) > 0 then return "Wie gemessen (" .. BM.SuggestText(rec, st) .. ")" end
+    local ct = BM.CatalogText((BM.CatalogEntry(BM.CodeOf(BM.sel.boss, st), rec.id)))
+    if ct then return "Wie vorhergesagt (" .. ct .. ")" end
+    return "Automatisch (beim Wirken)"
 end
 function BM.SuggestText(rec, st)
     local m, hp = BM.Suggest(rec, st)
@@ -2823,14 +3153,23 @@ function BM.HowText(rec, st)
     if mode == "off" then t = "nicht angekündigt"
     elseif mode == "hp" then t = "bei " .. hp .. " % Leben"
     elseif mode == "power" then t = "bei voller Energie"
-    elseif gap then t = "nach " .. Secs(first) .. ", dann alle " .. Secs(gap)
-    else t = "nach " .. Secs(first) end
+    elseif gap and first then t = "nach " .. Secs(first) .. ", dann alle " .. Secs(gap)
+    elseif first then t = "nach " .. Secs(first)
+    else
+        -- 1.1.8.0: ohne eigene Zeit die Vorhersage des Bestands, sonst beim Wirken.
+        local e = BM.CatalogEntry(BM.CodeOf(BM.sel.boss, st), rec.id)
+        local ct = BM.CatalogText(e)
+        t = ct and ("~ " .. ct) or "beim Wirken"
+    end
     return own and (t .. " – eingestellt") or t
 end
 
 local function Edit(rec, create)
     if not rec then return nil end
-    if create and type(rec.edit) ~= "table" then rec.edit = {} end
+    if create then
+        BM.Keep(rec)   -- 1.1.8.0: eine nie gesehene Faehigkeit wird jetzt gespeichert
+        if type(rec.edit) ~= "table" then rec.edit = {} end
+    end
     return rec.edit
 end
 local function Num(text)
@@ -2846,20 +3185,30 @@ local function Rebuild() local O = WeintCodex.UIOptions if O and O.Rebuild then 
 -- Rollen (BM.LIST_ROWS je Seite).
 BM.LIST_ROWS, BM.LIST_ROW_H = 8, 26
 function BM.ToggleSpell(spell)
-    local st = BM.sel.boss and BM.Bosses()[BM.sel.boss]
-    local rec = type(st) == "table" and st[spell]
+    local rec = BM.RecOf(BM.sel.boss, spell)
     if type(rec) ~= "table" then return nil end
     local e = Edit(rec, true)
     if e.mode == "off" then e.mode = nil else e.mode = "off" end
     if IsEmpty(e) then rec.edit = nil end
     return e.mode ~= "off"
 end
+-- Was je Faehigkeit eingestellt ist, kurz fuer die Tabelle.
+function BM.Tags(rec)
+    local e = type(rec) == "table" and type(rec.edit) == "table" and rec.edit or nil
+    if not e then return "" end
+    local t = {}
+    if e.sound or e.castSound then t[#t + 1] = "Ton" end
+    if e.warn then t[#t + 1] = "Warnung" end
+    if e.count then t[#t + 1] = "5…1" end
+    if e.soon then t[#t + 1] = e.soon .. " s" end
+    return table.concat(t, " · ")
+end
 local function CreateSpellList(parent, width)
     local H = BM.LIST_ROW_H
     local f = CreateFrame("Frame", nil, parent)
     f:SetSize(width, 22 + BM.LIST_ROWS * H + 34)
     local head = K.NewText(f, 11, "OVERLAY")
-    head:SetPoint("TOPLEFT", f, "TOPLEFT", 34, -2)
+    head:SetPoint("TOPLEFT", f, "TOPLEFT", 56, -2)
     head:SetTextColor(unpack(C.textMuted))
     head:SetText("Fähigkeit")
     local head2 = K.NewText(f, 11, "OVERLAY")
@@ -2878,14 +3227,19 @@ local function CreateSpellList(parent, width)
         r.check:SetPoint("LEFT", r, "LEFT", 8, 0)
         r.box = r.check:CreateTexture(nil, "ARTWORK")
         r.box:SetAllPoints(r.check)
+        -- 1.1.8.0: Symbol der Faehigkeit wie bei BigWigs/DBM (vom Client).
+        r.icon = r:CreateTexture(nil, "ARTWORK")
+        r.icon:SetSize(18, 18)
+        r.icon:SetPoint("LEFT", r, "LEFT", 32, 0)
+        r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
         r.name = K.NewText(r, 12, "OVERLAY")
-        r.name:SetPoint("LEFT", r, "LEFT", 34, 0)
-        r.name:SetWidth(math.floor(width * 0.42) - 40)
+        r.name:SetPoint("LEFT", r, "LEFT", 56, 0)
+        r.name:SetWidth(math.floor(width * 0.42) - 62)
         r.name:SetJustifyH("LEFT")
         r.name:SetWordWrap(false)
         r.how = K.NewText(r, 11, "OVERLAY")
         r.how:SetPoint("LEFT", r, "LEFT", math.floor(width * 0.42), 0)
-        r.how:SetWidth(math.floor(width * 0.46))
+        r.how:SetWidth(math.floor(width * 0.36))
         r.how:SetJustifyH("LEFT")
         r.how:SetWordWrap(false)
         r.seen = K.NewText(r, 11, "OVERLAY")
@@ -2927,7 +3281,7 @@ local function CreateSpellList(parent, width)
         local base = (BM.listPage - 1) * BM.LIST_ROWS
         for i, r in ipairs(f.rows) do
             local it = items[base + i]
-            local rec = it and type(st) == "table" and st[it.value]
+            local rec = it and BM.RecOf(BM.sel.boss, it.value)
             if rec then
                 r._spell = it.value
                 local on = BM.Effective(rec, st) ~= "off"
@@ -2941,14 +3295,24 @@ local function CreateSpellList(parent, width)
                 r.how:SetText(BM.HowText(rec, st))
                 r.how:SetTextColor(unpack(on and C.textNormal or C.textMuted))
                 local sh = BM.SharedOf(rec, st)
-                r.seen:SetText((rec.n or 0) .. "×" .. (sh and (" · +" .. sh.players) or ""))
+                -- Eingestellt (Ton, Warnung, Zaehlen) vor gesehen.
+                local tags = BM.Tags(rec)
+                if tags ~= "" then
+                    r.seen:SetText(tags)
+                    r.seen:SetTextColor(unpack(on and C.accent or C.textMuted))
+                else
+                    r.seen:SetText(((rec.n or 0) > 0 or sh) and ((rec.n or 0) .. "×" .. (sh and (" · +" .. sh.players) or "")) or "neu")
+                    r.seen:SetTextColor(unpack(C.textMuted))
+                end
+                local icon = rec.icon or (rec.id and SpellIcon(rec.id))
+                if icon then r.icon:SetTexture(icon) r.icon:Show() else r.icon:Hide() end
                 r:Show()
             else
                 r._spell = nil
                 r:Hide()
             end
         end
-        f.pageText:SetText(#items == 0 and "Noch keine Fähigkeit gesehen."
+        f.pageText:SetText(#items == 0 and "Keine Fähigkeit bekannt – nach dem ersten Kampf steht hier, was der Boss wirkt."
             or string.format("%d–%d von %d", base + 1, math.min(base + BM.LIST_ROWS, #items), #items))
         if BM.listPage > 1 then f.prev:Show() else f.prev:Hide() end
         if BM.listPage < pages then f.next:Show() else f.next:Hide() end
@@ -2986,28 +3350,48 @@ function BM.Search(text)
     if type(text) ~= "string" then return out end
     local q = text:lower():gsub("^%s+", ""):gsub("%s+$", "")
     if q == "" then return out end
-    local instSeen = {}
-    for key, st in pairs(BM.Bosses()) do
-        if type(st) == "table" then
-            local inst = InstOf(st)
-            local name = type(st._name) == "string" and st._name or key
-            local en = EnglishName(st._codex)
-            if inst:lower():find(q, 1, true) and not instSeen[inst] then
-                instSeen[inst] = true
-                out[#out + 1] = { inst = inst, text = inst, sort = "0" .. inst }
-            end
-            if name:lower():find(q, 1, true) or (en and en:lower():find(q, 1, true)) then
-                out[#out + 1] = { inst = inst, boss = key, text = name .. " – " .. inst, sort = "1" .. name }
+    local function hit(s) return type(s) == "string" and s:lower():find(q, 1, true) end
+    local map, rev = InstMap()
+    -- 1.1.8.0: das ganze Kompendium, nicht nur Gemessenes.
+    for _, inst in ipairs(BM.Catalog().inst) do
+        local it = BM.InstText(inst.value, rev)
+        if hit(it) or hit(inst.name) then
+            out[#out + 1] = { inst = inst.value, text = it, sort = "0" .. it }
+        end
+        for _, b in ipairs(inst.bosses) do
+            local st = BM.Bosses()[b.value]
+            local name = (type(st) == "table" and type(st._name) == "string") and st._name or b.text
+            if hit(name) or hit(b.text) or hit(EnglishName(b.code)) then
+                out[#out + 1] = { inst = inst.value, boss = b.value, text = name .. " – " .. it, sort = "1" .. name }
             end
         end
     end
-    table.sort(out, function(a, b) return a.sort < b.sort end)
+    local instSeen = {}
+    for key, st in pairs(BM.Bosses()) do
+        if type(st) == "table" then
+            local v = InstOf(st, map)
+            local code = BM.CodeOf(key, st)
+            if v:sub(1, 2) == "i:" then
+                if hit(v:sub(3)) and not instSeen[v] then
+                    instSeen[v] = true
+                    out[#out + 1] = { inst = v, text = v:sub(3), sort = "0" .. v:sub(3) }
+                end
+            end
+            if not (code and BM.Catalog().boss[code]) then
+                local name = type(st._name) == "string" and st._name or key
+                if hit(name) then
+                    out[#out + 1] = { inst = v, boss = key, text = name .. " – " .. BM.InstText(v, rev), sort = "1" .. name }
+                end
+            end
+        end
+    end
+    table.sort(out, function(a, b) if a.sort ~= b.sort then return a.sort < b.sort end return a.text < b.text end)
     for i = #out, BM.SEARCH_MAX + 1, -1 do out[i] = nil end
     return out
 end
 function BM.Jump(hit)
     if type(hit) ~= "table" then return end
-    BM.sel.inst = hit.inst
+    BM.sel.inst, BM.sel.band = hit.inst, BandOf(hit.inst)
     BM.sel.boss, BM.sel.spell, BM.listPage = hit.boss, nil, 1
 end
 
@@ -3271,27 +3655,31 @@ BM.CreateTimeline = CreateTimeline
 
 local function BuildBosses(B)
     BM.FixSelection()
-    B:Section("Bosse", "Nach jedem Bosskampf steht hier, wann der Boss was gewirkt hat. Haken weg = nicht ankündigen. Klick auf eine Zeile: darunter genauer einstellen.")
+    B:Section("Bosse", "Wähle einen Boss: darunter stehen seine Fähigkeiten. Haken weg = nicht ankündigen. Klick auf eine Zeile: Töne, große Warnung, Herunterzählen und Zeit dieser Fähigkeit einstellen.")
     if not BM.sel.boss then
         B:Row({ type = "toggle", label = "Zeiten aus eigenen Kämpfen lernen", key = "bossLearn" },
               { type = "empty" })
-        B:Note("Noch kein Boss gemessen. Nach dem ersten Bosskampf steht er hier – du landest immer in der Instanz, in der du gerade bist.")
+        B:Note("Kein Boss bekannt. Nach dem ersten Bosskampf steht er hier.")
         return
     end
     B:Row({ type = "custom", height = 52, create = CreateSearch })
-    B:Row({ type = "dropdown", label = "Instanz", items = BM.InstItems,
+    B:Row({ type = "dropdown", label = "Bereich", items = BM.BandItems,
+            get = function() return BM.sel.band end,
+            set = function(v) BM.SelectBand(v) Rebuild() end },
+          { type = "dropdown", label = "Instanz", items = BM.InstItems,
             get = function() return BM.sel.inst end,
-            set = function(v) BM.sel.inst, BM.sel.boss, BM.sel.spell = v, nil, nil Rebuild() end },
-          { type = "dropdown", label = "Boss", items = BM.BossItems,
+            set = function(v) BM.sel.inst, BM.sel.boss, BM.sel.spell, BM.listPage = v, nil, nil, 1 Rebuild() end })
+    B:Row({ type = "dropdown", label = "Boss", items = BM.BossItems,
             get = function() return BM.sel.boss end,
-            set = function(v) BM.sel.boss, BM.sel.spell, BM.listPage = v, nil, 1 Rebuild() end })
+            set = function(v) BM.sel.boss, BM.sel.spell, BM.listPage = v, nil, 1 Rebuild() end },
+          { type = "empty" })
     B:Note(BM.BossSummary(BM.sel.boss, BM.Bosses()[BM.sel.boss]))
     B:Row({ type = "custom", height = 22 + BM.LIST_ROWS * BM.LIST_ROW_H + 34, create = CreateSpellList })
     local rec, st = BM.SelRec()
     if not rec then return end
     B:Section(BM.sel.spell, BM.Measured(rec, st))
     B:Row({ type = "dropdown", label = "Ankündigen", items = function() return {
-                { value = "auto",  text = "Wie gemessen (" .. BM.SuggestText(rec, st) .. ")" },
+                { value = "auto",  text = BM.AutoText(rec, st) },
                 { value = "timer", text = "Nach Zeit" },
                 { value = "hp",    text = "Bei Leben des Bosses" },
                 { value = "power", text = "Bei voller Energie/Mana" },

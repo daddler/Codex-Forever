@@ -9,6 +9,20 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.8.0] – 2026-12-11
+
+Seite „Bosse“ wie DBM/BigWigs: jeder Boss, jede Fähigkeit, einzeln einstellbar.
+
+### Neu
+- Wunsch: „nach der Bossauswahl eine Auflistung der Fähigkeiten und kann die dann individuell einstellen, so wie bei BigWigs und DBM – Töne, wichtige Meldung, Countdown“. Die Einstellungen je Fähigkeit gab es seit 1.10.13.0, aber nur für selbst gesehene Fähigkeiten selbst gekämpfter Bosse; vor dem ersten Kampf war die Seite leer.
+- Auswahl Bereich → Instanz → Boss aus dem ganzen Kompendium (`BM.Catalog`, `BM.BANDS`: Dungeons bis 29 / 30–49 / ab 50, Schlachtzüge, „Weitere – selbst gemessen“; keine Liste über 15 Einträge, `load_test.lua` prüft es). `BM.sel.inst` = `d:<Dungeon>` oder `i:<Name im Client>`; Anzeige mit dem Namen im Client, wo ein gemessener Boss ihn kennt (Mehrheit je Name). Suche über alle Bosse des Kompendiums (deutsch/englisch).
+- Fähigkeiten = Gemessenes ∪ Bestand (`BM.CatalogSpells`): neu `data/boss_abilities.lua`, **erzeugt** von `.github/scripts/import_naowh_abilities.py` aus Naowh Forever `Data/Abilities.lua` (MIT, nur Zaubernummern aus den Clienttabellen, `community`) – 247 Dungeonbosse, 905 Fähigkeiten; Schlachtzüge aus `abilities` in `data/raids.lua`; dazu die Zauber aus `boss_timers_*`. Name und Symbol nur vom Client.
+- Nie gesehene Fähigkeit = Entwurf (`BM.RecOf`), in `SavedData.bossLearn` erst mit der ersten Einstellung (`BM.Keep`). Tabelle mit Symbol und Kurzform (`BM.Tags`), „~ zuerst nach …“ aus dem Bestand (`BM.CatalogText`), Erklärung mit Herkunft („aus Classic“ / „von Spielern gesammelt“), „Wie vorhergesagt (…)“ unter Ankündigen.
+- Vorhersage aus dem Bestand folgt der Einstellung (`BT.Prefs`, `ui/bosstimers.lua`): „aus“ → keine Leiste, Ton vorher/Vorwarnung/Herunterzählen an der „~“-Leiste, große Warnung beim Öffnen des Fensters; eine eigene Lebens-/Energieschwelle ersetzt die Vorhersage.
+
+### Nicht geändert
+- Ton und große Warnung **beim Wirken** brauchen weiter den offenen Zaubernamen – in Dungeons gibt das Spiel ihn oft nicht heraus. Nicht im Spiel geprüft.
+
 ## [1.1.7.0] – 2026-12-11
 
 Flüstern aus dem Messenger: nur Kodes, die der Server annimmt.

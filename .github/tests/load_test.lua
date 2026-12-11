@@ -28074,7 +28074,7 @@ do
         -- Seite "Bosse": Instanz -> Boss -> Faehigkeit, Eingaben landen in edit.
         BM.sel.inst, BM.sel.boss, BM.sel.spell = nil, nil, nil
         BM.FixSelection()
-        assert(BM.sel.inst == "Untere Schwarzfelsspitze" and BM.sel.boss == "n:Probedrache" and BM.sel.spell, "Auswahl nicht vorbelegt")
+        assert(BM.sel.band == "other" and BM.sel.inst == "i:Untere Schwarzfelsspitze" and BM.sel.boss == "n:Probedrache" and BM.sel.spell, "Auswahl nicht vorbelegt")
         local function Build(spell)
             local specs = {}
             local fakeB = { Section = function() end, Note = function() end, Advanced = function() end, EndAdvanced = function() end,
@@ -28220,18 +28220,22 @@ do
         -- Unter "Bosse": Instanz, Boss, auch ohne gewirkten Zauber.
         BM.sel.inst, BM.sel.boss, BM.sel.spell = nil, nil, nil
         BM.FixSelection()
-        assert(BM.sel.inst == "Untere Schwarzfelsspitze" and BM.sel.boss == "c:lower_blackrock_spire/highlord_omokk", "Omokk fehlt unter Bosse")
+        assert(BM.sel.band == "high" and BM.sel.inst == "d:lower_blackrock_spire" and BM.sel.boss == "c:lower_blackrock_spire/highlord_omokk",
+            "Omokk fehlt unter Bosse: " .. tostring(BM.sel.inst) .. " " .. tostring(BM.sel.boss))
         local items = BM.BossItems()
-        assert(items[1] and items[1].text == "Hochlord Omokk", "Name unter Bosse: " .. tostring(items[1] and items[1].text))
-        -- 1.10.11.0: die Instanz, in der du bist, zuerst - auch wenn eine andere
-        -- juenger ist; dort der zuletzt gekaempfte Boss.
+        local omokk
+        for _, it in ipairs(items) do if it.value == "c:lower_blackrock_spire/highlord_omokk" then omokk = it end end
+        assert(omokk and omokk.text == "Hochlord Omokk" and #items >= 5, "Name unter Bosse: " .. tostring(omokk and omokk.text))
+        -- 1.10.11.0: die Instanz, in der du bist, mit "(hier)" und vorbelegt -
+        -- auch wenn eine andere juenger ist; dort der zuletzt gekaempfte Boss.
+        -- 1.1.8.0: Instanzen des Kompendiums heissen wie im Client, wenn bekannt.
         WeintCodex.SavedData.bossLearn["n:Anderer"] = { _inst = "Stratholme", _name = "Anderer", _last = 9e9 }
-        local insts = BM.InstItems()
-        assert(insts[1].value == "Untere Schwarzfelsspitze" and insts[1].text:find("(hier)", 1, true), "aktuelle Instanz nicht zuerst")
-        assert(insts[2].value == "Stratholme", "Reihenfolge der Instanzen")
+        local insts, lbrs = BM.InstItems(), nil
+        for _, it in ipairs(insts) do if it.value == "d:lower_blackrock_spire" then lbrs = it end end
+        assert(lbrs and lbrs.text == "Untere Schwarzfelsspitze (hier)", "aktuelle Instanz: " .. tostring(lbrs and lbrs.text))
         BM.sel.inst, BM.sel.boss = nil, nil
         BM.FixSelection()
-        assert(BM.sel.inst == "Untere Schwarzfelsspitze", "nicht in der aktuellen Instanz gelandet")
+        assert(BM.sel.inst == "d:lower_blackrock_spire" and BM.sel.boss == "c:lower_blackrock_spire/highlord_omokk", "nicht in der aktuellen Instanz gelandet")
         WeintCodex.SavedData.bossLearn["n:Anderer"] = nil
         -- ENCOUNTER_START nach dem Abgleich: derselbe Schluessel, dieselbe Startzeit.
         mob.name, mob.guid = "Hochlord Omokk", "Creature-0-1-229-1-9196-0000ABCD"
@@ -28456,6 +28460,87 @@ do
     for k in pairs(BTM.merged) do BTM.merged[k] = nil end
     WeintCodex.BossTimersLogs = logsKeep
     Check(ok, "Vorhersage aus Classic: Fenster, eindeutig zuordnen, nie raten" .. (ok and "" or (": " .. tostring(err))))
+end
+do
+    -- 1.1.8.0 (Wunsch: "wie DBM oder BigWigs: nach der Bossauswahl die
+    -- Faehigkeiten auflisten und einzeln einstellen"): Boss aus dem
+    -- Kompendium, nie gekaempft - Faehigkeiten aus dem Bestand, Einstellung
+    -- legt ihn erst an, die Vorhersage folgt der Einstellung.
+    local BM, BTM = WeintCodex.UIBossMod, WeintCodex.UIBossTimers
+    local sd = WeintCodex.SavedData
+    local sv = { _G.GetTime, _G.C_Spell, BM.fight, sd.bossLearn, _G.GetInstanceInfo, BM.Opt }
+    local logsKeep = WeintCodex.BossTimersLogs
+    WeintCodex.BossTimersLogs = nil
+    for k in pairs(BTM.merged) do BTM.merged[k] = nil end
+    local ok, err = pcall(function()
+        _G.GetTime = function() return 100 end
+        _G.GetInstanceInfo = function() return nil end
+        _G.C_Spell = { GetSpellName = function(id) return ({ [421] = "Kettenblitzschlag", [6742] = "Kampfrausch" })[id] end,
+            GetSpellTexture = function() return 136015 end }
+        sd.bossLearn = nil
+        assert(#BM.Catalog().inst >= 30, "Kompendium: " .. #BM.Catalog().inst .. " Instanzen")
+        local bands = {}
+        for _, b in ipairs(BM.BandItems()) do bands[b.value] = true end
+        assert(bands.low and bands.mid and bands.high and bands.raid and not bands.other, "Bereiche")
+        BM.sel.band, BM.sel.inst, BM.sel.boss, BM.sel.spell = nil, nil, nil, nil
+        BM.FixSelection()
+        assert(BM.sel.inst and BM.sel.boss and BM.sel.band == "low", "ohne jeden Kampf nichts gewaehlt")
+        -- Kein Bereich ist laenger als eine Liste ohne Rollen fassen kann.
+        for _, b in ipairs(BM.BANDS) do
+            BM.sel.band = b.value
+            assert(#BM.InstItems() <= 15, b.value .. ": " .. #BM.InstItems() .. " Instanzen")
+        end
+        BM.Jump(BM.Search("hamhock")[1])
+        BM.FixSelection()
+        assert(BM.sel.inst == "d:the_stockade" and BM.sel.boss == "c:the_stockade/hamhock", "Sprung zu Hamhock")
+        local items = BM.SpellItems()
+        -- Gleiche erste Zeit (5,8 s): nach Name.
+        assert(#items == 2 and items[1].catalog and items[1].value == "Kampfrausch" and items[2].value == "Kettenblitzschlag",
+            "Faehigkeiten aus dem Bestand: " .. #items)
+        BM.sel.spell = "Kettenblitzschlag"
+        local rec, st = BM.SelRec()
+        assert(rec and rec.id == 421 and BM.IsDraft(rec) and st == nil, "Entwurf statt Speicher")
+        assert(BM.HowText(rec, st):find("^~ zuerst nach 5,8–8,1 s, dann alle 12,9–19,4 s"), "Tabelle: " .. BM.HowText(rec, st))
+        assert(BM.Measured(rec, st):find("Vorhersage (aus Classic)", 1, true), "Herkunft fehlt: " .. BM.Measured(rec, st))
+        assert(BM.AutoText(rec, st):find("^Wie vorhergesagt"), "Ankuendigen: " .. BM.AutoText(rec, st))
+        assert(BM.BossSummary(BM.sel.boss, st):find("Noch kein Kampf", 1, true), "Kopfzeile")
+        local specs = {}
+        local fakeB = { Section = function() end, Note = function() end, Advanced = function() end, EndAdvanced = function() end,
+            Row = function(_, a, b) specs[#specs + 1] = a specs[#specs + 1] = b end }
+        BM.BuildBosses(fakeB)
+        local by = {}
+        for _, sp in ipairs(specs) do if sp and sp.label then by[sp.label] = sp end if sp and sp.type == "custom" and sp.height > 100 then by._list = sp end end
+        assert(by["Bereich"] and by["Instanz"] and by["Boss"] and by["Ton vorher"] and by["Große Warnung beim Wirken"]
+            and by["Wichtig: laut von 5 herunterzählen"], "Seite unvollstaendig")
+        assert(sd.bossLearn == nil or sd.bossLearn["c:the_stockade/hamhock"] == nil, "Anschauen legt schon an")
+        by["Große Warnung beim Wirken"].set(true)
+        by["Ton vorher"].set("none")
+        local saved = sd.bossLearn["c:the_stockade/hamhock"]
+        assert(saved and saved._codex == "the_stockade/hamhock" and saved.Kettenblitzschlag == rec and rec.edit.warn
+            and rec.edit.sound == "none" and not BM.IsDraft(rec), "Einstellung nicht gespeichert")
+        assert(BM.Tags(rec) == "Ton · Warnung", "Kurzform: " .. BM.Tags(rec))
+        assert(BM.ToggleSpell("Kampfrausch") == false and saved.Kampfrausch.edit.mode == "off", "Haken weg")
+        local list = by._list.create(CreateFrame("Frame"), 600)
+        local row
+        for _, r in ipairs(list.rows) do if r._spell == "Kettenblitzschlag" then row = r end end
+        assert(row and row:IsShown() and row.icon:IsShown() and row.seen:GetText() == "Ton · Warnung", "Zeile")
+        -- Vorhersage: abgeschaltetes fehlt, Ton und Warnung folgen der Einstellung.
+        BM.Opt = function() return true end
+        for k in pairs(BM.timers) do BM.timers[k] = nil end
+        for i = #BM.watch, 1, -1 do BM.watch[i] = nil end
+        BM.fight = { start = 100, codex = { dungeon = "the_stockade", boss = "hamhock" } }
+        assert(BTM.Start() == 1 and BM.timers["nxKettenblitzschlag"] and not BM.timers["nxKampfrausch"], "aus bleibt aus")
+        assert(BM.timers["nxKettenblitzschlag"].sound == "none", "Ton der Faehigkeit nicht an der Leiste")
+        assert(BTM.state["Kettenblitzschlag"].warn, "Warnung nicht an der Vorhersage")
+    end)
+    _G.GetTime, _G.C_Spell, BM.fight, sd.bossLearn, _G.GetInstanceInfo, BM.Opt = sv[1], sv[2], sv[3], sv[4], sv[5], sv[6]
+    for k in pairs(BM.timers) do BM.timers[k] = nil end
+    for i = #BM.watch, 1, -1 do BM.watch[i] = nil end
+    BTM.Stop()
+    for k in pairs(BTM.merged) do BTM.merged[k] = nil end
+    WeintCodex.BossTimersLogs = logsKeep
+    BM.sel.band, BM.sel.inst, BM.sel.boss, BM.sel.spell = nil, nil, nil, nil
+    Check(ok, "Bosskämpfe: alle Bosse des Kompendiums mit Fähigkeiten, Einstellung je Fähigkeit wie DBM/BigWigs, Vorhersage folgt ihr" .. (ok and "" or (": " .. tostring(err))))
 end
 do
     -- 1.1.2.0: Schlachtzuege - erkannt ueber Encounter/NPC/Instanz, Zeiten aus dem Live-Spiel.
@@ -28702,14 +28787,17 @@ do
         }
         -- Suche: Instanz, deutscher Name, englischer Name des Kompendiums.
         local hits = BM.Search("strat")
-        assert(hits[1] and hits[1].inst == "Stratholme" and not hits[1].boss, "Instanz nicht gefunden")
+        assert(hits[1] and hits[1].inst == "d:stratholme" and hits[1].text == "Stratholme" and not hits[1].boss, "Instanz nicht gefunden")
         hits = BM.Search("omokk")
         assert(#hits == 1 and hits[1].boss == "c:lower_blackrock_spire/highlord_omokk" and hits[1].text == "Hochlord Omokk – Untere Schwarzfelsspitze", "Boss nicht gefunden")
-        hits = BM.Search("HIGHLORD")
-        assert(#hits == 1 and hits[1].boss, "englischer Name nicht gefunden")
+        hits = BM.Search("HIGHLORD OMOKK")
+        assert(#hits == 1 and hits[1].boss == "c:lower_blackrock_spire/highlord_omokk", "englischer Name nicht gefunden")
+        -- 1.1.8.0: auch Bosse, gegen die noch niemand gekaempft hat.
+        hits = BM.Search("rivendare")
+        assert(hits[1] and hits[1].boss == "c:stratholme/baron_rivendare", "Boss des Kompendiums nicht gefunden")
         assert(#BM.Search("") == 0 and #BM.Search("gibtesnicht") == 0, "leere/unpassende Suche liefert etwas")
         BM.Jump(BM.Search("totenschwur")[1])
-        assert(BM.sel.inst == "Stratholme" and BM.sel.boss == "c:stratholme/baron_rivendare", "Sprung falsch")
+        assert(BM.sel.inst == "d:stratholme" and BM.sel.band == "high" and BM.sel.boss == "c:stratholme/baron_rivendare", "Sprung falsch")
         local box = BM.CreateSearch(CreateFrame("Frame"), 600)
         assert(#box.Show_("omo") == 1 and box.list:IsShown() and box.list.rows[1]:IsShown(), "Trefferliste fehlt")
         box.Show_("")

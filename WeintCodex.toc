@@ -3,7 +3,7 @@
 ## Notes: Raid Guide & Intelligence System — Forever Edition
 ## Author: Fabian
 ## IconTexture: Interface\AddOns\WeintCodex\media\ui\logo_64
-## Version: 1.1.7.0
+## Version: 1.1.8.0
 ## SavedVariables: WeintCodex_SavedData, WeintCompanionDB, WeintCompanionInboxDB, WeintCodex_WhispersAccount
 ## SavedVariablesPerCharacter: WeintCodex_Whispers, WeintCodex_Backup
 
@@ -157,6 +157,8 @@ data/boss_timers_classic.lua
 data/boss_timers_live.lua
 # Zeiten der Bossfaehigkeiten aus Kampfaufzeichnungen von Spielern (1.1.3.0, erzeugt); gelesen von ui/bosstimers.lua.
 data/boss_timers_logs.lua
+# Faehigkeiten je Boss (1.1.8.0, erzeugt, nur Zaubernummern); gelesen von ui/bossmod.lua (Seite "Bosse").
+data/boss_abilities.lua
 # Seltene Gegner (6.16.0.0, erzeugt); gelesen von ui/rares.lua.
 data/rares.lua
 # Buecher der Bibliothek (6.56.0.0, erzeugt); gelesen von modules/library.lua.

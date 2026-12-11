@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.8.0",
+        date    = "11.12.2026",
+        notes   = {
+            "|cff7C6CFFBosskämpfe einstellen wie in den großen Boss-Addons|r: Unter Bosskämpfe → Bosse wählst du Bereich, Instanz und Boss – jetzt jeden Boss, auch ohne ihn schon gekämpft zu haben. Darunter stehen seine Fähigkeiten mit Symbol; je Fähigkeit stellst du Ton vorher, Ton beim Wirken, große Warnung, Herunterzählen und Vorwarnung ein oder schaltest sie ab.",
+            "|cff7C6CFFDie Vorhersage hält sich an deine Einstellung|r: Abgeschaltete Fähigkeiten bekommen keine Leiste mehr, Ton, Vorwarnung und Herunterzählen gelten auch für „~“-Leisten, und die große Warnung kommt, sobald das Fenster der Fähigkeit beginnt – in Dungeons nennt das Spiel den Zauber oft gar nicht.",
+        },
+    },
+    {
         version = "1.1.7.0",
         date    = "11.12.2026",
         notes   = {

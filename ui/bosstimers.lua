@@ -71,6 +71,7 @@ local function SpellIcon(id)
     return nil
 end
 
+BT.SpellName, BT.SpellIcon = SpellName, SpellIcon
 BT.merged = {}
 
 function BT.Of(codex)
@@ -108,6 +109,20 @@ function BT.Of(codex)
     return all[k], "classic"
 end
 
+-- 1.1.8.0: was der Spieler je Faehigkeit eingestellt hat (Seite "Bosse"):
+-- aus, Ton vorher, Vorwarnung, Herunterzaehlen, grosse Warnung.
+function BT.Prefs(name)
+    local BM = WeintCodex.UIBossMod
+    local store = BM and BM.LearnStore and BM.LearnStore()
+    local rec = type(store) == "table" and store[name]
+    local e = type(rec) == "table" and type(rec.edit) == "table" and rec.edit or nil
+    return e
+end
+local function Apply(a, e)
+    if e then a.sound, a.soon, a.count, a.warn = e.sound, e.soon, e.count, e.warn end
+    return a
+end
+
 local Show
 -- Leiste fuer eine Faehigkeit: vor dem Fenster bis zum fruehesten Einsatz,
 -- im Fenster "moeglich" bis zum spaetesten.
@@ -119,11 +134,19 @@ Show = function(a)
     if a.lo > now then
         local t = BM.Start(key, "~ " .. BM.Tagged(a.name, a.id), a.lo - now, a.icon, "textMuted")
         t.soon, t.learned, t.classic = true, true, true
+        t.sound, t.soonSecs = a.sound, a.soon
+        t.count = BM.Counts and BM.Counts(a.count) or nil
         local v = t._v
         t.onEnd = function() if t._v == v then Show(a) end end
     elseif a.hi > now then
         local t = BM.Start(key, BM.Tagged(a.name, a.id) .. " – jederzeit", a.hi - now, a.icon, "gold")
         t.classic = true
+        -- Grosse Warnung: in Dungeons nennt das Spiel den Zauber oft nicht -
+        -- dann warnt das Fenster der Vorhersage ("~").
+        if a.warn and a.warnedAt ~= a.lo and BM.Warn then
+            a.warnedAt = a.lo
+            BM.Warn("~ " .. BM.Tagged(a.name, a.id), a.icon)
+        end
         local v = t._v
         t.onEnd = function()
             if t._v ~= v then return end
@@ -155,33 +178,37 @@ function BT.Start()
     if not list then return 0 end
     local n = 0
     local t0 = f.start or Now()
+    local watched = {}
+    for _, w in ipairs(BM.watch or {}) do if w.spell then watched[w.spell] = true end end
     for _, e in ipairs(list) do
         local name = SpellName(e[1])
-        if name and not BM.timers[("nx" .. name)] then
+        local pref = name and BT.Prefs(name)
+        if name and not BM.timers[("nx" .. name)] and not watched[name] and not (pref and pref.mode == "off") then
             local fol = (e[2] == "after" and { e[3], e[4], e[5] }) or e.after
             if fol then
                 local l = BT.follow[fol[1]] or {}
-                l[#l + 1] = { id = e[1], name = name, lo = fol[2], hi = math.max(fol[3] or fol[2], fol[2]), sync = e.sync }
+                l[#l + 1] = Apply({ id = e[1], name = name, lo = fol[2], hi = math.max(fol[3] or fol[2], fol[2]), sync = e.sync }, pref)
                 BT.follow[fol[1]] = l
             end
             if e[2] == "after" then
                 n = n + 1
             elseif e[2] == "hp" then
-                BM.watch[#BM.watch + 1] = { spell = name, kind = "hp", at = e[3], icon = SpellIcon(e[1]), armed = true }
+                BM.watch[#BM.watch + 1] = { spell = name, kind = "hp", at = e[3], icon = SpellIcon(e[1]), armed = true,
+                    sound = pref and pref.sound }
                 n = n + 1
             elseif e[2] == "seq" then
                 local first = type(e[3]) == "table" and e[3][1]
                 if first then
-                    local a = { id = e[1], name = name, icon = SpellIcon(e[1]), seq = e[3], idx = 1, t0 = t0,
+                    local a = Apply({ id = e[1], name = name, icon = SpellIcon(e[1]), seq = e[3], idx = 1, t0 = t0,
                         spread = e[4] or 0, lo = t0 + first, hi = t0 + first + (e[4] or 0), rlo = 0, rhi = 0,
-                        sync = e.sync, kind = kind }
+                        sync = e.sync, kind = kind }, pref)
                     BT.state[name] = a
                     Show(a)
                     n = n + 1
                 end
             else
-                local a = { id = e[1], name = name, icon = SpellIcon(e[1]), kind = kind, sync = e.sync,
-                    lo = t0 + e[2], hi = t0 + math.max(e[3], e[2]), rlo = e[4] or 0, rhi = math.max(e[5] or 0, e[4] or 0) }
+                local a = Apply({ id = e[1], name = name, icon = SpellIcon(e[1]), kind = kind, sync = e.sync,
+                    lo = t0 + e[2], hi = t0 + math.max(e[3], e[2]), rlo = e[4] or 0, rhi = math.max(e[5] or 0, e[4] or 0) }, pref)
                 BT.state[name] = a
                 Show(a)
                 n = n + 1
@@ -203,7 +230,8 @@ local function Follow(id, now)
     for _, fo in ipairs(BT.follow[id] or {}) do
         local a = BT.state[fo.name]
         if not a or a.rlo == 0 then
-            a = a or { id = fo.id, name = fo.name, icon = SpellIcon(fo.id), rlo = 0, rhi = 0, sync = fo.sync }
+            a = a or { id = fo.id, name = fo.name, icon = SpellIcon(fo.id), rlo = 0, rhi = 0, sync = fo.sync,
+                       sound = fo.sound, soon = fo.soon, count = fo.count, warn = fo.warn }
             a.lo, a.hi, a.at = now + fo.lo, now + fo.hi, nil
             BT.state[fo.name] = a
             BM.Stop("nx" .. fo.name)

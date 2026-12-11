@@ -2634,6 +2634,30 @@ lebt es von den Ereignissen des Spiels; genau die nutzt WeintCodex.
   aller Fähigkeiten (Haken = ankündigen, blättern statt rollen), darunter
   nur die Felder des Auslösers. Vorschlag „Energie“ nur, wenn die Energie
   im Kampf auch unter 50 % fiel (`_pwMin`).
+- **Seite „Bosse“ wie DBM/BigWigs (1.1.8.0, Wunsch: „nach der Bossauswahl
+  eine Auflistung der Fähigkeiten, individuell einstellen – Töne, wichtige
+  Meldung, Countdown“):** Auswahl Bereich → Instanz → Boss aus dem
+  **ganzen Kompendium** (`BM.Catalog`: Dungeons und Schlachtzüge, auch ohne
+  eigenen Kampf; Bereiche `BM.BANDS` nach Mindeststufe, damit keine
+  Auswahlliste mehr als 15 Einträge hat – `OpenDropMenu` rollt nicht; unter
+  „Weitere – selbst gemessen“ was zu keinem Boss des Kompendiums passt).
+  Werte von `BM.sel.inst`: `d:<Dungeon>` oder `i:<Name im Client>`; der
+  Name im Client gewinnt die Anzeige, wenn ein gemessener Boss ihn kennt
+  (Mehrheit je Name, `InstMap`). Fähigkeiten = Gemessenes ∪ Bestand
+  (`BM.CatalogSpells`: Zeiten aus `boss_timers_*`, `data/boss_abilities.lua`
+  – **erzeugt** von `.github/scripts/import_naowh_abilities.py` aus Naowh
+  Forever `Data/Abilities.lua`, MIT, nur Zaubernummern, `community` – und
+  `abilities` in `data/raids.lua`); Name und Symbol nur vom Client, ohne
+  Namen keine Zeile. Eine nie gesehene Fähigkeit ist ein **Entwurf**
+  (`BM.RecOf`), gespeichert erst mit der ersten Einstellung (`BM.Keep` aus
+  `Edit(rec, true)`) – Anschauen schreibt nichts. Tabelle mit Symbol und
+  Kurzform der Einstellung (`BM.Tags`: Ton · Warnung · 5…1 · Vorwarnung),
+  „~ …“ = Vorhersage des Bestands (`BM.CatalogText`, Herkunft im Text
+  „aus Classic“/„von Spielern gesammelt“). **Die Vorhersage folgt der
+  Einstellung** (`BT.Prefs`): „aus“ = keine Leiste, Ton vorher,
+  Vorwarnung und Herunterzählen an der „~“-Leiste, große Warnung beim
+  Öffnen des Fensters („~ Name“) – in Dungeons nennt das Spiel den Zauber
+  oft nicht, dann ist das der einzige Zeitpunkt.
 - **1.10.13.0:** Vorhersage erst nach der Zauberleiste (`pending`),
   gemessene Fähigkeiten zählen weiter herunter (`t.gap`, `BM.OVERDUE`),
   Zeitleiste mit Folgeeinsätzen; Siege/Wipes je Charakter
