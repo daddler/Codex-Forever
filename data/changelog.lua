@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.10.1",
+        date    = "11.12.2026",
+        notes   = {
+            "|cff7C6CFFAspekt und Aura des Volltreffers werden jetzt wirklich erkannt|r: Das Spiel gibt die Liste deiner Buffs nicht heraus, beantwortet aber die Frage nach einem einzelnen Zauber. WeintCodex fragt deshalb jeden Rang einzeln ab. Ein gleichnamiges Talent zählt nicht als Buff.",
+        },
+    },
+    {
         version = "1.1.10.0",
         date    = "11.12.2026",
         notes   = {

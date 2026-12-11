@@ -1061,6 +1061,14 @@ Seit 6.2.0.0:
   = die alte Antwort; im Kampf werden Buffs weiter nicht geprüft. Auch die
   Namen der Ersatz-Buffs (`AuraByName`). `/wcui prüfen` → „Erinnerungen:
   Buffs“: je Regel gefunden/nicht/weiß nicht, Ränge, eigene Buffs mit Nummer.
+  **1.1.10.1** (Prüfbericht des Jägers: „Eigene Buffs: nicht lesbar“, außer
+  Kampf): die Liste gibt der Client nicht heraus, die Frage nach einer
+  Nummer schon – `R.ScanAura` fragt jeden Rang mit
+  `GetPlayerAuraBySpellID`, dann die Liste; `R.OwnAuras` über Index, Platz
+  (`GetAuraSlots`) oder `UnitBuff`, Grund in `R._own.why`. Gleichnamige
+  Talente (Aura des Volltreffers: Talent 1299346, gelehrter Rang 1 auf
+  Forever 1299348) sind kein Rang: `R.OnlyPrereq` (im Lehrerbestand nur
+  Voraussetzung) – ihre Aura zählt nirgends.
   **Waffe getrennt gemessen** (1.1.10.0, Spieler: Hexenmeister mit
   Feuerstein und frischem Zauberöl sah weiter „noch 3 min“): auf Forever
   liegt der Feuer-/Zauberstein als Verzauberung der Art *Imbue* (2 h) auf

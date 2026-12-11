@@ -9,6 +9,18 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.10.1] – 2026-12-11
+
+Aspekt und Aura des Volltreffers: jeder Rang direkt gefragt.
+
+### Behoben
+- `/wcui prüfen` eines Jägers (Stufe 60, Gruppe, außer Kampf) nach 1.1.10.0: „Aspekt: nicht gefunden“, „Aura des Volltreffers: nicht gefunden · Ränge 19506,20905,20906,1299346,1299348“, „Eigene Buffs: nicht lesbar“. Die Liste der eigenen Buffs gibt der Client nicht heraus – die Ränge wurden aber nur in dieser Liste gesucht. `R.ScanAura` fragt jetzt zuerst jeden Rang mit `C_UnitAuras.GetPlayerAuraBySpellID` (dazu die Nummer, die der Client für den Namen nennt), erst dann die Liste. `R.OwnAuras` versucht drei Wege (Index, `GetAuraSlots`/`GetAuraDataBySlot`, `UnitBuff`) und merkt den Grund (`R._own.why`).
+- Ränge: 1299348 lehrt der Lehrer (Rang 1 der Aura des Volltreffers auf Forever), 1299346 ist das Talent – es heißt im Client genauso. `R.OnlyPrereq`: eine Nummer, die im Lehrerbestand nur als Voraussetzung steht, ist kein Rang; ihre (passive) Aura zählt nirgends, auch nicht über den Namen, und eine Regel, deren Name sich zum Talent auflöst, gilt für die gelehrten Zauber gleichen Namens.
+- `/wcui prüfen` → „Erinnerungen: Buffs“ nennt den Weg des Fundes („über Nummer 14322“), den Grund, warum die Liste nicht lesbar ist, und den Weg, über den sie gelesen wurde.
+
+### Nicht im Spiel geprüft
+- Dass `GetPlayerAuraBySpellID` für Rang 6/3 antwortet, wo die Liste gesperrt ist, ist eine Erwartung (für Rang 1 antwortete sie mit „nicht da“, also gesperrt war sie nicht).
+
 ## [1.1.10.0] – 2026-12-11
 
 Öl und Feuerstein getrennt gemessen, Buffs in höherem Rang erkannt; Karten der Schlachtzüge aus MapUtils.

@@ -725,13 +725,28 @@ function R.Ranks(id)
     for _, x in ipairs(chain or {}) do set[x] = true end
     local name = NameOf(id)
     if name and c and type(c.spells) == "table" then
+        -- Nur, was der Lehrer selbst lehrt: das Talent vor der Aura des
+        -- Volltreffers heisst im Client genauso (gemessen 1.1.10.0:
+        -- "Raenge 19506,20905,20906,1299346,1299348").
+        local taught = {}
+        for _, list in pairs(c.spells) do
+            for _, sp in ipairs(list) do taught[sp.id] = true end
+        end
+        -- Nennt der Client fuer den Namen das Talent, gelten die gelehrten
+        -- Zauber gleichen Namens - das Talent selbst nie.
+        if R.OnlyPrereq(id) then
+            set[id] = nil
+            for tid in pairs(taught) do
+                if NameOf(tid) == name then set[tid] = true end
+            end
+        end
         local grown = true
         while grown do
             grown = false
             for _, list in pairs(c.spells) do
                 for _, sp in ipairs(list) do
                     for _, r in ipairs(sp.requiredIds or {}) do
-                        if (set[r] and not set[sp.id]) or (set[sp.id] and not set[r]) then
+                        if taught[r] and ((set[r] and not set[sp.id]) or (set[sp.id] and not set[r])) then
                             local other = set[r] and sp.id or r
                             if NameOf(other) == name then set[other] = true grown = true end
                         end
@@ -747,40 +762,138 @@ function R.Ranks(id)
     return out
 end
 
--- Eigene Buffs nach Index, je Moment einmal gelesen. nil = nicht lesbar.
-R._own = { at = nil, ids = {}, names = {}, list = {} }
+-- Steht die Nummer im Lehrerbestand nur als Voraussetzung (Talent), nie als
+-- gelehrter Zauber? Dann ist sie kein Rang - ihre (passive) Aura zaehlt nicht.
+local prereq = {}
+R._prereq = prereq
+function R.OnlyPrereq(id)
+    local T, class = WeintCodex.TrainerData, PlayerClass()
+    local c = T and T.CLASSES and class and T.CLASSES[class]
+    if not (c and type(c.spells) == "table") then return false end
+    if prereq.class ~= class then
+        wipe(prereq)
+        prereq.class = class
+        local taught = {}
+        for _, list in pairs(c.spells) do
+            for _, sp in ipairs(list) do
+                taught[sp.id] = true
+                if sp.requiredTalentId then prereq[sp.requiredTalentId] = true end
+                for _, r in ipairs(sp.requiredIds or {}) do prereq[r] = true end
+            end
+        end
+        for tid in pairs(taught) do prereq[tid] = nil end
+    end
+    return prereq[id] == true
+end
+
+-- Eigene Buffs, je Moment einmal gelesen. nil = nicht lesbar; R._own.why
+-- sagt, warum (fuer /wcui pruefen). Drei Wege, der erste lesbare gilt:
+-- nach Index (C_UnitAuras.GetAuraDataByIndex), nach Platz
+-- (GetAuraSlots/GetAuraDataBySlot) und das alte UnitBuff.
+-- Gemessen 1.1.10.0 (Jaeger, Gruppe, ausser Kampf): "Eigene Buffs: nicht
+-- lesbar" - welcher Weg woran scheiterte, sagte der Bericht noch nicht.
+R._own = { at = nil, ids = {}, names = {}, list = {}, why = nil, via = nil }
+local function OwnAdd(own, a)
+    own.list[#own.list + 1] = a
+    local sid, n = K.Plain(a.spellId), K.Plain(a.name)
+    -- Passive Aura eines Talents (heisst wie der Zauber): nur gelistet.
+    if type(sid) == "number" and R.OnlyPrereq(sid) then return end
+    if type(sid) == "number" then own.ids[sid] = a end
+    if type(n) == "string" then own.names[n:lower()] = a end
+end
+local function Clear(own) wipe(own.ids) wipe(own.names) wipe(own.list) end
+local OWN_WAYS = {
+    { "Index", function(own, ua)
+        if not (ua and ua.GetAuraDataByIndex) then return "fehlt" end
+        for i = 1, 40 do
+            local ok, a = pcall(ua.GetAuraDataByIndex, "player", i, "HELPFUL")
+            if not ok then return "Fehler: " .. tostring(a) end
+            if K.IsSecret(a) then return "geheim" end
+            if type(a) ~= "table" then break end
+            OwnAdd(own, a)
+        end
+        return true
+    end },
+    { "Platz", function(own, ua)
+        if not (ua and ua.GetAuraSlots and ua.GetAuraDataBySlot) then return "fehlt" end
+        local ok, r = pcall(function() return { ua.GetAuraSlots("player", "HELPFUL") } end)
+        if not ok then return "Fehler: " .. tostring(r) end
+        for i = 2, #r do
+            if K.IsSecret(r[i]) then return "geheim" end
+            local ok2, a = pcall(ua.GetAuraDataBySlot, "player", r[i])
+            if not ok2 then return "Fehler: " .. tostring(a) end
+            if K.IsSecret(a) then return "geheim" end
+            if type(a) == "table" then OwnAdd(own, a) end
+        end
+        return true
+    end },
+    { "UnitBuff", function(own)
+        if type(_G.UnitBuff) ~= "function" then return "fehlt" end
+        for i = 1, 40 do
+            local ok, name, icon, _, _, _, _, _, _, _, sid = pcall(_G.UnitBuff, "player", i)
+            if not ok then return "Fehler: " .. tostring(name) end
+            if K.IsSecret(name) or K.IsSecret(sid) then return "geheim" end
+            if type(name) ~= "string" then break end
+            OwnAdd(own, { name = name, icon = icon, spellId = sid })
+        end
+        return true
+    end },
+}
 function R.OwnAuras()
     local ua = _G.C_UnitAuras
-    if not (ua and ua.GetAuraDataByIndex) then return nil end
     local now = _G.GetTime and K.Plain(_G.GetTime()) or nil
     local own = R._own
     if now ~= nil and own.at == now then return own.ok and own or nil end
-    own.at, own.ok = now, false
-    wipe(own.ids) wipe(own.names) wipe(own.list)
-    for i = 1, 40 do
-        local ok, a = pcall(ua.GetAuraDataByIndex, "player", i, "HELPFUL")
-        if not ok or K.IsSecret(a) then return nil end
-        if type(a) ~= "table" then break end
-        own.list[#own.list + 1] = a
-        local sid, n = K.Plain(a.spellId), K.Plain(a.name)
-        if type(sid) == "number" then own.ids[sid] = a end
-        if type(n) == "string" then own.names[n:lower()] = a end
+    own.at, own.ok, own.via = now, false, nil
+    local why = {}
+    for _, way in ipairs(OWN_WAYS) do
+        Clear(own)
+        local ok, r = pcall(way[2], own, ua)
+        if ok and r == true then
+            own.ok, own.via, own.why = true, way[1], table.concat(why, " · ")
+            return own
+        end
+        why[#why + 1] = way[1] .. ": " .. tostring(ok and r or ("Fehler: " .. tostring(r)))
     end
-    own.ok = true
-    return own
+    Clear(own)
+    own.why = table.concat(why, " · ")
+    return nil
 end
 
--- Ein Buff der Regel unter den eigenen: Aura, false oder nil (nicht lesbar).
+-- Ein Buff der Regel unter den eigenen: Aura, false oder nil.
+-- 1.1.10.0 (zweite Messung): zuerst jeder Rang direkt
+-- (GetPlayerAuraBySpellID - fragt nach EINER Nummer, das beantwortet der
+-- Client auch, wenn er die Liste nicht herausgibt), dazu die Nummer, die der
+-- Client fuer den Namen nennt (der hoechste gelernte Rang), dann die Liste.
+R._scanHow = nil
 function R.ScanAura(sp, text)
+    R._scanHow = nil
+    local ids = {}
+    for _, id in ipairs(sp and sp.id and R.Ranks(sp.id) or {}) do ids[#ids + 1] = id end
+    for _, n in ipairs({ text, sp and sp.name }) do
+        if type(n) == "string" and not n:match("^%d+$") then
+            local cur = R.ResolveUncached(n)
+            if cur and type(cur.id) == "number" and not R.OnlyPrereq(cur.id) then ids[#ids + 1] = cur.id end
+        end
+    end
+    local ua = _G.C_UnitAuras
+    if ua and ua.GetPlayerAuraBySpellID then
+        for _, id in ipairs(ids) do
+            local ok, a = pcall(ua.GetPlayerAuraBySpellID, id)
+            if ok and a and not K.IsSecret(a) then R._scanHow = "Nummer " .. id return a end
+        end
+    end
     local own = R.OwnAuras()
-    if not own then return nil end
-    for _, id in ipairs(sp and sp.id and R.Ranks(sp.id) or {}) do
-        if own.ids[id] then return own.ids[id] end
+    if not own then return false end
+    for _, id in ipairs(ids) do
+        if own.ids[id] then R._scanHow = "Liste, Nummer " .. id return own.ids[id] end
         local n = NameOf(id)
-        if n and own.names[n:lower()] then return own.names[n:lower()] end
+        if n and own.names[n:lower()] then R._scanHow = "Liste, Name" return own.names[n:lower()] end
     end
     for _, n in ipairs({ text, sp and sp.name }) do
-        if type(n) == "string" and not n:match("^%d+$") and own.names[n:lower()] then return own.names[n:lower()] end
+        if type(n) == "string" and not n:match("^%d+$") and own.names[n:lower()] then
+            R._scanHow = "Liste, Name" return own.names[n:lower()]
+        end
     end
     return false
 end
@@ -840,7 +953,7 @@ function R.PlayerAura(rule)
         or (_G.AuraUtil and _G.AuraUtil.FindAuraByName)
     if not canAsk then return nil end
     local ok, aura = pcall(function()
-        if ua and sp.id and ua.GetPlayerAuraBySpellID then
+        if ua and sp.id and ua.GetPlayerAuraBySpellID and not R.OnlyPrereq(sp.id) then
             local a = ua.GetPlayerAuraBySpellID(sp.id)
             if a then return a end
         end
@@ -849,7 +962,8 @@ function R.PlayerAura(rule)
             for _, n in ipairs({ rule.spell, sp.name }) do
                 if type(n) == "string" then
                     local a = ua.GetAuraDataBySpellName("player", n, "HELPFUL")
-                    if a then return a end
+                    local sid = a and not K.IsSecret(a) and K.Plain(a.spellId)
+                    if a and not (type(sid) == "number" and R.OnlyPrereq(sid)) then return a end
                 end
             end
         elseif _G.AuraUtil and _G.AuraUtil.FindAuraByName and sp.name then

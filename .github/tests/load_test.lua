@@ -13464,10 +13464,13 @@ do
         local names = { [13165] = "Aspekt des Falken", [14318] = "Aspekt des Falken", [14319] = "Aspekt des Falken",
                         [14320] = "Aspekt des Falken", [14321] = "Aspekt des Falken", [14322] = "Aspekt des Falken",
                         [19506] = "Aura des Volltreffers", [20905] = "Aura des Volltreffers", [20906] = "Aura des Volltreffers",
-                        [1299348] = "Volltreffer" }
+                        -- gemessen: Talent und Voraussetzung heissen wie der Zauber
+                        [1299348] = "Aura des Volltreffers", [1299346] = "Aura des Volltreffers" }
         G.UnitClass = function() return "Jäger", "HUNTER" end
         G.C_Spell = { GetSpellInfo = function(k)
             local id = tonumber(k)
+            -- Nach Namen nennt der Client die Nummer des Talents (schlimmster Fall).
+            if k == "Aura des Volltreffers" then id = 1299346 end
             if not id then for i, n in pairs(names) do if n == k and (not id or i < id) then id = i end end end
             if id and names[id] then return { name = names[id], spellID = id, iconID = 1 } end
         end }
@@ -13479,7 +13482,8 @@ do
                           GetAuraDataByIndex = function(_, i) return auras[i] end }
         for k in pairs(R._rankCache) do R._rankCache[k] = nil end
         local ranks = R.Ranks(19506)
-        assert(#ranks == 3 and ranks[3] == 20906, "Raenge des Volltreffers: " .. table.concat(ranks, ","))
+        -- 1299348 lehrt der Lehrer (Rang 1 auf Forever), 1299346 ist das Talent.
+        assert(#ranks == 4 and ranks[1] == 19506 and ranks[4] == 1299348, "Raenge des Volltreffers: " .. table.concat(ranks, ","))
         assert(#R.Ranks(13165) == 6, "Raenge des Falken: " .. table.concat(R.Ranks(13165), ","))
         local aspect
         for _, r in ipairs(R.Suggestions("HUNTER")) do if r.kind == "buff" then aspect = r end end
@@ -13494,11 +13498,19 @@ do
         auras[1] = { spellId = 14320 }
         assert(R.Check(aspect) == nil, "Aspekt ueber Rangnummer nicht erkannt")
         -- Das Talent zaehlt nicht als Aura des Volltreffers.
-        auras[1], auras[2] = { name = "Volltreffer", spellId = 1299348 }, nil
+        auras[1], auras[2] = { name = "Talent", spellId = 1299346 }, nil
         assert(R.Check(trueshot), "Talent als Buff gezaehlt")
-        -- Nicht lesbar: weiss nicht, nicht "fehlt".
+        -- Wie gemessen: die Liste gibt der Client nicht heraus, die Frage
+        -- nach EINER Nummer beantwortet er - jeder Rang wird gefragt.
         G.C_UnitAuras.GetAuraDataByIndex = function() error("gesperrt") end
-        assert(R.PlayerAura(trueshot) == false, "ohne Liste bleibt die alte Antwort")
+        local on = { [14322] = true, [20906] = true }
+        G.C_UnitAuras.GetPlayerAuraBySpellID = function(id) if on[id] then return { spellId = id } end end
+        assert(R.OwnAuras() == nil and R._own.why:find("Index: Fehler", 1, true), "Grund fehlt: " .. tostring(R._own.why))
+        assert(R.Check(aspect) == nil and R._scanHow == "Nummer 14322", "Aspekt Rang 6 nicht direkt gefragt")
+        assert(R.Check(trueshot) == nil, "Volltreffer Rang 3 nicht direkt gefragt")
+        on = { [1299346] = true }
+        assert(R.Check(trueshot), "passives Talent als Aura des Volltreffers gezaehlt")
+        assert(R.Check(aspect), "ohne Aspekt keine Erinnerung")
     end)
     for k, v in pairs(keep) do G[k] = v end
     for k in pairs(R._rankCache) do R._rankCache[k] = nil end
