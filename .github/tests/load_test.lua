@@ -10797,7 +10797,7 @@ do
         canvas._width, canvas._height = 1000, 600
         wm.GetCanvas = function() return canvas end
         -- Zonen unter den Oestlichen Koenigreichen (1415), Kalimdor 1414.
-        local KALIMDOR = { [1413] = true, [1440] = true, [1443] = true, [1444] = true, [1446] = true, [1454] = true, [1445] = true, [1447] = true, [1449] = true, [1435] = false }
+        local KALIMDOR = { [1413] = true, [1440] = true, [1443] = true, [1444] = true, [1446] = true, [1454] = true, [1445] = true, [1447] = true, [1449] = true, [2482] = true, [1435] = false }
         G.C_Map = {
             GetMapInfo = function(id)
                 if id == 1414 or id == 1415 then return { mapType = 2, parentMapID = 947 } end
@@ -10866,7 +10866,7 @@ do
         mapID = 1415
         assert(ME.Place() == 17, "Oestliche Koenigreiche: " .. tostring(ME.Place()))
         mapID = 1414
-        assert(ME.Place() == 12, "Kalimdor (seit 1.0.16.9 zwei Eingaenge von Maraudon): " .. tostring(ME.Place()))
+        assert(ME.Place() == 15, "Kalimdor (seit 1.0.16.9 zwei Eingaenge von Maraudon, seit 1.1.4.0 drei Schlachtzuege): " .. tostring(ME.Place()))
         mapID = 1415
         ME.Place()
         assert(ME.pins[1].spot == br, "Kontinent: erstes Symbol nicht Blackrock")
@@ -10911,6 +10911,47 @@ do
         assert(main:IsShown() and went == "dungeons", "Klick oeffnet den Codex nicht")
         main:Hide()
 
+        -- 1.1.4.0: Schlachtzuege - eigene Stellen, dasselbe Bild in Gruen,
+        -- Tooltip mit Groesse, Klick auf die Schlachtzugseite.
+        local raidSpots, ony = 0, nil
+        for _, sp in ipairs(ME.Spots()) do
+            if sp.raid then
+                raidSpots = raidSpots + 1
+                assert(#sp.entries == 1 and sp.entries[1].raid and not sp.entries[1].dungeon, "Schlachtzug mit Dungeon zusammengefasst")
+                if sp.entries[1].raid.id == "onyxias_hort" then ony = sp end
+            end
+        end
+        assert(raidSpots == 3 and ony and ony.map == 1445, "Schlachtzuege: " .. raidSpots)
+        mapID = 2482
+        assert(ME.Place() == 2, "Mount Hyjal: zwei Schlachtzuege")
+        assert(ME.pins[1].icon.wcRaid and ME.pins[2].icon.wcRaid, "Schlachtzug nicht gruen")
+        mapID = 1445
+        ME.Place()
+        local rp
+        for i = 1, 4 do if ME.pins[i] and ME.pins[i]:IsShown() and ME.pins[i].spot == ony then rp = ME.pins[i] end end
+        assert(rp and rp.icon.wcRaid, "Onyxia: kein gruenes Symbol")
+        for i = 1, 4 do
+            local q = ME.pins[i]
+            if q and q:IsShown() and q.spot ~= ony then assert(not q.icon.wcRaid, "Dungeon gruen") end
+        end
+        for k in pairs(lines) do lines[k] = nil end
+        rp:GetScript("OnEnter")(rp)
+        tip = table.concat(lines, "\n")
+        assert(tip:find("Onyxias Hort", 1, true) and tip:find("Schlachtzug · 40 Spieler", 1, true)
+            and tip:find("von Spielern gesammelt", 1, true) and not tip:find("Stufe ", 1, true), "Tooltip Schlachtzug: " .. tip)
+        local rpSaved = WeintCodex.RaidPages.Select
+        local picked
+        WeintCodex.RaidPages.Select = function(id) picked = id return true end
+        went = nil
+        rp:GetScript("OnClick")(rp)
+        WeintCodex.RaidPages.Select = rpSaved
+        assert(main:IsShown() and went == "raids" and picked == "onyxias_hort", "Klick oeffnet den Schlachtzug nicht")
+        main:Hide()
+        -- Zurueck zu einem Dungeon auf derselben Nadel: wieder ohne Gruen.
+        mapID = 1427
+        ME.Place()
+        assert(not ME.pins[1].icon.wcRaid, "Gruen bleibt am Dungeon haengen")
+
         -- Karte zu: Taktgeber stellt nichts.
         wm:Hide()
         assert(ME.Place() == 0 and not ME.pins[1]:IsShown(), "Symbole bei geschlossener Karte")
@@ -10918,7 +10959,7 @@ do
 
         -- Selbstpruefung.
         local sc = table.concat(ME.StatusLines(), "\n")
-        assert(sc:find("Eingänge im Bestand: 31 an 29 Stellen", 1, true) and sc:find("GetMapRectOnMap): ja", 1, true), "Selbstpruefung: " .. sc)
+        assert(sc:find("Eingänge im Bestand: 34 an 32 Stellen", 1, true) and sc:find("GetMapRectOnMap): ja", 1, true), "Selbstpruefung: " .. sc)
         local page
         for _, pg in ipairs(K.Module("comfort").pages) do if pg.key == "karte" then page = pg end end
         assert(page and page.label == "Karte", "Seite fehlt")

@@ -80,6 +80,20 @@ local LIVE = WeintCodex.Sources.LIVE_RAIDS
 -- seine ausdruecklich "die des Erfolgs, nicht bestaetigt", DBM fuehrt
 -- keine. Eine bessere Quelle gibt es nicht.
 
+-- EINGAENGE (1.1.4.0, Wunsch: "Anzeige der jeweiligen Eingaenge der
+-- Schlachtzuege", gruenes Symbol auf der Weltkarte, ui/mapentrances.lua).
+-- `entrances` je Schlachtzug, Lage wie J.ENTRANCES (Karte + Anteil 0..1),
+-- `community` - der Tooltip sagt "von Spielern gesammelt":
+--   onyxias_hort   Duestermarschen 52.6, 76.8 - Dungeon Journal 3.0.5
+--                  (Systems/Raids.lua), MapUtils 1.10.26 (pins.lua) und
+--                  OneForAll 6.13.0 (DungeonData.lua, dort "coordsUnverified")
+--                  nennen dieselbe Stelle; es ist die aus Classic.
+--   barrow_deeps,  Mount Hyjal (2482) - NUR Dungeon Journal 3.0.5 nennt eine
+--   hyjal_summit   Lage (70, 62 und 85, 33 - runde Werte, eher ungefaehr);
+--                  OneForAll 6.13.0 bestaetigt nur die Zone. Eine zweite
+--                  Quelle fuer die Stelle gab es am 11.12.2026 nicht. Wer im
+--                  Spiel eine genauere abliest, ersetzt sie hier.
+
 WeintCodex_Raids = {
 
     {
@@ -91,6 +105,7 @@ WeintCodex_Raids = {
         opensAt  = "09.12.2026",
         instance = 3052,
         journalId = nil,
+        entrances = { { map = 2482, x = 0.700, y = 0.620 } },   -- Mount Hyjal, Herkunft s. EINGAENGE oben
         bossSource = LIVE,
         bosses   = {
             { id = "deepscar_matriarch",   name = "Chillhowl", was = "Deepscar Matriarch", order = 1, npc = 259867, encounter = 3491,
@@ -115,6 +130,7 @@ WeintCodex_Raids = {
         opensAt  = "09.12.2026",
         instance = 2981,
         journalId = nil,
+        entrances = { { map = 2482, x = 0.850, y = 0.330 } },   -- Mount Hyjal
         bossSource = LIVE,
         bosses   = {
             { id = "bandalar",             name = "Bandalar",              order = 1, npc = 249790, encounter = 3337 },
@@ -155,6 +171,7 @@ WeintCodex_Raids = {
         opensAt  = "09.12.2026",
         instance = 249,
         journalId = nil,
+        entrances = { { map = 1445, x = 0.526, y = 0.768 } },   -- Düstermarschen
         bossSource = LIVE,
         bosses   = {
             { id = "onyxia", name = "Onyxia", order = 1, npc = 10184, encounter = 1084,

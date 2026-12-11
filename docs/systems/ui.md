@@ -1705,9 +1705,20 @@ Codex („Eingang auf der Karte“, `modules/questmap.lua`), die bleibt. Seite
   dort weg.
 - **Bild:** eigene `disc`/`icon_gate` (media/ui), neutral (dunkel, hell),
   kein Akzent – die Weltkarte ist mit der Oberfläche ein Fenster in Gold.
+- **Schlachtzüge (1.1.4.0, Wunsch: „dasselbe Symbol wie für die Dungeons,
+  allerdings in grün“):** `entrances` je Schlachtzug in `data/raids.lua`
+  (Herkunft dort im Kopf: Onyxias Hort aus drei Sammlungen übereinstimmend,
+  Barrow Deeps und Hyjal Summit in Mount Hyjal (2482) nur aus Dungeon
+  Journal 3.0.5, runde Werte). Eigene Stellen (Schlüssel `r:`, nie mit
+  einem Dungeon zusammengefasst, `spot.raid`), dasselbe Bild über
+  `ME.Tint` entsättigt und in `C.green` (Statusfarbe, nicht der Akzent) –
+  bei jedem Stellen gesetzt, weil die Symbole je Karte neu vergeben
+  werden. Tooltip „Schlachtzug · N Spieler“, keine Stufe (keine Quelle);
+  Klick `RaidPages.Select` + Reiter „raids“, Rechtsklick wie beim Dungeon.
 - **Ungemessen:** die Ebene über den Symbolen des Spiels, ob
   `GetMapRectOnMap` auf Forever Rechtecke nennt, ob das Spiel selbst
-  Eingänge kennt (`/wcui prüfen` → „Karte“).
+  Eingänge kennt (`/wcui prüfen` → „Karte“); ob Mount Hyjal (2482) auf
+  der Kalimdorkarte ein Rechteck hat.
 
 ## Karte aufdecken *(6.20.0.0, `ui/mapreveal.lua`, Seite „Karte“)*
 

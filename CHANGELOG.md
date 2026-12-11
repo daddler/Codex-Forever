@@ -9,6 +9,15 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.4.0] – 2026-12-11
+
+Eingänge der Schlachtzüge auf der Weltkarte.
+
+### Neu
+- `ui/mapentrances.lua`: Schlachtzüge als eigene Stellen (`spot.raid`, Schlüssel `r:`), dasselbe Symbol wie die Dungeons, entsättigt und in `C.green` (`ME.Tint`, bei jedem Stellen gesetzt). Tooltip „Schlachtzug · N Spieler“ ohne Stufe; Klick `RaidPages.Select` + Reiter „raids“, Rechtsklick Questpfeil. Wunsch des Spielers: „dasselbe Symbol wie für die Dungeons, allerdings in grün“.
+- `data/raids.lua`: `entrances` je Schlachtzug, `community`. Onyxias Hort 1445 / 52.6, 76.8 (Dungeon Journal 3.0.5, MapUtils 1.10.26 und OneForAll 6.13.0 übereinstimmend; Lage aus Classic). Barrow Deeps 2482 / 70, 62 und Hyjal Summit 2482 / 85, 33 nur aus Dungeon Journal 3.0.5 (runde Werte, eher ungefähr; OneForAll bestätigt nur die Zone Mount Hyjal).
+- `load_test.lua`: Karte – drei Schlachtzugsstellen, nie mit Dungeons zusammengefasst, grün nur am Schlachtzug (auch nach Wiederverwendung der Nadel), Tooltip mit Größe, Klick auf die Schlachtzugseite; Kalimdor 15 Symbole, Bestand 34 an 32 Stellen.
+
 ## [1.1.3.0] – 2026-12-10
 
 Bosszeiten aus Kampfaufzeichnungen (Warcraft Logs Forever) für Raids und Dungeons.

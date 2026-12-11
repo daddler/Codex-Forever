@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.4.0",
+        date    = "11.12.2026",
+        notes   = {
+            "|cff7C6CFFDie Eingänge der Schlachtzüge stehen auf der Weltkarte|r – mit demselben Symbol wie die Dungeons, aber in Grün: Onyxias Hort in den Düstermarschen, Barrow Deeps und Hyjal Summit in Mount Hyjal. Maus darauf zeigt Name und Größe, ein Klick öffnet den Schlachtzug im Codex, ein Rechtsklick setzt den Questpfeil. Die Lage in Mount Hyjal ist noch ungefähr.",
+        },
+    },
+    {
         version = "1.1.3.0",
         date    = "10.12.2026",
         notes   = {

@@ -12,6 +12,11 @@
 -- WOHER: J.ENTRANCES (data/dungeon_journal_fg.lua, erzeugt aus dem Abgleich
 -- mit ForeverGuide, 6.14.0.0) - `community`, der Tooltip sagt das. Was
 -- dort nicht steht, bekommt kein Symbol; geraten wird keins.
+-- SCHLACHTZUEGE (1.1.4.0, Wunsch: "dasselbe Symbol wie fuer die Dungeons,
+-- allerdings in gruen"): `entrances` je Schlachtzug in data/raids.lua,
+-- Herkunft dort. Eigene Stellen (nie mit einem Dungeon zusammengefasst),
+-- dasselbe Bild entsaettigt und gruen (C.green), Klick oeffnet die
+-- Schlachtzugseite.
 --
 -- WIE (dieselbe Regel wie die Marke, 6.6.0.1): eigene Rahmen auf der
 -- Flaeche der Weltkarte, nie AddDataProvider, nie etwas in Rahmen des
@@ -53,6 +58,7 @@ function ME.Active() return K.IsActive(KEY) and K.Get(KEY, "mapEntrances") and t
 local function QM() return WeintCodex.QuestMap end
 local function J() return WeintCodex.DungeonJournal end
 local function D() return WeintCodex.DungeonData end
+local function R() return WeintCodex.RaidData end
 
 --------------------------------------------------
 -- Bestand: Eingaenge, je Stelle zusammengefasst
@@ -88,13 +94,29 @@ function ME.Spots()
             end
         end
     end
+    -- Schlachtzuege: eigene Stellen ("r:"), in der Reihenfolge des Bestands.
+    local r = R()
+    for _, raid in ipairs(r and r.All and r.All() or {}) do
+        for _, e in ipairs(raid.entrances or {}) do
+            if type(e.map) == "number" and type(e.x) == "number" and type(e.y) == "number" then
+                local key = string.format("r:%d:%.3f:%.3f", e.map, e.x, e.y)
+                local s = at[key]
+                if not s then
+                    s = { map = e.map, x = e.x, y = e.y, raid = true, entries = {} }
+                    at[key] = s
+                    spots[#spots + 1] = s
+                end
+                s.entries[#s.entries + 1] = { raid = raid, label = e.label }
+            end
+        end
+    end
     -- Im Tooltip nach Stufe, wie jede Dungeonliste im Codex.
     for _, s in ipairs(spots) do
-        table.sort(s.entries, function(a, b)
+        if not s.raid then table.sort(s.entries, function(a, b)
             local la, lb = a.dungeon.minLevel or 0, b.dungeon.minLevel or 0
             if la ~= lb then return la < lb end
             return a.dungeon.name < b.dungeon.name
-        end)
+        end) end
     end
     return spots
 end
@@ -193,12 +215,18 @@ local function Tooltip(self)
     gt:SetOwner(self, "ANCHOR_RIGHT")
     local d = D()
     for i, e in ipairs(s.entries) do
-        local name = e.dungeon.name .. (e.label and (" – " .. e.label) or "")
-        local range = d and d.LevelRange and d.LevelRange(e.dungeon)
+        local inst = e.dungeon or e.raid
+        local name = inst.name .. (e.label and (" – " .. e.label) or "")
+        local range = e.dungeon and d and d.LevelRange and d.LevelRange(e.dungeon)
         if i == 1 then
             gt:SetText(name, C.textBright[1], C.textBright[2], C.textBright[3])
         else
             gt:AddLine(name, C.textBright[1], C.textBright[2], C.textBright[3])
+        end
+        if e.raid then
+            local g = C.green or C.textNormal
+            local size = type(e.raid.size) == "number" and (" · " .. e.raid.size .. " Spieler") or ""
+            gt:AddLine("Schlachtzug" .. size, g[1], g[2], g[3])
         end
         if range then gt:AddLine("Stufe " .. range, C.textNormal[1], C.textNormal[2], C.textNormal[3]) end
     end
@@ -208,13 +236,20 @@ local function Tooltip(self)
     gt:Show()
 end
 
--- Klick: den Dungeon im Codex aufschlagen (bei mehreren den ersten).
+-- Klick: den Dungeon (Schlachtzug) im Codex aufschlagen (bei mehreren den ersten).
 function ME.Open(spot)
     local e = spot and spot.entries and spot.entries[1]
     if not e then return false end
     local main = WeintCodex.MainFrame
     if type(main) ~= "table" then return false end
     main:Show()
+    if e.raid then
+        local RP = WeintCodex.RaidPages
+        if RP and RP.Select then RP.Select(e.raid.id) end
+        local nav = WeintCodex.Navigation
+        if nav and nav.GoToTab then nav.GoToTab("raids") end
+        return true
+    end
     local DP = WeintCodex.DungeonPages
     if DP and DP.Select then DP.Select(e.dungeon.id) end
     local nav = WeintCodex.Navigation
@@ -228,7 +263,8 @@ function ME.Guide(spot)
     local QA = WeintCodex.UIQuestArrow
     local e = spot and spot.entries and spot.entries[1]
     if not (e and QA and QA.SetCustom and spot.map and spot.x and spot.y) then return false end
-    local name = e.dungeon and (e.dungeon.name or e.dungeon.id) or "Eingang"
+    local inst = e.dungeon or e.raid
+    local name = inst and (inst.name or inst.id) or "Eingang"
     QA.SetCustom({ map = spot.map, x = spot.x, y = spot.y, title = "Eingang: " .. tostring(name) })
     return true
 end
@@ -247,6 +283,19 @@ function ME.LevelText(fs, spot)
     local g = C.green or C.textBright
     fs:SetTextColor(g[1], g[2], g[3], 1)
     fs:SetText(lo and (lo .. "–" .. hi) or "")
+end
+
+-- Schlachtzug: dasselbe Bild, entsaettigt und gruen (Wunsch des Spielers);
+-- Dungeon: wie es ist. Die Symbole werden je Karte neu vergeben, darum
+-- bei jedem Stellen gesetzt.
+function ME.Tint(icon, raid)
+    if not icon then return end
+    if icon.SetDesaturated then icon:SetDesaturated(raid and true or false) end
+    if icon.SetVertexColor then
+        local g = raid and C.green
+        if g then icon:SetVertexColor(g[1], g[2], g[3], 1) else icon:SetVertexColor(1, 1, 1, 1) end
+    end
+    icon.wcRaid = raid and true or false
 end
 
 local function NewPin(canvas)
@@ -370,6 +419,7 @@ function ME.Place()
         end
         if p:GetParent() ~= canvas then p:SetParent(canvas) end
         p.spot = e.spot
+        ME.Tint(p.icon, e.spot.raid)
         ME.LevelText(p.levels, e.spot)
         p:SetScale(1 / s)
         p:SetFrameLevel(lvl)
@@ -460,7 +510,7 @@ local function BuildPage(B)
     local off = function() return not K.Get(KEY, "mapEntrances") end
     B:Section("Karte", "Instanzeingänge, Geistheiler und Übergänge als Symbole auf der Weltkarte, und auf Wunsch die ganze Karte. Die Marke aus dem Codex („Eingang auf der Karte“) bleibt, wie sie ist.")
     B:Row({ type = "toggle", label = "Instanzeingänge auf der Karte", key = "mapEntrances",
-            description = "Ein Symbol an jedem Eingang, den der Codex kennt. Maus darauf: welcher Dungeon, welche Stufe. Klick: im Codex öffnen." },
+            description = "Ein Symbol an jedem Eingang, den der Codex kennt – Schlachtzüge in Grün. Maus darauf: welcher Dungeon, welche Stufe. Klick: im Codex öffnen." },
           { type = "toggle", label = "Auch auf der Kontinentkarte", key = "mapContinent", disabled = off,
             description = "Kalimdor und die Östlichen Königreiche im Ganzen." })
     B:Note("Die Lagen sind von Spielern gesammelt. Wo der Codex keinen Eingang kennt, steht kein Symbol.")
