@@ -2058,6 +2058,65 @@ local function SoulstoneCooling(ids)
     return false
 end
 
+-- 1.1.9.0 (Spieler: "Seelenstein vergeben wird auch in Gruppen ab zwei
+-- Personen angezeigt"; Wunsch: nur, wenn ein Heiler in der Gruppe ist).
+-- Heiler ist, wem das Spiel die Rolle gibt (Gruppensuche) - oder, ohne
+-- Rolle, wer in einer Heilerklasse den Heilbaum am weitesten hat. Den Baum
+-- liest das Betrachten des Spiels (ueber die Warteschlange von "Segen
+-- verteilen", ui/paladinbuffs.lua, eine Frage nach der anderen, nie im
+-- Kampf). Die Klasse allein ist kein Heiler: ein Vergelter ist keiner.
+-- true = sicher Heiler, false = sicher keiner, nil = noch unbekannt.
+R.HEAL_CLASSES = { PRIEST = true, PALADIN = true, SHAMAN = true, DRUID = true }
+function R.UnitIsHealer(u)
+    local role = _G.UnitGroupRolesAssigned and K.Plain(_G.UnitGroupRolesAssigned(u))
+    if role == "HEALER" then return true end
+    if role == "TANK" or role == "DAMAGER" then return false end
+    local cls
+    if _G.UnitClass then local _, c = _G.UnitClass(u) cls = K.Plain(c) end
+    if type(cls) ~= "string" then return nil end
+    if not R.HEAL_CLASSES[cls] then return false end
+    local PB = WeintCodex.UIPaladinBuffs
+    local guid = _G.UnitGUID and K.Plain(_G.UnitGUID(u))
+    if not (PB and PB.specOf and PB.TREE_ROLE and type(guid) == "string") then return nil end
+    local tree = PB.specOf[guid]
+    if tree then return PB.TREE_ROLE[cls] and PB.TREE_ROLE[cls][tree] == "HEALER" or false end
+    if PB.QueueInspect then
+        PB.QueueInspect(u, guid)
+        R.AskTrees()
+    end
+    return nil
+end
+
+-- Laeuft "Segen verteilen" nicht (kein Paladin, aus), fragt die Erinnerung
+-- selbst - mit derselben Warteschlange, damit nie zwei Fragen gleichzeitig
+-- unterwegs sind.
+function R.AskTrees()
+    local PB = WeintCodex.UIPaladinBuffs
+    if not (PB and PB.InspectNext) or (PB.On and PB.On()) or R.Fighting() then return end
+    PB.InspectNext()
+end
+function R.OnInspect(guid)
+    local PB = WeintCodex.UIPaladinBuffs
+    if not (PB and PB.OnInspect) or (PB.On and PB.On()) then return end
+    PB.OnInspect(guid)
+    if _G.C_Timer and _G.C_Timer.After then
+        _G.C_Timer.After(1.5, function() R.AskTrees() R.Schedule(true, false, false) end)
+    end
+end
+
+function R.GroupHealer(units)
+    local unknown = false
+    for _, u in ipairs(units) do
+        if K.Bool(_G.UnitExists and _G.UnitExists(u), false) then
+            local h = R.UnitIsHealer(u)
+            if h then return true end
+            if h == nil then unknown = true end
+        end
+    end
+    if unknown then return nil end
+    return false
+end
+
 function R.SoulstoneHit()
     if not Opt("soulstone") or R.Fighting() or not InGroup() then return nil end
     if PlayerClass() ~= "WARLOCK" then return nil end
@@ -2068,6 +2127,8 @@ function R.SoulstoneHit()
     -- "weiss nicht" (nil) zaehlt nicht als gelernt.
     if not id and R.LearnedAny(R.SOULSTONE_CREATE) ~= true then return nil end
     local units = K.Bool(_G.IsInRaid and _G.IsInRaid(), false) and SS_RAID or SS_PARTY
+    -- Ohne (bekannten) Heiler keine Erinnerung - "weiss nicht" auch nicht.
+    if R.GroupHealer(units) ~= true then return nil end
     local readable = 0
     for _, u in ipairs(units) do
         if K.Bool(_G.UnitExists and _G.UnitExists(u), false) then
@@ -2446,11 +2507,13 @@ local function Enable()
         "UNIT_AURA", "UNIT_PET", "UNIT_INVENTORY_CHANGED", "GROUP_ROSTER_UPDATE", "ZONE_CHANGED_NEW_AREA",
         "SPELL_UPDATE_COOLDOWN", "SPELL_UPDATE_CHARGES", "READY_CHECK", "PLAYER_MOUNT_DISPLAY_CHANGED",
         "BAG_UPDATE_DELAYED", "UNIT_HAPPINESS", "PLAYER_UPDATE_RESTING",
-        "PLAYER_LEVEL_UP", "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "PLAYER_TARGET_CHANGED" }) do
+        "PLAYER_LEVEL_UP", "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "PLAYER_TARGET_CHANGED",
+        "PLAYER_ROLES_ASSIGNED", "INSPECT_READY" }) do
         pcall(ev.RegisterEvent, ev, e)
     end
     pcall(ev.RegisterEvent, ev, "SPELLS_CHANGED")
     ev:SetScript("OnEvent", K.Measured("Erinnerungen", function(_, event, unit)
+        if event == "INSPECT_READY" then R.OnInspect(unit) return end
         if event == "UNIT_AURA" or event == "UNIT_INVENTORY_CHANGED" or event == "UNIT_PET" then
             if unit ~= "player" then return end
         end
@@ -2844,7 +2907,7 @@ K.Register({
             B:Row({ type = "toggle", label = "Dein Gruppenbuff fehlt jemandem", key = "groupBuffs",
                     description = "Nennt, wem in der Gruppe dein Buff fehlt – Mal der Wildnis, Arkane Intelligenz, Seelenstärke. Gelesen außerhalb des Kampfes; wer tot, offline oder außer Sicht ist, zählt nicht." },
                   { type = "toggle", label = "Seelenstein nicht vergeben", key = "soulstone",
-                    description = "Als Hexenmeister in einer Gruppe: Liegt ein Seelenstein in der Tasche, ist er bereit und trägt ihn niemand, kommt eine Erinnerung. Anklicken benutzt ihn auf dein Ziel." })
+                    description = "Als Hexenmeister in einer Gruppe mit Heiler: Liegt ein Seelenstein in der Tasche, ist er bereit und trägt ihn niemand, kommt eine Erinnerung. Heiler ist, wer die Rolle aus der Gruppensuche hat oder den Heilerbaum geskillt hat. Anklicken benutzt ihn auf dein Ziel." })
             B:Row({ type = "toggle", label = "Talentpunkte zu vergeben", key = "talentPoints",
                     description = "Nach dem Stufenaufstieg, sobald du aus dem Kampf bist – überall, auch wenn die übrigen Erinnerungen aus sind. Klick blendet sie aus." },
                   { type = "toggle", label = "Buffs erst mit Gegner im Ziel", key = "buffsOnTarget",

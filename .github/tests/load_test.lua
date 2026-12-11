@@ -13330,10 +13330,16 @@ end
 -- 1.0.16.5: Seelenstein-Erinnerung fuer Hexenmeister in der Gruppe.
 do
     local R = WeintCodex.UIReminders or WeintCodex.Reminders
-    local saved = { _G.UnitClass, _G.IsInGroup, _G.IsInRaid, _G.UnitExists, _G.C_UnitAuras, _G.GetItemCount, _G.C_Item, _G.GetItemCooldown, _G.C_Container, _G.InCombatLockdown }
+    local saved = { _G.UnitClass, _G.IsInGroup, _G.IsInRaid, _G.UnitExists, _G.C_UnitAuras, _G.GetItemCount, _G.C_Item, _G.GetItemCooldown, _G.C_Container, _G.InCombatLockdown,
+                    _G.UnitGroupRolesAssigned, _G.UnitGUID, _G.NotifyInspect, _G.CanInspect }
+    local PB = WeintCodex.UIPaladinBuffs
+    local pbSaved = PB and { PB.specOf, PB.inspectQ, PB.inspecting, PB.On }
     local ok, err = pcall(function()
         local aura = nil
         _G.UnitClass = function() return "Hexenmeister", "WARLOCK" end
+        -- 1.1.9.0: nur mit Heiler in der Gruppe.
+        _G.UnitGroupRolesAssigned = function(u) return u == "party1" and "HEALER" or "NONE" end
+        _G.UnitGUID = function(u) return "G-" .. u end
         _G.IsInGroup = function() return true end
         _G.IsInRaid = function() return false end
         _G.InCombatLockdown = function() return false end
@@ -13366,10 +13372,37 @@ do
         assert(h2 and h2.text:find("herstellen", 1, true), "ohne Stein keine Erinnerung zum Herstellen")
         R.LearnedAny = oldLA
         _G.GetItemCount = function(id) return id == 16893 and 1 or 0 end
+        -- 1.1.9.0 (Spieler: "auch in Gruppen ab zwei Personen"): ohne Heiler still.
+        _G.UnitGroupRolesAssigned = function(u) return u == "party1" and "DAMAGER" or "NONE" end
+        assert(not R.SoulstoneHit(), "Erinnerung ohne Heiler in der Gruppe")
+        -- Ohne Rolle: Hexenmeister-Mitspieler ist sicher kein Heiler.
+        _G.UnitGroupRolesAssigned = function() return "NONE" end
+        assert(R.GroupHealer({ "player", "party1" }) == false, "Hexenmeister als Heiler gezaehlt")
+        assert(not R.SoulstoneHit(), "Erinnerung mit zwei Hexenmeistern")
+        -- Priester ohne Rolle: erst der Talentbaum entscheidet; bis dahin still,
+        -- und er wird zum Betrachten vorgemerkt.
+        _G.UnitClass = function(u)
+            if u == "party1" then return "Priester", "PRIEST" end
+            return "Hexenmeister", "WARLOCK"
+        end
+        PB.specOf, PB.inspectQ, PB.inspecting = {}, {}, nil
+        PB.On = function() return false end
+        local asked
+        _G.NotifyInspect = function(u) asked = u end
+        _G.CanInspect = function() return true end
+        assert(R.UnitIsHealer("party1") == nil, "Priester ohne Baum gilt schon als Heiler")
+        assert(not R.SoulstoneHit(), "Erinnerung, bevor der Baum bekannt ist")
+        assert(PB.inspecting == "G-party1" and asked == "party1", "Priester nicht betrachtet")
+        PB.specOf["G-party1"] = 3   -- Schatten
+        assert(R.UnitIsHealer("party1") == false and not R.SoulstoneHit(), "Schattenpriester als Heiler gezaehlt")
+        PB.specOf["G-party1"] = 2   -- Heilig
+        assert(R.SoulstoneHit(), "keine Erinnerung mit Heiligpriester")
         _G.UnitClass = function() return "Priester", "PRIEST" end
         assert(not R.SoulstoneHit(), "Erinnerung fuer andere Klasse")
     end)
-    _G.UnitClass, _G.IsInGroup, _G.IsInRaid, _G.UnitExists, _G.C_UnitAuras, _G.GetItemCount, _G.C_Item, _G.GetItemCooldown, _G.C_Container, _G.InCombatLockdown = unpack(saved, 1, 10)
+    _G.UnitClass, _G.IsInGroup, _G.IsInRaid, _G.UnitExists, _G.C_UnitAuras, _G.GetItemCount, _G.C_Item, _G.GetItemCooldown, _G.C_Container, _G.InCombatLockdown,
+        _G.UnitGroupRolesAssigned, _G.UnitGUID, _G.NotifyInspect, _G.CanInspect = unpack(saved, 1, 14)
+    if PB then PB.specOf, PB.inspectQ, PB.inspecting, PB.On = pbSaved[1], pbSaved[2], pbSaved[3], pbSaved[4] end
     Check(ok, "Erinnerungen: Seelenstein fuer Hexenmeister in der Gruppe" .. (ok and "" or (": " .. tostring(err))))
 end
 

@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.9.0",
+        date    = "11.12.2026",
+        notes   = {
+            "|cff7C6CFFDie Seelenstein-Erinnerung kommt nur noch mit Heiler in der Gruppe|r: Zu zweit beim Questen oder ohne Heiler schweigt sie jetzt. Heiler ist, wer die Rolle aus der Gruppensuche hat – sonst schaut WeintCodex außerhalb des Kampfes nach, ob ein Priester, Druide, Schamane oder Paladin den Heilerbaum geskillt hat.",
+        },
+    },
+    {
         version = "1.1.8.0",
         date    = "11.12.2026",
         notes   = {

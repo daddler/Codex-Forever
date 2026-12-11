@@ -1037,6 +1037,17 @@ Seit 6.2.0.0:
   nur, wo sie Vorschlag der Klasse ist, Begleiter bis 6.13.1.0 überall
   (seitdem wie die Waffe). Die Liste zeigte bis 6.13.1.0 alle Regeln,
   fremde blass mit „(hier aus)“ – seitdem nur die dieses Charakters.
+  **Seelenstein** (1.0.16.5, `R.SoulstoneHit`): für Hexenmeister in der
+  Gruppe, Stein bereit, niemand trägt ihn. Seit 1.1.9.0 (Spieler: „auch
+  in Gruppen ab zwei Personen“) nur mit **Heiler** in der Gruppe
+  (`R.GroupHealer`/`R.UnitIsHealer`): Rolle aus `UnitGroupRolesAssigned`,
+  sonst bei Heilerklassen der Baum mit den meisten Punkten über das
+  Betrachten – dieselbe Warteschlange wie „Segen verteilen“
+  (`PB.QueueInspect`/`PB.InspectNext`, eine Frage zur Zeit, 5 s
+  Zeitsperre `PB.INSPECT_WAIT`, nie im Kampf); läuft „Segen verteilen“
+  nicht, treibt die Erinnerung sie selbst (`R.AskTrees`, `INSPECT_READY`
+  → `R.OnInspect`). Die Klasse allein macht keinen Heiler; unbekannt =
+  keine Erinnerung.
   **Munition und Vorrat** (6.6.0.6, Beta-Test „Erinnerung bei zu wenig
   Munition“): `ammo` liest den Munitionsplatz (Platz 0,
   `GetInventoryItemID`/`GetInventoryItemCount`); ist er leer, nachdem

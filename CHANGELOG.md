@@ -9,6 +9,17 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.9.0] – 2026-12-11
+
+Seelenstein-Erinnerung nur mit Heiler in der Gruppe.
+
+### Geändert
+- Spieler: „Seelenstein vergeben wird auch in Gruppen ab zwei Personen angezeigt“; Wunsch: nur erinnern, wenn ein Heiler in der Gruppe ist. `R.SoulstoneHit` (`ui/reminders.lua`) verlangt jetzt `R.GroupHealer(units) == true`: Rolle `HEALER` aus `UnitGroupRolesAssigned`, ohne Rolle bei Priester/Druide/Schamane/Paladin der Baum mit den meisten Punkten (Betrachten über die Warteschlange von „Segen verteilen“, `PB.TREE_ROLE`). Unbekannt = keine Erinnerung; die Klasse allein zählt nicht (Vergelter, Schattenpriester).
+- `ui/paladinbuffs.lua`: eine unbeantwortete Betrachten-Frage gilt nach 5 s als verloren (`PB.INSPECT_WAIT`) – vorher blieb die Warteschlange stehen, wenn ein anderes Addon dazwischen fragte.
+
+### Nicht im Spiel geprüft
+- Ob Forever bei selbst gebildeten Gruppen Rollen vergibt und ob das Betrachten die Talentpunkte der Mitspieler liefert. Ohne beides bleibt die Erinnerung lieber still.
+
 ## [1.1.8.0] – 2026-12-11
 
 Seite „Bosse“ wie DBM/BigWigs: jeder Boss, jede Fähigkeit, einzeln einstellbar.

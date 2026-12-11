@@ -256,14 +256,19 @@ function PB.QueueInspect(unit, guid)
     if not guid or PB.specOf[guid] or PB.inspectQ[guid] then return end
     PB.inspectQ[guid] = unit
 end
+-- 1.1.9.0: auch die Seelenstein-Erinnerung fragt hierueber (ui/reminders.lua).
+-- Kommt keine Antwort (ein anderes Addon fragte dazwischen), haengt die
+-- Frage nicht fuer immer: nach 5 s gilt sie als verloren.
+PB.INSPECT_WAIT = 5
 function PB.InspectNext()
+    if PB.inspecting and Now() - (PB.inspectAt or 0) > PB.INSPECT_WAIT then PB.inspecting = nil end
     if PB.inspecting or K.InCombat() or not _G.NotifyInspect then return end
     local f = _G.InspectFrame
     if f and f.IsShown and f:IsShown() then return end
     for guid, unit in pairs(PB.inspectQ) do
         PB.inspectQ[guid] = nil
         if Call(_G.UnitGUID, unit) == guid and Call(_G.CanInspect, unit) then
-            PB.inspecting = guid
+            PB.inspecting, PB.inspectAt = guid, Now()
             pcall(_G.NotifyInspect, unit)
             return
         end
