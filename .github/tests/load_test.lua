@@ -31639,35 +31639,69 @@ do
         A.Tick(nil, 0.1)
         assert(FG.flight.points > p0, "Strecke bringt keine Punkte")
         -- Zusammenstoss: ein Leben weg, Tempo runter, kurz sicher.
+        A.p, A.curve, A.curveT, A.curveIn = 0, 0, 0, 99
         local c = A.cars[1]
-        c.live, c.lane, c.speed, c.y = true, 2, 0, A.CAR_Y
-        A.x, A.speed = A.lanes[2], 400
+        c.live, c.lane, c.speed, c.z = true, 2, A.speed, A.PZ
+        A.speed = 40
         A.Tick(nil, 0.01)
-        assert(A.lives == A.LIVES - 1 and A.speed < 400 and A.safe > 0 and not c.live, "Zusammenstoss nicht gewertet")
+        assert(A.lives == A.LIVES - 1 and A.speed < 40 and A.safe > 0 and not c.live, "Zusammenstoss nicht gewertet")
         local c2 = A.cars[2]
-        c2.live, c2.lane, c2.speed, c2.y = true, 2, 0, A.CAR_Y
+        c2.live, c2.lane, c2.speed, c2.z = true, 2, A.speed, A.PZ
         A.Tick(nil, 0.01)
         assert(A.lives == A.LIVES - 1, "unverwundbar, trotzdem Leben verloren")
         c2.live = false c2:Hide()
+        -- Daneben vorbei: andere Spur, kein Zusammenstoss.
+        A.safe = 0
+        local c3 = A.cars[3]
+        c3.live, c3.lane, c3.speed, c3.z = true, 1, A.speed, A.PZ
+        A.Tick(nil, 0.01)
+        assert(A.lives == A.LIVES - 1 and c3.live, "Wagen auf der Nachbarspur gerammt")
+        c3.live = false c3:Hide()
+        -- Ferne Wagen werden klein, nahe gross (Tiefe -> Massstab).
+        local far = A.cars[4]
+        far.live, far.lane, far.speed, far.z = true, 2, A.speed, 20
+        A.Tick(nil, 0.001)
+        assert(far._scale < 0.1, "ferner Wagen zu gross: " .. tostring(far._scale))
+        far.z = 1.2
+        A.Tick(nil, 0.001)
+        assert(far._scale > 0.7, "naher Wagen zu klein: " .. tostring(far._scale))
+        far.live = false far:Hide()
         -- Muenze
         local coin = A.coins[1]
-        coin.live, coin.x, coin.y = true, A.x - 10, A.CAR_Y + 10
+        coin.live, coin.lane, coin.z = true, 2, A.PZ
         local p1 = FG.flight.points
         A.Tick(nil, 0.001)
         assert(not coin.live and FG.flight.points >= p1 + A.COIN_PTS, "Muenze nicht eingesammelt")
         -- Oel: schleudern
         A.safe = 0
         local oil = A.oils[1]
-        oil.live, oil.x, oil.y = true, A.x - 15, A.CAR_Y + 10
+        oil.live, oil.lane, oil.z = true, 2, A.PZ
         A.Tick(nil, 0.001)
         assert(A.skid > 0 and A.drift ~= 0, "Oel ohne Schleudern")
         oil.live = false oil:Hide()
+        A.skid, A.drift = 0, 0
+        -- Neben der Strasse wird man langsamer; die Kurve zieht nach aussen.
+        A.p, A.speed = 1.3, 30
+        A.Tick(nil, 0.1)
+        assert(A.speed < 30, "neben der Strasse nicht langsamer")
+        A.p, A.curve, A.curveT, A.speed = 0, 1, 1, 30
+        A.Tick(nil, 0.1)
+        assert(A.p < 0, "Kurve zieht nicht nach aussen")
+        A.p, A.curve, A.curveT = 0, 0, 0
+        -- Strasse: unten breiter als oben, Streifen wechseln mit der Fahrt.
+        assert(A.HalfWidth(240) > 5 * A.HalfWidth(20), "keine Fluchtperspektive")
         -- Nie alle drei Spuren dicht.
         for i = 1, A.POOL do A.cars[i].live = false end
-        A.cars[1].live, A.cars[1].lane, A.cars[1].y = true, 1, 0
-        A.cars[2].live, A.cars[2].lane, A.cars[2].y = true, 3, 0
+        A.cars[1].live, A.cars[1].lane, A.cars[1].z = true, 1, A.ZFAR
+        A.cars[2].live, A.cars[2].lane, A.cars[2].z = true, 3, A.ZFAR
         assert(A.FreeLane() == nil and not A.SpawnCar(), "dritte Spur zugemacht")
         A.cars[1].live, A.cars[2].live = false, false
+        -- Dauerlauf: eine Minute Fahrt mit Verkehr ohne Fehler.
+        A.Start()
+        A.lives = 1e9
+        for _ = 1, 1200 do A.Tick(nil, 0.05) end
+        assert(A.dist > 100 and A.speed > A.START, "Dauerlauf: keine Fahrt")
+        A.Start()
         -- Ohne Leben: aus, "Neues Rennen"
         A.lives, A.safe = 1, 0
         assert(A.Crash(nil) == "over" and A.over and A.again:IsShown(), "Totalschaden ohne Ende")
@@ -31688,7 +31722,7 @@ do
         FG.flight.scores = {}
         FG.Close()
     end)
-    Check(ok, "Flugspiele: Autorennen (Punkte, Zusammenstoss, Muenze, Oel, freie Spur, Ende) und Auswahl 2 x 3" .. (ok and "" or (": " .. tostring(err))))
+    Check(ok, "Flugspiele: Autorennen in 3D (Punkte, Zusammenstoss, Tiefe, Muenze, Oel, Strassenrand, Kurve, freie Spur, Ende) und Auswahl 2 x 3" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.0.8.0: zwei neue Flugspiele - Paare und Runenfolge.

@@ -44,7 +44,7 @@ FG.GAMES = {
     { key = "pairs",   name = "Paare",       hint = "Zwei Karten aufdecken – gleiche Zauber bleiben liegen. Wer sich mehr merkt, verdeckt weniger." },
     { key = "runes",   name = "Runenfolge",  hint = "Die Runen leuchten nacheinander auf – klick sie in derselben Folge nach. Jede Runde eine mehr." },
     -- 1.1.11.0 (Wunsch: "ein Autorennen").
-    { key = "race",    name = "Autorennen",  hint = "Dein Wagen folgt der Maus: langsamere Wagen überholen, Münzen einsammeln, Ölflecken meiden. Drei Leben – es wird immer schneller." },
+    { key = "race",    name = "Autorennen",  hint = "Rennen in 3D: Dein Wagen folgt der Maus. Langsamere Wagen überholen, Münzen einsammeln, Ölflecken meiden, auf der Straße bleiben. Drei Leben – es wird immer schneller." },
 }
 -- 1.1.11.0 (Wunsch: "2 Reihen à 3 Spiele, kompakter"): kurze Zeile auf der
 -- Karte, die ganze Erklaerung im Tooltip der Karte.
@@ -1148,22 +1148,34 @@ function R.Start()
 end
 
 --------------------------------------------------
--- Autorennen (1.1.11.0)
+-- Autorennen (1.1.11.0, in 3D)
 --------------------------------------------------
--- Wunsch: "ein neues Flugspiel - ein Autorennen". Von oben: drei Spuren,
--- dein Wagen unten folgt der Maus (waagerecht, mit begrenzter Lenkung).
--- Langsamere Wagen ueberholen, Muenzen einsammeln (+25), Oelflecken
--- schleudern dich kurz zur Seite. Jeder Meter zaehlt (+1 je 10 Bildpunkte),
--- schneller wird es von selbst. Drei Leben; ein Zusammenstoss kostet eins
--- und Tempo, danach kurz unverwundbar. Ohne Leben: "Neues Rennen".
--- Ein Takt nur, solange das Brett zu sehen ist; alles aus festen Pools,
--- nichts je Bild angelegt.
-local A = { cars = {}, coins = {}, oils = {}, lanes = { 120, 200, 280 },
-    ROAD_L = 80, ROAD_R = 320, CAR_W = 30, CAR_H = 52, CAR_Y = 330,
-    START = 170, MAX = 470, ACCEL = 7, STEER = 430, POOL = 6, COINS = 4, OILS = 2,
-    LIVES = 3, SAFE = 1.6, SKID = 0.7, COIN_PTS = 25, DASH = 46 }
-A.TRAFFIC = { 1, 2, 3, 6, 7 }
+-- Wunsch: "ein neues Flugspiel - ein Autorennen", dann: "kann man das
+-- Rennen vielleicht 3D machen?". Pseudo-3D wie die alten Spielhallen-Rennen,
+-- eigener Code: die Strasse besteht aus waagerechten Streifen unter dem
+-- Horizont; je Streifen gibt die Tiefe z = ZK / dy (dy = Abstand zum
+-- Horizont) die Breite (proportional zu dy) und - ueber die gefahrene
+-- Strecke - den Wechsel hell/dunkel, der die Fahrt sichtbar macht. Kurven
+-- verschieben die fernen Streifen seitlich (quadratisch zum Horizont hin)
+-- und druecken den Wagen nach aussen. Gegner, Muenzen und Oel haben eine
+-- Tiefe z und eine Spur; gezeichnet mit SetScale(dy / DYMAX), naehere ueber
+-- fernere. Der eigene Wagen steht unten in der Mitte, die Strasse bewegt
+-- sich unter ihm (A.p = seitliche Lage, -1..1 = Strassenrand).
+-- Steuern: waagerecht mit der Maus. Drei Leben, Muenzen +50, Oel schleudert,
+-- neben der Strasse wird man langsamer. Ein Takt nur bei offenem Brett,
+-- alles aus festen Pools - nichts je Bild angelegt.
+local A = { cars = {}, coins = {}, oils = {}, rows = {}, hills = {},
+    HORIZON = 150, DYMAX = 250, ROWH = 5, ZK = 250, HW = 230, SEG = 2.2,
+    CURVE_PX = 170, ZFAR = 60, ZGONE = 0.55, PY = 394,
+    START = 14, MAX = 42, ACCEL = 0.35, STEER = 2.4, PULL = 1.1,
+    POOL = 6, COINS = 4, OILS = 2, LIVES = 3, SAFE = 1.6, SKID = 0.7, COIN_PTS = 50,
+    CAR_W = 90, CAR_H = 60, HIT_CAR = 0.40, HIT_COIN = 0.32, HIT_OIL = 0.36 }
+A.LANES = { -0.62, 0, 0.62 }
+A.CURVES = { -1, -0.6, 0, 0, 0.6, 1 }
+A.TRAFFIC = { 1, 2, 3, 6, 7, 5 }
 A.SOUND_PATH = "Interface\\AddOns\\WeintCodex\\media\\sounds\\"
+A.PZ = A.ZK / (A.PY - A.HORIZON)      -- Tiefe des eigenen Wagens
+A.PSCALE = (A.PY - A.HORIZON) / A.DYMAX  -- gleich gross wie andere in dieser Tiefe
 FG.A = A
 
 function A.Sound(name)
@@ -1171,48 +1183,57 @@ function A.Sound(name)
     return pcall(_G.PlaySoundFile, A.SOUND_PATH .. name .. ".ogg", "Master")
 end
 
--- Ein Wagen aus Flaechen: Karosserie, Scheibe, vier Raeder.
-local function Car(parent, w, h, col)
+-- Ein Wagen von hinten, aus Flaechen (90 x 60 bei Massstab 1): Schatten,
+-- Raeder, Karosserie, Dach mit Heckscheibe, zwei Ruecklichter.
+local function Car(parent, col)
     local f = CreateFrame("Frame", nil, parent)
-    f:SetSize(w, h)
-    local wheel = GC.raidMark8
-    f.wheels = {}
-    for i = 1, 4 do
-        local t = f:CreateTexture(nil, "ARTWORK", nil, 1)
-        t:SetColorTexture(wheel[1] * 0.08, wheel[2] * 0.08, wheel[3] * 0.08, 1)
-        t:SetSize(6, 12)
-        t:SetPoint(i <= 2 and "TOPLEFT" or "BOTTOMLEFT", f, i <= 2 and "TOPLEFT" or "BOTTOMLEFT", (i % 2 == 1) and -3 or (w - 3), i <= 2 and -6 or 6)
-        f.wheels[i] = t
+    f:SetSize(A.CAR_W, A.CAR_H)
+    local function Box(layer, sub, w, h, point, x, y)
+        local t = f:CreateTexture(nil, layer, nil, sub)
+        t:SetSize(w, h)
+        t:SetPoint(point, f, point, x, y)
+        return t
     end
-    f.body = f:CreateTexture(nil, "ARTWORK", nil, 2)
-    f.body:SetAllPoints(f)
-    f.glass = f:CreateTexture(nil, "ARTWORK", nil, 3)
-    f.glass:SetPoint("TOPLEFT", f, "TOPLEFT", 4, -12)
-    f.glass:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -12)
-    f.glass:SetHeight(9)
-    f.glass:SetColorTexture(0, 0, 0, 0.55)
-    f.back = f:CreateTexture(nil, "ARTWORK", nil, 3)
-    f.back:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 4, 8)
-    f.back:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -4, 8)
-    f.back:SetHeight(6)
-    f.back:SetColorTexture(0, 0, 0, 0.45)
-    if col then f.body:SetColorTexture(col[1], col[2], col[3], 1) end
+    f.shadow = Box("BACKGROUND", 0, 96, 12, "BOTTOM", 0, -4)
+    f.shadow:SetTexture(K.MEDIA .. "disc")
+    f.shadow:SetVertexColor(0, 0, 0, 0.45)
+    f.wheelL = Box("ARTWORK", 0, 18, 16, "BOTTOMLEFT", 2, 0)
+    f.wheelR = Box("ARTWORK", 0, 18, 16, "BOTTOMRIGHT", -2, 0)
+    for _, w in ipairs({ f.wheelL, f.wheelR }) do w:SetColorTexture(0.06, 0.06, 0.07, 1) end
+    f.body = Box("ARTWORK", 1, 90, 30, "BOTTOM", 0, 8)
+    f.roof = Box("ARTWORK", 1, 62, 20, "BOTTOM", 0, 38)
+    f.glass = Box("ARTWORK", 2, 52, 13, "BOTTOM", 0, 40)
+    f.glass:SetColorTexture(0, 0, 0, 0.6)
+    f.bumper = Box("ARTWORK", 2, 70, 5, "BOTTOM", 0, 10)
+    f.bumper:SetColorTexture(0, 0, 0, 0.35)
+    local r = GC.raidMark7
+    f.lightL = Box("ARTWORK", 3, 16, 7, "TOPLEFT", 6, -26)
+    f.lightR = Box("ARTWORK", 3, 16, 7, "TOPRIGHT", -6, -26)
+    for _, l in ipairs({ f.lightL, f.lightR }) do l:SetColorTexture(r[1], r[2], r[3], 1) end
+    function f.Paint(c)
+        f.body:SetColorTexture(c[1] * 0.85, c[2] * 0.85, c[3] * 0.85, 1)
+        f.roof:SetColorTexture(c[1] * 0.65, c[2] * 0.65, c[3] * 0.65, 1)
+    end
+    if col then f.Paint(col) end
+    f._scale, f._level = 1, -1
     return f
 end
 A.Car = Car
 
-local function Hits(ax, ay, aw, ah, bx, by, bw, bh, m)
-    m = m or 4
-    return ax + m < bx + bw and bx + m < ax + aw and ay + m < by + bh and by + m < ay + ah
+-- Lage eines Streifens: Mitte der Strasse und halbe Breite bei Abstand dy.
+function A.Center(dy)
+    local k = 1 - dy / A.DYMAX
+    return 200 + A.curve * A.CURVE_PX * k * k - A.p * A.HW * dy / A.DYMAX
 end
-A.Hits = Hits
+function A.HalfWidth(dy) return A.HW * dy / A.DYMAX end
 
--- Freie Spur oben? Nie alle drei Spuren auf derselben Hoehe dicht.
+-- Freie Spur ganz hinten? Nie alle drei Spuren in derselben Ferne dicht.
+A.busy = {}
 function A.FreeLane()
     local busy, nb = A.busy, 0
     for i = 1, 3 do busy[i] = false end
     for _, c in ipairs(A.cars) do
-        if c.live and c.y < A.CAR_H * 2.2 then busy[c.lane] = true end
+        if c.live and c.z > A.ZFAR - 14 then busy[c.lane] = true end
     end
     for i = 1, 3 do if busy[i] then nb = nb + 1 end end
     if nb >= 2 then return nil end
@@ -1223,49 +1244,56 @@ function A.FreeLane()
     end
     return nil
 end
-A.busy = {}
 
 function A.SpawnCar()
     local lane = A.FreeLane()
     if not lane then return false end
     for _, c in ipairs(A.cars) do
         if not c.live then
-            c.live, c.lane, c.y = true, lane, -A.CAR_H - 4
-            c.speed = 50 + math.random() * 90
-            local col = GC["raidMark" .. A.TRAFFIC[Rand(#A.TRAFFIC)]]
-            c.body:SetColorTexture(col[1] * 0.85, col[2] * 0.85, col[3] * 0.85, 1)
-            c:ClearAllPoints()
-            c:SetPoint("TOPLEFT", A.road, "TOPLEFT", A.lanes[lane] - A.CAR_W / 2, -c.y)
-            c:Show()
+            c.live, c.lane, c.z = true, lane, A.ZFAR
+            c.speed = 3 + math.random() * 7
+            c.Paint(GC["raidMark" .. A.TRAFFIC[Rand(#A.TRAFFIC)]])
             return true
         end
     end
     return false
 end
 
-local function SpawnThing(list, size)
+local function SpawnThing(list)
     for _, t in ipairs(list) do
         if not t.live then
-            t.live, t.x, t.y = true, A.lanes[Rand(3)] - size / 2 + (math.random() * 20 - 10), -size - 4
-            t:ClearAllPoints()
-            t:SetPoint("TOPLEFT", A.road, "TOPLEFT", t.x, -t.y)
-            t:Show()
+            t.live, t.lane, t.z = true, Rand(3), A.ZFAR
             return true
         end
     end
     return false
+end
+
+-- Ein Ding mit Tiefe z und Spur zeichnen (oder verstecken).
+local function Place(o, w)
+    local z = o.z
+    if z > A.ZFAR or z < A.ZGONE then o:Hide() return end
+    local dy = A.ZK / z
+    local scale = dy / A.DYMAX
+    if scale < 0.035 then o:Hide() return end
+    if math.abs(o._scale - scale) > 0.001 then o:SetScale(scale) o._scale = scale end
+    local x = A.Center(dy) + A.LANES[o.lane] * A.HalfWidth(dy)
+    o:SetPoint("BOTTOM", A.board, "TOPLEFT", x / scale, -(A.HORIZON + dy) / scale)
+    local lvl = A.level + 2 + math.floor(scale * 24)
+    if o._level ~= lvl then o:SetFrameLevel(lvl) o._level = lvl end
+    o:Show()
 end
 
 function A.Paint()
     if A.info then
-        A.info:SetText("Leben " .. A.lives .. "   ·   " .. math.floor(A.speed * 0.6) .. " km/h")
+        A.info:SetText("Leben " .. A.lives .. "   ·   " .. math.floor(A.speed * 4) .. " km/h")
     end
 end
 
 function A.Crash(c)
     A.lives = A.lives - 1
     if c then c.live = false c:Hide() end
-    A.speed = math.max(A.START, A.speed * 0.6)
+    A.speed = math.max(A.START, A.speed * 0.5)
     A.safe = A.SAFE
     A.Paint()
     if A.lives <= 0 then
@@ -1279,66 +1307,136 @@ function A.Crash(c)
     return "crash"
 end
 
--- Ein Schritt um `el` Sekunden. Liefert nichts; Zustand in A.
+-- Strasse zeichnen: je Streifen Lage, Breite und (bei Wechsel) Farbe.
+function A.DrawRoad()
+    local G, R = A.colGrass, A.colRoad
+    for j, row in ipairs(A.rows) do
+        local dy = (j - 0.5) * A.ROWH
+        local hw = A.HalfWidth(dy)
+        local c = A.Center(dy)
+        local par = math.floor((A.ZK / dy + A.dist) / A.SEG) % 2
+        if row.par ~= par then
+            row.par = par
+            local g, r = G[par + 1], R[par + 1]
+            row.grass:SetColorTexture(g[1], g[2], g[3], 1)
+            row.road:SetColorTexture(r[1], r[2], r[3], 1)
+            local k = A.colKerb[par + 1]
+            row.kerbL:SetColorTexture(k[1], k[2], k[3], 1)
+            row.kerbR:SetColorTexture(k[1], k[2], k[3], 1)
+            row.line1:SetShown(par == 0)
+            row.line2:SetShown(par == 0)
+        end
+        local y = -(A.HORIZON + (j - 1) * A.ROWH)
+        local kw = math.max(1, hw * 0.09)
+        local lw = math.max(1, hw * 0.025)
+        row.road:SetWidth(math.max(1, 2 * hw))
+        row.road:SetPoint("TOPLEFT", A.board, "TOPLEFT", c - hw, y)
+        row.kerbL:SetWidth(kw)
+        row.kerbL:SetPoint("TOPLEFT", A.board, "TOPLEFT", c - hw - kw, y)
+        row.kerbR:SetWidth(kw)
+        row.kerbR:SetPoint("TOPLEFT", A.board, "TOPLEFT", c + hw, y)
+        row.line1:SetWidth(lw)
+        row.line1:SetPoint("TOPLEFT", A.board, "TOPLEFT", c - hw * 0.31 - lw / 2, y)
+        row.line2:SetWidth(lw)
+        row.line2:SetPoint("TOPLEFT", A.board, "TOPLEFT", c + hw * 0.31 - lw / 2, y)
+    end
+    for _, h in ipairs(A.hills) do
+        local x = (h.x0 + A.hill) % 560 - 80
+        h:SetPoint("BOTTOM", A.board, "TOPLEFT", x, -A.HORIZON - 2)
+    end
+end
+
+-- Waagerechte Lage der Maus auf dem Brett (0..400) oder nil.
+function A.MouseX()
+    local b = A.board
+    if not (b and _G.GetCursorPosition and b.GetLeft and b.GetEffectiveScale) then return nil end
+    local cx = K.Plain((_G.GetCursorPosition()))
+    local l, sc = K.Plain(b:GetLeft()), K.Plain(b:GetEffectiveScale())
+    if type(cx) ~= "number" or type(l) ~= "number" or type(sc) ~= "number" or sc <= 0 then return nil end
+    return cx / sc - l
+end
+
+local function Near(o, width)
+    return o.live and o.z <= A.PZ + 0.35 and o.z >= A.PZ - 0.3 and math.abs(A.LANES[o.lane] - A.p) < width
+end
+
+-- Ein Schritt um `el` Sekunden.
 function A.Tick(_, el)
     el = el or 0
     if el > 0.1 then el = 0.1 end
     if A.over then return end
-    A.speed = math.min(A.MAX, A.speed + A.ACCEL * el)
-    local dy = A.speed * el
-    -- Mittelstreifen
-    A.dash = (A.dash + dy) % A.DASH
-    for i, d in ipairs(A.dashes) do
-        d:SetPoint("TOPLEFT", A.road, "TOPLEFT", d.x, -((d.row - 1) * A.DASH + A.dash - A.DASH))
+    local off = math.abs(A.p) > 1.05
+    if off then
+        A.speed = math.max(8, A.speed - 18 * el)
+    else
+        A.speed = math.min(A.MAX, A.speed + A.ACCEL * el)
     end
-    -- Punkte fuer die Strecke
-    A.meter = A.meter + dy / 10
+    local dz = A.speed * el
+    A.dist = A.dist + dz
+    A.meter = A.meter + dz
     if A.meter >= 1 then
         local n = math.floor(A.meter)
         A.meter = A.meter - n
         FG.AddScore(n)
     end
-    -- Lenken: zur Maus, hoechstens A.STEER Bildpunkte je Sekunde; beim
-    -- Schleudern treibt der Wagen.
+    -- Kurven: Ziel wechselt alle paar Sekunden, die Strasse folgt weich.
+    A.curveIn = A.curveIn - el
+    if A.curveIn <= 0 then
+        A.curveT = A.CURVES[Rand(#A.CURVES)]
+        A.curveIn = 3 + math.random() * 3
+    end
+    local dc = A.curveT - A.curve
+    local cs = 0.6 * el
+    if dc > cs then dc = cs elseif dc < -cs then dc = -cs end
+    A.curve = A.curve + dc
+    A.hill = (A.hill - A.curve * A.speed * el * 1.2) % 560
+    -- Lenken: zur Maus; die Kurve zieht nach aussen; Oel schleudert.
     if A.skid > 0 then
         A.skid = A.skid - el
-        A.x = A.x + A.drift * el
+        A.p = A.p + A.drift * el
     else
-        local tx = A.MouseX()
-        if tx then
-            local d = tx - A.x
-            local step = A.STEER * el
-            if d > step then d = step elseif d < -step then d = -step end
-            A.x = A.x + d
+        local mx = A.MouseX()
+        if mx then
+            local t = (mx - 200) / 160
+            if t > 1.3 then t = 1.3 elseif t < -1.3 then t = -1.3 end
+            local d = t - A.p
+            local st = A.STEER * el
+            if d > st then d = st elseif d < -st then d = -st end
+            A.p = A.p + d
         end
     end
-    local minX, maxX = A.ROAD_L + A.CAR_W / 2 + 2, A.ROAD_R - A.CAR_W / 2 - 2
-    if A.x < minX then A.x, A.drift = minX, math.abs(A.drift) elseif A.x > maxX then A.x, A.drift = maxX, -math.abs(A.drift) end
-    A.player:SetPoint("TOPLEFT", A.road, "TOPLEFT", A.x - A.CAR_W / 2, -A.CAR_Y)
+    A.p = A.p - A.curve * (A.speed / A.MAX) * A.PULL * el
+    if A.p > 1.5 then A.p = 1.5 elseif A.p < -1.5 then A.p = -1.5 end
+    A.DrawRoad()
+    -- Eigener Wagen: rueckt ein wenig in die Richtung, in die er lenkt.
+    if el > 0 then
+        local k = el * 8
+        if k > 1 then k = 1 end
+        A.vel = A.vel + ((A.p - A.lastP) / el - A.vel) * k
+    end
+    A.lastP = A.p
+    A.player:SetPoint("BOTTOM", A.board, "TOPLEFT", (200 + A.vel * 12) / A.PSCALE, -A.PY / A.PSCALE)
     if A.safe > 0 then
         A.safe = A.safe - el
         A.player:SetAlpha((math.floor(A.safe * 8) % 2 == 0) and 0.35 or 1)
     else
         A.player:SetAlpha(1)
     end
-    -- Verkehr
+    -- Verkehr, Muenzen, Oel
     A.spawnIn = A.spawnIn - el
     if A.spawnIn <= 0 then
         A.SpawnCar()
-        A.spawnIn = (0.55 + math.random() * 0.7) * A.START / A.speed + 0.25
-        if math.random() < 0.35 then SpawnThing(A.coins, 20) end
-        if math.random() < 0.10 then SpawnThing(A.oils, 30) end
+        A.spawnIn = (0.8 + math.random() * 0.9) * A.START / A.speed + 0.3
+        if math.random() < 0.4 then SpawnThing(A.coins) end
+        if math.random() < 0.12 then SpawnThing(A.oils) end
     end
-    local px = A.x - A.CAR_W / 2
     for _, c in ipairs(A.cars) do
         if c.live then
-            c.y = c.y + (A.speed - c.speed) * el
-            if c.y > 400 + 4 then
-                c.live = false
-                c:Hide()
+            c.z = c.z - (A.speed - c.speed) * el
+            if c.z < A.ZGONE then c.live = false c:Hide()
             else
-                c:SetPoint("TOPLEFT", A.road, "TOPLEFT", A.lanes[c.lane] - A.CAR_W / 2, -c.y)
-                if A.safe <= 0 and Hits(px, A.CAR_Y, A.CAR_W, A.CAR_H, A.lanes[c.lane] - A.CAR_W / 2, c.y, A.CAR_W, A.CAR_H) then
+                Place(c)
+                if A.safe <= 0 and Near(c, A.HIT_CAR) then
                     if A.Crash(c) == "over" then return end
                 end
             end
@@ -1346,29 +1444,28 @@ function A.Tick(_, el)
     end
     for _, t in ipairs(A.coins) do
         if t.live then
-            t.y = t.y + A.speed * el
-            if t.y > 404 then t.live = false t:Hide()
+            t.z = t.z - A.speed * el
+            if t.z < A.ZGONE then t.live = false t:Hide()
+            elseif Near(t, A.HIT_COIN) then
+                t.live = false
+                t:Hide()
+                FG.AddScore(A.COIN_PTS)
+                A.coinsGot = A.coinsGot + 1
+                A.Sound("hoch")
             else
-                t:SetPoint("TOPLEFT", A.road, "TOPLEFT", t.x, -t.y)
-                if Hits(px, A.CAR_Y, A.CAR_W, A.CAR_H, t.x, t.y, 20, 20, 0) then
-                    t.live = false
-                    t:Hide()
-                    FG.AddScore(A.COIN_PTS)
-                    A.coinsGot = A.coinsGot + 1
-                    A.Sound("hoch")
-                end
+                Place(t)
             end
         end
     end
     for _, t in ipairs(A.oils) do
         if t.live then
-            t.y = t.y + A.speed * el
-            if t.y > 404 then t.live = false t:Hide()
+            t.z = t.z - A.speed * el
+            if t.z < A.ZGONE then t.live = false t:Hide()
             else
-                t:SetPoint("TOPLEFT", A.road, "TOPLEFT", t.x, -t.y)
-                if A.skid <= 0 and Hits(px, A.CAR_Y, A.CAR_W, A.CAR_H, t.x, t.y, 30, 18, 6) then
+                Place(t)
+                if A.skid <= 0 and Near(t, A.HIT_OIL) then
                     A.skid = A.SKID
-                    A.drift = (math.random() < 0.5 and -1 or 1) * (120 + math.random() * 80)
+                    A.drift = (math.random() < 0.5 and -1 or 1) * (1.2 + math.random() * 0.6)
                     A.Sound("trill")
                 end
             end
@@ -1378,105 +1475,117 @@ function A.Tick(_, el)
     if A.clock >= 0.5 then A.clock = 0 A.Paint() end
 end
 
--- Waagerechte Lage der Maus auf der Strasse (0..400) oder nil.
-function A.MouseX()
-    local road = A.road
-    if not (road and _G.GetCursorPosition and road.GetLeft and road.GetEffectiveScale) then return nil end
-    local cx = K.Plain((_G.GetCursorPosition()))
-    local l, sc = K.Plain(road:GetLeft()), K.Plain(road:GetEffectiveScale())
-    if type(cx) ~= "number" or type(l) ~= "number" or type(sc) ~= "number" or sc <= 0 then return nil end
-    return cx / sc - l
-end
-
 BuildRace = function()
     local v = View("race")
-    local road = CreateFrame("Frame", nil, v)
-    road:SetSize(FG.BOARD, FG.BOARD)
-    road:SetPoint("TOP", v, "TOP", 0, -30)
-    if road.SetClipsChildren then road:SetClipsChildren(true) end
-    local g4 = GC.raidMark4
-    local grass = road:CreateTexture(nil, "BACKGROUND")
-    grass:SetAllPoints(road)
-    grass:SetColorTexture(g4[1] * 0.18, g4[2] * 0.28, g4[3] * 0.18, 1)
-    local s2 = GC.raidMark8
-    local asphalt = road:CreateTexture(nil, "BORDER")
-    asphalt:SetPoint("TOPLEFT", road, "TOPLEFT", A.ROAD_L, 0)
-    asphalt:SetPoint("BOTTOMRIGHT", road, "BOTTOMLEFT", A.ROAD_R, 0)
-    asphalt:SetColorTexture(s2[1] * 0.16, s2[2] * 0.16, s2[3] * 0.18, 1)
-    for _, x in ipairs({ A.ROAD_L, A.ROAD_R - 4 }) do
-        local edge = road:CreateTexture(nil, "BORDER", nil, 1)
-        edge:SetPoint("TOPLEFT", road, "TOPLEFT", x, 0)
-        edge:SetPoint("BOTTOMLEFT", road, "BOTTOMLEFT", x, 0)
-        edge:SetWidth(4)
-        edge:SetColorTexture(s2[1] * 0.8, s2[2] * 0.8, s2[3] * 0.8, 1)
+    local board = CreateFrame("Frame", nil, v)
+    board:SetSize(FG.BOARD, FG.BOARD)
+    board:SetPoint("TOP", v, "TOP", 0, -30)
+    if board.SetClipsChildren then board:SetClipsChildren(true) end
+    A.board = board
+    A.level = board:GetFrameLevel()
+    -- Farben: alles aus GameColors (core/ui.lua), nur abgedunkelt.
+    local b6, g4, w8, r7 = GC.raidMark6, GC.raidMark4, GC.raidMark8, GC.raidMark7
+    A.colGrass = { { g4[1] * 0.20, g4[2] * 0.34, g4[3] * 0.20 }, { g4[1] * 0.16, g4[2] * 0.27, g4[3] * 0.16 } }
+    A.colRoad = { { w8[1] * 0.24, w8[2] * 0.24, w8[3] * 0.26 }, { w8[1] * 0.21, w8[2] * 0.21, w8[3] * 0.23 } }
+    A.colKerb = { { w8[1] * 0.9, w8[2] * 0.9, w8[3] * 0.9 }, { r7[1] * 0.85, r7[2] * 0.85, r7[3] * 0.85 } }
+    local sky = board:CreateTexture(nil, "BACKGROUND", nil, 0)
+    sky:SetPoint("TOPLEFT", board, "TOPLEFT", 0, 0)
+    sky:SetPoint("TOPRIGHT", board, "TOPRIGHT", 0, 0)
+    sky:SetHeight(A.HORIZON)
+    sky:SetColorTexture(b6[1] * 0.35, b6[2] * 0.42, b6[3] * 0.62, 1)
+    local glow = board:CreateTexture(nil, "BACKGROUND", nil, 1)
+    glow:SetPoint("BOTTOMLEFT", board, "TOPLEFT", 0, -A.HORIZON)
+    glow:SetPoint("BOTTOMRIGHT", board, "TOPRIGHT", 0, -A.HORIZON)
+    glow:SetHeight(40)
+    glow:SetColorTexture(b6[1] * 0.55, b6[2] * 0.6, b6[3] * 0.75, 0.6)
+    for i = 1, 5 do
+        local h = board:CreateTexture(nil, "BACKGROUND", nil, 2)
+        h:SetTexture(K.MEDIA .. "disc")
+        local w = 120 + (i % 3) * 50
+        h:SetSize(w, w * 0.45)
+        h:SetVertexColor(g4[1] * 0.12, g4[2] * 0.2, g4[3] * 0.14, 1)
+        h.x0 = (i - 1) * 112
+        A.hills[i] = h
     end
-    A.dashes = {}
-    local rows = math.ceil(FG.BOARD / A.DASH) + 1
-    for _, x in ipairs({ 158, 238 }) do
-        for r = 1, rows do
-            local d = road:CreateTexture(nil, "BORDER", nil, 2)
-            d:SetSize(4, A.DASH * 0.5)
-            d:SetColorTexture(s2[1] * 0.75, s2[2] * 0.75, s2[3] * 0.75, 1)
-            d.x, d.row = x, r
-            A.dashes[#A.dashes + 1] = d
-        end
+    local n = math.floor(A.DYMAX / A.ROWH)
+    for j = 1, n do
+        local row = {}
+        local y = -(A.HORIZON + (j - 1) * A.ROWH)
+        row.grass = board:CreateTexture(nil, "BORDER", nil, 0)
+        row.grass:SetPoint("TOPLEFT", board, "TOPLEFT", 0, y)
+        row.grass:SetPoint("TOPRIGHT", board, "TOPRIGHT", 0, y)
+        row.grass:SetHeight(A.ROWH)
+        row.road = board:CreateTexture(nil, "BORDER", nil, 1)
+        row.kerbL = board:CreateTexture(nil, "BORDER", nil, 2)
+        row.kerbR = board:CreateTexture(nil, "BORDER", nil, 2)
+        row.line1 = board:CreateTexture(nil, "BORDER", nil, 3)
+        row.line2 = board:CreateTexture(nil, "BORDER", nil, 3)
+        for _, t in ipairs({ row.road, row.kerbL, row.kerbR, row.line1, row.line2 }) do t:SetHeight(A.ROWH) end
+        local lc = A.colKerb[1]
+        row.line1:SetColorTexture(lc[1], lc[2], lc[3], 0.9)
+        row.line2:SetColorTexture(lc[1], lc[2], lc[3], 0.9)
+        A.rows[j] = row
     end
-    A.road = road
     local y1 = GC.raidMark1
     for i = 1, A.COINS do
-        local t = CreateFrame("Frame", nil, road)
-        t:SetSize(20, 20)
+        local t = CreateFrame("Frame", nil, board)
+        t:SetSize(34, 34)
         t.tex = t:CreateTexture(nil, "ARTWORK")
         t.tex:SetAllPoints(t)
         t.tex:SetTexture(K.MEDIA .. "disc")
         t.tex:SetVertexColor(y1[1], y1[2], y1[3], 1)
+        t._scale, t._level = 1, -1
         t:Hide()
         A.coins[i] = t
     end
     for i = 1, A.OILS do
-        local t = CreateFrame("Frame", nil, road)
-        t:SetSize(30, 18)
+        local t = CreateFrame("Frame", nil, board)
+        t:SetSize(110, 26)
         t.tex = t:CreateTexture(nil, "ARTWORK")
         t.tex:SetAllPoints(t)
         t.tex:SetTexture(K.MEDIA .. "disc")
-        t.tex:SetVertexColor(0, 0, 0, 0.8)
+        t.tex:SetVertexColor(0, 0, 0, 0.85)
+        t._scale, t._level = 1, -1
         t:Hide()
         A.oils[i] = t
     end
     for i = 1, A.POOL do
-        local c = Car(road, A.CAR_W, A.CAR_H)
+        local c = Car(board)
         c:Hide()
         A.cars[i] = c
     end
-    local acc = C.accent
-    A.player = Car(road, A.CAR_W, A.CAR_H, acc)
-    A.player:SetFrameLevel(road:GetFrameLevel() + 5)
-    local over = CreateFrame("Frame", nil, road)
-    over:SetAllPoints(road)
-    over:SetFrameLevel(road:GetFrameLevel() + 10)
+    A.player = Car(board, C.accent)
+    A.player:SetScale(A.PSCALE)
+    A.player:SetFrameLevel(A.level + 40)
+    local over = CreateFrame("Frame", nil, board)
+    over:SetAllPoints(board)
+    over:SetFrameLevel(A.level + 50)
     A.info = K.NewText(over, 12)
-    A.info:SetPoint("TOPLEFT", road, "TOPLEFT", 8, -8)
+    A.info:SetPoint("TOPLEFT", board, "TOPLEFT", 8, -8)
     A.info:SetJustifyH("LEFT")
     local tb = C.textBright
     A.info:SetTextColor(tb[1], tb[2], tb[3])
     A.msg = K.NewText(over, 22)
-    A.msg:SetPoint("CENTER", road, "CENTER", 0, 30)
+    A.msg:SetPoint("CENTER", board, "CENTER", 0, 30)
     A.msg:SetTextColor(tb[1], tb[2], tb[3])
     A.again = Button(over, "Neues Rennen", 160, 30, function() FG.Play("race") end)
-    A.again:SetPoint("CENTER", road, "CENTER", 0, -14)
+    A.again:SetPoint("CENTER", board, "CENTER", 0, -14)
     A.again:Hide()
-    v:SetScript("OnShow", function() road:SetScript("OnUpdate", A.Tick) end)
-    v:SetScript("OnHide", function() road:SetScript("OnUpdate", nil) end)
+    v:SetScript("OnShow", function() board:SetScript("OnUpdate", A.Tick) end)
+    v:SetScript("OnHide", function() board:SetScript("OnUpdate", nil) end)
 end
 
 function A.Start()
     A.speed, A.lives, A.over, A.safe, A.skid, A.drift = A.START, A.LIVES, false, 0, 0, 0
-    A.x, A.dash, A.meter, A.spawnIn, A.clock, A.coinsGot = 200, 0, 0, 0.8, 0, 0
+    A.p, A.lastP, A.vel, A.dist, A.meter, A.spawnIn, A.clock, A.coinsGot = 0, 0, 0, 0, 0, 0.8, 0, 0
+    A.curve, A.curveT, A.curveIn, A.hill = 0, 0, 2, 0
     for _, list in ipairs({ A.cars, A.coins, A.oils }) do
         for _, t in ipairs(list) do t.live = false t:Hide() end
     end
+    for _, row in ipairs(A.rows) do row.par = nil end
     if A.msg then A.msg:SetText("") end
     if A.again then A.again:Hide() end
+    if A.board then A.DrawRoad() end
     A.Paint()
 end
 
@@ -2283,13 +2392,16 @@ Build = function()
             lane2:SetColorTexture(w8[1] * 0.75, w8[2] * 0.75, w8[3] * 0.75, 1)
             lane2:SetSize(3, 14)
             lane2:SetPoint("BOTTOM", pic, "BOTTOM", 0, 4)
-            local car = FG.A.Car(pic, 18, 32, acc)
-            car:SetPoint("CENTER", pic, "CENTER", -13, -6)
-            car:SetFrameLevel(pic:GetFrameLevel() + 2)
+            -- Zwei Wagen von hinten, der eigene vorn (wie im Spiel).
             local c7 = GC.raidMark7
-            local other = FG.A.Car(pic, 18, 32, c7)
-            other:SetPoint("CENTER", pic, "CENTER", 13, 8)
+            local other = FG.A.Car(pic, c7)
+            other:SetScale(0.28)
+            other:SetPoint("BOTTOM", pic, "BOTTOM", 10 / 0.28, 30 / 0.28)
             other:SetFrameLevel(pic:GetFrameLevel() + 2)
+            local car = FG.A.Car(pic, acc)
+            car:SetScale(0.5)
+            car:SetPoint("BOTTOM", pic, "BOTTOM", -6 / 0.5, 6 / 0.5)
+            car:SetFrameLevel(pic:GetFrameLevel() + 4)
         else
             local h = pic:CreateTexture(nil, "ARTWORK")
             h:SetTexture(FG.HUHN)

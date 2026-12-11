@@ -15,7 +15,7 @@ Charakterfenster nach Art von ElvUI; Flugspiel Autorennen; Spieleauswahl 2 × 3.
 
 ### Neu
 - Charakterfenster (`ui/charilvl.lua`, Schalter `general.slotInfo`, an): Wunsch mit Bild eines anderen Charakterfensters („gerade der Itemlevel – sowas hat ElvUI ja auch“). Neben jedem Platz die Stufe vom Client in der Farbe der Qualität, darunter die Verzauberung aus dem Tooltip des Spiels („Verzaubert: …“, `EN.EnchantText`) oder „ohne Verzauberung“, wenn `ui/enchants.lua` den Platz als fehlend zählt. Unter Name und Stufe die durchschnittliche Gegenstandsstufe (`GetAverageItemLevel`, angelegt, zwei Stellen; „möglich“ mit den Taschen). Keine Antwort/0 = keine Zeile. Verhalten nach ElvUI, eigener Code. Einstellung unter Tooltip & Fenster.
-- Flugspiel „Autorennen“ (`ui/flightgames.lua`, `FG.A`, Code `a` in der Bestenliste `WCFG` – sonst nichts Neues nach außen): drei Spuren, Wagen folgt der Maus, Verkehr, Münzen, Ölflecken, drei Leben, Tempo steigt; „Neues Rennen“ nach dem Totalschaden.
+- Flugspiel „Autorennen“ (`ui/flightgames.lua`, `FG.A`, Code `a` in der Bestenliste `WCFG` – sonst nichts Neues nach außen): in Pseudo-3D (Straße mit Horizont und Fluchtpunkt aus Streifen, Kurven, Gegner wachsen aus der Ferne), drei Spuren, Wagen folgt der Maus, Verkehr, Münzen, Ölflecken, Straßenrand bremst, drei Leben, Tempo steigt; „Neues Rennen“ nach dem Totalschaden.
 - Spieleauswahl in zwei Reihen à drei Karten (Bild, Name, kurze Zeile, Erklärung im Tooltip); Bestenliste mit den Spielen in zwei Reihen.
 
 ### Bekannt

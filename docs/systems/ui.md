@@ -2112,15 +2112,28 @@ mehr als einen Eintrag gibt. `/wcui prüfen`: „Flugspiele: Bestenliste“.
 
 **Autorennen und Auswahl 2 × 3 (1.1.11.0).** Wunsch: „ein neues Flugspiel –
 ein Autorennen; bei der Spieleauswahl 2 Reihen à 3 Spiele, kompakter“.
-Sechstes Spiel `race` (Code `a` in `WCFG`, sonst nichts Neues nach außen):
-Strecke von oben, drei Spuren, der eigene Wagen folgt waagerecht der Maus
-(`A.STEER` Bildpunkte je Sekunde), langsamerer Verkehr, Münzen (+25),
-Ölflecken (Schleudern `A.SKID`), +1 je 10 Bildpunkte Strecke, Tempo steigt
-von selbst (`A.START` → `A.MAX`). Drei Leben, nach einem Zusammenstoß
-`A.SAFE` s unverwundbar und 60 % Tempo; ohne Leben „Neues Rennen“
-(`FG.Play("race")`, der Bestwert des Flugs bleibt). Nie alle drei Spuren auf
-gleicher Höhe dicht (`A.FreeLane`). Wagen nur aus Flächen (`A.Car`), Farben
-aus `GameColors`, Töne `hoch`/`tief`/`trill`/`fehler` aus `media/sounds/`.
+Sechstes Spiel `race` (Code `a` in `WCFG`, sonst nichts Neues nach außen).
+Nachgeschoben: „kann man das Rennen vielleicht 3D machen?“ – deshalb
+**Pseudo-3D** wie die alten Spielhallen-Rennen, keine echten Modelle: unter
+dem Horizont (`A.HORIZON`) waagerechte Streifen (`A.ROWH`); je Streifen
+Tiefe `z = A.ZK / dy`, halbe Breite proportional zu `dy`
+(`A.HalfWidth`), hell/dunkel nach `(z + Strecke) / A.SEG` – das macht die
+Fahrt sichtbar; Farbe wird nur beim Wechsel gesetzt. Kurven (`A.curve`)
+verschieben die fernen Streifen quadratisch zur Seite und ziehen den Wagen
+nach außen (`A.PULL`); Hügel am Horizont wandern mit. Der eigene Wagen steht
+unten in der Mitte, die Straße bewegt sich unter ihm (`A.p`, ±1 =
+Straßenrand; daneben langsamer). Verkehr, Münzen (+50) und Ölflecken
+(Schleudern `A.SKID`) haben Tiefe und Spur (`A.LANES`), gezeichnet mit
+`SetScale(dy / A.DYMAX)`, nähere über fernere; getroffen wird in der Tiefe
+des eigenen Wagens (`A.PZ`) bei gleicher Spur. Steuern waagerecht mit der
+Maus (`A.STEER` Straßenbreiten je Sekunde), Tempo steigt von selbst
+(`A.START` → `A.MAX`), +1 je Tiefeneinheit Strecke. Drei Leben, nach einem
+Zusammenstoß `A.SAFE` s unverwundbar und halbes Tempo; ohne Leben „Neues
+Rennen“ (`FG.Play("race")`, der Bestwert des Flugs bleibt). Nie alle drei
+Spuren in der Ferne dicht (`A.FreeLane`). Wagen von hinten nur aus Flächen
+(`A.Car`), Farben aus `GameColors`, Töne `hoch`/`tief`/`trill`/`fehler`.
+Je Bild etwa 50 Streifen × 5 Flächen neu gesetzt – im Spiel noch nicht
+gemessen, ob das auf schwachen Rechnern ruckelt.
 Takt nur bei offenem Brett, alles aus Pools. Die Auswahl zeigt die Spiele
 als Karten in `FG.CARD_COLS` (3) Spalten – Bild, Name, kurze Zeile
 (`FG.SHORT`), die ganze Erklärung im Tooltip; die Bestenliste ihre Pillen
