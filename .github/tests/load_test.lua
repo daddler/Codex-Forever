@@ -13511,6 +13511,21 @@ do
         on = { [1299346] = true }
         assert(R.Check(trueshot), "passives Talent als Aura des Volltreffers gezaehlt")
         assert(R.Check(aspect), "ohne Aspekt keine Erinnerung")
+        -- 1.1.10.2, gemessen (Gruppe, Blackrocktiefen, ausser Kampf): die
+        -- Liste ist gesperrt, die Frage je Nummer sagt "nichts" -> weiss nicht.
+        local locked = "GetAuraDataByIndex(): Auras cannot be accessed when secret while tainted by 'WeintCodex'"
+        G.C_UnitAuras.GetAuraDataByIndex = function() error(locked) end
+        G.C_UnitAuras.GetAuraSlots = function() error(locked) end
+        G.C_UnitAuras.GetAuraDataBySlot = function() return nil end
+        on = {}
+        assert(R.AurasLocked() == true, "Sperre nicht erkannt: " .. tostring(R._own.why))
+        assert(R.PlayerAura(aspect) == nil and R.Check(aspect) == nil and R.Check(trueshot) == nil,
+            "gesperrte Auren als fehlend gemeldet")
+        -- Wieder offen: Erinnerung wie vorher.
+        G.C_UnitAuras.GetAuraDataByIndex = function(_, i) return auras[i] end
+        G.C_UnitAuras.GetAuraSlots = nil
+        auras[1] = nil
+        assert(R.AurasLocked() == false and R.Check(aspect), "nach der Sperre keine Erinnerung mehr")
     end)
     for k, v in pairs(keep) do G[k] = v end
     for k in pairs(R._rankCache) do R._rankCache[k] = nil end

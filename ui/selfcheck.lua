@@ -444,7 +444,14 @@ Check("Erinnerungen: Buffs", function(add)
     end
     if n == 0 then add(SC.OPEN, "Keine Buff-Erinnerung für diesen Charakter.") end
     local own = R.OwnAuras and R.OwnAuras()
-    if not own then add("", "   Eigene Buffs: nicht lesbar – " .. tostring(R._own and R._own.why or "?")) return end
+    if not own then
+        add("", "   Eigene Buffs: nicht lesbar – " .. tostring(R._own and R._own.why or "?"))
+        local inst, kind = false, nil
+        if _G.IsInInstance then inst, kind = _G.IsInInstance() end
+        add("", "   Auren gesperrt: " .. (R.AurasLocked() and "ja – Buffs gelten als „weiß nicht“, keine Erinnerung" or "nein")
+            .. " · Instanz: " .. tostring(K.Plain(kind) or K.Plain(inst)))
+        return
+    end
     if R._own.why and R._own.why ~= "" then add("", "   Vorher versucht: " .. R._own.why) end
     add("", "   Gelesen über: " .. tostring(R._own.via))
     local parts = {}

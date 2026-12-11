@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.10.2",
+        date    = "11.12.2026",
+        notes   = {
+            "|cff7C6CFFKein „Aspekt fehlt“ mehr, wenn das Spiel die Buffs sperrt|r: In Gruppen in Instanzen gibt das Spiel deine Buffs für Addons teils auch außerhalb des Kampfes nicht heraus – die Erinnerung las das als „fehlt“. Jetzt schweigt sie in dieser Lage, statt zu raten. Außerhalb der Sperre erinnert sie wie gewohnt.",
+        },
+    },
+    {
         version = "1.1.10.1",
         date    = "11.12.2026",
         notes   = {

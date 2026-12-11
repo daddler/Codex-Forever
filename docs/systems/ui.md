@@ -1069,6 +1069,16 @@ Seit 6.2.0.0:
   Talente (Aura des Volltreffers: Talent 1299346, gelehrter Rang 1 auf
   Forever 1299348) sind kein Rang: `R.OnlyPrereq` (im Lehrerbestand nur
   Voraussetzung) – ihre Aura zählt nirgends.
+  **1.1.10.2** (zweiter Prüfbericht, Gruppe in den Blackrocktiefen, außer
+  Kampf): „Auras cannot be accessed when secret while tainted by
+  'WeintCodex'“ für `GetAuraDataByIndex` und `GetAuraSlots` – die eigenen
+  Auren sind dort **auch außerhalb des Kampfes** gesperrt, und
+  `GetPlayerAuraBySpellID` antwortet dann `nil` statt „gesperrt“. Das war die
+  eigentliche Ursache. `R.AurasLocked()`: sagt die Liste „secret“, ist jeder
+  Buff „weiß nicht“ (`R.PlayerAura` → `nil`), keine Buff-Erinnerung, bis die
+  Sperre fällt. Unbekannt: wann genau der Client sperrt (jede Instanz, nur
+  mit Gruppe, nur nach einem Bosskampf?) – `/wcui prüfen` nennt Sperre und
+  Art der Instanz.
   **Waffe getrennt gemessen** (1.1.10.0, Spieler: Hexenmeister mit
   Feuerstein und frischem Zauberöl sah weiter „noch 3 min“): auf Forever
   liegt der Feuer-/Zauberstein als Verzauberung der Art *Imbue* (2 h) auf

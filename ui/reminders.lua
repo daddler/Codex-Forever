@@ -898,8 +898,22 @@ function R.ScanAura(sp, text)
     return false
 end
 
+-- 1.1.10.2 (Pruefbericht des Jaegers, Gruppe in den Blackrocktiefen, AUSSER
+-- Kampf: "GetAuraDataByIndex(): Auras cannot be accessed when secret while
+-- tainted by 'WeintCodex'"): der Client sperrt die eigenen Auren auch
+-- ausserhalb des Kampfes. Die Frage nach einer Nummer
+-- (GetPlayerAuraBySpellID) antwortet dann "nichts" statt "gesperrt" - das
+-- las sich als "fehlt". Sagt die Liste "gesperrt", ist jeder Buff
+-- "weiss nicht".
+function R.AurasLocked()
+    if R.OwnAuras() then return false end
+    local why = R._own and R._own.why
+    return type(why) == "string" and (why:find("secret", 1, true) or why:find("geheim", 1, true)) and true or false
+end
+
 R.alsoSeen = setmetatable({}, { __mode = "k" })
 function R.PlayerAura(rule)
+    if R.AurasLocked() then return nil end
     -- 1.0.10.5: auch eine einzelne (selbst angelegte) Regel kennt ihren Ersatz.
     if type(rule.any) ~= "table" and not rule.plain and rule.spell ~= nil and R.Also(rule) then
         return R.PlayerAura({ any = { rule.spell } })

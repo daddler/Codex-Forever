@@ -9,6 +9,16 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.10.2] – 2026-12-11
+
+Gesperrte Auren gelten als „weiß nicht“, nicht als „fehlt“.
+
+### Behoben
+- Zweiter Prüfbericht des Jägers (1.1.10.1, Gruppe, Blackrocktiefen, **außer Kampf**): „Index: Fehler: GetAuraDataByIndex(): Auras cannot be accessed when secret while tainted by 'WeintCodex'“, ebenso `GetAuraSlots`; `UnitBuff` fehlt. Der Client sperrt die eigenen Auren also auch außerhalb des Kampfes, und `GetPlayerAuraBySpellID` antwortet dann mit `nil` statt einer Sperre – das war die eigentliche Ursache von „Aspekt fehlt“ / „Aura des Volltreffers fehlt“; Ränge (1.1.10.0/1.1.10.1) waren es nicht allein. Neu `R.AurasLocked()` (`ui/reminders.lua`): meldet die Liste „secret“/„geheim“, gibt `R.PlayerAura` `nil` zurück – keine Buff-Erinnerung, solange gesperrt. `/wcui prüfen` nennt „Auren gesperrt: ja“ und die Art der Instanz.
+
+### Bekannt
+- Solange die Sperre gilt, erinnert WeintCodex an keinen fehlenden Buff (auch nicht an einen wirklich fehlenden). Ob die Sperre in jeder Instanz gilt oder nur in bestimmten Lagen, ist nicht gemessen.
+
 ## [1.1.10.1] – 2026-12-11
 
 Aspekt und Aura des Volltreffers: jeder Rang direkt gefragt.
