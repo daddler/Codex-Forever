@@ -27630,6 +27630,37 @@ do
         assert(sd.bossTimes["1234:1"] == 192, "langsamerer Kill ueberschrieb die Bestzeit")
         BM.EncounterStart(1234, "Testboss", 1) now = now + 30
         assert(BM.EncounterEnd(1234, "Testboss", 1, 5, 0) == "wipe" and sd.bossTimes["1234:1"] == 192, "Wipe als Kill")
+        -- 1.1.10.2 (Thaurissan: ENCOUNTER_END kam nie, Leisten liefen weiter):
+        -- nach dem Kampf ohne Ende vom Spiel beendet - nicht, solange die Gruppe kaempft.
+        do
+            local keep, names = {}, { "C_Timer", "GetNumGroupMembers", "IsInRaid", "UnitAffectingCombat", "UnitExists", "UnitIsDead", "InCombatLockdown" }
+            for _, k in ipairs(names) do keep[k] = _G[k] end
+            local later = {}
+            _G.C_Timer = { After = function(_, fn) later[#later + 1] = fn end }
+            local partyFight = true
+            _G.GetNumGroupMembers = function() return 2 end
+            _G.IsInRaid = function() return false end
+            _G.UnitAffectingCombat = function(u) return u == "party1" and partyFight end
+            _G.UnitExists = function() return false end
+            _G.InCombatLockdown = function() return false end
+            BM.EncounterStart(227, "Thaurissan", 1)
+            local f = BM.fight
+            BM.RegenEnabled()
+            assert(BM.fight == f and #later == 1, "Kampf sofort beendet statt nach der Frist")
+            later[1]()
+            assert(BM.fight == f, "beendet, obwohl die Gruppe noch kaempft (Totstellen?)")
+            partyFight = false
+            local st = BM.stats.stale or 0
+            later[1]()
+            assert(BM.fight == nil and BM.stats.stale == st + 1, "haengender Bosskampf nicht beendet")
+            -- Ein spaetes ENCOUNTER_END danach stoert nicht; ein neuer Kampf bleibt unberuehrt.
+            BM.EncounterEnd(227, "Thaurissan", 1, 5, 1)
+            BM.EncounterStart(228, "Neu", 1)
+            later[1]()
+            assert(BM.fight and BM.fight.name == "Neu", "alter Zeitgeber beendete den neuen Kampf")
+            BM.EncounterEnd(228, "Neu", 1, 5, 1)
+            for _, k in ipairs(names) do _G[k] = keep[k] end
+        end
         -- Zeitleiste: offene Dauer -> Leiste, geheime -> keine, gezaehlt.
         assert(BM.TimelineAdded({ id = 7, duration = 12, spellName = "Feueratem", iconFileID = 1 }) and BM.timers.tl7, "Zeitleiste ohne Leiste")
         BM.TimelineRemoved(7)

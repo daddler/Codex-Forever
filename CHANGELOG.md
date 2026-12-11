@@ -11,13 +11,15 @@ nicht zusammen.
 
 ## [1.1.10.2] – 2026-12-11
 
-Gesperrte Auren gelten als „weiß nicht“, nicht als „fehlt“.
+Gesperrte Auren gelten als „weiß nicht“, nicht als „fehlt“; hängender Bosskampf endet.
 
 ### Behoben
 - Zweiter Prüfbericht des Jägers (1.1.10.1, Gruppe, Blackrocktiefen, **außer Kampf**): „Index: Fehler: GetAuraDataByIndex(): Auras cannot be accessed when secret while tainted by 'WeintCodex'“, ebenso `GetAuraSlots`; `UnitBuff` fehlt. Der Client sperrt die eigenen Auren also auch außerhalb des Kampfes, und `GetPlayerAuraBySpellID` antwortet dann mit `nil` statt einer Sperre – das war die eigentliche Ursache von „Aspekt fehlt“ / „Aura des Volltreffers fehlt“; Ränge (1.1.10.0/1.1.10.1) waren es nicht allein. Neu `R.AurasLocked()` (`ui/reminders.lua`): meldet die Liste „secret“/„geheim“, gibt `R.PlayerAura` `nil` zurück – keine Buff-Erinnerung, solange gesperrt. `/wcui prüfen` nennt „Auren gesperrt: ja“ und die Art der Instanz.
 
+- Bosskämpfe (`ui/bossmod.lua`): Spieler: „Der Bossmod blieb nach dem Kampf (Dagran Thaurissan) weiterhin aktiv, links die Leiste mit den ablaufenden Fähigkeiten. Seitdem war das so mit den Erinnerungen, auch nach einem Reload … nach dem Dungeon war die Erinnerung weg.“ Das Spiel schickte kein `ENCOUNTER_END` und hielt den Kampf bis zum Verlassen der Instanz für laufend – daher auch die Sperre der Auren über den Reload hinweg. Ein Kampf aus `ENCOUNTER_START` endete bisher nur mit `ENCOUNTER_END`. Neu `BM.RegenEnabled`/`BM.EncounterStale`: `BM.STALE_WAIT` (8 s) nach dem Verlassen des Kampfes endet er, wenn niemand der Gruppe mehr kämpft und kein lebender Boss in den Bossrahmen kämpft (Totstellen beendet ihn nicht). Sieg nur mit `BOSS_KILL` oder totem Boss, sonst ohne Ergebnis. `/wcui prüfen` → Bosskämpfe: „Bosskampf laut Spiel“ (`IsEncounterInProgress`), eigener Kampf, Zahl der so beendeten.
+
 ### Bekannt
-- Solange die Sperre gilt, erinnert WeintCodex an keinen fehlenden Buff (auch nicht an einen wirklich fehlenden). Ob die Sperre in jeder Instanz gilt oder nur in bestimmten Lagen, ist nicht gemessen.
+- Solange die Sperre gilt, erinnert WeintCodex an keinen fehlenden Buff (auch nicht an einen wirklich fehlenden). Gemessen: nach einem Bosskampf ohne `ENCOUNTER_END` bis zum Verlassen der Instanz. Die Sperre selbst kommt vom Spiel; WeintCodex kann sie nicht aufheben.
 
 ## [1.1.10.1] – 2026-12-11
 

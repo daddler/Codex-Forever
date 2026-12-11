@@ -1439,6 +1439,54 @@ function BM.BossKill()
     if BM.fight then BM.fight.killed = true end
 end
 
+-- 1.1.10.2 (Spieler, Blackrocktiefen, Dagran Thaurissan: "Der Bossmod blieb
+-- nach dem Kampf weiterhin aktiv, links die Leiste mit den ablaufenden
+-- Faehigkeiten"): ein Kampf aus ENCOUNTER_START endete NUR mit ENCOUNTER_END
+-- - kam das nie, liefen die Leisten weiter. Jetzt auch: BM.STALE_WAIT
+-- Sekunden nach dem Verlassen des Kampfes, wenn niemand der Gruppe mehr
+-- kaempft und kein lebender Boss in den Bossrahmen kaempft (Totstellen des
+-- Jaegers beendet den eigenen Kampf kurz, nicht den der Gruppe). Sieg nur
+-- mit BOSS_KILL oder totem Boss, sonst unbekannt (nie ein erfundener Wipe).
+BM.STALE_WAIT = 8
+local function AnyoneFighting()
+    if K.InCombat() then return true end
+    local n = _G.GetNumGroupMembers and Plain(_G.GetNumGroupMembers()) or 0
+    local raid = _G.IsInRaid and K.Bool(_G.IsInRaid(), false)
+    for i = 1, (type(n) == "number" and n or 0) do
+        local u = raid and ("raid" .. i) or (i < 5 and ("party" .. i) or nil)
+        if u and _G.UnitAffectingCombat and K.Bool(_G.UnitAffectingCombat(u), false) then return true end
+    end
+    return false
+end
+function BM.EncounterStale(fight)
+    local f = BM.fight
+    if not f or f ~= fight or f.src ~= "encounter" then return nil end
+    if AnyoneFighting() then return nil end
+    local dead = false
+    for i = 1, 5 do
+        local u = BM.BossUnit(i)
+        if u then
+            if _G.UnitIsDead and K.Bool(_G.UnitIsDead(u), false) then
+                dead = true
+            elseif _G.UnitAffectingCombat and K.Bool(_G.UnitAffectingCombat(u), false) then
+                return nil
+            end
+        end
+    end
+    BM.stats.stale = (BM.stats.stale or 0) + 1
+    return BM.Finish((f.killed or dead) and "kill" or nil)
+end
+function BM.RegenEnabled()
+    local f = BM.fight
+    if f and f.src == "encounter" then
+        if _G.C_Timer and _G.C_Timer.After then
+            _G.C_Timer.After(BM.STALE_WAIT, function() BM.EncounterStale(f) end)
+        end
+        return nil
+    end
+    return BM.EngageEnd()
+end
+
 --------------------------------------------------
 -- Zeitleiste und Warnungen des Spiels
 --------------------------------------------------
@@ -2399,6 +2447,14 @@ function BM.Report()
     add(string.format("Bestand: %d NPC-Nummern, %d Encounter-Nummern (+%d gelernt), %d Instanzen", n, e, learned, i))
     add(string.format("Bosskämpfe aktiv: %s · ENCOUNTER_START gezählt: %d", K.IsActive(KEY) and "ja" or "nein",
         BM.stats.encounters or 0))
+    -- 1.1.10.2: haengt das Spiel im Bosskampf (kein ENCOUNTER_END)?
+    local prog = "unbekannt"
+    if type(_G.IsEncounterInProgress) == "function" then
+        local ok, v = pcall(_G.IsEncounterInProgress)
+        prog = ok and tostring(K.Plain(v)) or "Fehler"
+    end
+    add(string.format("Bosskampf laut Spiel: %s · eigener Kampf: %s · ohne ENCOUNTER_END beendet: %d", prog,
+        BM.fight and (BM.fight.src or "?") or "keiner", BM.stats.stale or 0))
     local le = BM.lastEnc
     if le then
         add(string.format("Letzter ENCOUNTER_START: Nummer %s · Name %s · %s · über %s", tostring(le.id),
@@ -2491,7 +2547,7 @@ ev:SetScript("OnEvent", WeintCodex.Measured("Bosskämpfe", function(_, event, a1
     elseif event == "BOSS_KILL" then
         BM.BossKill()
     elseif event == "PLAYER_REGEN_ENABLED" then
-        BM.EngageEnd()
+        BM.RegenEnabled()
     elseif event == "RAID_BOSS_EMOTE" or event == "RAID_BOSS_WHISPER" then
         BM.Emote(a1, a2)
     elseif event == "PLAYER_TARGET_CHANGED" then

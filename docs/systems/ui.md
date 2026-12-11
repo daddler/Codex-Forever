@@ -1076,9 +1076,12 @@ Seit 6.2.0.0:
   `GetPlayerAuraBySpellID` antwortet dann `nil` statt „gesperrt“. Das war die
   eigentliche Ursache. `R.AurasLocked()`: sagt die Liste „secret“, ist jeder
   Buff „weiß nicht“ (`R.PlayerAura` → `nil`), keine Buff-Erinnerung, bis die
-  Sperre fällt. Unbekannt: wann genau der Client sperrt (jede Instanz, nur
-  mit Gruppe, nur nach einem Bosskampf?) – `/wcui prüfen` nennt Sperre und
-  Art der Instanz.
+  Sperre fällt. Gemessen (Spieler): nach Dagran Thaurissan kam kein
+  `ENCOUNTER_END`, der Client hielt den Kampf bis zum Verlassen der Instanz
+  für laufend – die Sperre hielt über den Reload, draußen war sie weg.
+  `/wcui prüfen` nennt Sperre, Art der Instanz und „Bosskampf laut Spiel“
+  (`IsEncounterInProgress`). Der Bossmod beendet einen solchen Kampf selbst
+  (`BM.EncounterStale`, Abschnitt *Bosskämpfe*).
   **Waffe getrennt gemessen** (1.1.10.0, Spieler: Hexenmeister mit
   Feuerstein und frischem Zauberöl sah weiter „noch 3 min“): auf Forever
   liegt der Feuer-/Zauberstein als Verzauberung der Art *Imbue* (2 h) auf
@@ -2821,6 +2824,16 @@ lebt es von den Ereignissen des Spiels; genau die nutzt WeintCodex.
   (`BM.Demo`) spielt Pull → Fähigkeit mit Vorwarnung → Warnung → Sieg mit
   den eingestellten Tönen (Hauptschalter gilt, „Wo“ nicht), sendet nichts.
 
+
+**Kampf ohne `ENCOUNTER_END`** (1.1.10.2, Spieler: nach Dagran Thaurissan
+liefen die Leisten weiter): ein Kampf aus `ENCOUNTER_START` endete nur mit
+`ENCOUNTER_END`. Jetzt startet `PLAYER_REGEN_ENABLED` (`BM.RegenEnabled`)
+eine Frist von `BM.STALE_WAIT` = 8 s; danach beendet `BM.EncounterStale` den
+Kampf, wenn niemand der Gruppe kämpft (`UnitAffectingCombat` je Mitglied –
+Totstellen beendet ihn nicht) und kein lebender Boss in den Bossrahmen
+kämpft. Ergebnis „Sieg“ nur mit `BOSS_KILL` oder totem Boss, sonst ohne
+Ergebnis; gezählt in `BM.stats.stale`. Ein späteres `ENCOUNTER_END` stört
+nicht, der Zeitgeber trifft nur den Kampf, der ihn gestartet hat.
 ## „Reichen meine DoTs?“ *(1.8.0.0, seit 1.0.16.0 Haken/Kreuz, `ui/timetodie.lua`)*
 
 Optional (Plaketten → Texte → „Reichen meine DoTs?“, ab Werk aus), Symbol

@@ -26,6 +26,7 @@ WeintCodex_ChangelogData = {
         date    = "11.12.2026",
         notes   = {
             "|cff7C6CFFKein „Aspekt fehlt“ mehr, wenn das Spiel die Buffs sperrt|r: In Gruppen in Instanzen gibt das Spiel deine Buffs für Addons teils auch außerhalb des Kampfes nicht heraus – die Erinnerung las das als „fehlt“. Jetzt schweigt sie in dieser Lage, statt zu raten. Außerhalb der Sperre erinnert sie wie gewohnt.",
+            "|cff7C6CFFDer Bosskampf endet auch, wenn das Spiel das Ende nicht meldet|r: Nach Imperator Dagran Thaurissan liefen die Leisten der Fähigkeiten weiter. Jetzt endet der Kampf, sobald einige Sekunden niemand aus der Gruppe mehr kämpft und kein Boss mehr lebt und kämpft.",
         },
     },
     {

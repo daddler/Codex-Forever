@@ -449,7 +449,9 @@ Check("Erinnerungen: Buffs", function(add)
         local inst, kind = false, nil
         if _G.IsInInstance then inst, kind = _G.IsInInstance() end
         add("", "   Auren gesperrt: " .. (R.AurasLocked() and "ja – Buffs gelten als „weiß nicht“, keine Erinnerung" or "nein")
-            .. " · Instanz: " .. tostring(K.Plain(kind) or K.Plain(inst)))
+            .. " · Instanz: " .. tostring(K.Plain(kind) or K.Plain(inst))
+            .. " · Bosskampf laut Spiel: " .. tostring(type(_G.IsEncounterInProgress) == "function"
+                and K.Plain(select(2, pcall(_G.IsEncounterInProgress))) or "unbekannt"))
         return
     end
     if R._own.why and R._own.why ~= "" then add("", "   Vorher versucht: " .. R._own.why) end
