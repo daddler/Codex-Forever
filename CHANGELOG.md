@@ -9,6 +9,17 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.7.0] – 2026-12-11
+
+Flüstern aus dem Messenger: nur Kodes, die der Server annimmt.
+
+### Behoben
+- Fehlerbericht (1.1.0.11, Messenger offen, außerhalb des Kampfes): „SendChatMessage(): Invalid escape code in chat message“, *Lua Taint: WeintCodex*, aus `ChatFrameEditBox.lua:306` (Flüstern aus der Chatzeile des Spiels). Ursache, soweit aus dem Stack ablesbar: `MS.Send` sendet direkt in `pcall`; scheitert das (auch an einem ungültigen `|`-Kode), legte `OpenGameReply` denselben Text unverändert als „/w Name …“ in die Chatzeile – dort kam der Fehler beim Enter, WeintCodex zugeschrieben. Zweiter Weg: „/w Name-Realm “ vor bis zu 255 Zeichen Messenger-Text, die Chatzeile kürzt auf 255 und schnitt einen Link am Ende mittendurch. Welcher Text es im gemeldeten Fall war, sagt der Bericht nicht.
+- Neu `K.ChatSafe(text, max)` (`ui/kit.lua`): lässt nur `||`, vollständige Links (`|H…|h…|h`, auch in `|cXXXXXXXX…|r`) und `|K…|k` stehen, entfernt Farben ohne Link, `|T`/`|A`-Bilder und `|r`, verdoppelt ein loses `|`; mit `max` (Bytes) wird nur an ganzen Stücken geschnitten (nie in Link, `||` oder UTF-8-Zeichen), bevorzugt an einem Leerzeichen, der Rest kommt zurück.
+- Messenger: direktes Senden und `OpenGameReply` (Flüstern und Battle.net) bereinigen und kürzen vorher; was nicht passt, bleibt im Eingabefeld (`MS.Leftover`, Hinweis im Chat). Nach einem gescheiterten Direktsenden geht die ganze bereinigte Nachricht in die Chatzeile, gekürzt nur an ganzen Stücken.
+- Danke-Flüstern (`ui/thanks.lua`): eigener Text ebenso bereinigt und gekürzt.
+- `load_test.lua`: Kodes, Kürzen an Links und UTF-8, direktes Senden, Rest im Feld, Rückfall in die Chatzeile.
+
 ## [1.1.6.0] – 2026-12-11
 
 Enter nach einer Flüster-Antwort gehört wieder dem Chat.

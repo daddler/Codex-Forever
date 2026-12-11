@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.7.0",
+        date    = "11.12.2026",
+        notes   = {
+            "|cff7C6CFFFlüstern aus dem Messenger scheitert nicht mehr an Sonderzeichen|r: Ein einzelner senkrechter Strich, eingefügte Farben oder Symbole ließen das Senden mit „Invalid escape code“ abbrechen. Jetzt geht die Nachricht so raus, wie der Chat sie annimmt.",
+            "|cff7C6CFFLange Nachrichten werden nicht mehr mitten in einem Link abgeschnitten|r: Passt eine Antwort nicht in eine Nachricht, bleibt der Rest im Messenger stehen und du schickst ihn mit Enter hinterher.",
+        },
+    },
+    {
         version = "1.1.6.0",
         date    = "11.12.2026",
         notes   = {

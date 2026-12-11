@@ -500,6 +500,18 @@ function MS.Note(text)
 end
 function MS.ResetNote() lastNote = nil end
 
+-- 1.1.7.0: was nicht in eine Nachricht passt, bleibt im Feld des Messengers
+-- (K.ChatSafe schneidet nur an ganzen Stuecken), statt dass die Chatzeile
+-- des Spiels es mitten in einem Link abschneidet.
+function MS.Leftover(rest)
+    if type(rest) ~= "string" or not rest:find("%S") or not input then return false end
+    input:SetText(rest)
+    MS.stats.leftover = (MS.stats.leftover or 0) + 1
+    print(WeintCodex.ColorText("accent", "[WeintCodex]") .. " "
+        .. "Zu lang für eine Nachricht – der Rest steht noch im Messenger.")
+    return true
+end
+
 local function OpenGameReply(c, text)
     if Fighting() then
         MS.stats.combatKept = (MS.stats.combatKept or 0) + 1
@@ -519,9 +531,18 @@ local function OpenGameReply(c, text)
             .. " – nach dem Neuladen kennt das Spiel das Battle.net-Gespräch nicht mehr.")
         return false
     end
+    -- 1.1.7.0: nur Kodes, die der Server annimmt, und nie laenger als die
+    -- Chatzeile - sonst meldet das Spiel beim Enter "Invalid escape code"
+    -- und schreibt den Fehler WeintCodex zu.
+    local rest
+    if text and text ~= "" then
+        local head = c.bn and "" or ("/w " .. tostring(c.target) .. " ")
+        text, rest = K.ChatSafe(text, K.CHAT_MAX - #head)
+    end
     if c.bn then
         local f = (_G.ChatFrameUtil and _G.ChatFrameUtil.SendBNetTell) or _G.ChatFrame_SendBNetTell
         if f and pcall(f, c.target) then
+            MS.Leftover(rest)
             if text and text ~= "" then
                 local eb = (_G.ChatFrameUtil and _G.ChatFrameUtil.GetActiveWindow and _G.ChatFrameUtil.GetActiveWindow())
                     or (_G.ChatEdit_GetActiveWindow and _G.ChatEdit_GetActiveWindow())
@@ -533,7 +554,11 @@ local function OpenGameReply(c, text)
     end
     local line = "/w " .. c.target .. " " .. (text or "")
     local open = (_G.ChatFrameUtil and _G.ChatFrameUtil.OpenChat) or _G.ChatFrame_OpenChat
-    if open then return pcall(open, line) end
+    if open then
+        local ok = pcall(open, line)
+        if ok then MS.Leftover(rest) end
+        return ok
+    end
     return false
 end
 MS.OpenGameReply = OpenGameReply
@@ -1342,6 +1367,14 @@ function MS.Send(key, text)
     local c = conv[key]
     if not c or type(text) ~= "string" or text == "" then return false end
     if not Get("direct") then return OpenGameReply(c, text) end
+    -- 1.1.7.0: ein ungueltiger |-Kode liess das direkte Senden scheitern
+    -- (pcall), der Text ging dann unveraendert in die Chatzeile des Spiels -
+    -- und dort kam der Fehler mit "Lua Taint: WeintCodex". Jetzt vorher
+    -- bereinigt; was nicht passt, bleibt im Feld.
+    local full = K.ChatSafe(text)
+    local rest
+    text, rest = K.ChatSafe(full, K.CHAT_MAX)
+    if not text:find("%S") then return false end
     sendAt = Clock()
     MS.blockedNow = nil
     -- Sperrt das Spiel das Senden, faengt MS.OnBlocked es auf - kein Fall
@@ -1360,9 +1393,10 @@ function MS.Send(key, text)
     if ER and ER.ExpectEnd then ER.ExpectEnd() end
     if MS.blockedNow or not ok then
         -- Das Spiel laesst es nicht: zurueck auf die Chatzeile, mit dem Text.
-        OpenGameReply(c, text)
+        OpenGameReply(c, full)
         return false
     end
+    MS.Leftover(rest)
     MS.lastDirect = "gesendet"
     -- 1.0.7.18: das naechste Enter oeffnet wieder hier (MS.OnEnterKey).
     MS.enterKey, MS.enterAt = key, Clock()

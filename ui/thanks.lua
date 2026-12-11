@@ -385,7 +385,11 @@ function TH.Send(name, text, waited)
         return "locked"
     end
     st.last[name], st.at = now, now
-    local whisper = text
+    -- 1.1.7.0: nur Kodes, die der Server annimmt, und nie laenger als die
+    -- Chatzeile (K.ChatSafe) - ein eigener Dank mit "|" liess sonst die
+    -- Chatzeile des Spiels mit "Invalid escape code" scheitern.
+    local whisper = K.ChatSafe(text, K.CHAT_MAX - #("/w " .. tostring(name) .. " "))
+    if not whisper:find("%S") then return "empty" end
     if K.Get(KEY, "thanksBlocked") then
         OpenChat("/w " .. name .. " " .. whisper)
         return "chat"

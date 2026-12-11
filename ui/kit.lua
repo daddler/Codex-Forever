@@ -133,6 +133,81 @@ function K.Bool(v, fallback)
 end
 
 --------------------------------------------------
+-- Text fuer die Chatzeile (1.1.7.0)
+--------------------------------------------------
+-- Fehlerbericht (1.1.0.11, Messenger offen): "SendChatMessage(): Invalid
+-- escape code in chat message", Lua Taint: WeintCodex, aus der Chatzeile
+-- des Spiels beim Fluestern. Der Server nimmt von den |-Kodes nur "||",
+-- vollstaendige Links (|H...|h...|h, auf Wunsch in |cXXXXXXXX...|r) und
+-- geschuetzte Namen (|K...|k). Farben ohne Link, Bilder (|T/|A) oder ein
+-- einzelnes "|" lehnt er ab - und legt WeintCodex so einen Text in die
+-- Chatzeile, gilt der Fehler als seiner. Dazu kuerzt die Chatzeile auf
+-- 255 Zeichen: "/w Name-Realm " vor einer vollen Nachricht schnitt einen
+-- Link am Ende mittendurch.
+-- K.ChatSafe(text, max): erlaubte Kodes bleiben, Farben/Bilder ohne Link
+-- fallen weg, ein loses "|" wird "||". Mit `max` (Bytes) wird nur an
+-- ganzen Stuecken geschnitten - nie in einem Link, einem "||" oder einem
+-- UTF-8-Zeichen; der Rest kommt als zweiter Wert zurueck (sonst nil).
+K.CHAT_MAX = 255
+local function ChatPieces(text)
+    local out, i, n = {}, 1, #text
+    while i <= n do
+        local c = text:byte(i)
+        if c == 124 then   -- "|"
+            local rest = text:sub(i)
+            local m = rest:match("^|c%x%x%x%x%x%x%x%x|H[^|]+|h.-|h|r")
+                or rest:match("^|H[^|]+|h.-|h")
+                or rest:match("^|K[^|]+|k")
+            if m and not m:sub(3):find("|[^Hhrk|]") then
+                out[#out + 1] = m
+                i = i + #m
+            elseif rest:sub(2, 2) == "|" then
+                out[#out + 1] = "||"
+                i = i + 2
+            else
+                local drop = rest:match("^|c%x%x%x%x%x%x%x%x") or rest:match("^|cn[^:|]*:")
+                    or rest:match("^|r") or rest:match("^|T.-|t") or rest:match("^|A.-|a")
+                if drop then
+                    i = i + #drop
+                elseif rest:sub(2, 2) == "n" then
+                    out[#out + 1] = " "
+                    i = i + 2
+                else
+                    out[#out + 1] = "||"
+                    i = i + 1
+                end
+            end
+        else
+            local len = c >= 240 and 4 or c >= 224 and 3 or c >= 192 and 2 or 1
+            out[#out + 1] = text:sub(i, i + len - 1)
+            i = i + len
+        end
+    end
+    return out
+end
+K.ChatPieces = ChatPieces
+
+function K.ChatSafe(text, max)
+    if type(text) ~= "string" or text == "" then return "", nil end
+    local pieces = ChatPieces(text)
+    if not max then return table.concat(pieces), nil end
+    local used, cut = 0, #pieces + 1
+    for i, p in ipairs(pieces) do
+        if used + #p > max then cut = i break end
+        used = used + #p
+    end
+    local head = table.concat(pieces, "", 1, cut - 1)
+    if cut > #pieces then return head, nil end
+    -- Lieber an einem Leerzeichen trennen, wenn es nicht zu weit vorn liegt.
+    for i = cut - 1, math.max(1, cut - 40), -1 do
+        if pieces[i] == " " then
+            return table.concat(pieces, "", 1, i - 1), table.concat(pieces, "", i + 1)
+        end
+    end
+    return head, table.concat(pieces, "", cut)
+end
+
+--------------------------------------------------
 -- Eigene Lage ohne Wegwerf-Vektoren (6.14.0.2)
 --------------------------------------------------
 -- /wcui speicher: Questpfeil 26 KB/s, Minikarte 3,6 KB/s. GetPlayerMapPosition

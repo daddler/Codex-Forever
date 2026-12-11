@@ -1678,6 +1678,17 @@ Besitzer), dass sie nach einer Antwort mit Enter „weiter im Flüstern“ waren
 statt in Gruppe oder Gilde schreiben zu können. Darum aus: Enter gehört
 der Chatzeile des Spiels, wer es will, schaltet es auf der Seite an.
 
+
+**Nur gültige Kodes in die Chatzeile (1.1.7.0, `K.ChatSafe`).** Der Server
+nimmt von den `|`-Kodes nur `||`, vollständige Links (`|H…|h…|h`, auch in
+`|cXXXXXXXX…|r`) und `|K…|k`; alles andere bricht mit „Invalid escape code“
+ab – und liegt der Text von WeintCodex in der Chatzeile, mit *Lua Taint:
+WeintCodex*. Jeder Text, den der Messenger oder der Dank sendet oder in die
+Chatzeile legt, geht darum durch `K.ChatSafe(text, max)` (`ui/kit.lua`):
+Farben ohne Link, Bilder und `|r` fallen weg, ein loses `|` wird `||`; gekürzt
+wird nur an ganzen Stücken (nie in einem Link, `||` oder UTF-8-Zeichen), auf
+255 Bytes **einschließlich** „/w Name-Realm “. Der Rest bleibt im Feld des
+Messengers (`MS.Leftover`).
 **Ungemessen:** ob `msgDirect` erlaubt ist, ob Battle.net-Namen (`|K…|k`)
 im Fenster richtig erscheinen; seit 6.19.1.0 auch, welcher Chatfilter auf
 Forever da ist, ob das Spiel ohne gezeigte Zeile selbst noch einen Ton

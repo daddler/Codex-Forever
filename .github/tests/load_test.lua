@@ -32328,6 +32328,70 @@ do
     Check(ok, "Messenger: Enter öffnet nach eigenem Flüstern" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.7.0 (Fehlerbericht: "SendChatMessage(): Invalid escape code in chat
+-- message", Lua Taint: WeintCodex, Chatzeile des Spiels, Messenger offen):
+-- nur Kodes, die der Server annimmt; nie mitten in einem Link gekuerzt.
+do
+    local ok, err = pcall(function()
+        local K = WeintCodex.UIKit
+        local link = "|cffa335ee|Hitem:19019::::::::60:::::|h[Donnerzorn]|h|r"
+        assert(K.ChatSafe("hallo " .. link .. " ok") == "hallo " .. link .. " ok", "Link veraendert")
+        assert(K.ChatSafe("a || b") == "a || b", "|| veraendert")
+        assert(K.ChatSafe("a | b") == "a || b", "loses | nicht verdoppelt: " .. K.ChatSafe("a | b"))
+        assert(K.ChatSafe("|cff00ff00gruen|r") == "gruen", "Farbe ohne Link nicht entfernt")
+        assert(K.ChatSafe("x|TInterface\\Icons\\Foo:0|ty") == "xy", "Bild nicht entfernt")
+        assert(K.ChatSafe("|Hplayer:Anna|hAnna|h") == "|Hplayer:Anna|hAnna|h", "Spielerlink veraendert")
+        assert(K.ChatSafe("kaputt |Hitem:1|h[Rest") == "kaputt ||Hitem:1||h[Rest", "halber Link nicht entschaerft")
+        assert(K.ChatSafe("ende|") == "ende||", "| am Ende")
+        -- Kuerzen: an ganzen Stuecken, Rest zurueck.
+        local long = string.rep("ä", 120) .. " " .. link
+        local head, rest = K.ChatSafe(long, 255)
+        assert(#head <= 255 and rest == link and not head:find("|", 1, true), "Link mitten im Schnitt: " .. tostring(rest))
+        local h2, r2 = K.ChatSafe(string.rep("ü", 200), 255)
+        assert(#h2 == 254 and #r2 == 146, "UTF-8 zerschnitten: " .. #h2 .. "/" .. #(r2 or ""))
+        assert(select(2, K.ChatSafe("kurz", 255)) == nil, "Rest bei kurzem Text")
+        for _, sample in ipairs({ "a|", "|c", "|cff", "|H", "x|Hitem|h", "||||", "|r|r", "|n" }) do
+            local t = K.ChatSafe(sample)
+            local i = 1
+            while true do
+                local p = t:find("|", i, true)
+                if not p then break end
+                assert(t:sub(p + 1, p + 1) == "|" or t:sub(p):match("^|H[^|]+|h.-|h"), "ungueltig: " .. sample .. " -> " .. t)
+                i = (t:sub(p + 1, p + 1) == "|") and p + 2 or p + #t:sub(p):match("^|H[^|]+|h.-|h")
+            end
+        end
+
+        -- Messenger: direktes Senden bereinigt, zu Langes bleibt im Feld.
+        local MS = WeintCodex.UIMessenger
+        local G = _G
+        local ci, oc, cu, msgDirect = G.C_ChatInfo, G.ChatFrame_OpenChat, G.ChatFrameUtil, K.Get("comfort", "msgDirect")
+        local sent, opened = {}, {}
+        G.C_ChatInfo = { SendChatMessage = function(t) sent[#sent + 1] = t end }
+        G.ChatFrameUtil = nil
+        G.ChatFrame_OpenChat = function(t) opened[#opened + 1] = t end
+        K.Set("comfort", "msgDirect", true)
+        MS.Ensure("wcescape", "Wcescape", "Wcescape-Realm", false)
+        assert(MS.Send("wcescape", "a | |cff00ff00b|r") == true and sent[1] == "a || b", "direkt nicht bereinigt: " .. tostring(sent[1]))
+        MS.input:SetText("")
+        local text = string.rep("x", 250) .. " " .. link
+        assert(MS.Send("wcescape", text) == true and #sent[2] <= 255 and not sent[2]:find("|", 1, true)
+            and MS.input:GetText() == link, "zu lang: " .. tostring(MS.input:GetText()))
+        -- Gesperrt: ganze Nachricht in die Chatzeile, gekuerzt nur an ganzen Stuecken.
+        MS.input:SetText("")
+        G.C_ChatInfo.SendChatMessage = function() error("SendChatMessage(): Invalid escape code in chat message") end
+        assert(MS.Send("wcescape", text) == false, "Fehler beim Senden nicht erkannt")
+        local line = opened[#opened] or ""
+        assert(line:find("^/w Wcescape%-Realm ") and #line <= 255 and not line:find("|", 1, true)
+            and line .. MS.input:GetText() == "/w Wcescape-Realm " .. text,
+            "Chatzeile: " .. #line .. " / " .. tostring(MS.input:GetText()))
+        MS.input:SetText("")
+        MS.Close("wcescape")
+        G.C_ChatInfo, G.ChatFrame_OpenChat, G.ChatFrameUtil = ci, oc, cu
+        K.Set("comfort", "msgDirect", msgDirect)
+    end)
+    Check(ok, "Chatzeile: nur gültige Kodes, nie mitten im Link gekürzt" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.7.19: der leere Rand des Minikartenbereichs darf aus dem Bild.
 do
     local ok, err = pcall(function()
