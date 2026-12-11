@@ -2623,6 +2623,15 @@ lebt es von den Ereignissen des Spiels; genau die nutzt WeintCodex.
   in CLAUDE.md): nur Messung je Boss des Kompendiums und Zauber-Nummer,
   Gilde/Gruppe/Kanal `WCBossmod`, nie im Kampf; Empfang geprüft, je
   Absender, Median; eigene Einstellung > eigene Messung > andere.
+  Seit 1.1.5.0 schiebt `ui/hiddenchannels.lua` (`HC`) jeden stillen Kanal
+  (`WCBossmod`, `FGLayers` aus `ui/auctionshare.lua`, angemeldet über
+  `HC.Register`) hinter alle anderen – Wunsch des Spielers, sie standen
+  als /1 und /2 vor Allgemein. `C_ChatInfo.SwapChatChannelsByChannelIndex`
+  wie beim Ziehen in der Kanalliste (Verhalten wie MapUtils/OneForAll,
+  eigener Code), je Runde ein Kanal, 2 s nach Einloggen/Beitritt/
+  `CHANNEL_UI_UPDATE`, nie im Kampf; ändert eine Runde nichts, hört es für
+  die Sitzung auf (`stats.stuck`). `/wcui prüfen` → Bosskämpfe zeigt den
+  Stand. Ungemessen: ob der Tausch auf Forever für Addons erlaubt ist.
 - **1.10.16.0:** Weiterzählen springt immer in die Zukunft (Abstand <
   `OVERDUE` hing auf „jetzt“); Abstand < `BM.SPAM_GAP` (8 s) ohne
   Vorhersage; derselbe Zauber binnen `LEARN_MIN` über mehrere Einheiten

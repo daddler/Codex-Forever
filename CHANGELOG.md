@@ -9,6 +9,13 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.5.0] – 2026-12-11
+
+Stille Kanäle hinter die Kanäle des Spiels.
+
+### Behoben
+- Kanalnummern: `WCBossmod` (Bosskämpfe teilen) und `FGLayers` (Auktionspreise anderer Addons) standen beim Einloggen vor Allgemein (Bild des Spielers: „1.FGLayers, 2.WCBossmod, 3.Allgemein“), /1 war dann nicht mehr Allgemein. Neu `ui/hiddenchannels.lua`: `HC.Register` je stillem Kanal, `HC.Tidy` schiebt je Runde einen falsch stehenden Kanal über `C_ChatInfo.SwapChatChannelsByChannelIndex` ans Ende (Verhalten wie MapUtils und OneForAll, eigener Code), 2 s nach `PLAYER_ENTERING_WORLD`, Beitritt, `CHANNEL_UI_UPDATE`/`CHAT_MSG_CHANNEL_NOTICE`; nie im Kampf (danach nachgeholt); bleibt ein Tausch ohne Wirkung, hört es für die Sitzung auf; höchstens 12 Runden. Zeile in `/wcui prüfen` → Bosskämpfe. `load_test.lua` stellt die Liste aus dem Bild nach.
+
 ## [1.1.4.0] – 2026-12-11
 
 Eingänge der Schlachtzüge auf der Weltkarte.

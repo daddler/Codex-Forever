@@ -36,6 +36,7 @@ local BM = WeintCodex.UIBossMod
 BS.PREFIX      = "WCBM"
 BS.PROTO       = "1"
 BS.CHANNEL     = "WCBossmod"
+if WeintCodex.HiddenChannels then WeintCodex.HiddenChannels.Register(BS.CHANNEL) end   -- immer hinten, 1.1.5.0
 BS.SEND_GAP    = 1.2
 BS.BUSY_GAP    = 5
 BS.JOIN_DELAY  = 15
@@ -414,6 +415,9 @@ function BS.Join()
         local fn = _G.JoinTemporaryChannel or _G.JoinChannelByName
         if fn then pcall(fn, BS.CHANNEL) end
     end
+    -- 1.1.5.0: hinter Allgemein & Co. (ui/hiddenchannels.lua).
+    local HC = WeintCodex.HiddenChannels
+    if HC then HC.Register(BS.CHANNEL) HC.Later() end
     if _G.ChatFrame_RemoveChannel then
         for i = 1, (_G.NUM_CHAT_WINDOWS or 10) do
             local cf = _G["ChatFrame" .. i]

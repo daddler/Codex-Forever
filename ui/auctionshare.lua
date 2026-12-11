@@ -58,6 +58,7 @@ AS.PREFIX        = "WCAH"
 AS.PROTO         = "1"
 AS.FG_PREFIX     = "FGD"
 AS.FG_CHANNEL    = "FGLayers"
+if WeintCodex.HiddenChannels then WeintCodex.HiddenChannels.Register(AS.FG_CHANNEL) end   -- immer hinten, 1.1.5.0
 -- Wie der Kanal im Bericht heisst (6.21.0.0: keine fremden Addons als
 -- Quelle nennen). Gemerkt war bis dahin "ForeverGuide" - so steht es noch
 -- in gespeicherten Preisen und wird beim Zeigen uebersetzt.
@@ -510,6 +511,9 @@ function AS.Join()
         local fn = _G.JoinTemporaryChannel or _G.JoinChannelByName
         if fn then pcall(fn, AS.FG_CHANNEL) end
     end
+    -- 1.1.5.0: hinter Allgemein & Co. (ui/hiddenchannels.lua).
+    local HC = WeintCodex.HiddenChannels
+    if HC then HC.Register(AS.FG_CHANNEL) HC.Later() end
     AS.joined = ChannelId() ~= nil
     Log(AS.joined and "Kanal der anderen Auktions-Addons verbunden" or "Kanal der anderen Auktions-Addons: Beitritt ohne Erfolg")
     return AS.joined

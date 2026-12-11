@@ -33004,6 +33004,63 @@ do
     Check(src ~= "" and not bad, "Aktionsleisten: Tastenzeile des Spiels unangetastet")
 end
 
+-- 1.1.5.0: stille Kanaele hinter Allgemein & Co. (Bild des Spielers:
+-- "1.FGLayers, 2.WCBossmod, 3.Allgemein ...").
+do
+    local G = _G
+    local HC = WeintCodex.HiddenChannels
+    local names = { "GetChannelList", "C_ChatInfo", "InCombatLockdown", "C_Timer" }
+    local saved = {}
+    for i, n in ipairs(names) do saved[i] = G[n] end
+    local ok, err = pcall(function()
+        assert(HC and HC.names.wcbossmod and HC.names.fglayers, "Kanaele nicht angemeldet")
+        local slots = { "FGLayers", "WCBossmod", "Allgemein - Elwynn", "Handel - Stadt", "LokaleVerteidigung - Elwynn", "HandelLokal" }
+        G.GetChannelList = function()
+            local out = {}
+            for i = 1, 6 do
+                if slots[i] then out[#out + 1] = i out[#out + 1] = slots[i] out[#out + 1] = false end
+            end
+            return unpack(out)
+        end
+        local swaps = 0
+        G.C_ChatInfo = { SwapChatChannelsByChannelIndex = function(a, b)
+            swaps = swaps + 1
+            slots[a], slots[b] = slots[b], slots[a]
+        end }
+        G.C_Timer = { After = function() end }
+        local fight = false
+        G.InCombatLockdown = function() return fight end
+        HC.stats = { rounds = 0, moved = 0, stuck = false, last = nil }
+        HC.waitCombat = false
+        assert(HC.Misplaced() == 1, "FGLayers auf 1 nicht erkannt")
+        -- Im Kampf: nichts.
+        fight = true
+        assert(HC.Tidy() == false and swaps == 0 and HC.waitCombat, "im Kampf geschoben")
+        fight = false
+        assert(HC.Tidy() == true, "erste Runde schiebt nicht")
+        assert(HC.Tidy() == true, "zweite Runde schiebt nicht")
+        assert(HC.Tidy() == false, "dritte Runde schiebt noch")
+        assert(slots[1] == "Allgemein - Elwynn" and slots[2] == "Handel - Stadt" and slots[4] == "HandelLokal"
+            and slots[5] == "FGLayers" and slots[6] == "WCBossmod", "Reihenfolge: " .. table.concat(slots, ", "))
+        assert(HC.StatusLine():find("hinten: ja", 1, true), HC.StatusLine())
+        -- Laesst das Spiel nicht schieben: einmal versuchen, dann Ruhe.
+        slots = { "WCBossmod", "Allgemein - Elwynn" }
+        G.C_ChatInfo.SwapChatChannelsByChannelIndex = function() swaps = swaps + 1 end
+        swaps = 0
+        assert(HC.Tidy() == true and HC.Tidy() == false and HC.stats.stuck, "kein Halt, wenn nichts geschieht")
+        assert(HC.Tidy() == false and swaps == 1, "schiebt weiter, obwohl gesperrt")
+        assert(HC.StatusLine():find("nicht zu", 1, true), HC.StatusLine())
+        -- Ohne Funktion im Client: nichts, kein Fehler.
+        HC.stats = { rounds = 0, moved = 0, stuck = false, last = nil }
+        G.C_ChatInfo = {}
+        assert(HC.Tidy() == false, "ohne Swap-Funktion")
+    end)
+    for i, n in ipairs(names) do G[n] = saved[i] end
+    HC.stats = { rounds = 0, moved = 0, stuck = false, last = nil }
+    Check(ok, "Stille Kanaele (WCBossmod, FGLayers) hinter Allgemein & Co., nie im Kampf, Halt bei Sperre"
+        .. (ok and "" or (": " .. tostring(err))))
+end
+
 if failures == 0 then
     print("BESTANDEN")
     os.exit(0)

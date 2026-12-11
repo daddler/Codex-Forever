@@ -77,7 +77,8 @@ default, toggled on the page.
 **Seventh exception since 1.10.13.0, on request („Daten müssen still mit
 allen anderen Usern geteilt werden, nur die Messdaten“, `ui/bossshare.lua`):**
 prefix `WCBM`, to guild, group and the hidden own channel `WCBossmod` (joined
-after login, removed from every chat frame), only bosses of the compendium
+after login, removed from every chat frame; since 1.1.5.0, like `FGLayers`,
+moved behind all other channels, `ui/hiddenchannels.lua`), only bosses of the compendium
 (`Dungeon/Boss`) with spell ID, own first cast, shortest gap (tenths of a
 second) and times seen, since 1.10.18.0 also the own fight sequence (`Q`:
 spell ID + tenths since pull, in parts) – never the player's own settings (`rec.edit`),

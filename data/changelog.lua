@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.5.0",
+        date    = "11.12.2026",
+        notes   = {
+            "|cff7C6CFFAllgemein bleibt /1|r: Die stillen Kanäle, über die WeintCodex im Hintergrund Daten austauscht, rücken jetzt hinter Allgemein, Handel und die anderen Kanäle des Spiels – vorher konnten sie sich beim Einloggen auf /1 und /2 setzen.",
+        },
+    },
+    {
         version = "1.1.4.0",
         date    = "11.12.2026",
         notes   = {
