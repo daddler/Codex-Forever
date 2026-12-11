@@ -26,6 +26,7 @@ WeintCodex_ChangelogData = {
         date    = "11.12.2026",
         notes   = {
             "|cff7C6CFFDer Questpfeil findet auch Quests, für die das Spiel keinen Ort nennt|r: Bei „Das Großdrachenauge“ stand nur „Ort unbekannt“. Nennt das Spiel nichts, zeigt der Pfeil jetzt auf die Lage, die auch die Questhilfe auf der Karte zeigt: bei erfüllten Zielen den Abgabe-NPC, sonst das nächste Ziel.",
+            "|cff7C6CFFDas Ziel deiner Mitspieler liegt im Schlachtzug nicht mehr auf dem Rahmen daneben|r: Der kleine Balken mit dem Ziel stand immer rechts – ab zwei Spalten mitten auf der nächsten. Jetzt steht er rechts, wo Platz ist, sonst links; in mittleren Spalten zeigt der Rahmen das Ziel als Zeile unter dem Namen.",
         },
     },
     {

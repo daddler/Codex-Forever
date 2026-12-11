@@ -923,6 +923,15 @@ Seit 6.2.0.0:
   Server und überlebt vergessene SavedVariables. Auch als Knopf unter
   Gruppenrahmen → Allgemein und mit `/wcui einrichten`. Im Spiel
   ungeprüft.
+* **Ziel der Mitspieler als Balken** (`ui/groupextra.lua`, `groupTargetBar`,
+  seit 1.0.5.14 rechts neben jedem Rahmen). **Seit 1.1.10.3** (Spieler,
+  10er: „Das Ziel des Ziels überlappt im 10er und mehr“) bestimmt
+  `GX.Sides` die Seite an der gemessenen Bildschirmlage der Rahmen:
+  rechts, wenn dort kein anderer Rahmen liegt; sonst links (wenn der
+  Bildschirm reicht); sonst – mittlere Spalten – die Zeile „» Zielname“ im
+  Rahmen statt des Balkens. Nur außerhalb des Kampfes neu bestimmt
+  (`GX.SIDE_EVERY`, und bei jedem vollen Durchlauf); `/wcui gruppe` zählt
+  die Seiten. Im Spiel ungeprüft.
 * **Gruppenrahmen des Spiels** (6.6.0.9, `ui/gamegroup.lua`, Einstellung
   `groupframes.source` = `game` | `own`, Standard `game`). Beta-Test:
   „Schilde, Buffs, HoTs werden im Gruppenframe nicht angezeigt“. Die

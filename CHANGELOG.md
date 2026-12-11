@@ -11,9 +11,10 @@ nicht zusammen.
 
 ## [1.1.10.3] – 2026-12-11
 
-Questpfeil: Ort aus dem Bestand, wenn der Client keinen nennt.
+Questpfeil: Ort aus dem Bestand, wenn der Client keinen nennt; Ziel-Balken der Gruppe weicht aus.
 
 ### Behoben
+- Gruppenrahmen (`ui/groupextra.lua`): Spieler mit Bild eines 10er-Schlachtzugs: „Das Ziel des Ziels überlappt im 10er und mehr“. Der Balken mit dem Ziel jedes Mitspielers stand immer rechts neben dem Rahmen – ab zwei Spalten auf dem Rahmen daneben. Neu `GX.Sides`: an der gemessenen Bildschirmlage aller Rahmen rechts, wenn frei; sonst links, wenn der Bildschirm reicht; sonst (mittlere Spalten) die Zeile „» Zielname“ statt des Balkens. Nur außerhalb des Kampfes neu bestimmt. `/wcui gruppe`: „Ziel-Balken: rechts n, links n, als Zeile im Rahmen n“.
 - Spieler (Allianz, Onyxias Hort, Schritt 15 „Das Großdrachenauge“, 6501, erfüllt): „Pfeil zur Quest“ zeigte „Ort unbekannt“, obwohl die Questhilfe auf der Weltkarte Haleh in Winterquell (54,5/51,2) als Abgabe zeigt. Der Pfeil fragte nur den Client (`C_QuestLog.GetNextWaypoint`, `GetQuestsOnMap` auf der eigenen und der Karte der Quest) – für diese Quest nennt er nichts. Neu `QA.OwnQuestLocation` (`ui/questarrow.lua`) über `QH.QuestPlaces`/`QH.EachPlace` (`ui/questhelper.lua`): erfüllt der Abgabe-NPC/-Objekt aus `data/questdb.lua` (`community`), offen die Ziele; die nächste Lage auf dem Kontinent des Spielers, sonst eine auf der eigenen Karte, sonst die erste. Nur wenn der Client nichts nennt; die Navigation des Spiels (Höhe, Zielmarke) gilt dann nicht. Kennt auch der Bestand nichts, bleibt es bei „Ort unbekannt“.
 
 ### Bekannt

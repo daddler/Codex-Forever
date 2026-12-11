@@ -13015,6 +13015,69 @@ do
     Check(ok, "Gruppe: Ziel der Mitspieler, Buffs von anderen; Fenstermodus neu gesetzt" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.10.3: "Das Ziel des Ziels ueberlappt im 10er und mehr" - der Balken
+-- weicht dem Rahmen daneben aus: rechts frei, sonst links, sonst Zeile.
+do
+    local GX, K, GF = WeintCodex.UIGroupExtra, WeintCodex.UIKit, WeintCodex.UIGroupFrames
+    local saved = { _G.UnitExists, _G.UnitName, _G.UnitIsUnit, _G.InCombatLockdown, _G.UnitHealth, _G.UnitHealthMax }
+    local oldButtons = GF and GF.buttons
+    local ok, err = pcall(function()
+        assert(GF, "Gruppenrahmen fehlen")
+        -- Rahmen 90 x 40, Spalten bei x = 300 / 392 / 484, Zeilen bei y = 600 / 558.
+        local function Box(unit, x, y)
+            local f = CreateFrame("Button", nil, UIParent)
+            f._wcUnit = unit
+            f:Show()
+            f.GetLeft = function() return x end
+            f.GetRight = function() return x + 90 end
+            f.GetTop = function() return y end
+            f.GetBottom = function() return y - 40 end
+            f.GetEffectiveScale = function() return 1 end
+            return f
+        end
+        _G.UnitExists = function(u) return u:find("target$") ~= nil end
+        _G.UnitName = function() return "Blackhand-Veteran" end
+        _G.UnitIsUnit = function() return false end
+        _G.UnitHealth, _G.UnitHealthMax = function() return 94 end, function() return 100 end
+        _G.InCombatLockdown = function() return false end
+        K.Set("groupframes", "groupTargets", true)
+        K.Set("groupframes", "groupTargetBar", true)
+        -- Zwei Spalten (10er): links nach links, rechts nach rechts.
+        local a1, a2 = Box("raid1", 300, 600), Box("raid2", 300, 558)
+        local b1, b2 = Box("raid6", 392, 600), Box("raid7", 392, 558)
+        GF.buttons = { a1, a2, b1, b2 }
+        GX.UpdateAll()
+        assert(GX.sideOf[a1] == "LEFT" and GX.sideOf[a2] == "LEFT", "linke Spalte: " .. tostring(GX.sideOf[a1]))
+        assert(GX.sideOf[b1] == "RIGHT" and GX.sideOf[b2] == "RIGHT", "rechte Spalte: " .. tostring(GX.sideOf[b1]))
+        assert(GX.over[a1].wcBar._side == "LEFT" and GX.over[b1].wcBar._side == "RIGHT", "Balken nicht versetzt")
+        assert(GX.over[a1].target:GetText() == "", "Zeile trotz Balken")
+        -- Drei Spalten (20er): die mittlere bekommt die Zeile, keinen Balken.
+        local c1 = Box("raid11", 484, 600)
+        GF.buttons = { a1, a2, b1, b2, c1 }
+        GX.UpdateAll()
+        assert(GX.sideOf[b1] == "NONE", "mittlere Spalte: " .. tostring(GX.sideOf[b1]))
+        assert(not GX.over[b1].wcBar:IsShown(), "mittlere Spalte: Balken liegt auf dem Nachbarn")
+        assert(GX.over[b1].target:GetText() == "» Blackhand-Veteran", "mittlere Spalte: Zeile fehlt")
+        assert(GX.sideOf[b2] == "RIGHT", "rechts frei (keine Zeile daneben): " .. tostring(GX.sideOf[b2]))
+        assert(GX.sideOf[c1] == "RIGHT", "rechte Spalte: " .. tostring(GX.sideOf[c1]))
+        -- Am linken Bildschirmrand: kein Platz links -> Zeile.
+        local e1, e2 = Box("raid1", 10, 600), Box("raid6", 102, 600)
+        GF.buttons = { e1, e2 }
+        GX.UpdateAll()
+        assert(GX.sideOf[e1] == "NONE" and GX.sideOf[e2] == "RIGHT", "Bildschirmrand: " .. tostring(GX.sideOf[e1]))
+        -- Im Kampf bleibt die Seite stehen.
+        GF.buttons = { a1, b1 }
+        _G.InCombatLockdown = function() return true end
+        assert(GX.Sides(true) == false, "im Kampf neu bestimmt")
+        assert(GX.sideOf[a1] == "LEFT", "im Kampf verloren")
+        local lines = table.concat(GX.Lines(), "\n")
+        assert(lines:find("Ziel-Balken: rechts", 1, true), "/wcui gruppe nennt die Seiten nicht")
+    end)
+    if GF then GF.buttons = oldButtons end
+    _G.UnitExists, _G.UnitName, _G.UnitIsUnit, _G.InCombatLockdown, _G.UnitHealth, _G.UnitHealthMax = unpack(saved, 1, 6)
+    Check(ok, "Gruppe: Ziel-Balken weicht aus (rechts, links, Zeile), im Kampf fest" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.5.12: Mauszeiger hervorheben, eigener Spielerpfeil (nie geratene Richtung).
 do
     local CU, K = WeintCodex.UICursor, WeintCodex.UIKit

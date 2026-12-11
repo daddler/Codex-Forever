@@ -101,11 +101,80 @@ local function Icon(o, i)
     return t
 end
 
+-- 1.1.10.3 (Spieler, Bild eines 10er-Schlachtzugs: "Das Ziel des Ziels
+-- ueberlappt im 10er und mehr"): der Balken stand immer RECHTS neben dem
+-- Rahmen - bei mehreren Spalten mitten auf dem Rahmen daneben. Jetzt rechts,
+-- wenn dort frei ist; sonst links; sonst (mittlere Spalten) die Zeile
+-- "» Zielname" im Rahmen statt des Balkens. Gemessen an den Rahmen selbst
+-- (Bildschirmlage), nicht an einer angenommenen Anordnung; nur ausserhalb
+-- des Kampfes neu bestimmt (im Kampf verschiebt das Spiel keine Rahmen).
+GX.BAR_GAP = 3
+GX.SIDE_EVERY = 2
+local sideOf = setmetatable({}, { __mode = "k" })   -- [Rahmen] = "RIGHT"/"LEFT"/"NONE"
+GX.sideOf = sideOf
+local rl, rr, rt, rb = {}, {}, {}, {}
+local sidesAt = -100
+
+local function ScreenRect(fr)
+    if not (fr and fr.GetLeft) then return nil end
+    local l, r, t, b = K.Plain(fr:GetLeft()), K.Plain(fr:GetRight()), K.Plain(fr:GetTop()), K.Plain(fr:GetBottom())
+    if type(l) ~= "number" or type(r) ~= "number" or type(t) ~= "number" or type(b) ~= "number" then return nil end
+    local sc = fr.GetEffectiveScale and K.Plain(fr:GetEffectiveScale())
+    if type(sc) ~= "number" or sc <= 0 then sc = 1 end
+    return l * sc, r * sc, t * sc, b * sc
+end
+
+-- Ist das Rechteck x1..x2, y1..y2 frei von allen anderen Rahmen und auf dem
+-- Bildschirm? (1 Punkt Spiel, damit sich beruehrende Kanten nicht zaehlen.)
+local function Free(i, n, x1, x2, y1, y2, sw)
+    if x1 < 0 or (sw and x2 > sw) then return false end
+    for j = 1, n do
+        if j ~= i and rl[j] and x1 < rr[j] - 1 and x2 > rl[j] + 1 and y1 < rt[j] - 1 and y2 > rb[j] + 1 then
+            return false
+        end
+    end
+    return true
+end
+
+function GX.Sides(force)
+    if InCombat() then return false end
+    local now = (_G.GetTime and K.Plain(_G.GetTime())) or 0
+    if not force and now - sidesAt < GX.SIDE_EVERY then return false end
+    sidesAt = now
+    local n = #list
+    for i = 1, n do rl[i], rr[i], rt[i], rb[i] = ScreenRect(list[i]) end
+    for i = n + 1, #rl do rl[i], rr[i], rt[i], rb[i] = nil, nil, nil, nil end
+    local sw
+    local up = _G.UIParent
+    if up and up.GetRight then
+        local r = K.Plain(up:GetRight())
+        local sc = up.GetEffectiveScale and K.Plain(up:GetEffectiveScale()) or 1
+        if type(r) == "number" and type(sc) == "number" then sw = r * sc end
+    end
+    for i = 1, n do
+        local f = list[i]
+        local side = "RIGHT"
+        if rl[i] then
+            local sc = f.GetEffectiveScale and K.Plain(f:GetEffectiveScale())
+            if type(sc) ~= "number" or sc <= 0 then sc = 1 end
+            local w, h = (GX.BAR_W + GX.BAR_GAP) * sc, GX.BAR_H * sc
+            local cy = (rt[i] + rb[i]) / 2
+            local y1, y2 = cy - h / 2, cy + h / 2
+            if Free(i, n, rr[i], rr[i] + w, y1, y2, sw) then side = "RIGHT"
+            elseif Free(i, n, rl[i] - w, rl[i], y1, y2, sw) then side = "LEFT"
+            else side = "NONE" end
+        end
+        sideOf[f] = side
+    end
+    return true
+end
+
 -- Ziel eines Mitspielers.
 function GX.UpdateTarget(f)
     local o = Over(f)
     local u = UnitOf(f)
-    if not (Opt("groupTargets") and u) or Opt("groupTargetBar") or not (_G.UnitExists and K.Bool(_G.UnitExists(u .. "target"), false)) then
+    local barOn = Opt("groupTargetBar") and sideOf[f] ~= "NONE"
+    if not (Opt("groupTargets") and u) or barOn or not (_G.UnitExists and K.Bool(_G.UnitExists(u .. "target"), false)) then
         o.target:SetText("")
         return nil
     end
@@ -355,7 +424,7 @@ function GX.UpdateTargetBar(f)
     local o = Over(f)
     local u = UnitOf(f)
     local tu = u and (u .. "target")
-    if not (Opt("groupTargetBar") and tu and _G.UnitExists and K.Bool(_G.UnitExists(tu), false)) then
+    if not (Opt("groupTargetBar") and tu and sideOf[f] ~= "NONE" and _G.UnitExists and K.Bool(_G.UnitExists(tu), false)) then
         if type(o.wcBar) == "table" then o.wcBar:Hide() end
         return false
     end
@@ -366,7 +435,6 @@ function GX.UpdateTargetBar(f)
         local b = CreateFrame("StatusBar", nil, o)
         b:SetStatusBarTexture(K.BAR_TEXTURE)
         b:SetSize(GX.BAR_W, GX.BAR_H)
-        b:SetPoint("LEFT", f, "RIGHT", 3, 0)
         b.bg = b:CreateTexture(nil, "BACKGROUND")
         b.bg:SetAllPoints(b)
         b.bg:SetColorTexture(0, 0, 0, 0.7)
@@ -384,6 +452,13 @@ function GX.UpdateTargetBar(f)
         o.wcBar = b
     end
     local b = o.wcBar
+    local want = sideOf[f] or "RIGHT"
+    if b._side ~= want and (not b._side or not InCombat()) then
+        b:ClearAllPoints()
+        if want == "LEFT" then b:SetPoint("RIGHT", f, "LEFT", -GX.BAR_GAP, 0)
+        else b:SetPoint("LEFT", f, "RIGHT", GX.BAR_GAP, 0) end
+        b._side = want
+    end
     local hp, mx = _G.UnitHealth and _G.UnitHealth(tu), _G.UnitHealthMax and _G.UnitHealthMax(tu)
     pcall(b.SetMinMaxValues, b, 0, mx or 1)
     pcall(b.SetValue, b, hp or 0)
@@ -420,6 +495,12 @@ function GX.Lines()
     for _, fam in ipairs(GX.MyBuffs()) do fams[#fams + 1] = fam.label end
     local out = { "Fehlende Buffs deiner Klasse: " .. (#fams > 0 and table.concat(fams, ", ") or "keine für deine Klasse") .. " · " .. (Opt("groupOtherBuffs") and "an" or "aus") .. " · gelesen über " .. tostring(GX.via or "–")
         .. " · Rahmen des Spiels " .. tostring(GX.gameFrames or 0) .. ", davon mit Einheit " .. #fr }
+    local cr, cl, cn = 0, 0, 0
+    for _, f in ipairs(fr) do
+        local sd = sideOf[f]
+        if sd == "LEFT" then cl = cl + 1 elseif sd == "NONE" then cn = cn + 1 else cr = cr + 1 end
+    end
+    out[#out + 1] = "Ziel-Balken: rechts " .. cr .. ", links " .. cl .. ", als Zeile im Rahmen " .. cn
     if GX.lastErr then out[#out + 1] = "   Fehler zuletzt: " .. GX.lastErr end
     for u, l in pairs(GX.lastRead) do out[#out + 1] = "   " .. u .. ": " .. l end
     return out
@@ -437,7 +518,9 @@ function GX.UpdateAll(what)
         return
     end
     local fight = InCombat()
-    for _, f in ipairs(GX.Frames()) do
+    local frames = GX.Frames()
+    GX.Sides(true)
+    for _, f in ipairs(frames) do
         -- Neue Zusaetze an Rahmen des Spiels nur ausserhalb des Kampfes anlegen.
         if over[f] or not fight then
         Over(f):Show()
@@ -468,7 +551,13 @@ tick:SetScript("OnUpdate", WeintCodex.Measured("Gruppenwerkzeuge+", function(_, 
     -- Leben der Ziele aendert sich laufend: Balken jede halbe Sekunde.
     if not (dirtyT or dirtyB) then
         if Opt("groupTargetBar") and K.IsActive(KEY) then
-            for _, f in ipairs(GX.Frames()) do if over[f] then GX.UpdateTargetBar(f) end end
+            local frames = GX.Frames()
+            -- Rahmen koennen sich ausserhalb des Kampfes verschieben
+            -- (Bearbeitungsmodus): die Seite alle paar Sekunden neu.
+            if GX.Sides() then
+                for _, f in ipairs(frames) do if over[f] then GX.UpdateTarget(f) end end
+            end
+            for _, f in ipairs(frames) do if over[f] then GX.UpdateTargetBar(f) end end
         end
         return
     end
