@@ -16,6 +16,7 @@ Eingänge der Schlachtzüge auf der Weltkarte.
 ### Neu
 - `ui/mapentrances.lua`: Schlachtzüge als eigene Stellen (`spot.raid`, Schlüssel `r:`), dasselbe Symbol wie die Dungeons, entsättigt und in `C.green` (`ME.Tint`, bei jedem Stellen gesetzt). Tooltip „Schlachtzug · N Spieler“ ohne Stufe; Klick `RaidPages.Select` + Reiter „raids“, Rechtsklick Questpfeil. Wunsch des Spielers: „dasselbe Symbol wie für die Dungeons, allerdings in grün“.
 - `data/raids.lua`: `entrances` je Schlachtzug, `community`. Onyxias Hort 1445 / 52.6, 76.8 (Dungeon Journal 3.0.5, MapUtils 1.10.26 und OneForAll 6.13.0 übereinstimmend; Lage aus Classic). Barrow Deeps 2482 / 70, 62 und Hyjal Summit 2482 / 85, 33 nur aus Dungeon Journal 3.0.5 (runde Werte, eher ungefähr; OneForAll bestätigt nur die Zone Mount Hyjal).
+- Kontinentkarte: Instanzsymbole lassen den Klick zur Karte durch (`ME.Clickable`, `SetMouseClickEnabled(false)`, Tooltip bleibt; ohne die Funktion ganz taub), Tooltip dort ohne Klick-Hinweise. Wunsch des Spielers: kleine Zonen ließen sich nicht anwählen, der Klick öffnete den Codex statt in die Zone zu zoomen.
 - `load_test.lua`: Karte – drei Schlachtzugsstellen, nie mit Dungeons zusammengefasst, grün nur am Schlachtzug (auch nach Wiederverwendung der Nadel), Tooltip mit Größe, Klick auf die Schlachtzugseite; Kalimdor 15 Symbole, Bestand 34 an 32 Stellen.
 
 ## [1.1.3.0] – 2026-12-10

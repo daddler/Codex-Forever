@@ -182,7 +182,7 @@ function ME.ForMap(mapID)
             elseif continent and Under(s.map, mapID) then
                 local x0, x1, y0, y1 = Rect(s.map, mapID)
                 if x0 then
-                    out[#out + 1] = { spot = s, x = x0 + s.x * (x1 - x0), y = y0 + s.y * (y1 - y0) }
+                    out[#out + 1] = { spot = s, x = x0 + s.x * (x1 - x0), y = y0 + s.y * (y1 - y0), continent = true }
                 end
             end
         end
@@ -231,8 +231,10 @@ local function Tooltip(self)
         if range then gt:AddLine("Stufe " .. range, C.textNormal[1], C.textNormal[2], C.textNormal[3]) end
     end
     gt:AddLine("Eingang: von Spielern gesammelt.", C.textMuted[1], C.textMuted[2], C.textMuted[3], true)
-    gt:AddLine("Klick: im Codex öffnen", C.textMuted[1], C.textMuted[2], C.textMuted[3])
-    gt:AddLine("Rechtsklick: Questpfeil und Zielmarke hierhin", C.textMuted[1], C.textMuted[2], C.textMuted[3])
+    if not self.continent then
+        gt:AddLine("Klick: im Codex öffnen", C.textMuted[1], C.textMuted[2], C.textMuted[3])
+        gt:AddLine("Rechtsklick: Questpfeil und Zielmarke hierhin", C.textMuted[1], C.textMuted[2], C.textMuted[3])
+    end
     gt:Show()
 end
 
@@ -285,6 +287,22 @@ function ME.LevelText(fs, spot)
     fs:SetText(lo and (lo .. "–" .. hi) or "")
 end
 
+-- 1.1.4.0 (Wunsch: "wenn man ein kleines Land anwaehlen moechte, kommt man
+-- direkt in Codex rein statt erstmal in das Land einzuzoomen"): auf der
+-- Kontinentkarte lassen die Symbole jeden Klick zur Karte durch - sie
+-- zoomt in die Zone. Die Maus darueber zeigt weiter den Tooltip. Ohne
+-- SetMouseClickEnabled (aelterer Client) ist das Symbol dort ganz taub,
+-- lieber kein Tooltip als ein verschluckter Klick.
+function ME.Clickable(p, yes)
+    p.continent = not yes
+    if type(p.SetMouseClickEnabled) == "function" then
+        p:EnableMouse(true)
+        pcall(p.SetMouseClickEnabled, p, yes and true or false)
+    else
+        p:EnableMouse(yes and true or false)
+    end
+end
+
 -- Schlachtzug: dasselbe Bild, entsaettigt und gruen (Wunsch des Spielers);
 -- Dungeon: wie es ist. Die Symbole werden je Karte neu vergeben, darum
 -- bei jedem Stellen gesetzt.
@@ -329,6 +347,7 @@ local function NewPin(canvas)
         if _G.GameTooltip then _G.GameTooltip:Hide() end
     end)
     p:SetScript("OnClick", function(self, button)
+        if self.continent then return end
         if button == "RightButton" then ME.Guide(self.spot) else ME.Open(self.spot) end
     end)
     p:Hide()
@@ -419,6 +438,7 @@ function ME.Place()
         end
         if p:GetParent() ~= canvas then p:SetParent(canvas) end
         p.spot = e.spot
+        ME.Clickable(p, not e.continent)
         ME.Tint(p.icon, e.spot.raid)
         ME.LevelText(p.levels, e.spot)
         p:SetScale(1 / s)
@@ -510,9 +530,9 @@ local function BuildPage(B)
     local off = function() return not K.Get(KEY, "mapEntrances") end
     B:Section("Karte", "Instanzeingänge, Geistheiler und Übergänge als Symbole auf der Weltkarte, und auf Wunsch die ganze Karte. Die Marke aus dem Codex („Eingang auf der Karte“) bleibt, wie sie ist.")
     B:Row({ type = "toggle", label = "Instanzeingänge auf der Karte", key = "mapEntrances",
-            description = "Ein Symbol an jedem Eingang, den der Codex kennt – Schlachtzüge in Grün. Maus darauf: welcher Dungeon, welche Stufe. Klick: im Codex öffnen." },
+            description = "Ein Symbol an jedem Eingang, den der Codex kennt – Schlachtzüge in Grün. Maus darauf: welcher Dungeon, welche Stufe. Klick in der Zone: im Codex öffnen." },
           { type = "toggle", label = "Auch auf der Kontinentkarte", key = "mapContinent", disabled = off,
-            description = "Kalimdor und die Östlichen Königreiche im Ganzen." })
+            description = "Kalimdor und die Östlichen Königreiche im Ganzen. Ein Klick dort zoomt in die Zone, der Codex öffnet sich nicht." })
     B:Note("Die Lagen sind von Spielern gesammelt. Wo der Codex keinen Eingang kennt, steht kein Symbol.")
     local MC = WeintCodex.UIMinimapClick
     if MC and MC.BuildRows then MC.BuildRows(B) end

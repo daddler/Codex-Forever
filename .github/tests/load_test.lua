@@ -10874,6 +10874,37 @@ do
         ME.Place()
         assert(math.abs(pt[4] - 1000 * (0.4 + 0.348 * 0.2)) < 0.01 and math.abs(pt[5] + 600 * (0.5 + 0.853 * 0.2)) < 0.01,
             "Kontinent an falscher Stelle")
+        -- 1.1.4.0: auf dem Kontinent geht der Klick an die Karte (Zone
+        -- aufzoomen), nicht in den Codex; in der Zone wieder klickbar.
+        local cp = ME.pins[1]
+        local clickOn
+        cp.SetMouseClickEnabled = function(_, v) clickOn = v end
+        ME.Place()
+        assert(clickOn == false and cp.continent, "Kontinent: Symbol faengt den Klick")
+        local wentC
+        local navC = WeintCodex.Navigation.GoToTab
+        WeintCodex.Navigation.GoToTab = function(t) wentC = t end
+        WeintCodex.MainFrame:Hide()
+        cp:GetScript("OnClick")(cp, "LeftButton")
+        cp:GetScript("OnClick")(cp, "RightButton")
+        WeintCodex.Navigation.GoToTab = navC
+        assert(not WeintCodex.MainFrame:IsShown() and wentC == nil, "Kontinent: Klick oeffnet den Codex")
+        local cl = {}
+        local gtC = G.GameTooltip
+        G.GameTooltip = setmetatable({
+            SetOwner = function() end, Show = function() end, Hide = function() end,
+            SetText = function(_, t) cl[#cl + 1] = t end, AddLine = function(_, t) cl[#cl + 1] = t end,
+        }, {})
+        cp:GetScript("OnEnter")(cp)
+        G.GameTooltip = gtC
+        local ctip = table.concat(cl, "\n")
+        assert(ctip:find("Eingang:", 1, true) and not ctip:find("Klick:", 1, true), "Kontinent-Tooltip: " .. ctip)
+        mapID = 1427
+        ME.Place()
+        assert(clickOn == true and not cp.continent, "Zone: Symbol nicht wieder klickbar")
+        cp.SetMouseClickEnabled = nil
+        mapID = 1415
+        ME.Place()
         K.Set("comfort", "mapContinent", false)
         assert(ME.Place() == 0, "Kontinent, obwohl abgeschaltet")
         K.Set("comfort", "mapContinent", true)

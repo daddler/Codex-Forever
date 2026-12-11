@@ -1700,6 +1700,11 @@ Codex („Eingang auf der Karte“, `modules/questmap.lua`), die bleibt. Seite
 - **Kontinent:** Zonen, deren Eltern (`parentMapID`) zum gezeigten
   Kontinent führen (`mapType` 2), über `C_Map.GetMapRectOnMap`; ohne
   Rechteck kein Symbol. Die Welt als Ganzes bleibt leer.
+  Seit 1.1.4.0 (Wunsch: kleine Zonen ließen sich nicht anwählen, der Klick
+  öffnete den Codex) lassen die Symbole dort jeden Klick zur Karte durch
+  (`ME.Clickable`: `SetMouseClickEnabled(false)`, Tooltip bleibt, ohne
+  Klick-Hinweise; ohne die Funktion `EnableMouse(false)`). In der Zone
+  öffnet der Klick den Codex wie bisher.
 - **Nicht doppelt:** liefert `C_EncounterJournal.GetDungeonEntrancesForMap`
   für die Karte etwas, zeigt das Spiel selbst Eingänge – unsere bleiben
   dort weg.
