@@ -1049,6 +1049,18 @@ Seit 6.2.0.0:
   nicht, treibt die Erinnerung sie selbst (`R.AskTrees`, `INSPECT_READY`
   → `R.OnInspect`). Die Klasse allein macht keinen Heiler; unbekannt =
   keine Erinnerung.
+  **Höhere Ränge und Buffliste** (1.1.10.0, Bild eines Jägers: „Aspekt
+  fehlt“ und „Aura des Volltreffers fehlt“, beide in der Leiste): gefragt
+  wurde nur nach der Nummer der Regel (Rang 1) und nach dem Namen
+  (`GetAuraDataBySpellName`), der auf Forever nicht traf. `R.PlayerAura`
+  sucht danach unter allen Rängen (`R.Ranks`: Rangkette aus
+  `data/trainer.lua`, sonst die `requiredIds` – verknüpft nur bei gleichem
+  Namen im Client, ein vorausgesetztes Talent zählt nicht) in der Liste
+  aller eigenen Buffs nach Index (`R.OwnAuras`, je Moment einmal gelesen;
+  `R.ScanAura`: Nummer oder Name, ohne Groß-/Kleinschreibung). Nicht lesbar
+  = die alte Antwort; im Kampf werden Buffs weiter nicht geprüft. Auch die
+  Namen der Ersatz-Buffs (`AuraByName`). `/wcui prüfen` → „Erinnerungen:
+  Buffs“: je Regel gefunden/nicht/weiß nicht, Ränge, eigene Buffs mit Nummer.
   **Waffe getrennt gemessen** (1.1.10.0, Spieler: Hexenmeister mit
   Feuerstein und frischem Zauberöl sah weiter „noch 3 min“): auf Forever
   liegt der Feuer-/Zauberstein als Verzauberung der Art *Imbue* (2 h) auf

@@ -11,10 +11,12 @@ nicht zusammen.
 
 ## [1.1.10.0] – 2026-12-11
 
-Öl und Feuerstein getrennt gemessen; Karten der Schlachtzüge aus MapUtils.
+Öl und Feuerstein getrennt gemessen, Buffs in höherem Rang erkannt; Karten der Schlachtzüge aus MapUtils.
 
 ### Behoben
 - Spieler (Hexenmeister): mit Feuerstein auf der Waffe ging die Öl-Erinnerung nach frischem Zauberöl nicht weg, „noch 3 min“. Auf Forever liegt der Feuer-/Zauberstein als Verzauberung der Art *Imbue* (2 h) auf der Waffe, Öle/Wetzsteine als *Temporary* – beide zugleich; das alte `GetWeaponEnchantInfo()` nennt nur die erste je Hand. Neu `R.WeaponEnchants`/`R.WeaponHas` (`ui/reminders.lua`) über `C_Item.GetWeaponEnchantInfo(0|1)` mit `Enum.ItemEnchantType`, je Regel die gewünschte Art (`R.EnchantKind`: Öl → temp, Stein/Schurke/Schamane → imbue). Ohne Art aus dem Client zählt jede Verzauberung wie bisher. Texte je Art. `BT.MainHandEnchant` (`ui/bufftimes.lua`) fragt nach *imbue*; `/wcui prüfen` listet je Hand die Arten.
+
+- Bild eines Jägers: „Aspekt fehlt“ und „Aura des Volltreffers fehlt“, beide Buffs in der Leiste. Gefragt wurde nach Rang 1 (13165, 19506), der Jäger trägt höhere Ränge, und die Abfrage nach dem Namen (`GetAuraDataBySpellName`) fand sie nicht. Neu in `ui/reminders.lua`: `R.Ranks` (alle Ränge aus `data/trainer.lua` – Rangkette, sonst `requiredIds`, verknüpft nur bei gleichem Namen im Client, ein vorausgesetztes Talent zählt nicht) und `R.ScanAura`/`R.OwnAuras` (alle eigenen Buffs nach Index, Treffer über Nummer oder Namen, ohne Unterschied der Groß-/Kleinschreibung; nicht lesbar = alte Antwort). Gilt auch für die Ersatz-Buffs (`R.ALSO`, Namen). `/wcui prüfen` → „Erinnerungen: Buffs“ nennt je Regel Fund, Ränge und die eigenen Buffs mit Nummer.
 
 ### Neu
 - Wunsch: „dass alles separat gemessen wird“ – Art `stone` („Feuer- oder Zauberstein auf der Waffe“) mit eigener Regel, Vorschlag für Hexenmeister, einmalig für bestehende nachgetragen (`R.SeedStone`).

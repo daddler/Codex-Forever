@@ -26,6 +26,7 @@ WeintCodex_ChangelogData = {
         date    = "11.12.2026",
         notes   = {
             "|cff7C6CFFÖl und Feuerstein werden getrennt gemessen|r: Liegt ein Feuer- oder Zauberstein auf der Waffe, verdeckte er bisher ein frisch aufgetragenes Öl – die Erinnerung blieb stehen und zeigte die Restzeit des Steins. Jetzt zählt jede Verzauberung für sich, mit eigenem Namen („Zauberöl: noch …“, „Feuer-/Zauberstein: noch …“). Hexenmeister bekommen dazu eine eigene Erinnerung für den Stein auf der Waffe.",
+            "|cff7C6CFFBuffs in höherem Rang werden erkannt|r: „Aspekt fehlt“ oder „Aura des Volltreffers fehlt“ kam, obwohl der Buff aktiv war – gesucht wurde nur nach dem ersten Rang. Jetzt zählt jeder Rang, und WeintCodex sieht zur Sicherheit in der Liste deiner Buffs nach. Unter /wcui prüfen steht je Erinnerung, ob der Buff gefunden wurde.",
             "|cff7C6CFFKarten für die Schlachtzüge|r: Hyjal Summit mit allen vier Ebenen und Barrow Deeps zeigen in der Instanz ihre Karte über der Weltkarte, mit den Bossen darauf – Rechtsklick auf einen Boss öffnet ihn im Codex. Auf der Schlachtzugseite öffnet „Karte öffnen“ sie auch von außerhalb.",
         },
     },

@@ -13452,6 +13452,59 @@ do
     Check(ok, "Erinnerungen: Oel und Feuerstein getrennt gemessen" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.10.0 (Bild: Jaeger mit Aspekt des Falken und Aura des Volltreffers in
+-- der Leiste, die Erinnerung meldet beide als fehlend): hoeherer Rang, die
+-- Namensabfrage antwortet nicht - gefunden ueber Raenge und alle Buffs.
+do
+    local R = WeintCodex.UIReminders
+    local G = _G
+    local keep = {}
+    for _, k in ipairs({ "UnitClass", "C_Spell", "GetSpellInfo", "C_UnitAuras", "GetTime" }) do keep[k] = G[k] end
+    local ok, err = pcall(function()
+        local names = { [13165] = "Aspekt des Falken", [14318] = "Aspekt des Falken", [14319] = "Aspekt des Falken",
+                        [14320] = "Aspekt des Falken", [14321] = "Aspekt des Falken", [14322] = "Aspekt des Falken",
+                        [19506] = "Aura des Volltreffers", [20905] = "Aura des Volltreffers", [20906] = "Aura des Volltreffers",
+                        [1299348] = "Volltreffer" }
+        G.UnitClass = function() return "Jäger", "HUNTER" end
+        G.C_Spell = { GetSpellInfo = function(k)
+            local id = tonumber(k)
+            if not id then for i, n in pairs(names) do if n == k and (not id or i < id) then id = i end end end
+            if id and names[id] then return { name = names[id], spellID = id, iconID = 1 } end
+        end }
+        local t = 1000
+        G.GetTime = function() t = t + 1 return t end
+        local auras = {}
+        G.C_UnitAuras = { GetPlayerAuraBySpellID = function() return nil end,
+                          GetAuraDataBySpellName = function() return nil end,
+                          GetAuraDataByIndex = function(_, i) return auras[i] end }
+        for k in pairs(R._rankCache) do R._rankCache[k] = nil end
+        local ranks = R.Ranks(19506)
+        assert(#ranks == 3 and ranks[3] == 20906, "Raenge des Volltreffers: " .. table.concat(ranks, ","))
+        assert(#R.Ranks(13165) == 6, "Raenge des Falken: " .. table.concat(R.Ranks(13165), ","))
+        local aspect
+        for _, r in ipairs(R.Suggestions("HUNTER")) do if r.kind == "buff" then aspect = r end end
+        local trueshot = { kind = "buff", spell = "Aura des Volltreffers" }
+        assert(R.Check(aspect) and R.Check(trueshot), "ohne Buffs keine Erinnerung")
+        -- Wie im Bild: Rang 6 und 3, die Namen anders geschrieben als gesucht.
+        auras[1] = { name = "Aspekt des Falken", spellId = 14322 }
+        auras[2] = { name = "AURA DES VOLLTREFFERS", spellId = 20906 }
+        assert(R.Check(aspect) == nil, "Aspekt Rang 6 nicht erkannt")
+        assert(R.Check(trueshot) == nil, "Aura des Volltreffers Rang 3 nicht erkannt")
+        -- Nur ueber die Nummer (Name unbekannt) genuegt auch.
+        auras[1] = { spellId = 14320 }
+        assert(R.Check(aspect) == nil, "Aspekt ueber Rangnummer nicht erkannt")
+        -- Das Talent zaehlt nicht als Aura des Volltreffers.
+        auras[1], auras[2] = { name = "Volltreffer", spellId = 1299348 }, nil
+        assert(R.Check(trueshot), "Talent als Buff gezaehlt")
+        -- Nicht lesbar: weiss nicht, nicht "fehlt".
+        G.C_UnitAuras.GetAuraDataByIndex = function() error("gesperrt") end
+        assert(R.PlayerAura(trueshot) == false, "ohne Liste bleibt die alte Antwort")
+    end)
+    for k, v in pairs(keep) do G[k] = v end
+    for k in pairs(R._rankCache) do R._rankCache[k] = nil end
+    Check(ok, "Erinnerungen: hoeherer Rang und Buffliste erkannt (Aspekt, Volltreffer)" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.16.4: Hoechststufe fuers Erfahrungsessen nie ueber 60.
 do
     local R = WeintCodex.UIReminders or WeintCodex.Reminders

@@ -673,6 +673,12 @@ local function AuraByName(name)
     if not (ua and ua.GetAuraDataBySpellName) then return nil end
     local ok, a = pcall(ua.GetAuraDataBySpellName, "player", name, "HELPFUL")
     if not ok or K.IsSecret(a) then return nil end
+    -- 1.1.10.0: auch unter allen eigenen Buffs (die Namensabfrage fand auf
+    -- Forever nicht jeden).
+    if not a and R.OwnAuras then
+        local own = R.OwnAuras()
+        a = own and own.names[name:lower()]
+    end
     return a or false
 end
 
@@ -688,6 +694,95 @@ function R.Also(rule)
         end
     end
     return nil
+end
+
+-- 1.1.10.0 (Bild eines Jaegers: "Aspekt fehlt" und "Aura des Volltreffers
+-- fehlt", beide Buffs oben in der Leiste): gefragt wurde nach Rang 1
+-- (13165, 19506) - der Jaeger traegt Rang 6 und 3. Die Abfrage nach dem
+-- Namen fand sie auf Forever auch nicht. Jetzt zwei weitere Wege:
+--   R.Ranks: alle Raenge aus dem Lehrerbestand (Rangkette, sonst die Kette
+--     der requiredIds - verknuepft nur, wo der Client beiden Zaubern
+--     denselben Namen gibt; eine Voraussetzung wie das Talent zaehlt nicht).
+--   R.ScanAura: alle eigenen Buffs nach Index (wie BT.ScanAuraNames), Treffer
+--     ueber Nummer oder Namen. Sagt der Client nichts: nil ("weiss nicht").
+local rankCache = {}
+R._rankCache = rankCache
+local function NameOf(id)
+    local sp = R.ResolveUncached(tostring(id))
+    local n = sp and sp.name
+    if type(n) ~= "string" or n == tostring(id) then return nil end
+    return n
+end
+function R.Ranks(id)
+    id = tonumber(id)
+    if not id then return nil end
+    local hit = rankCache[id]
+    if hit then return hit end
+    local set, out = { [id] = true }, {}
+    local T, class = WeintCodex.TrainerData, PlayerClass()
+    local c = T and T.CLASSES and class and T.CLASSES[class]
+    local chain = c and T.RankChain and T.RankChain(class, id)
+    for _, x in ipairs(chain or {}) do set[x] = true end
+    local name = NameOf(id)
+    if name and c and type(c.spells) == "table" then
+        local grown = true
+        while grown do
+            grown = false
+            for _, list in pairs(c.spells) do
+                for _, sp in ipairs(list) do
+                    for _, r in ipairs(sp.requiredIds or {}) do
+                        if (set[r] and not set[sp.id]) or (set[sp.id] and not set[r]) then
+                            local other = set[r] and sp.id or r
+                            if NameOf(other) == name then set[other] = true grown = true end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    for x in pairs(set) do out[#out + 1] = x end
+    table.sort(out)
+    -- Ohne Namen vom Client nicht merken - spaeter kennt er ihn vielleicht.
+    if name then rankCache[id] = out end
+    return out
+end
+
+-- Eigene Buffs nach Index, je Moment einmal gelesen. nil = nicht lesbar.
+R._own = { at = nil, ids = {}, names = {}, list = {} }
+function R.OwnAuras()
+    local ua = _G.C_UnitAuras
+    if not (ua and ua.GetAuraDataByIndex) then return nil end
+    local now = _G.GetTime and K.Plain(_G.GetTime()) or nil
+    local own = R._own
+    if now ~= nil and own.at == now then return own.ok and own or nil end
+    own.at, own.ok = now, false
+    wipe(own.ids) wipe(own.names) wipe(own.list)
+    for i = 1, 40 do
+        local ok, a = pcall(ua.GetAuraDataByIndex, "player", i, "HELPFUL")
+        if not ok or K.IsSecret(a) then return nil end
+        if type(a) ~= "table" then break end
+        own.list[#own.list + 1] = a
+        local sid, n = K.Plain(a.spellId), K.Plain(a.name)
+        if type(sid) == "number" then own.ids[sid] = a end
+        if type(n) == "string" then own.names[n:lower()] = a end
+    end
+    own.ok = true
+    return own
+end
+
+-- Ein Buff der Regel unter den eigenen: Aura, false oder nil (nicht lesbar).
+function R.ScanAura(sp, text)
+    local own = R.OwnAuras()
+    if not own then return nil end
+    for _, id in ipairs(sp and sp.id and R.Ranks(sp.id) or {}) do
+        if own.ids[id] then return own.ids[id] end
+        local n = NameOf(id)
+        if n and own.names[n:lower()] then return own.names[n:lower()] end
+    end
+    for _, n in ipairs({ text, sp and sp.name }) do
+        if type(n) == "string" and not n:match("^%d+$") and own.names[n:lower()] then return own.names[n:lower()] end
+    end
+    return false
 end
 
 R.alsoSeen = setmetatable({}, { __mode = "k" })
@@ -764,6 +859,11 @@ function R.PlayerAura(rule)
         return false
     end)
     if not ok or K.IsSecret(aura) then return nil end
+    -- 1.1.10.0: nicht gefunden - noch alle Raenge und alle eigenen Buffs.
+    if aura == false then
+        local hit = R.ScanAura(sp, rule.spell)
+        if hit then return hit end
+    end
     return aura
 end
 

@@ -422,6 +422,35 @@ Check("Totems", function(add)
     for i = 2, #lines do add("", "   " .. lines[i]) end
 end)
 
+-- 1.1.10.0 (Bild: "Aspekt fehlt", der Aspekt stand in der Leiste): je
+-- Buff-Erinnerung, ob und wie er gefunden wurde, und die eigenen Buffs
+-- mit Nummer - damit eine abweichende Nummer oder Schreibweise sichtbar wird.
+Check("Erinnerungen: Buffs", function(add)
+    local R = WeintCodex.UIReminders
+    if not (R and R.Here and R.PlayerAura) then add(SC.OPEN, "Erinnerungen nicht geladen.") return end
+    local n = 0
+    for _, rule in ipairs(R.Here()) do
+        if rule.kind == "buff" then
+            n = n + 1
+            local ok, a = pcall(R.PlayerAura, rule)
+            local sp = R.Resolve(rule.spell) or {}
+            local what = rule.label or sp.name or tostring(rule.spell)
+            local ranks = sp.id and R.Ranks and R.Ranks(sp.id)
+            add(ok and a and SC.OK or SC.OPEN, what .. ": " .. (not ok and "Fehler" or a == nil and "weiß nicht"
+                or a and ("gefunden" .. (K.Plain(a.spellId) and (" (" .. tostring(K.Plain(a.spellId)) .. ")") or ""))
+                or "nicht gefunden") .. (ranks and (" · Ränge " .. table.concat(ranks, ",")) or ""))
+        end
+    end
+    if n == 0 then add(SC.OPEN, "Keine Buff-Erinnerung für diesen Charakter.") end
+    local own = R.OwnAuras and R.OwnAuras()
+    if not own then add("", "   Eigene Buffs: nicht lesbar") return end
+    local parts = {}
+    for _, a in ipairs(own.list) do
+        parts[#parts + 1] = tostring(K.Plain(a.name) or "?") .. " " .. tostring(K.Plain(a.spellId) or "?")
+    end
+    add("", "   Eigene Buffs: " .. (#parts > 0 and table.concat(parts, ", ") or "keine"))
+end)
+
 Check("Waffe", function(add)
     local R = WeintCodex.UIReminders
     if _G.GetWeaponEnchantInfo then
