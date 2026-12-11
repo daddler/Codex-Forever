@@ -498,9 +498,46 @@ local function ResolveTarget(playerMap)
     -- verlegt Wegpunkt und Markierung dorthin).
     if IsComplete(questID) then title = "Abgeben: " .. title end
     QA.lastQuest = questID
+    QA.ownUsed = nil
     local mapID, x, y = QuestLocation(questID, playerMap)
-    if not mapID then return "unknown", nil, nil, nil, title, "quest" end
+    if not mapID then
+        -- 1.1.10.3: der Client nennt keinen Ort - der Bestand vielleicht.
+        mapID, x, y = QA.OwnQuestLocation(questID, IsComplete(questID), playerMap)
+        if not mapID then return "unknown", nil, nil, nil, title, "quest" end
+        QA.ownUsed = questID
+        return "ok", mapID, x, y, title, "quest", false
+    end
     return "ok", mapID, x, y, title, "quest", nav
+end
+
+-- 1.1.10.3 (Spieler: "Das Grossdrachenauge kann nicht verfolgt werden",
+-- Abgabe bei Haleh auf dem Gipfel von Mazthoril, Winterquell): fuer manche
+-- Quests nennt der Client weder Wegpunkt noch Markierung. Dann gilt die Lage
+-- aus dem Bestand (data/questdb.lua, `community`) - dieselbe, die die
+-- Questhilfe auf der Weltkarte zeigt: erfuellt der Abgabe-NPC, offen das
+-- naechste Ziel. Bevorzugt auf dem Kontinent des Spielers, dort die
+-- naechste Lage; sonst eine auf der eigenen Karte, sonst die erste. Kennt
+-- auch der Bestand nichts, bleibt es bei "Ort unbekannt".
+function QA.OwnQuestLocation(questID, done, playerMap)
+    local QH = WeintCodex.UIQuestHelper
+    if not (QH and QH.QuestPlaces and type(questID) == "number") then return nil end
+    local pc, pN, pW = PlayerWorld()
+    local bm, bx, by, bd, onMap, first
+    QH.QuestPlaces(questID, done and true or false, function(map, x, y)
+        if not first then first = { map, x, y } end
+        if map == playerMap and not onMap then onMap = { map, x, y } end
+        if pc then
+            local c, n, w = ToWorld(map, x, y)
+            if c and c == pc then
+                local d = (n - pN) ^ 2 + (w - pW) ^ 2
+                if not bd or d < bd then bm, bx, by, bd = map, x, y, d end
+            end
+        end
+    end)
+    if bm then return bm, bx, by end
+    local pick = onMap or first
+    if pick then return pick[1], pick[2], pick[3] end
+    return nil
 end
 
 --------------------------------------------------

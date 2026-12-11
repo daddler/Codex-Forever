@@ -463,6 +463,74 @@ function QH.Places(rec, mapID, add)
     return count
 end
 
+-- 1.1.10.3: alle Lagen eines NPC/Objekts, auf jeder Karte: ruft
+-- add(map, x, y) je Lage, hoechstens `cap` Mal. Zahl.
+function QH.EachPlace(rec, add, cap)
+    cap = cap or 400
+    local count = 0
+    if type(rec) == "string" then
+        local body = rec:match("^[^\t]*\t(.*)$")
+        if not body then return 0 end
+        for seg in body:gmatch("[^;]+") do
+            local m, coords = seg:match("^(%d+):(.*)$")
+            local map, x = tonumber(m), nil
+            if map then
+                for v in coords:gmatch("[^,]+") do
+                    if x then
+                        local y = tonumber(v)
+                        if y then add(map, x, y) count = count + 1 end
+                        if count >= cap then return count end
+                        x = nil
+                    else
+                        x = tonumber(v)
+                    end
+                end
+            end
+        end
+        return count
+    end
+    if type(rec) ~= "table" then return 0 end
+    local i, n = 2, #rec
+    while i <= n do
+        local map = rec[i]
+        local j = i + 1
+        while j < n and rec[j] ~= 0 do
+            add(map, rec[j], rec[j + 1])
+            count = count + 1
+            if count >= cap then return count end
+            j = j + 2
+        end
+        i = j + 1
+    end
+    return count
+end
+
+-- Wo eine Quest im Bestand liegt, ohne Karte: erfuellt beim Abgabe-NPC
+-- (oder -Objekt), offen bei den Zielen. Ruft add(map, x, y) je Lage. Zahl.
+-- Gelesen vom Questpfeil, wenn der Client fuer eine Quest keinen Ort nennt
+-- (1.1.10.3, "Das Grossdrachenauge": Haleh auf dem Gipfel von Mazthoril).
+function QH.QuestPlaces(questID, done, add)
+    local d = Data()
+    local q = type(questID) == "number" and QH.Parse(d.q[questID])
+    if type(q) ~= "table" then return 0 end
+    local n = 0
+    if done then
+        for _, npc in ipairs(q[8] or {}) do n = n + QH.EachPlace(d.n[npc], add) end
+        for _, ob in ipairs(q[9] or {}) do n = n + QH.EachPlace(d.o[ob], add) end
+        return n
+    end
+    for _, npc in ipairs(q[10] or {}) do n = n + QH.EachPlace(d.n[npc], add) end
+    for _, ob in ipairs(q[11] or {}) do n = n + QH.EachPlace(d.o[ob], add) end
+    for _, item in ipairs(q[12] or {}) do
+        local src = QH.Item(d.i[item])
+        if src then
+            for _, npc in ipairs(src[1]) do n = n + QH.EachPlace(d.n[npc], add) end
+            for _, ob in ipairs(src[2]) do n = n + QH.EachPlace(d.o[ob], add) end
+        end
+    end
+    return n
+end
+
 -- Fundorte der Ziele einer Quest auf `mapID` (Gegner, Objekte, wer die
 -- Gegenstaende fallen laesst): ruft fn(x, y) je Lage, x/y 0..1. Zahl.
 -- Gelesen von der Zielmarke des Questpfeils (6.75.3.0): "bin ich im Gebiet".

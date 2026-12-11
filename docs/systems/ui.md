@@ -320,7 +320,7 @@ Dieselbe Regel wie im ganzen Addon (`docs/invariants/data-integrity.md`):
 
 * Eine Stufe, die der Client nicht nennt → `??`, nie `0`.
 * Questpfeil in einer Instanz → „Position unbekannt“, nie „0 m“.
-* Quest ohne Ort auf der Karte → „Ort unbekannt“.
+* Quest ohne Ort auf der Karte → seit 1.1.10.3 erst der Bestand (`QA.OwnQuestLocation`: erfüllt der Abgabe-NPC, offen die Ziele aus `data/questdb.lua`, nur wenn der Client nichts nennt), dann „Ort unbekannt“.
 * Haltbarkeit ohne Auskunft → keine Warnung (`LowestDurability()` ist
   `nil`, nicht 100 und nicht 0).
 

@@ -9,6 +9,16 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.10.3] – 2026-12-11
+
+Questpfeil: Ort aus dem Bestand, wenn der Client keinen nennt.
+
+### Behoben
+- Spieler (Allianz, Onyxias Hort, Schritt 15 „Das Großdrachenauge“, 6501, erfüllt): „Pfeil zur Quest“ zeigte „Ort unbekannt“, obwohl die Questhilfe auf der Weltkarte Haleh in Winterquell (54,5/51,2) als Abgabe zeigt. Der Pfeil fragte nur den Client (`C_QuestLog.GetNextWaypoint`, `GetQuestsOnMap` auf der eigenen und der Karte der Quest) – für diese Quest nennt er nichts. Neu `QA.OwnQuestLocation` (`ui/questarrow.lua`) über `QH.QuestPlaces`/`QH.EachPlace` (`ui/questhelper.lua`): erfüllt der Abgabe-NPC/-Objekt aus `data/questdb.lua` (`community`), offen die Ziele; die nächste Lage auf dem Kontinent des Spielers, sonst eine auf der eigenen Karte, sonst die erste. Nur wenn der Client nichts nennt; die Navigation des Spiels (Höhe, Zielmarke) gilt dann nicht. Kennt auch der Bestand nichts, bleibt es bei „Ort unbekannt“.
+
+### Bekannt
+- Der Pfeil zeigt in Luftlinie auf Haleh (Gipfel von Mazthoril). Den Weg hinauf (in Classic durch die Höhle und eine Rune) kennt WeintCodex nicht; auf Forever nicht geprüft.
+
 ## [1.1.10.2] – 2026-12-11
 
 Gesperrte Auren gelten als „weiß nicht“, nicht als „fehlt“; hängender Bosskampf endet.

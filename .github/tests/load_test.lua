@@ -4618,6 +4618,26 @@ do
     QA.Update(true)
     Check(QA.texts.dist:GetText() == "Ort unbekannt",
         "Quest ohne Ort auf der Karte: Ort unbekannt")
+    Check(QA.ownUsed == nil, "Quest ohne Bestand: kein Ort erfunden")
+
+    -- 1.1.10.3: der Client nennt keinen Ort, der Bestand schon ("Das
+    -- Grossdrachenauge", 6501: Abgabe bei Haleh, Winterquell 54.5/51.2).
+    tracked = 6501
+    _G.C_QuestLog.IsComplete = function(id) return id == 6501 end
+    QA.Update(true)
+    Check(QA.ownUsed == 6501 and QA.texts.dist:GetText() ~= "Ort unbekannt",
+        "Abgabe aus dem Bestand: " .. tostring(QA.texts.dist:GetText()))
+    local om, ox, oy = QA.OwnQuestLocation(6501, true, 1)
+    Check(om == 1452 and math.abs(ox - 0.545) < 1e-6 and math.abs(oy - 0.512) < 1e-6,
+        "Abgabe-NPC Haleh: " .. tostring(om) .. " " .. tostring(ox) .. " " .. tostring(oy))
+    Check(QA.OwnQuestLocation(6502, true, 1) == 1452, "Folgequest beim selben NPC")
+    Check(QA.OwnQuestLocation(424242, true, 1) == nil, "unbekannte Quest: kein Ort")
+    -- Nennt der Client wieder einen Ort, gilt er.
+    _G.C_QuestLog.GetQuestsOnMap = function() return { { questID = 6501, x = 0.5, y = 0.4 } } end
+    QA.Update(true)
+    Check(QA.ownUsed == nil, "Ort des Clients geht vor dem Bestand")
+    _G.C_QuestLog.IsComplete = nil
+    _G.C_QuestLog.GetQuestsOnMap = function() return {} end
 
     tracked = 0
     QA.Update(true)
