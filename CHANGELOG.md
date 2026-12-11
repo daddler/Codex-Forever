@@ -11,15 +11,16 @@ nicht zusammen.
 
 ## [1.1.11.0] – 2026-12-11
 
-Charakterfenster nach Art von ElvUI; Flugspiel Autorennen; Spieleauswahl 2 × 3.
+Charakterfenster nach Art von ElvUI; Flugspiel Autorennen; Spieleauswahl 2 × 3; Rahmen bei Debuffs einfärben.
 
 ### Neu
 - Charakterfenster (`ui/charilvl.lua`, Schalter `general.slotInfo`, an): Wunsch mit Bild eines anderen Charakterfensters („gerade der Itemlevel – sowas hat ElvUI ja auch“). Neben jedem Platz die Stufe vom Client in der Farbe der Qualität, darunter die Verzauberung aus dem Tooltip des Spiels („Verzaubert: …“, `EN.EnchantText`) oder „ohne Verzauberung“, wenn `ui/enchants.lua` den Platz als fehlend zählt. Unter Name und Stufe die durchschnittliche Gegenstandsstufe (`GetAverageItemLevel`, angelegt, zwei Stellen; „möglich“ mit den Taschen). Keine Antwort/0 = keine Zeile. Verhalten nach ElvUI, eigener Code. Einstellung unter Tooltip & Fenster.
 - Flugspiel „Autorennen“ (`ui/flightgames.lua`, `FG.A`, Code `a` in der Bestenliste `WCFG` – sonst nichts Neues nach außen): in Pseudo-3D (Straße mit Horizont und Fluchtpunkt aus Streifen, Kurven, Gegner wachsen aus der Ferne), drei Spuren, Wagen folgt der Maus, Verkehr, Münzen, Ölflecken, Straßenrand bremst, drei Leben, Tempo steigt; „Neues Rennen“ nach dem Totalschaden.
 - Spieleauswahl in zwei Reihen à drei Karten (Bild, Name, kurze Zeile, Erklärung im Tooltip); Bestenliste mit den Spielen in zwei Reihen.
+- Rahmen bei Debuffs einfärben (Rückmeldung einer Spielerin: „bei einem Debuff das Spielerfenster komplett eingefärbt – blau bei Magie, grün bei Gift, rot bei Krankheit, lila bei Fluch“): `UIAuras.DispelFill` (`ui/auras.lua`), Technik wie der Bannring – ein Auren-Container des Spiels, dessen Knopf eine Fläche über dem ganzen Rahmen besitzt; das Spiel zeigt sie nur bei passendem Debuff und färbt sie über eine Kurve (`A.FillCurve`, Deckkraft einstellbar, ohne Art durchsichtig). Lua liest keine Aura, deshalb auch im Kampf. Spielerrahmen: `unitframes.player_dispelFill` (aus), `player_dispelFillAll` (jede Art, an), `player_dispelFillAlpha` (40 %). Eigene Gruppenrahmen: `groupframes.dispelFill` (aus), `dispelFillAll` (aus = nur Bannbares, `HARMFUL|RAID`), `dispelFillAlpha`. Alles mit Neuladen. Farben wie Ring und Entfluchen-Felder (`GameColors.dispel*`): Krankheit braun, nicht rot – Rot steht in den Rahmen schon für Aggro und Treffer.
 
 ### Bekannt
-- Nichts davon im Spiel geprüft. Offen vor allem: ob die Schrift neben den Plätzen über der Figur gut lesbar ist und ob Forever `GetAverageItemLevel` beantwortet (sonst fehlt nur die Zeile).
+- Nichts davon im Spiel geprüft. Offen vor allem: ob die Schrift neben den Plätzen über der Figur gut lesbar ist und ob Forever `GetAverageItemLevel` beantwortet (sonst fehlt nur die Zeile); ob der Container des Spiels die Deckkraft der Kurve übernimmt und bei Debuffs ohne Art (Filter `HARMFUL`) wirklich nichts zeichnet.
 
 ## [1.1.10.3] – 2026-12-11
 

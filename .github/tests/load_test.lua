@@ -6701,6 +6701,50 @@ do
     end)
     Check(ok, "Auren-Container: vor der Gruppe verankert, Knopf angemeldet, Fehlschlag gemeldet"
         .. (ok and "" or (": " .. tostring(err))))
+
+    -- 1.1.11.0: ganzer Rahmen eingefaerbt bei Debuffs (Flaeche statt Ring).
+    ok, err = pcall(function()
+        local realCreate = _G.CreateFrame
+        local oCU, oCC, oEnum = _G.C_CurveUtil, _G.CreateColor, _G.Enum
+        local seen = {}
+        _G.CreateColor = function(r, g, b, a) return { r = r, g = g, b = b, a = a } end
+        _G.C_CurveUtil = { CreateColorCurve = function()
+            local c = { points = {} }
+            function c.AddPoint(self, x, col) self.points[x] = col end
+            function c.SetType() end
+            return c
+        end }
+        _G.CreateFrame = function(kind, name, parent, template)
+            local f = realCreate(kind, name, parent, template)
+            if kind == "AuraContainer" then
+                f.AddAuraGroup = function(self, key, filter, spec)
+                    seen.filter, seen.max = filter, spec.maxFrameCount
+                    local b = realCreate("Button", nil, self)
+                    b.AddDispelTypeTexture = function(_, tex, o) seen.tex, seen.curve = tex, o.customDispelColorCurve end
+                    spec.initializeFrame(b)
+                end
+            end
+            return f
+        end
+        local host = realCreate("Frame", nil, UIParent)
+        local area = realCreate("Frame", nil, host)
+        local box = A.DispelFill(host, { target = area, all = true, alpha = 40, level = 7 })
+        assert(box and seen.filter == "HARMFUL" and seen.max == A.FILL_ALL_MAX, "alle Arten: Filter/Anzahl falsch")
+        local pts = seen.curve and seen.curve.points
+        local mg = WeintCodex.GameColors.dispelMagic
+        assert(pts and pts[1].b == mg[3] and math.abs(pts[1].a - 0.4) < 1e-6 and pts[0].a == 0,
+            "Kurve: Magie nicht in der Farbe mit 40 % oder ohne Art nicht durchsichtig")
+        assert(seen.tex, "keine Flaeche angemeldet")
+        seen = {}
+        assert(A.DispelFill(host, { alpha = 40 }) and seen.filter == "HARMFUL|RAID" and seen.max == 1,
+            "nur bannbare: Filter/Anzahl falsch")
+        assert(A.FillCurve(40) == A.FillCurve(40) and A.FillCurve(40) ~= A.FillCurve(60), "Kurve je Deckkraft nicht einmal")
+        _G.C_CurveUtil = nil
+        assert(A.DispelFill(host, { alpha = 35 }) == nil, "ohne Kurven des Spiels trotzdem gebaut")
+        _G.CreateFrame, _G.C_CurveUtil, _G.CreateColor, _G.Enum = realCreate, oCU, oCC, oEnum
+    end)
+    Check(ok, "Bei Debuffs einfaerben: Flaeche ueber dem Rahmen, Farbe je Art vom Spiel, Filter und Deckkraft"
+        .. (ok and "" or (": " .. tostring(err))))
     _G.C_AddOns, _G.AnchorUtil = nil, nil
     A._ResetEngineProbe()
 

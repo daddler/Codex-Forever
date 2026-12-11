@@ -97,6 +97,11 @@ local defaults = {
     hot1 = -1, hot2 = -1, hot3 = 0, hot4 = 0,   -- -1 = Vorschlag der Klasse, 0 = leer
     hot1Pos = "RIGHT", hot2Pos = "LEFT", hot3Pos = "CENTER", hot4Pos = "TOPRIGHT",
     dispelRing  = true,
+    -- 1.1.11.0 (Spielerin: "bei einem Debuff das Fenster komplett
+    -- eingefaerbt"): Flaeche ueber dem ganzen Rahmen in der Farbe der Art.
+    dispelFill      = false,
+    dispelFillAll   = false,   -- auch, was du nicht bannen kannst
+    dispelFillAlpha = 40,
     partySort   = "group",   -- group | role | class | name
     raidSort    = "group",
     tankEnabled = false,
@@ -787,6 +792,10 @@ local function Style(b)
     c.hotHost:SetAllPoints(c)
     c.hotHost:SetFrameLevel((host:GetFrameLevel() or 1) + 2)
     if not b._wcTest then c.ring = WeintCodex.UIAuras.DispelRing(c) end
+    if not b._wcTest and Opt("dispelFill") then
+        c.dfill = WeintCodex.UIAuras.DispelFill(c, { all = Opt("dispelFillAll"), alpha = Opt("dispelFillAlpha"),
+            level = (c.health:GetFrameLevel() or 1) + 1 })
+    end
     c.debuffs = WeintCodex.UIAuras.Create(host, { filter = "HARMFUL|RAID", max = 3, size = 16,
         spacing = 1, anchor = "BOTTOMRIGHT", growth = "LEFT", growthV = "UP", perRow = 3 })
     c.buffs = WeintCodex.UIAuras.Create(host, { filter = GF.BuffFilter(), exclude = GF.NOISE, max = 4, size = 14,
@@ -804,6 +813,7 @@ local function Style(b)
         if self._wc.buffs then self._wc.buffs:SetUnit(value) end
         for _, o in pairs(_G.rawget(self._wc, "wcHots") or {}) do o:SetUnit(value) end
         if _G.rawget(self._wc, "ring") then pcall(self._wc.ring.SetUnit, self._wc.ring, value or "none") end
+        if _G.rawget(self._wc, "dfill") then pcall(self._wc.dfill.SetUnit, self._wc.dfill, value or "none") end
         self:Refresh()
     end)
     b:HookScript("OnShow", function(self) self:Refresh() self:UpdateRange() end)
@@ -1447,7 +1457,13 @@ K.Register({
             B:Section("Bannen")
             B:Row({ type = "toggle", label = "Farbiger Ring bei bannbaren Debuffs", key = "dispelRing", reload = true,
                     description = "Liegt auf jemandem, was du bannen kannst, bekommt sein Rahmen einen Ring in der Farbe der Art: Magie blau, Fluch lila, Krankheit braun, Gift grün. Auch im Kampf." },
-                  { type = "empty" })
+                  { type = "toggle", label = "Ganzen Rahmen einfärben", key = "dispelFill", reload = true,
+                    description = "Statt nur eines Rings liegt eine Farbfläche über dem ganzen Rahmen – Magie blau, Fluch lila, Krankheit braun, Gift grün. Auch im Kampf; Name und Leben bleiben lesbar." })
+            local fillOff = function() return not K.Get(KEY, "dispelFill") end
+            B:Row({ type = "toggle", label = "Auch, was ich nicht bannen kann", key = "dispelFillAll", reload = true, disabled = fillOff,
+                    description = "Färbt bei jedem Debuff mit Art – auch wenn deine Klasse ihn nicht entfernen kann." },
+                  { type = "slider", label = "Deckkraft der Fläche", key = "dispelFillAlpha", min = 15, max = 80, step = 5, reload = true,
+                    format = function(v) return string.format("%d %%", v) end, disabled = fillOff })
             B:Note("Vorschläge je Klasse sind Zauber aus Classic; kennt das Spiel einen nicht, steht dort „Zauber“ mit Nummer. Mit Rechtsklick-Zaubern auf die Rahmen: Komfort → Klickzauber.")
         end },
         { key = "gruppe", label = "Gruppe", build = function(B)

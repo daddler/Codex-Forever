@@ -112,6 +112,11 @@ local defaults = {
     -- erkennen"): Farbe der Kraftleisten - wie im Spiel, heller, eigene.
     powerColorMode = "game",
     powerCustom    = K.ColorDefault("powerFallback"),
+    -- 1.1.11.0 (Spielerin: "bei einem Debuff das Spielerfenster komplett
+    -- eingefaerbt"): Flaeche ueber dem eigenen Rahmen in der Farbe der Art.
+    player_dispelFill      = false,
+    player_dispelFillAll   = true,    -- am eigenen Rahmen: jede Art, nicht nur bannbare
+    player_dispelFillAlpha = 40,
 }
 for _, u in ipairs(UNITS) do
     local s = SHAPE[u]
@@ -573,6 +578,18 @@ local function Create(unit)
 
     f.raid = K.NewRaidIcon(textHost, 18)
     f.raid:SetPoint("CENTER", f, "TOP", 0, 2)
+
+    -- Eingefaerbt bei Debuffs (1.1.11.0): das Spiel faerbt die Flaeche
+    -- selbst (ui/auras.lua, A.DispelFill) - auch im Kampf, ohne dass Lua
+    -- die Aura liest. Unter der Schrift, ueber dem Leben.
+    if unit == "player" and Opt("player_dispelFill") then
+        f._dfill = WeintCodex.UIAuras.DispelFill(f, { target = f, all = Opt("player_dispelFillAll"),
+            alpha = Opt("player_dispelFillAlpha"), level = health:GetFrameLevel() + 1 })
+        if f._dfill then
+            pcall(f._dfill.SetUnit, f._dfill, "player")
+            pcall(f._dfill.UpdateAllAuras, f._dfill)
+        end
+    end
 
     -- Elite, selten, Boss (6.27.0.0, Beta-Test: "mir fehlt ein Ziel-Frame,
     -- der Elite/Rare von den normalen abhebt"): ein Schild ueber der Ecke
@@ -2361,6 +2378,11 @@ local function UnitPage(u)
                 description = "Mana, Wut oder Energie als Zahl mitten in der Leiste. Braucht eine Kraftleiste von mindestens 8 px Höhe.",
                 disabled = function() return off() or not K.Get(KEY, u .. "_power") end },
               { type = "empty" })
+        if u == "player" then
+            B:Row({ type = "toggle", label = "Bei Debuffs einfärben", key = "player_dispelFill", reload = true, disabled = off,
+                    description = "Liegt Magie, ein Fluch, eine Krankheit oder ein Gift auf dir, färbt sich der ganze Rahmen: Magie blau, Fluch lila, Krankheit braun, Gift grün. Auch im Kampf." },
+                  { type = "empty" })
+        end
         if SHAPE[u].cast then
             B:Section("Zauberbalken")
             B:Row({ type = "toggle", label = "Zauberbalken", key = u .. "_cast", disabled = off },
@@ -2392,6 +2414,12 @@ local function UnitPage(u)
         B:Advanced()
         B:Section("Feinheiten")
         if u == "player" then
+            local fillOff = function() return off() or not K.Get(KEY, "player_dispelFill") end
+            B:Row({ type = "toggle", label = "Einfärben: auch, was ich nicht bannen kann", key = "player_dispelFillAll",
+                    reload = true, disabled = fillOff,
+                    description = "Aus: nur, was deine Klasse selbst entfernen kann." },
+                  { type = "slider", label = "Einfärben: Deckkraft", key = "player_dispelFillAlpha", min = 15, max = 80, step = 5,
+                    reload = true, disabled = fillOff, format = function(v) return string.format("%d %%", v) end })
             B:Row({ type = "toggle", label = "Totems unter dem Rahmen", key = "player_totems",
                     description = "Schamane: gestellte Totems mit Restzeit, Rechtsklick entfernt eins. Wirkt nach dem Neuladen." },
                   { type = "toggle", label = "Symbol für Kampf und Ruhe", key = "player_stateIcon", disabled = off,

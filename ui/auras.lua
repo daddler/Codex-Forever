@@ -817,6 +817,74 @@ function A.DispelRing(frame)
     return c
 end
 
+-- Wie der Ring, aber eine Flaeche ueber dem ganzen Rahmen (1.1.11.0,
+-- Spielerin: "bei einem Debuff das Spielerfenster komplett eingefaerbt -
+-- blau bei Magie, gruen bei Gift, rot bei Krankheit, lila bei Fluch").
+-- Eigene Kurve mit Durchsicht `alpha`; Debuffs ohne Art bleiben durch-
+-- sichtig (Punkt 0). Mit filter "HARMFUL" (alle, nicht nur bannbare)
+-- mehrere Knoepfe, damit ein Debuff ohne Art einen mit Art nicht verdeckt.
+local fillCurves = {}
+function A.FillCurve(alpha)
+    alpha = math.floor((tonumber(alpha) or 40) + 0.5)
+    if fillCurves[alpha] then return fillCurves[alpha] end
+    local cu = _G.C_CurveUtil
+    if not (cu and cu.CreateColorCurve and _G.CreateColor) then return nil end
+    local ok, curve = pcall(cu.CreateColorCurve)
+    if not ok or not curve then return nil end
+    if _G.Enum and _G.Enum.LuaCurveType then pcall(curve.SetType, curve, _G.Enum.LuaCurveType.Step) end
+    local G = WeintCodex.GameColors
+    local D = { [1] = G.dispelMagic, [2] = G.dispelCurse, [3] = G.dispelDisease, [4] = G.dispelPoison, [9] = G.dispelEnrage }
+    local a = alpha / 100
+    for _, id in ipairs({ 0, 1, 2, 3, 4, 9 }) do
+        local c = D[id]
+        pcall(curve.AddPoint, curve, id, c and _G.CreateColor(c[1], c[2], c[3], a) or _G.CreateColor(0, 0, 0, 0))
+    end
+    fillCurves[alpha] = curve
+    return curve
+end
+
+A.FILL_ALL_MAX = 4
+-- frame: der Rahmen; opts.target: Flaeche dieser Region (sonst frame);
+-- opts.all: alle Debuffs mit Art, nicht nur bannbare; opts.alpha: 10..80;
+-- opts.level: Rahmenstufe des Behaelters (unter der Schrift).
+function A.DispelFill(frame, opts)
+    opts = opts or {}
+    if not A.EngineAvailable() then return nil end
+    local curve = A.FillCurve(opts.alpha)
+    if not curve then return nil end
+    local area = opts.target or frame
+    local filter = opts.all and "HARMFUL" or "HARMFUL|RAID"
+    local n = opts.all and A.FILL_ALL_MAX or 1
+    local ok, c = pcall(function()
+        local box = CreateFrame("AuraContainer", nil, frame, "CustomAuraContainerTemplate")
+        pcall(box.SetEditModePreviewEnabled, box, false)
+        box:SetSize(1, 1)
+        box:SetPoint("TOPLEFT", frame, "TOPLEFT")
+        box:AddAuraGroup("wcFill", filter, {
+            maxFrameCount = n,
+            layout = { elementWidth = 1, elementHeight = 1 },
+            initializeFrame = function(button)
+                pcall(button.SetMouseClickEnabled, button, false)
+                pcall(button.SetMouseMotionEnabled, button, false)
+                local o = { customDispelColorCurve = curve }
+                if _G.Enum and _G.Enum.CustomAuraButtonDispelTypeTextureStyle then
+                    o.style = _G.Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset
+                end
+                local e = button:CreateTexture(nil, "ARTWORK", nil, 7)
+                e:SetColorTexture(1, 1, 1, 1)
+                e:SetAllPoints(area)
+                pcall(button.AddDispelTypeTexture, button, e, o)
+            end,
+        })
+        pcall(box.SetAuraGroupMaxFrameCount, box, "wcFill", n)
+        box:SetFrameLevel(opts.level or ((frame:GetFrameLevel() or 1) + 2))
+        return box
+    end)
+    if not ok then Note("Bannflaeche", c) return nil end
+    stats.fills = (stats.fills or 0) + 1
+    return c
+end
+
 --------------------------------------------------
 -- Nachsehen: was steht wirklich da? (/wcui auren)
 --------------------------------------------------

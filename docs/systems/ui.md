@@ -5261,6 +5261,17 @@ setzt die Klicks seiner Rahmen selbst.
 * **Bannring:** `UIAuras.DispelRing`, Container `HARMFUL|RAID` mit einem
   unsichtbaren Knopf und vier Randstreifen, gefärbt vom Spiel über eine
   Kurve (`GameColors.dispelMagic` usw.).
+* **Bannfläche (1.1.11.0):** `UIAuras.DispelFill`, wie der Bannring, aber
+  eine Fläche über dem ganzen Rahmen (Spielerin: „bei einem Debuff das
+  Spielerfenster komplett eingefärbt“). Eigene Kurve je Deckkraft
+  (`A.FillCurve`, Punkt 0 = durchsichtig); mit „auch, was ich nicht bannen
+  kann“ Filter `HARMFUL` und `A.FILL_ALL_MAX` Knöpfe, damit ein Debuff ohne
+  Art keinen mit Art verdeckt. Rahmenstufe Leben + 1: über dem Leben, unter
+  der Schrift. Gruppenrahmen `dispelFill`/`dispelFillAll`/`dispelFillAlpha`,
+  Spielerrahmen (`ui/unitframes.lua`) `player_dispelFill*` – dort ab Werk
+  jede Art. Farben `GameColors.dispel*` (Krankheit braun, nicht rot wie
+  gewünscht: Rot heißt in den Rahmen Aggro und Treffer). Ungeprüft: ob der
+  Container die Deckkraft der Kurve übernimmt.
 * **Sortierung und Tanks:** nur Attribute der Kopfrahmen (`groupBy`,
   `groupingOrder`, `sortMethod`, `roleFilter`), kein Schnipsel.
 * **Vorschau:** `/wcui gruppentest N`.
