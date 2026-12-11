@@ -202,7 +202,7 @@ end
 -- OnLeave) die Sperr-Abdunklung beim nächsten Ereignis überschreiben.
 local function TintIcon(btn, isActive, isHover)
     local iconCol, textCol
-    if btn._locked then
+    if btn._locked or btn._levelLocked then
         iconCol = isActive and C.textDim or C.textGhost
         textCol = iconCol
     elseif isActive then
@@ -347,6 +347,12 @@ do
                 GameTooltip:AddLine(WeintCodex.Access.Reason(tabDef.feature),
                     C.textFaint[1], C.textFaint[2], C.textFaint[3], true)
                 GameTooltip:Show()
+            elseif self._levelLocked then
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(tabDef.label)
+                GameTooltip:AddLine(WeintCodex.Navigation.LevelReason(tabDef.id),
+                    C.textFaint[1], C.textFaint[2], C.textFaint[3], true)
+                GameTooltip:Show()
             end
         end)
         btn:SetScript("OnLeave", function(self)
@@ -358,7 +364,7 @@ do
         end)
         -- 1.0.14.1: in der Symbolleiste steht der Name im Tooltip.
         btn:HookScript("OnEnter", function(self)
-            if not (WeintCodex.IsCompact and WeintCodex.IsCompact()) or self._locked then return end
+            if not (WeintCodex.IsCompact and WeintCodex.IsCompact()) or self._locked or self._levelLocked then return end
             GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
             GameTooltip:SetText(tabDef.label)
             if self._statusText then
@@ -462,6 +468,70 @@ function WeintCodex.Navigation.SetTabLocked(tabId, on)
 
     btn._locked = on and true or nil
     TintIcon(btn, activeTab == tabId, false)
+end
+
+-- 1.1.5.0 (Wunsch des Spielers: "Endgame soll erstmal nur fuer die
+-- freigeschaltet sein, die auch Level 60 haben" - ein Spieler auf 55 las
+-- dort den Fahrplan und hielt die Untere Schwarzfelsspitze fuer seinen
+-- naechsten Schritt). Getrennt von den Zugriffsprofilen: eine Stufe ist
+-- keine Freigabe der Gilde, und Access.Apply darf sie nicht aufheben.
+-- Stufe vom Client (UnitLevel), Hoechststufe vom Client (Fireworks.MaxLevel,
+-- sonst 60). Stufe unbekannt: offen - unbekannt ist nicht "zu niedrig".
+WeintCodex.Navigation.LEVEL_GATE = { endgame = true }
+
+-- PLAYER_LEVEL_UP nennt die neue Stufe, bevor UnitLevel sie kennt.
+local levelUp = nil
+local function PlayerLevel()
+    local f = _G.UnitLevel
+    if type(f) ~= "function" then return levelUp end
+    local ok, v = pcall(f, "player")
+    local K = WeintCodex.UIKit
+    if ok and K and K.Plain then v = K.Plain(v) end
+    v = (ok and type(v) == "number" and v > 0) and v or nil
+    if levelUp and (not v or levelUp > v) then return levelUp end
+    return v
+end
+
+function WeintCodex.Navigation.GateLevel()
+    local FW = WeintCodex.Fireworks
+    local v = FW and FW.MaxLevel and FW.MaxLevel()
+    return type(v) == "number" and v > 0 and v or 60
+end
+
+function WeintCodex.Navigation.LevelOpen(tabId)
+    if not WeintCodex.Navigation.LEVEL_GATE[tabId] then return true end
+    local lv = PlayerLevel()
+    if not lv then return true end
+    return lv >= WeintCodex.Navigation.GateLevel()
+end
+
+function WeintCodex.Navigation.LevelReason(tabId)
+    local need = WeintCodex.Navigation.GateLevel()
+    local lv = PlayerLevel()
+    local rest = lv and need - lv
+    return "Ab Stufe " .. need .. " – hier steht, was auf der Höchststufe ansteht."
+        .. ((rest and rest > 0) and (" Dir fehlen noch " .. rest .. (rest == 1 and " Stufe." or " Stufen.")) or "")
+end
+
+function WeintCodex.Navigation.ApplyLevelGate()
+    for tabId in pairs(WeintCodex.Navigation.LEVEL_GATE) do
+        local btn = tabButtons[tabId]
+        if btn then
+            btn._levelLocked = (not WeintCodex.Navigation.LevelOpen(tabId)) or nil
+            TintIcon(btn, activeTab == tabId, false)
+        end
+    end
+end
+
+do
+    local lev = CreateFrame("Frame")
+    WeintCodex.Navigation.levelEvents = lev
+    pcall(lev.RegisterEvent, lev, "PLAYER_LEVEL_UP")
+    pcall(lev.RegisterEvent, lev, "PLAYER_ENTERING_WORLD")
+    lev:SetScript("OnEvent", function(_, event, a1)
+        if event == "PLAYER_LEVEL_UP" and type(a1) == "number" then levelUp = a1 end
+        WeintCodex.Navigation.ApplyLevelGate()
+    end)
 end
 --------------------------------------------------
 -- Unternavigation der Seite
@@ -2688,6 +2758,11 @@ function WeintCodex.Navigation.SwitchTo(tabId)
         WeintCodex.Navigation.ShowAccessLock(tabId, needed)
         return
     end
+    -- 1.1.5.0: Endgame erst auf der Hoechststufe (ApplyLevelGate).
+    if not WeintCodex.Navigation.LevelOpen(tabId) then
+        WeintCodex.Navigation.ShowLevelLock(tabId)
+        return
+    end
 
     if tabId == "uebersicht" then
         -- Die Startseite raeumt selbst auf, deshalb genuegt der direkte Aufruf.
@@ -2795,15 +2870,12 @@ local AREA_LABEL = {
     anmeldung   = "Raidplanung",
     materialien = "Materialien",
     kalender    = "Kalender",
+    endgame     = "Endgame",
 }
 
 local lockFrame = nil
 
-function WeintCodex.Navigation.ShowAccessLock(tabId, featureKey)
-    ClearContentPanel()
-
-    local Access = WeintCodex.Access
-
+local function EnsureLockFrame()
     if not lockFrame then
         local lf = CreateFrame("Frame", nil, WeintCodex.ContentPanel)
         lf:SetAllPoints(WeintCodex.ContentPanel)
@@ -2837,6 +2909,14 @@ function WeintCodex.Navigation.ShowAccessLock(tabId, featureKey)
 
         lockFrame = lf
     end
+    return lockFrame
+end
+
+function WeintCodex.Navigation.ShowAccessLock(tabId, featureKey)
+    ClearContentPanel()
+
+    local Access = WeintCodex.Access
+    EnsureLockFrame()
 
     local profile = Access and Access.Profile()
 
@@ -2869,6 +2949,24 @@ function WeintCodex.Navigation.ShowAccessLock(tabId, featureKey)
 
     WeintCodex.Navigation.SetInspector(blocks)
 
+    lockFrame:Show()
+end
+
+-- Dieselbe Karte fuer die Stufe (1.1.5.0) - ohne Zugriffsprofil daneben.
+function WeintCodex.Navigation.ShowLevelLock(tabId)
+    ClearContentPanel()
+    WeintCodex.Navigation.ClearInspector()
+    EnsureLockFrame()
+    local need = WeintCodex.Navigation.GateLevel()
+    lockFrame._title:SetText("Ab Stufe " .. need)
+    lockFrame._reason:SetText("Endgame zeigt, was auf Stufe " .. need .. " ansteht: Einstimmungen, Ruf, Wochenquests und die Ausrüstung danach. "
+        .. "Bis dahin führt dich die Übersicht durchs Leveln, und unter Dungeons stehen die zu deiner Stufe.")
+    local lv = PlayerLevel()
+    local rest = lv and need - lv
+    lockFrame._hint:SetText(WeintCodex.ColorText("textDim", (rest and rest > 0)
+        and ("Du bist Stufe " .. lv .. " – noch " .. rest .. (rest == 1 and " Stufe." or " Stufen."))
+        or "Sobald du Stufe " .. need .. " erreichst, öffnet sich der Bereich."))
+    WeintCodex.SetBreadcrumb(AREA_LABEL[tabId] or tabId, "Ab Stufe " .. need)
     lockFrame:Show()
 end
 

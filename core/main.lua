@@ -406,6 +406,7 @@ local function OnEvent(self, event, addonName)
     -- aufblitzt, die der Spieler nicht sehen darf.
     if WeintCodex.Access and WeintCodex.Access.Apply then
         WeintCodex.Access.Apply()
+        if WeintCodex.Navigation and WeintCodex.Navigation.ApplyLevelGate then WeintCodex.Navigation.ApplyLevelGate() end
     end
 
     if WeintCodex.ApplySavedWindow then

@@ -26,6 +26,7 @@ WeintCodex_ChangelogData = {
         date    = "11.12.2026",
         notes   = {
             "|cff7C6CFFAllgemein bleibt /1|r: Die stillen Kanäle, über die WeintCodex im Hintergrund Daten austauscht, rücken jetzt hinter Allgemein, Handel und die anderen Kanäle des Spiels – vorher konnten sie sich beim Einloggen auf /1 und /2 setzen.",
+            "|cff7C6CFFEndgame öffnet sich auf Stufe 60|r: Vorher führte der Fahrplan schon beim Leveln zu Instanzen der Höchststufe und sah aus wie der nächste Schritt. Bis dahin ist der Eintrag gedimmt und sagt, wie viele Stufen noch fehlen; durchs Leveln führt die Übersicht.",
         },
     },
     {

@@ -364,6 +364,17 @@ Prüflauf verlangt zusätzlich **Luft für einen weiteren Eintrag** — ohne
 das fällt erst der Eintrag auf, der schon nicht mehr passt, und dann
 ist die Frage nicht mehr „passt er?", sondern „was werfen wir raus?".
 
+**Endgame erst auf der Höchststufe (1.1.5.0).** Auf Wunsch des Besitzers
+(ein Spieler auf Stufe 55 las den Fahrplan und hielt die Untere
+Schwarzfelsspitze für seinen nächsten Schritt) ist „Endgame“ unter der
+Höchststufe gesperrt: `Navigation.LEVEL_GATE`, `LevelOpen` (Stufe aus
+`UnitLevel`, beim Aufstieg aus `PLAYER_LEVEL_UP`; Höchststufe aus
+`Fireworks.MaxLevel`, sonst 60; Stufe unbekannt = offen), der Eintrag
+bleibt sichtbar und gedimmt wie eine Zugriffssperre (`_levelLocked`,
+Tooltip `LevelReason`), `SwitchTo` zeigt statt der Seite die Sperrkarte
+(`ShowLevelLock`, ohne Zugriffsprofil). Getrennt von den Zugriffsprofilen:
+`Access.Apply` hebt sie nicht auf. Die Spalte behält damit ihre Höhe.
+
 Der Inhalt selbst hat dieselbe Regel, und die Dungeonseite rechnet sie
 nach (`DungeonPages.PageHeight()` gegen `PageBudget()`): Texthöhen
 werden mit `WeintCodex.Paragraph` aus Zeichen je Zeile **geschätzt**,

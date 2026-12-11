@@ -11,7 +11,10 @@ nicht zusammen.
 
 ## [1.1.5.0] – 2026-12-11
 
-Stille Kanäle hinter die Kanäle des Spiels.
+Stille Kanäle hinter die Kanäle des Spiels; Endgame erst auf der Höchststufe.
+
+### Geändert
+- Navigation „Endgame“ erst ab der Höchststufe (Wunsch des Besitzers: ein Spieler auf Stufe 55 hielt den Fahrplan – Untere Schwarzfelsspitze – für seinen nächsten Schritt). `Navigation.LEVEL_GATE`/`LevelOpen`/`ApplyLevelGate` in `core/navigation.lua`: Stufe aus `UnitLevel` (beim Aufstieg aus `PLAYER_LEVEL_UP`), Höchststufe `Fireworks.MaxLevel` (sonst 60), unbekannte Stufe = offen. Eintrag gedimmt mit Tooltip, `SwitchTo` zeigt `ShowLevelLock` (Sperrkarte ohne Zugriffsprofil, `EnsureLockFrame` mit `ShowAccessLock` geteilt); gilt für Klick, `/wc endgame`, Suche und jeden `GoToTab`. Unabhängig von `Access.Apply`. `load_test.lua`: 55 gesperrt, 59 + Aufstieg auf 60 offen, unbekannt offen.
 
 ### Behoben
 - Kanalnummern: `WCBossmod` (Bosskämpfe teilen) und `FGLayers` (Auktionspreise anderer Addons) standen beim Einloggen vor Allgemein (Bild des Spielers: „1.FGLayers, 2.WCBossmod, 3.Allgemein“), /1 war dann nicht mehr Allgemein. Neu `ui/hiddenchannels.lua`: `HC.Register` je stillem Kanal, `HC.Tidy` schiebt je Runde einen falsch stehenden Kanal über `C_ChatInfo.SwapChatChannelsByChannelIndex` ans Ende (Verhalten wie MapUtils und OneForAll, eigener Code), 2 s nach `PLAYER_ENTERING_WORLD`, Beitritt, `CHANNEL_UI_UPDATE`/`CHAT_MSG_CHANNEL_NOTICE`; nie im Kampf (danach nachgeholt); bleibt ein Tausch ohne Wirkung, hört es für die Sitzung auf; höchstens 12 Runden. Zeile in `/wcui prüfen` → Bosskämpfe. `load_test.lua` stellt die Liste aus dem Bild nach.

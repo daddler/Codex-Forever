@@ -33004,6 +33004,50 @@ do
     Check(src ~= "" and not bad, "Aktionsleisten: Tastenzeile des Spiels unangetastet")
 end
 
+-- 1.1.5.0: Endgame erst ab Stufe 60 (Spieler auf 55 hielt den Fahrplan
+-- fuer seinen naechsten Schritt).
+do
+    local G = _G
+    local nav = WeintCodex.Navigation
+    local EG = WeintCodex.Endgame
+    local savedLevel, savedShow, savedTip = G.UnitLevel, EG and EG.Show, G.GameTooltip
+    local ok, err = pcall(function()
+        local shown = 0
+        EG.Show = function() shown = shown + 1 end
+        local lvl = 55
+        G.UnitLevel = function() return lvl end
+        nav.ApplyLevelGate()
+        local btn = nav.TabButton("endgame")
+        assert(btn and btn._levelLocked, "Stufe 55: Eintrag nicht gesperrt")
+        assert(not (nav.TabButton("dungeons")._levelLocked), "Dungeons gesperrt")
+        nav.GoToTab("dungeons")
+        nav.GoToTab("endgame")
+        assert(shown == 0, "Stufe 55: Endgame geoeffnet")
+        assert(nav.LevelReason("endgame"):find("Ab Stufe 60", 1, true) and nav.LevelReason("endgame"):find("5 Stufen", 1, true),
+            nav.LevelReason("endgame"))
+        -- (Den Tooltip selbst erreicht der Test nicht: die Attrappe ersetzt
+        -- OnEnter bei HookScript. Er liest LevelReason.)
+        -- Stufe unbekannt: offen (unbekannt ist nicht zu niedrig).
+        G.UnitLevel = function() return nil end
+        assert(nav.LevelOpen("endgame"), "unbekannte Stufe sperrt")
+        -- Aufstieg: das Ereignis nennt 60, UnitLevel noch 59.
+        lvl = 59
+        G.UnitLevel = function() return lvl end
+        nav.GoToTab("dungeons")
+        assert(not nav.LevelOpen("endgame"), "59 offen")
+        nav.levelEvents:GetScript("OnEvent")(nav.levelEvents, "PLAYER_LEVEL_UP", 60)
+        assert(not btn._levelLocked, "nach dem Aufstieg weiter gesperrt")
+        nav.GoToTab("endgame")
+        assert(shown == 1, "Stufe 60: Endgame nicht geoeffnet")
+    end)
+    G.UnitLevel, G.GameTooltip = savedLevel, savedTip
+    if EG then EG.Show = savedShow end
+    nav.ApplyLevelGate()
+    nav.GoToTab("uebersicht")
+    Check(ok, "Endgame erst ab Stufe 60: Eintrag gedimmt, Hinweis statt Fahrplan, offen nach dem Aufstieg"
+        .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.1.5.0: stille Kanaele hinter Allgemein & Co. (Bild des Spielers:
 -- "1.FGLayers, 2.WCBossmod, 3.Allgemein ...").
 do
