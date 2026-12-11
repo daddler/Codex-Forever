@@ -9,6 +9,18 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.11.0] – 2026-12-11
+
+Charakterfenster nach Art von ElvUI; Flugspiel Autorennen; Spieleauswahl 2 × 3.
+
+### Neu
+- Charakterfenster (`ui/charilvl.lua`, Schalter `general.slotInfo`, an): Wunsch mit Bild eines anderen Charakterfensters („gerade der Itemlevel – sowas hat ElvUI ja auch“). Neben jedem Platz die Stufe vom Client in der Farbe der Qualität, darunter die Verzauberung aus dem Tooltip des Spiels („Verzaubert: …“, `EN.EnchantText`) oder „ohne Verzauberung“, wenn `ui/enchants.lua` den Platz als fehlend zählt. Unter Name und Stufe die durchschnittliche Gegenstandsstufe (`GetAverageItemLevel`, angelegt, zwei Stellen; „möglich“ mit den Taschen). Keine Antwort/0 = keine Zeile. Verhalten nach ElvUI, eigener Code. Einstellung unter Tooltip & Fenster.
+- Flugspiel „Autorennen“ (`ui/flightgames.lua`, `FG.A`, Code `a` in der Bestenliste `WCFG` – sonst nichts Neues nach außen): drei Spuren, Wagen folgt der Maus, Verkehr, Münzen, Ölflecken, drei Leben, Tempo steigt; „Neues Rennen“ nach dem Totalschaden.
+- Spieleauswahl in zwei Reihen à drei Karten (Bild, Name, kurze Zeile, Erklärung im Tooltip); Bestenliste mit den Spielen in zwei Reihen.
+
+### Bekannt
+- Nichts davon im Spiel geprüft. Offen vor allem: ob die Schrift neben den Plätzen über der Figur gut lesbar ist und ob Forever `GetAverageItemLevel` beantwortet (sonst fehlt nur die Zeile).
+
 ## [1.1.10.3] – 2026-12-11
 
 Questpfeil: Ort aus dem Bestand, wenn der Client keinen nennt; Ziel-Balken der Gruppe weicht aus.

@@ -27021,13 +27021,17 @@ do
         Check(r == FG.ROUTES_MAX, "Bestenliste: hoechstens 300 Strecken (" .. r .. ")")
         -- Ansicht: alles innerhalb von FG.W, nichts ueberlappt
         local L, vw = FG.BL, FG.W - 40
-        local gamesW = #FG.GAMES * L.GAME_W + (#FG.GAMES - 1) * L.GAP
+        -- 1.1.11.0: Spiele in Reihen zu L.GAME_COLS.
+        local perRow = math.min(#FG.GAMES, L.GAME_COLS or #FG.GAMES)
+        local gamesW = perRow * L.GAME_W + (perRow - 1) * L.GAP
         local last = L.COLS[#L.COLS]
         local fits = gamesW <= vw and 2 * L.SCOPE_W + L.GAP <= vw and last.x + last.w <= vw
         for i = 2, #L.COLS do if L.COLS[i - 1].x + L.COLS[i - 1].w > L.COLS[i].x then fits = false end end
         local viewH = FG.WIN_H - 68 - 20
         local rowsEnd = -L.Y_ROWS + L.ROWS * L.ROW_H
-        Check(fits and -L.Y_GAMES + FG.PILL_H < -L.Y_SCOPE and -L.Y_SCOPE + FG.PILL_H < -L.Y_LABEL
+        local lastGames = (#FG.GAMES > perRow) and L.Y_GAMES2 or L.Y_GAMES
+        Check(fits and -L.Y_GAMES + FG.PILL_H < -lastGames + 1 or lastGames == L.Y_GAMES, "Bestenliste: zwei Reihen Spiele ueberlappen")
+        Check(fits and -lastGames + FG.PILL_H < -L.Y_SCOPE and -L.Y_SCOPE + FG.PILL_H < -L.Y_LABEL
             and -L.Y_LABEL + 14 < -L.Y_HEAD and -L.Y_HEAD + 14 < -L.Y_ROWS and rowsEnd < viewH - L.BACK_H,
             "Bestenliste: Ansicht passt in " .. FG.W .. " x " .. FG.WIN_H .. " ohne Ueberlappung")
         FG.ShowBoard("ask", "jewels")
@@ -31622,6 +31626,71 @@ do
     Check(ok, "Bequem: Pfeiltasten holen Gesendetes zurueck (eigene Liste)" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.11.0: Autorennen; Auswahl in zwei Reihen a drei.
+do
+    local ok, err = pcall(function()
+        local FG = WeintCodex.UIFlightGames
+        local A = FG.A
+        FG.Play("race")
+        assert(FG.views.race and FG.views.race:IsShown(), "Rennen nicht gezeigt")
+        assert(A.lives == A.LIVES and not A.over, "Start ohne drei Leben")
+        local p0 = FG.flight.points
+        A.spawnIn = 99
+        A.Tick(nil, 0.1)
+        assert(FG.flight.points > p0, "Strecke bringt keine Punkte")
+        -- Zusammenstoss: ein Leben weg, Tempo runter, kurz sicher.
+        local c = A.cars[1]
+        c.live, c.lane, c.speed, c.y = true, 2, 0, A.CAR_Y
+        A.x, A.speed = A.lanes[2], 400
+        A.Tick(nil, 0.01)
+        assert(A.lives == A.LIVES - 1 and A.speed < 400 and A.safe > 0 and not c.live, "Zusammenstoss nicht gewertet")
+        local c2 = A.cars[2]
+        c2.live, c2.lane, c2.speed, c2.y = true, 2, 0, A.CAR_Y
+        A.Tick(nil, 0.01)
+        assert(A.lives == A.LIVES - 1, "unverwundbar, trotzdem Leben verloren")
+        c2.live = false c2:Hide()
+        -- Muenze
+        local coin = A.coins[1]
+        coin.live, coin.x, coin.y = true, A.x - 10, A.CAR_Y + 10
+        local p1 = FG.flight.points
+        A.Tick(nil, 0.001)
+        assert(not coin.live and FG.flight.points >= p1 + A.COIN_PTS, "Muenze nicht eingesammelt")
+        -- Oel: schleudern
+        A.safe = 0
+        local oil = A.oils[1]
+        oil.live, oil.x, oil.y = true, A.x - 15, A.CAR_Y + 10
+        A.Tick(nil, 0.001)
+        assert(A.skid > 0 and A.drift ~= 0, "Oel ohne Schleudern")
+        oil.live = false oil:Hide()
+        -- Nie alle drei Spuren dicht.
+        for i = 1, A.POOL do A.cars[i].live = false end
+        A.cars[1].live, A.cars[1].lane, A.cars[1].y = true, 1, 0
+        A.cars[2].live, A.cars[2].lane, A.cars[2].y = true, 3, 0
+        assert(A.FreeLane() == nil and not A.SpawnCar(), "dritte Spur zugemacht")
+        A.cars[1].live, A.cars[2].live = false, false
+        -- Ohne Leben: aus, "Neues Rennen"
+        A.lives, A.safe = 1, 0
+        assert(A.Crash(nil) == "over" and A.over and A.again:IsShown(), "Totalschaden ohne Ende")
+        local p2 = FG.flight.points
+        A.Tick(nil, 0.5)
+        assert(FG.flight.points == p2, "nach dem Ende weiter gezaehlt")
+        A.again:GetScript("OnClick")()
+        assert(not A.over and A.lives == A.LIVES and FG.flight.points == 0 and FG.flight.scores.race and FG.flight.scores.race > 0,
+            "Neues Rennen: Bestwert des Flugs verloren oder kein Neustart")
+        -- Auswahl: zwei Reihen a drei, nichts ueber das Fenster hinaus
+        FG.Ask(true)
+        local cards = FG.views.ask.cards
+        assert(#cards == 6, "nicht sechs Karten")
+        local w = (FG.BOARD - (FG.CARD_COLS - 1) * FG.CARD_GAP) / FG.CARD_COLS
+        assert(w >= 120 and FG.CARD_COLS * w + (FG.CARD_COLS - 1) * FG.CARD_GAP <= FG.W - 40, "Karten zu breit")
+        assert(36 + 2 * (FG.CARD_H + FG.CARD_GAP) + 40 < FG.WIN_H - 68 - 20 - 72, "Karten reichen in die Knoepfe")
+        assert(cards[6].short:GetText() == "Überholen und ausweichen", "kurze Zeile fehlt")
+        FG.flight.scores = {}
+        FG.Close()
+    end)
+    Check(ok, "Flugspiele: Autorennen (Punkte, Zusammenstoss, Muenze, Oel, freie Spur, Ende) und Auswahl 2 x 3" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.8.0: zwei neue Flugspiele - Paare und Runenfolge.
 do
     local G = _G
@@ -31632,7 +31701,7 @@ do
             n = n + 1
             assert(FG.CODE[g.key] and FG.GAME_OF[FG.CODE[g.key]] == g.key, "Code fehlt: " .. g.key)
         end
-        assert(n == 5, "nicht fuenf Spiele")
+        assert(n == 6, "nicht sechs Spiele")
         local oT = G.C_Timer
         G.C_Timer = nil
         FG.Play("pairs")

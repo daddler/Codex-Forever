@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.11.0",
+        date    = "11.12.2026",
+        notes   = {
+            "|cff7C6CFFCharakterfenster mit Gegenstandsstufe und Verzauberung neben jedem Platz|r: Die Stufe steht jetzt in der Farbe der Qualität neben dem Gegenstand, darunter die Verzauberung – oder „ohne Verzauberung“, wo eine fehlt. Unter deinem Namen steht die durchschnittliche Gegenstandsstufe, und ob deine Taschen mehr hergeben. Abschaltbar unter Tooltip & Fenster.",
+            "|cff7C6CFFNeues Flugspiel: Autorennen|r: Dein Wagen folgt der Maus. Überhol langsamere Wagen, sammel Münzen und meide Ölflecken – mit drei Leben, und es wird immer schneller.",
+            "|cff7C6CFFDie Spieleauswahl ist kompakter|r: Sechs Spiele in zwei Reihen zu drei Karten. Die ganze Erklärung steht im Tooltip der Karte.",
+        },
+    },
+    {
         version = "1.1.10.3",
         date    = "11.12.2026",
         notes   = {

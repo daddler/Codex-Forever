@@ -923,6 +923,21 @@ Seit 6.2.0.0:
   Server und überlebt vergessene SavedVariables. Auch als Knopf unter
   Gruppenrahmen → Allgemein und mit `/wcui einrichten`. Im Spiel
   ungeprüft.
+* **Stufe und Verzauberung neben den Plätzen** (`ui/charilvl.lua`,
+  `general.slotInfo`, seit 1.1.11.0; Wunsch mit Bild eines anderen
+  Charakterfensters: „gerade der Itemlevel – sowas hat ElvUI ja auch“,
+  Verhalten nach ElvUI, kein Code). Neben jedem Platz die Stufe vom Client
+  (`GetCurrentItemLevel`) in der Farbe der Qualität, darunter die
+  Verzauberung, wie der Tooltip sie nennt (`EN.EnchantText`, „Verzaubert:
+  …“, gekürzt auf 20 Zeichen) oder „ohne Verzauberung“, wenn
+  `ui/enchants.lua` den Platz als fehlend zählt. Linke Spalte rechts
+  daneben, rechte links (gemessen an der Mitte der Figur, sonst nach Namen),
+  Waffenhand links, Distanz rechts, Nebenhand weiter auf dem Symbol. Unter
+  Name und Stufe die durchschnittliche Gegenstandsstufe (`GetAverageItemLevel`,
+  angelegt, zwei Stellen, Dezimalkomma; „möglich“, wenn die Taschen mehr
+  hergeben); 0 oder keine Antwort = keine Zeile. Aus: die Stufe wie bisher
+  klein auf dem Symbol. Im Spiel ungeprüft – vor allem, ob die Schrift neben
+  den Plätzen über der Figur gut lesbar ist.
 * **Ziel der Mitspieler als Balken** (`ui/groupextra.lua`, `groupTargetBar`,
   seit 1.0.5.14 rechts neben jedem Rahmen). **Seit 1.1.10.3** (Spieler,
   10er: „Das Ziel des Ziels überlappt im 10er und mehr“) bestimmt
@@ -2094,6 +2109,22 @@ Fenster (`FG.BL`: Pillen mit runden Enden für Spiel und „Alle Zeiten“/
 aus der Gildenliste), erreichbar aus Frage und Ergebnis; das Ergebnis nennt
 „Platz X in der Gilde (alle Zeiten) · Platz Y auf dieser Strecke“, wenn es
 mehr als einen Eintrag gibt. `/wcui prüfen`: „Flugspiele: Bestenliste“.
+
+**Autorennen und Auswahl 2 × 3 (1.1.11.0).** Wunsch: „ein neues Flugspiel –
+ein Autorennen; bei der Spieleauswahl 2 Reihen à 3 Spiele, kompakter“.
+Sechstes Spiel `race` (Code `a` in `WCFG`, sonst nichts Neues nach außen):
+Strecke von oben, drei Spuren, der eigene Wagen folgt waagerecht der Maus
+(`A.STEER` Bildpunkte je Sekunde), langsamerer Verkehr, Münzen (+25),
+Ölflecken (Schleudern `A.SKID`), +1 je 10 Bildpunkte Strecke, Tempo steigt
+von selbst (`A.START` → `A.MAX`). Drei Leben, nach einem Zusammenstoß
+`A.SAFE` s unverwundbar und 60 % Tempo; ohne Leben „Neues Rennen“
+(`FG.Play("race")`, der Bestwert des Flugs bleibt). Nie alle drei Spuren auf
+gleicher Höhe dicht (`A.FreeLane`). Wagen nur aus Flächen (`A.Car`), Farben
+aus `GameColors`, Töne `hoch`/`tief`/`trill`/`fehler` aus `media/sounds/`.
+Takt nur bei offenem Brett, alles aus Pools. Die Auswahl zeigt die Spiele
+als Karten in `FG.CARD_COLS` (3) Spalten – Bild, Name, kurze Zeile
+(`FG.SHORT`), die ganze Erklärung im Tooltip; die Bestenliste ihre Pillen
+in zwei Reihen (`FG.BL.GAME_COLS`).
 
 ## Herkunft im Spiel ohne fremde Namen *(6.21.0.0)*
 
