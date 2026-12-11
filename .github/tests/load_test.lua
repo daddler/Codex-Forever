@@ -32290,6 +32290,25 @@ do
         assert(MS.EnterTarget(1) == nil, "Gespraech ohne Eintrag geoeffnet")
         MS.enterKey, MS.enterAt = saved[1], saved[2]
         assert(MS.ENTER_FOR >= 60 and MS.OnEnterKey and MS.KeyIsOpenChat, "Enter-Weg fehlt")
+        -- 1.1.6.0: ab Werk aus - Enter nach dem Antworten gehoert der Chatzeile.
+        local K = WeintCodex.UIKit
+        assert(K.Get("comfort", "msgEnterBack") == false, "Enter zurueck ins Gespraech ab Werk an")
+        local wasActive, shown0 = MS.Active, MS.Show
+        MS.Active = function() return true end
+        local shows = 0
+        MS.Show = function() shows = shows + 1 end
+        MS.Ensure("wcentertest", "Wcentertest", "Wcentertest", false)
+        -- Aus: Enter bleibt beim Spiel, der Messenger merkt sich nichts mehr.
+        MS.enterKey, MS.enterAt = "wcentertest", (_G.GetTime and _G.GetTime()) or 0
+        assert(MS.OnEnterKey() == false and shows == 0 and MS.enterKey == nil, "Enter oeffnet den Messenger, obwohl aus")
+        -- An: wie bisher zurueck ins Gespraech.
+        K.Set("comfort", "msgEnterBack", true)
+        MS.enterKey, MS.enterAt = "wcentertest", (_G.GetTime and _G.GetTime()) or 0
+        local okOn = MS.OnEnterKey()
+        K.Set("comfort", "msgEnterBack", false)
+        MS.Close("wcentertest")
+        MS.Show, MS.Active = shown0, wasActive
+        assert(okOn == true and shows == 1, "Enter fuehrt nicht zurueck, obwohl an")
         local G = _G
         local gb = G.GetBindingAction
         G.GetBindingAction = function(k) return k == "ENTER" and "OPENCHAT" or nil end

@@ -1670,6 +1670,14 @@ Link-Kodes (`[Donnerzorn]` statt `|Hitem:…|h`). Mit der Maus markieren,
 Strg+C kopiert; Tippen stellt den Text wieder her; Esc oder der Knopf führt
 zurück zum Verlauf mit Farben und klickbaren Links.
 
+**Enter zurück ins Gespräch (1.0.7.18, seit 1.1.6.0 Schalter `msgEnterBack`,
+ab Werk aus).** Nach dem Senden aus dem Fenster öffnete das nächste Enter
+bis `MS.ENTER_FOR` (600 s) wieder dieses Gespräch (`MS.OnEnterKey`). Ein
+Spieler hatte es gewünscht; viele andere beschwerten sich (über den
+Besitzer), dass sie nach einer Antwort mit Enter „weiter im Flüstern“ waren
+statt in Gruppe oder Gilde schreiben zu können. Darum aus: Enter gehört
+der Chatzeile des Spiels, wer es will, schaltet es auf der Seite an.
+
 **Ungemessen:** ob `msgDirect` erlaubt ist, ob Battle.net-Namen (`|K…|k`)
 im Fenster richtig erscheinen; seit 6.19.1.0 auch, welcher Chatfilter auf
 Forever da ist, ob das Spiel ohne gezeigte Zeile selbst noch einen Ton

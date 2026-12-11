@@ -68,6 +68,7 @@ MS.DEFAULTS = {
     msgOutgoing = true,   -- auch aufgehen, wenn du selbst jemandem fluesterst
     msgStamps   = true,   -- Uhrzeit vor jeder Zeile
     msgStayTyping = false,  -- 6.30.55.7: nach Enter im Feld bleiben (ab Werk aus)
+    msgEnterBack = false,   -- 1.1.6.0: Enter oeffnet nach dem Senden wieder das Gespraech (ab Werk aus)
     msgDirect   = true,   -- selbst senden; 6.30.34.0 ab Werk an (sperrt das Spiel, schaltet es sich ab)
     msgHideChat = true,   -- Gefluestertes nur im Fenster, nicht im Chat (6.19.1.0)
     msgIcon     = true,   -- Symbol zum Oeffnen (6.19.1.0)
@@ -1375,6 +1376,13 @@ end
 -- geschrieben hast und hoechstens MS.ENTER_FOR Sekunden vergangen sind.
 -- Die Taste geht trotzdem ans Spiel (nie verschluckt); seine Chatzeile
 -- schliesst sich, wenn das Fenster den Fokus nimmt (MS.TakeFocus).
+-- 1.1.6.0 (Rueckmeldung vieler Spieler ueber den Besitzer: "wenn sie einen
+-- Whisper bekommen, eine Nachricht zurueckschicken und dann noch mal Enter
+-- druecken, um in die Gruppe oder Gilde zu schreiben, sind sie weiterhin
+-- im Whisper"): das war genau dieser Weg. Er bleibt fuer den, der ihn
+-- wollte, als Schalter "Enter fuehrt zurueck ins Gespraech" (msgEnterBack),
+-- ab Werk AUS - Enter oeffnet dann die Chatzeile des Spiels wie ohne
+-- WeintCodex.
 MS.ENTER_FOR = 600
 -- Zur Chatzeile des Spiels, wie ein normales Enter (1.0.7.20).
 function MS.ToGameChat()
@@ -1391,6 +1399,7 @@ function MS.EnterTarget(now)
 end
 function MS.OnEnterKey()
     if not MS.Active() or Fighting() then return false end
+    if not K.Get(KEY, "msgEnterBack") then MS.enterKey = nil return false end
     local key = MS.EnterTarget()
     if not key then return false end
     if input and input.HasFocus and input:HasFocus() then return false end
@@ -2015,6 +2024,9 @@ local function BuildPage(B)
           { type = "toggle", label = "Nach dem Senden weiterschreiben", key = "msgStayTyping",
             disabled = function() return off() or not K.Get(KEY, "msgDirect") end,
             description = "Aus: Enter sendet und gibt die Tastatur frei, du kannst sofort laufen. An: das Feld bleibt aktiv für die nächste Nachricht." })
+    B:Row({ type = "toggle", label = "Enter führt zurück ins Gespräch", key = "msgEnterBack",
+            disabled = function() return off() or not K.Get(KEY, "msgDirect") end,
+            description = "An: hast du eben aus dem Fenster geflüstert, öffnet das nächste Enter wieder dieses Gespräch (bis 10 Minuten). Aus: Enter öffnet die Chatzeile wie gewohnt – für Gruppe, Gilde und Sagen." })
     B:Section("Schrift", "Gilt für Verlauf und Eingabe im Fenster.")
     B:Row({ type = "dropdown", label = "Schriftart", key = "msgFont", items = MS.FONTS, disabled = off },
           { type = "slider", label = "Größe", key = "msgSize", min = 9, max = 20, step = 1, disabled = off,

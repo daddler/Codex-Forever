@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.6.0",
+        date    = "11.12.2026",
+        notes   = {
+            "|cff7C6CFFNach einer Flüster-Antwort bist du mit Enter wieder im normalen Chat|r – für Gruppe, Gilde oder Sagen. Bisher öffnete Enter danach noch bis zu zehn Minuten das Flüster-Fenster. Wer das so mag, schaltet es unter Komfort → Flüstern mit „Enter führt zurück ins Gespräch“ wieder an.",
+        },
+    },
+    {
         version = "1.1.5.0",
         date    = "11.12.2026",
         notes   = {

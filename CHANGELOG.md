@@ -9,6 +9,13 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.6.0] – 2026-12-11
+
+Enter nach einer Flüster-Antwort gehört wieder dem Chat.
+
+### Geändert
+- Messenger (`ui/messenger.lua`): „Enter öffnet nach dem Senden wieder das Gespräch“ (1.0.7.18, `MS.OnEnterKey`, bis `MS.ENTER_FOR` = 600 s) ist jetzt der Schalter `msgEnterBack`, **ab Werk aus**. Rückmeldung vieler Spieler über den Besitzer: nach der Antwort auf ein Flüstern landete das nächste Enter wieder im Flüstern statt in der Chatzeile für Gruppe/Gilde. Aus: `OnEnterKey` vergisst das Gespräch und lässt Enter beim Spiel. Schalter auf der Seite „Flüstern“ unter „Nach dem Senden weiterschreiben“, nur mit „Direkt aus dem Fenster senden“. `load_test.lua`: aus bleibt Enter beim Spiel, an wie bisher.
+
 ## [1.1.5.0] – 2026-12-11
 
 Stille Kanäle hinter die Kanäle des Spiels; Endgame erst auf der Höchststufe.
