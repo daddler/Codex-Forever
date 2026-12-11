@@ -370,7 +370,8 @@ Schwarzfelsspitze für seinen nächsten Schritt) ist „Endgame“ unter der
 Höchststufe gesperrt: `Navigation.LEVEL_GATE`, `LevelOpen` (Stufe aus
 `UnitLevel`, beim Aufstieg aus `PLAYER_LEVEL_UP`; Höchststufe aus
 `Fireworks.MaxLevel`, sonst 60; Stufe unbekannt = offen), der Eintrag
-bleibt sichtbar und gedimmt wie eine Zugriffssperre (`_levelLocked`,
+bleibt sichtbar, gedimmt wie eine Zugriffssperre und mit Schloss am
+rechten Rand (`_levelLocked`, `_lock`, Bild aus `make_nav_lock.py`,
 Tooltip `LevelReason`), `SwitchTo` zeigt statt der Seite die Sperrkarte
 (`ShowLevelLock`, ohne Zugriffsprofil). Getrennt von den Zugriffsprofilen:
 `Access.Apply` hebt sie nicht auf. Die Spalte behält damit ihre Höhe.

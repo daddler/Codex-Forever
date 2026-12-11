@@ -334,6 +334,16 @@ do
         local dot = WeintCodex.StatusDot(btn, "accent", 7)
         dot:SetPoint("RIGHT", btn, "RIGHT", -10, 0)
         dot:Hide()
+
+        -- 1.1.5.0: Schloss am rechten Rand, solange die Stufe fehlt
+        -- (ApplyLevelGate). Eigenes Bild, make_nav_lock.py.
+        local lock = btn:CreateTexture(nil, "OVERLAY")
+        lock:SetSize(12, 12)
+        lock:SetPoint("RIGHT", btn, "RIGHT", -10, 0)
+        lock:SetTexture(ICON_PATH .. "nav_lock")
+        lock:SetVertexColor(C.textDim[1], C.textDim[2], C.textDim[3])
+        lock:Hide()
+        btn._lock = lock
         btn._dot = dot
 
         btn:SetScript("OnEnter", function(self)
@@ -518,6 +528,7 @@ function WeintCodex.Navigation.ApplyLevelGate()
         local btn = tabButtons[tabId]
         if btn then
             btn._levelLocked = (not WeintCodex.Navigation.LevelOpen(tabId)) or nil
+            if btn._lock then btn._lock:SetShown(btn._levelLocked == true) end
             TintIcon(btn, activeTab == tabId, false)
         end
     end
