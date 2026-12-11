@@ -44,6 +44,8 @@ EG.CATS = {
     { key = "path", label = "Fahrplan" },
     { key = "week", label = "Wochenquests" },
     { key = "att",  label = "Einstimmungen" },
+    -- 1.1.11.0 (Wunsch nach Attune: "mit Uebersicht pro Charakter").
+    { key = "chars", label = "Je Charakter" },
     { key = "t05",  label = "Tier 0.5 (Questreihe)" },
     { key = "tier", label = "Tier 0" },
     { key = "dung", label = "Dungeons ab Stufe 55" },
@@ -111,6 +113,49 @@ function EG.AttLine(e)
     return st.done .. " von " .. st.total .. " · als Nächstes: " .. (n and n.name or "?")
         .. (n and n.level and n.level > 0 and (" (Stufe " .. n.level .. ")") or "")
         .. (st.state == "log" and " – im Questlog" or "")
+end
+
+-- 1.1.11.0: Zeile eines Zugangs aus den feinen Schritten.
+function EG.AccessLine(m)
+    local AT = WeintCodex.UIAttunements
+    if m.state == "done" then return "Fertig – " .. m.total .. " von " .. m.total .. " Schritten" end
+    local n = m.next
+    return m.done .. " von " .. m.total .. " · als Nächstes: " .. (n and AT and AT.StepLine(n) or "?")
+end
+
+-- Uebersicht je Charakter (1.1.11.0)
+function EG.CharTitle(ch)
+    local name = ch.name or "?"
+    local cc = _G.RAID_CLASS_COLORS and ch.class and _G.RAID_CLASS_COLORS[ch.class]
+    if type(cc) == "table" and cc.colorStr then name = "|c" .. cc.colorStr .. name .. "|r" end
+    return name .. (ch.realm and (" – " .. ch.realm) or "") .. (ch.level and ("  ·  Stufe " .. ch.level) or "")
+        .. (ch.me and "  ·  du" or "")
+end
+function EG.CharCell(e)
+    if not e then return "?" end
+    if e.s == "done" then return "fertig" end
+    if e.s == "unknown" then return "?" end
+    if (e.d or 0) > 0 then return e.d .. "/" .. (e.t or "?") end
+    return "offen"
+end
+function EG.CharLine(ch)
+    local d = WeintCodex.AttunementData
+    local parts = {}
+    for _, a in ipairs(d and d.list or {}) do
+        if not a.leveling or (ch.att[a.id] and ch.att[a.id].s ~= "done" and (ch.level or 0) < 60) then
+            local e = ch.att[a.id]
+            local cell = EG.CharCell(e)
+            parts[#parts + 1] = (a.short or a.name) .. " " .. (e and e.s == "done" and WeintCodex.ColorText("green", cell) or cell)
+        end
+    end
+    return table.concat(parts, " · ")
+end
+function EG.Ago(t)
+    local now = _G.time and Plain(_G.time())
+    if type(t) ~= "number" or type(now) ~= "number" then return "unbekannt" end
+    local d = math.floor((now - t) / 86400)
+    if d <= 0 then return "heute" elseif d == 1 then return "gestern" end
+    return "vor " .. d .. " Tagen"
 end
 
 --------------------------------------------------
@@ -1130,16 +1175,42 @@ function EG.Lines(cat)
         end
         return out
     elseif cat == "att" then
-        local AT = WeintCodex.UIAttunements
-        for _, e in ipairs(EG.Attunements()) do
-            local st = e.st
-            local color = (st.state == "done" and "success") or (st.state == "log" and "accent")
-                or (st.state == "unknown" and "textMuted") or "textNormal"
-            local nxt = st.next
-            out[#out + 1] = { key = "att:" .. e.att.id, name = e.att.name, sub = EG.AttLine(e), color = color,
-                entry = e,
-                go = (nxt and st.state ~= "done" and AT and AT.CanGuide(nxt)) and
-                    { text = AT.GuideText(nxt), fn = function() AT.Guide(nxt) end } or nil }
+        -- 1.1.11.0: feine Schritte (AT.Steps) statt nur der Questkette; die
+        -- Zugaenge beim Leveln in eigener Gruppe darunter.
+        local AT, d = WeintCodex.UIAttunements, WeintCodex.AttunementData
+        if not (AT and AT.Steps and d) then return out end
+        local function AddAccess(a)
+            local m = AT.Steps(a)
+            local nxt = m.next
+            out[#out + 1] = { key = "att:" .. a.id, name = a.name, sub = EG.AccessLine(m),
+                color = (m.state == "done" and "success") or (m.state == "progress" and "accent")
+                    or (m.state == "unknown" and "textMuted") or "textNormal",
+                access = { att = a, model = m },
+                go = (nxt and m.state ~= "done" and AT.CanGuideStep(nxt)) and
+                    { text = "Pfeil zum Schritt", fn = function() AT.GuideStep(nxt) end } or nil }
+        end
+        for _, a in ipairs(d.list) do if not a.leveling then AddAccess(a) end end
+        local lv = {}
+        for _, a in ipairs(d.list) do if a.leveling then lv[#lv + 1] = a end end
+        if #lv > 0 then
+            out[#out + 1] = { header = true, name = "Beim Leveln" }
+            for _, a in ipairs(lv) do AddAccess(a) end
+        end
+    elseif cat == "chars" then
+        local AT, d = WeintCodex.UIAttunements, WeintCodex.AttunementData
+        if not (AT and AT.Characters and d) then return out end
+        for _, ch in ipairs(AT.Characters()) do
+            local done, total = 0, 0
+            for _, a in ipairs(d.list) do
+                local e = ch.att[a.id]
+                if e then
+                    total = total + 1
+                    if e.s == "done" then done = done + 1 end
+                end
+            end
+            out[#out + 1] = { key = "char:" .. ch.key, name = EG.CharTitle(ch), sub = EG.CharLine(ch),
+                color = (total > 0 and done == total and "success") or (ch.me and "accent") or "textNormal",
+                char = ch }
         end
     elseif cat == "tier" then
         local t = EG.Tier()
@@ -1204,6 +1275,11 @@ local function SidebarItems()
         att = { text = attDone .. "/" .. #att, color = (#att > 0 and attDone == #att) and "success" or "textMuted" },
         tier = t and { text = (t.known and t.have or "?") .. "/" .. #t.items, color = (t.have == #t.items) and "success" or "textMuted" } or nil,
         dung = { text = tostring(#EG.Dungeons()), color = "textMuted" },
+        chars = (function()
+            local AT = WeintCodex.UIAttunements
+            local n = AT and AT.Characters and #AT.Characters() or 0
+            return { text = tostring(n), color = "textMuted" }
+        end)(),
         rep = { text = tostring(#EG.Factions()), color = "textMuted" },
         path = (function()
             local p, d = EG.Path(), 0
@@ -1246,6 +1322,8 @@ function EG.Inspector(line)
             }},
         }
     end
+    if line.access then return EG.AccessInspector(line) end
+    if line.char then return EG.CharInspector(line) end
     local blocks = { { type = "header", text = line.name } }
     if line.why then blocks[#blocks + 1] = { type = "text", text = line.why } end
     if line.sub and line.kind then blocks[#blocks + 1] = { type = "text", text = line.sub } end
@@ -1358,6 +1436,60 @@ function EG.Inspector(line)
     return blocks
 end
 
+-- 1.1.11.0: ein Zugang als Ablauf (Kaesten je Quest, Schritte darin).
+EG.ACCESS_STATE = { done = "fertig", progress = "angefangen", open = "offen", unknown = "Stand unbekannt" }
+function EG.AccessInspector(line)
+    local AT = WeintCodex.UIAttunements
+    local a, m = line.access.att, line.access.model
+    local blocks = { { type = "header", text = a.name } }
+    if a.use then blocks[#blocks + 1] = { type = "text", text = a.use } end
+    blocks[#blocks + 1] = { type = "rows", rows = {
+        { label = "Stand", value = EG.ACCESS_STATE[m.state] or "?" },
+        { label = "Schritte", value = m.done .. " von " .. m.total },
+    }}
+    if m.next and m.state ~= "done" then
+        blocks[#blocks + 1] = { type = "text", text = WeintCodex.ColorText("accent", "Als Nächstes: ") .. AT.StepLine(m.next) }
+        if AT.CanGuideStep(m.next) then
+            blocks[#blocks + 1] = { type = "button", label = "Questpfeil zum nächsten Schritt", style = "primary",
+                onClick = function() AT.GuideStep(m.next) end }
+        end
+    end
+    blocks[#blocks + 1] = { type = "header", text = "Der Weg" }
+    blocks[#blocks + 1] = { type = "custom", create = function(parent, width) return AT.FlowWidget(parent, width, m) end }
+    blocks[#blocks + 1] = { type = "text", text = "Klick auf einen Schritt: Questpfeil dorthin. Erledigt und im Questlog sagt das Spiel; Schritte und Orte stammen aus der Questdatenbank (von Spielern gesammelt)." }
+    return blocks
+end
+
+function EG.CharInspector(line)
+    local AT, d = WeintCodex.UIAttunements, WeintCodex.AttunementData
+    local ch = line.char
+    local blocks = { { type = "header", text = (ch.name or "?") .. (ch.realm and (" – " .. ch.realm) or "") } }
+    blocks[#blocks + 1] = { type = "rows", rows = {
+        { label = "Stufe", value = ch.level and tostring(ch.level) or "unbekannt" },
+        { label = "Fraktion", value = (ch.faction == "Alliance" and "Allianz") or (ch.faction == "Horde" and "Horde") or "unbekannt" },
+        { label = "Stand vom", value = ch.me and "jetzt" or EG.Ago(ch.at) },
+    }}
+    local items = {}
+    for _, a in ipairs(d and d.list or {}) do
+        local e = ch.att[a.id]
+        local cell = (e and e.s == "done" and "fertig") or (e and e.s == "unknown" and "unbekannt")
+            or (e and (e.d or 0) > 0 and (e.d .. " von " .. (e.t or "?"))) or (e and "offen") or "nie gesehen"
+        items[#items + 1] = { label = a.name .. (a.leveling and " (Leveln)" or ""), value = cell,
+            labelColor = (e and e.s == "done") and "textMuted" or "textNormal",
+            valueColor = (e and e.s == "done" and "green") or ((e and (e.d or 0) > 0) and "accent") or "textDim" }
+    end
+    blocks[#blocks + 1] = { type = "list", title = "Zugänge", items = items }
+    if ch.me then
+        blocks[#blocks + 1] = { type = "text", text = "Dein Stand kommt jetzt aus dem Spiel. Die anderen Charaktere zeigen den Stand vom letzten Einloggen – gespeichert nur bei dir, nichts wird gesendet." }
+    else
+        blocks[#blocks + 1] = { type = "text", text = "Stand vom letzten Einloggen dieses Charakters. Er wird neu gelesen, sobald du mit ihm spielst." }
+        blocks[#blocks + 1] = { type = "button", label = "Aus der Liste nehmen", onClick = function()
+            if AT and AT.Forget(ch.key) then EG.sel = nil EG.Show() end
+        end }
+    end
+    return blocks
+end
+
 function EG.Show()
     local cp = WeintCodex.ContentPanel
     for _, child in pairs({ cp:GetChildren() }) do child:Hide() end
@@ -1399,6 +1531,10 @@ function EG.Show()
             .. "Oben der nächste sinnvolle Lauf, dann die Woche, dann die Meilensteine – Reihenfolge wie in Classic üblich, dein Stand aus dem Spiel."
     elseif EG.cat == "next" then
         goal = "Was du jetzt tun kannst – aus deinem Stand im Spiel, das Dringendste zuerst. " .. EG.Summary()
+    elseif EG.cat == "att" then
+        goal = "Jeder Zugang in kleinen Schritten – Stufe, Annehmen, Töten, Besorgen, Abgeben. Klick: der ganze Weg rechts."
+    elseif EG.cat == "chars" then
+        goal = "Deine Charaktere auf einen Blick – gespeichert bei jedem Einloggen, nur bei dir. Klick: Einzelheiten rechts."
     elseif EG.cat == "dung" then
         goal = "Dungeons, deren Stufenbereich bis mindestens " .. EG.MIN_DUNGEON .. " reicht, mit dem Stand ihrer Quests."
     elseif EG.cat == "rep" then
@@ -1406,6 +1542,10 @@ function EG.Show()
     end
     f.Goal:SetText(goal)
 
+    if EG.cat == "chars" then
+        local AT = WeintCodex.UIAttunements
+        if AT and AT.Snapshot then pcall(AT.Snapshot) end
+    end
     local lines = EG.Lines(EG.cat)
     local chosen
     for _, l in ipairs(lines) do if l.key == EG.sel then chosen = l end end
@@ -1450,9 +1590,24 @@ end
 do
     local ev = CreateFrame("Frame")
     pcall(ev.RegisterEvent, ev, "QUEST_TURNED_IN")
-    ev:SetScript("OnEvent", function(_, _, qid)
+    -- 1.1.11.0: Stand der Zugaenge je Charakter merken (nur lokal).
+    pcall(ev.RegisterEvent, ev, "PLAYER_LOGIN")
+    pcall(ev.RegisterEvent, ev, "PLAYER_LEVEL_UP")
+    local pending = false
+    function EG.SnapshotSoon(delay)
+        local AT = WeintCodex.UIAttunements
+        if not (AT and AT.Snapshot) or pending then return end
+        local t = _G.C_Timer
+        if not (t and t.After) then pcall(AT.Snapshot) return end
+        pending = true
+        t.After(delay or 2, function() pending = false pcall(AT.Snapshot) end)
+    end
+    ev:SetScript("OnEvent", function(_, event, qid)
+        if event == "PLAYER_LOGIN" then EG.SnapshotSoon(8) return end
+        if event == "PLAYER_LEVEL_UP" then EG.SnapshotSoon(2) return end
         qid = Plain(qid)
         if type(qid) == "number" and EG.IsWeeklyId(qid) then EG.NoteWeekDone(qid) end
+        EG.SnapshotSoon(2)
     end)
     EG.turnInEvents = ev
 end

@@ -30756,11 +30756,131 @@ do
         for _, a in ipairs(WeintCodex.AttunementData.list) do
             for _, side in ipairs({ "A", "H" }) do
                 local q = AT.FinalQuest(a, side)
-                assert(WeintCodex.QuestDBData.q[q], a.id .. ": Quest " .. tostring(q) .. " nicht in der Questdatenbank")
+                -- 1.1.11.0: ein Zugang ohne Quest (Scharlachroter Schluessel)
+                -- traegt dafuer eigene Schritte.
+                assert((q == nil and a.steps and #a.steps > 0) or WeintCodex.QuestDBData.q[q],
+                    a.id .. ": Quest " .. tostring(q) .. " nicht in der Questdatenbank")
             end
         end
     end)
     Check(ok, "Einstimmungen: Ketten, Stand, Geber" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.11.0: Einstimmungen wie Attune - feine Schritte, Ablauf, je Charakter.
+do
+    local G = _G
+    local AT = WeintCodex.UIAttunements
+    local QH = WeintCodex.UIQuestHelper
+    local oDone, oFaction, oLevel, oItem, oRep, oSV, oQL = QH.Done, G.UnitFactionGroup, G.UnitLevel, G.C_Item, G.C_Reputation, G.WeintCodex_SavedData, G.C_QuestLog
+    local ok, err = pcall(function()
+        local function Att(id)
+            for _, a in ipairs(WeintCodex.AttunementData.list) do if a.id == id then return a end end
+        end
+        G.UnitFactionGroup = function() return "Horde", "Horde" end
+        G.UnitLevel = function() return 30 end
+        G.C_Item = { GetItemCount = function() return 0 end }
+        local doneSet = {}
+        QH.Done = function(id) return doneSet[id] and true or false end
+        -- Kanalschluessel: Horde ueber fuenf Quests, Allianz ueber zwei.
+        local dal = Att("dalaran_key")
+        local mh = AT.Steps(dal, "H", 30)
+        local ids = {}
+        for _, g in ipairs(mh.groups) do ids[#ids + 1] = g.quest end
+        assert(table.concat(ids, ",") == "544,93680,545,92434,96984", "Kette Horde: " .. table.concat(ids, ","))
+        local ma = AT.Steps(dal, "A", 30)
+        assert(#ma.groups == 2 and ma.groups[1].quest == 92432 and ma.groups[2].quest == 92458, "Kette Allianz falsch")
+        -- Feine Schritte: Stufe, Annehmen, Ziele, Abgeben; Stand vom Client.
+        local kinds = {}
+        for _, st in ipairs(mh.flat) do kinds[st.kind] = (kinds[st.kind] or 0) + 1 end
+        assert(kinds.level and kinds.pickup == 5 and kinds.turnin == 5 and kinds.access == 1, "Schrittarten fehlen")
+        assert((kinds.target or 0) + (kinds.item or 0) >= 2 and not kinds.kill, "Ziele aus der Questdatenbank falsch")
+        assert(mh.state == "open" and mh.next and mh.next.kind == "pickup" and mh.next.quest == 544, "erster offener Schritt falsch")
+        assert(mh.flat[1].kind == "level" and mh.flat[1].done == true, "Stufe 30 nicht als erreicht")
+        doneSet[544], doneSet[93680] = true, true
+        local m2 = AT.Steps(dal, "H", 30)
+        assert(m2.state == "progress" and m2.next.quest == 545, "Fortschritt falsch: " .. tostring(m2.next and m2.next.quest))
+        G.C_Item = { GetItemCount = function(id) return id == 277507 and 1 or 0 end }
+        local m3 = AT.Steps(dal, "H", 30)
+        assert(m3.state == "done" and m3.done == m3.total and m3.next == nil, "Schluessel in der Tasche, trotzdem offen")
+        G.C_Item = { GetItemCount = function() return 0 end }
+        -- Unbekannt bleibt unbekannt: kein Stand vom Client, keine Stufe.
+        QH.Done = function() return nil end
+        G.UnitLevel = function() return nil end
+        local mu = AT.Steps(dal, "H", nil)
+        G.UnitLevel = function() return 30 end
+        assert(mu.state == "unknown" and mu.done == 0 and mu.flat[1].done == nil and mu.flat[2].done == nil,
+            "unbekannt als offen gezaehlt")
+        QH.Done = function(id) return doneSet[id] and true or false end
+        -- Ruf vor der Schlussquest (Waessrige Quintessenz).
+        local aq = Att("aqual")
+        local function RepStep(m) for _, st in ipairs(m.flat) do if st.kind == "rep" then return st end end end
+        G.C_Reputation = { GetFactionDataByID = function() return { reaction = 6, name = "Wasserfürsten" } end }
+        assert(RepStep(AT.Steps(aq, "A", 60)).done == true, "Wohlwollend nicht erkannt")
+        G.C_Reputation = { GetFactionDataByID = function() return { reaction = 5 } end }
+        assert(RepStep(AT.Steps(aq, "A", 60)).done == false, "Freundlich als genug gezaehlt")
+        G.C_Reputation = nil
+        assert(RepStep(AT.Steps(aq, "A", 60)).done == nil, "Ruf ohne Client als bekannt")
+        -- Ohne Quest: Scharlachroter Schluessel aus eigenen Schritten.
+        local sk = Att("scarlet_key")
+        local ms = AT.Steps(sk, "A", 40)
+        assert(#ms.flat == 3 and ms.flat[1].kind == "kill" and ms.flat[1].npc == 6487 and ms.state ~= "done", "Schluessel ohne Quest falsch")
+        G.C_Item = { GetItemCount = function(id) return id == 7146 and 1 or 0 end }
+        assert(AT.Steps(sk, "A", 40).state == "done", "Schluessel vorhanden, nicht fertig")
+        G.C_Item = { GetItemCount = function() return 0 end }
+        assert(AT.Tri(false, true) == nil and AT.Tri(true, true) == true and AT.Tri(false, false) == false, "Tri falsch")
+        -- Pfeil zu einem Schritt mit NPC: Lage aus der Questdatenbank.
+        local QA = WeintCodex.UIQuestArrow
+        local oSet, got = QA.SetCustom, nil
+        QA.SetCustom = function(t) got = t end
+        assert(AT.CanGuideStep(mh.flat[2]) and AT.GuideStep(mh.flat[2]) and got and got.map, "kein Pfeil zum Geber")
+        QA.SetCustom = oSet
+        -- Ablauf: je Quest ein Kasten, das Ziel darunter; beim zweiten Mal dieselben Rahmen.
+        local w = AT.FlowWidget(UIParent, 320, mh)
+        assert(w and w:GetHeight() > #mh.groups * 30 and #AT.flowBoxes >= #mh.groups and AT.flowFinal:IsShown(), "Ablauf nicht gebaut")
+        local box1 = AT.flowBoxes[1]
+        local w2 = AT.FlowWidget(UIParent, 320, ma)
+        assert(w2 == w and AT.flowBoxes[1] == box1 and not AT.flowBoxes[3]:IsShown(), "Ablauf: Rahmen nicht wiederverwendet oder alte Kaesten sichtbar")
+        assert(AT.StepLine({ kind = "pickup", text = "X", who = "Modera", where = "Dalaran" }) == "Annehmen bei Modera, Dalaran", "Zeile falsch")
+        -- Je Charakter: nur mit SavedData, eigener zuerst, andere bleiben, vergessen geht.
+        G.WeintCodex_SavedData = nil
+        assert(AT.Snapshot() == nil and AT.Store(true) == nil, "ohne SavedData geschrieben")
+        G.WeintCodex_SavedData = { attune = { chars = { ["Zweit-Realm"] = { name = "Zweit", realm = "Realm", level = 41, at = 1,
+            att = { onyxia = { d = 0, t = 40, s = "open" } } } } } }
+        local c, key = AT.Snapshot()
+        assert(c and key and G.WeintCodex_SavedData.attune.chars[key] == c and c.att.dalaran_key and c.att.dalaran_key.t > 0,
+            "eigener Stand nicht gespeichert")
+        local list = AT.Characters()
+        assert(#list == 2 and list[1].me and list[2].name == "Zweit", "Reihenfolge der Charaktere falsch")
+        local EG = WeintCodex.Endgame
+        EG.cat = "chars"
+        EG.Show()
+        local lines = EG.Lines("chars")
+        assert(#lines == 2 and lines[2].char and lines[2].sub:find("Onyxia offen", 1, true), "Zeile je Charakter: " .. tostring(lines[2] and lines[2].sub))
+        local blocks = EG.Inspector(lines[2])
+        local btn
+        for _, b in ipairs(blocks) do if b.type == "button" then btn = b end end
+        assert(btn and btn.label == "Aus der Liste nehmen", "anderer Charakter ohne Entfernen")
+        btn.onClick()
+        assert(#AT.Characters() == 1, "nicht entfernt")
+        for _, b in ipairs(EG.Inspector(EG.Lines("chars")[1])) do assert(b.type ~= "button", "eigener Charakter entfernbar") end
+        -- Einstimmungen: Leveln in eigener Gruppe, Ablauf im Detailbereich.
+        local al = EG.Lines("att")
+        local header, dalLine
+        for _, l in ipairs(al) do
+            if l.header and l.name == "Beim Leveln" then header = true end
+            if l.key == "att:dalaran_key" then dalLine = l end
+        end
+        assert(header and dalLine and dalLine.access, "Gruppe 'Beim Leveln' fehlt")
+        local custom
+        for _, b in ipairs(EG.Inspector(dalLine)) do if b.type == "custom" then custom = b end end
+        assert(custom and custom.create(UIParent, 300) == AT.flow, "Ablauf fehlt im Detailbereich")
+        EG.cat = "att"
+        EG.sel = "att:dalaran_key"
+        EG.Show()
+        EG.sel = nil
+    end)
+    QH.Done, G.UnitFactionGroup, G.UnitLevel, G.C_Item, G.C_Reputation, G.WeintCodex_SavedData, G.C_QuestLog = oDone, oFaction, oLevel, oItem, oRep, oSV, oQL
+    Check(ok, "Einstimmungen wie Attune: feine Schritte, unbekannt bleibt unbekannt, Ruf, ohne Quest, Ablauf, je Charakter" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.0.7.0: Feldbuch und Ruf-Belohnungen - Tooltipzeilen, nur Eigenes gezaehlt.

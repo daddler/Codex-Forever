@@ -508,7 +508,36 @@ der Stand kommt vom Client, unbekannt bleibt „?“.
   im Questlog, der nächste Tier-0.5-Schritt (ab 58), Einstimmungen, die zur
   Stufe passen, fehlende Tier-0-Teile mit Fundort, Ruf-Belohnungen, die man
   schon kaufen kann. Jede Zeile mit Knopf (Questpfeil, Dungeon, Beute, Ruf).
-- **Einstimmungen**: Ketten wie im Tracker (`ui/attunements.lua`).
+- **Einstimmungen**: Ketten wie im Tracker (`ui/attunements.lua`). Seit
+  1.1.11.0 (Wunsch nach dem Addon Attune: „wie man die Voraussetzungen
+  erfüllt“, mit Übersicht je Charakter) in **feinen Schritten**
+  (`AT.Steps`): jede Quest der Kette aus `data/questdb.lua` zerlegt in „ab
+  Stufe“, Annehmen (Geber), Ziel (Ziel-NPCs – töten *oder* ansprechen, das
+  sagt der Bestand nicht, darum nur „Ziel“), Benutzen (Objekte), Besorgen
+  (Gegenstände mit erstem Fundort aus `i[]`), Ruf vor der Schlussquest
+  (`rep`), Abgeben; zuletzt der Zugang (Schlüssel in der Tasche oder
+  Schlussquest erledigt). Stand je Schritt true/false/nil (`AT.Tri`),
+  „angefangen“ erst ab einem Schritt außer der Stufe. Zugänge ohne Quest
+  tragen `steps` im Bestand (Scharlachroter Schlüssel). Im Detailbereich der
+  Weg als Ablauf (`AT.FlowWidget`, Block `custom`): ein Kasten je Quest mit
+  den Schritten als Zeilen, „ab Stufe N“ als Knoten, Linien dazwischen, das
+  Ziel darunter; Klick auf eine Zeile setzt den Questpfeil (`AT.GuideStep`).
+  Rahmen aus Pools, beim nächsten Zeichnen wiederverwendet. Zugänge beim
+  Leveln (Maraudon, Kanalschlüssel Dalaran, Scharlachroter Schlüssel) in
+  eigener Gruppe „Beim Leveln“; `EG.Attunements` (Fahrplan, Zähler) zählt
+  weiter nur die für Stufe 60. Neu im Bestand: Wässrige Quintessenz (7486,
+  Wohlwollend bei Fraktion 749), Kanalschlüssel Dalaran (92458 / 96984),
+  Scharlachroter Schlüssel (Doan, 6487). **Nicht** aufgenommen: der Foliant
+  von Dalaran – nur Attune nennt ihn (ohne Lizenz; kein Code, keine Daten
+  übernommen), und `data/dungeons.lua` führt Lyn als seltenen Elite, nicht
+  als Beschwörung.
+- **Je Charakter** (1.1.11.0): `AT.Snapshot` schreibt beim Einloggen (nach
+  8 s), nach jeder Abgabe, beim Stufenaufstieg und beim Öffnen der Rubrik
+  `WeintCodex_SavedData.attune.chars[Name-Realm]` = Name, Realm, Klasse,
+  Fraktion, Stufe, Zeit, je Zugang `{ d, t, s }` – nur lokal, nichts wird
+  gesendet; ohne SavedData wird nichts geschrieben. Die Rubrik zeigt den
+  eigenen Charakter zuerst (Stand jetzt), die anderen mit „Stand vom“;
+  „Aus der Liste nehmen“ nur für andere (`AT.Forget`).
 - **Tier 0.5**: `data/tier05.lua` **erzeugt** von
   `.github/scripts/import_naowh_tier05.lua` aus Naowh Forever 1.4.11
   (Discovery, dort seit 1.4.11 öffentlich; ForeverDungeonJournal hatte sie

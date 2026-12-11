@@ -141,6 +141,526 @@ function AT.Active(level)
 end
 
 --------------------------------------------------
+-- Feine Schritte (1.1.11.0, Wunsch nach dem Addon Attune: "wie man die
+-- Voraussetzungen erfuellt"). Verhalten nachgebaut, eigener Code, keine
+-- Daten aus Attune (ohne Lizenz). Jede Quest der Kette wird aus der
+-- Questdatenbank zerlegt: ab Stufe, Annehmen (Geber), Toeten (Ziel-NPCs),
+-- Benutzen (Ziel-Objekte), Besorgen (Gegenstaende, mit dem ersten Fundort),
+-- Abgeben. Stand je Schritt vom Client - true erledigt, false offen, nil
+-- unbekannt; was der Client nicht sagt, wird nicht geraten.
+--------------------------------------------------
+
+AT.MAX_TARGETS = 3     -- je Quest hoechstens so viele Toeten-/Besorgen-Zeilen
+-- "target": Ziel-NPC einer Quest - toeten ODER ansprechen, das sagt die
+-- Questdatenbank nicht, darum nur "Ziel". "kill" nur bei eigenen Schritten.
+AT.STEP_KIND = { level = "Stufe", pickup = "Annehmen", kill = "Töten", target = "Ziel", use = "Benutzen", item = "Besorgen",
+                 turnin = "Abgeben", rep = "Ruf", access = "Zugang" }
+
+local function Lvl()
+    local l = _G.UnitLevel and K.Plain(_G.UnitLevel("player"))
+    return type(l) == "number" and l > 0 and l or nil
+end
+AT.PlayerLevel = Lvl
+
+-- Name aus n[]/o[] der Questdatenbank, sonst nil.
+function AT.NpcName(id, obj)
+    local d = Data()
+    local rec = id and d and (obj and d.o or d.n)[id]
+    if type(rec) ~= "string" then return nil end
+    local name = rec:match("^([^\t]*)")
+    return name ~= "" and name or nil
+end
+-- Erste Lage: map, x, y (0..1) eines NPCs/Objekts.
+function AT.Place(id, obj)
+    local d = Data()
+    local rec = id and d and (obj and d.o or d.n)[id]
+    if type(rec) ~= "string" then return nil end
+    local map, x, y = rec:match("\t(%d+):([%d%.]+),([%d%.]+)")
+    if not map then return nil end
+    return tonumber(map), tonumber(x), tonumber(y)
+end
+function AT.ZoneName(map)
+    local cm = _G.C_Map
+    if not (map and cm and cm.GetMapInfo) then return nil end
+    local ok, info = pcall(cm.GetMapInfo, map)
+    local n = ok and type(info) == "table" and K.Plain(info.name) or nil
+    return type(n) == "string" and n ~= "" and n or nil
+end
+-- Name eines Gegenstands vom Client (nie geraten), sonst nil.
+function AT.ItemName(id)
+    local ci = _G.C_Item
+    local f = (ci and ci.GetItemNameByID) or (_G.GetItemInfo)
+    if type(f) ~= "function" then return nil end
+    local ok, n = pcall(f, id)
+    n = ok and K.Plain(n) or nil
+    if type(n) == "string" and n ~= "" then return n end
+    -- Noch nicht im Zwischenspeicher des Clients: anfordern, beim naechsten
+    -- Zeichnen steht der Name da. Bis dahin "Gegenstand <Nummer>".
+    if ci and ci.RequestLoadItemDataByID then pcall(ci.RequestLoadItemDataByID, id) end
+    return nil
+end
+-- Wer laesst ihn fallen? Erster NPC (oder Objekt) aus i[] der Questdatenbank.
+function AT.ItemSource(id)
+    local d = Data()
+    local rec = d and d.i and d.i[id]
+    if type(rec) ~= "string" then return nil end
+    local npcs, objs = rec:match("^([^\t]*)\t?(.*)$")
+    local n = tonumber((npcs or ""):match("^(%d+)"))
+    if n then return n, false end
+    local o = tonumber((objs or ""):match("^(%d+)"))
+    if o then return o, true end
+    return nil
+end
+function AT.Owned(id)
+    local ci = _G.C_Item
+    local f = (ci and ci.GetItemCount) or _G.GetItemCount
+    if type(f) ~= "function" then return nil end
+    local ok, n = pcall(f, id, true)
+    n = ok and K.Plain(n) or nil
+    if type(n) ~= "number" then return nil end
+    return n > 0
+end
+-- Quest im Log und fertig (alle Ziele): true/false/nil.
+function AT.QuestComplete(id)
+    if not InLog(id) then return false end
+    local ql = _G.C_QuestLog
+    local f = ql and ql.IsComplete
+    if type(f) ~= "function" then return nil end
+    local ok, v = pcall(f, id)
+    v = ok and K.Plain(v) or nil
+    if type(v) ~= "boolean" then return nil end
+    return v
+end
+function AT.RepStanding(fid)
+    local cr = _G.C_Reputation
+    if not (cr and cr.GetFactionDataByID) then return nil end
+    local ok, d = pcall(cr.GetFactionDataByID, fid)
+    local r = ok and type(d) == "table" and K.Plain(d.reaction) or nil
+    return type(r) == "number" and r or nil
+end
+function AT.FactionName(fid)
+    local cr = _G.C_Reputation
+    if cr and cr.GetFactionDataByID then
+        local ok, d = pcall(cr.GetFactionDataByID, fid)
+        local n = ok and type(d) == "table" and K.Plain(d.name) or nil
+        if type(n) == "string" and n ~= "" then return n end
+    end
+    local rd = WeintCodex.RepRewardsData
+    local e = rd and rd.factions and rd.factions[fid]
+    return e and e.name or ("Fraktion " .. fid)
+end
+AT.STANDING = { "Hasserfüllt", "Feindselig", "Unfreundlich", "Neutral", "Freundlich", "Wohlwollend", "Respektvoll", "Ehrfürchtig" }
+
+-- true, wenn yes; sonst nil, wenn unknown; sonst false. (Ein "a and nil or
+-- false" ergibt in Lua immer false - darum als Funktion.)
+local function Tri(yes, unknown)
+    if yes then return true end
+    if unknown then return nil end
+    return false
+end
+AT.Tri = Tri
+
+local function Where(id, obj, fallback)
+    local map = AT.Place(id, obj)
+    return AT.ZoneName(map) or fallback
+end
+
+-- Alles erledigt, was nach dieser Quest kommt? (Abgegeben = alle Teile fertig.)
+local function QState(id)
+    local d = QH() and QH().Done(id)
+    return d
+end
+
+-- Schritte eines Zugangs: { quests = { { id, name, level, steps = {...} } }, flat = {...} }.
+-- Ein Schritt: { kind, text, where, done, quest, npc, obj, item, guide }.
+function AT.Steps(a, side, level)
+    side = side or Faction()
+    level = level or Lvl()
+    local out = { groups = {}, flat = {} }
+    local function Add(group, st)
+        group.steps[#group.steps + 1] = st
+        out.flat[#out.flat + 1] = st
+    end
+    local final = AT.FinalQuest(a, side)
+    local chain = final and AT.Chain(final) or {}
+    local top = 0
+    for _, c in ipairs(chain) do
+        local r = Rec(c.id)
+        local g = { quest = c.id, name = c.name, level = r and r[3] or 0, steps = {} }
+        out.groups[#out.groups + 1] = g
+        local qd = QState(c.id)
+        local inlog = (qd ~= true) and InLog(c.id) or false
+        local comp = (qd ~= true) and AT.QuestComplete(c.id) or false
+        local minL = r and r[3] or 0
+        if minL > top then
+            top = minL
+            local ld
+            if qd == true or (level and level >= minL) then ld = true elseif level then ld = false end
+            Add(g, { kind = "level", text = "Stufe " .. minL .. " erreichen", done = ld, level = minL })
+        end
+        local giver, gobj = r and r[6] and r[6][1], nil
+        if not giver then gobj = r and r[7] and r[7][1] end
+        local gname = giver and AT.NpcName(giver) or (gobj and AT.NpcName(gobj, true))
+        Add(g, { kind = "pickup", text = c.name, who = gname, where = Where(giver or gobj, gobj ~= nil),
+            done = Tri(qd == true or inlog, qd == nil),
+            quest = c.id, npc = giver, obj = gobj })
+        local part = Tri(qd == true or comp == true, qd == nil)
+        for i, npc in ipairs(r and r[10] or {}) do
+            if i > AT.MAX_TARGETS then break end
+            Add(g, { kind = "target", text = AT.NpcName(npc) or ("NPC " .. npc), where = Where(npc, false),
+                done = part, quest = c.id, npc = npc })
+        end
+        for i, obj in ipairs(r and r[11] or {}) do
+            if i > AT.MAX_TARGETS then break end
+            Add(g, { kind = "use", text = AT.NpcName(obj, true) or ("Objekt " .. obj), where = Where(obj, true),
+                done = part, quest = c.id, obj = obj })
+        end
+        for i, item in ipairs(r and r[12] or {}) do
+            if i > AT.MAX_TARGETS then break end
+            local src, sobj = AT.ItemSource(item)
+            local have = AT.Owned(item)
+            Add(g, { kind = "item", text = AT.ItemName(item) or ("Gegenstand " .. item),
+                who = src and AT.NpcName(src, sobj) or nil, where = src and Where(src, sobj) or nil,
+                done = (part == true or have == true) and true or part, quest = c.id, item = item,
+                npc = (src and not sobj) and src or nil, obj = sobj and src or nil })
+        end
+        if a.rep and c.id == final then
+            local cur = AT.RepStanding(a.rep.faction)
+            local rd
+            if qd == true or (cur and cur >= a.rep.standing) then rd = true elseif cur then rd = false end
+            Add(g, { kind = "rep", text = (AT.STANDING[a.rep.standing] or ("Stufe " .. a.rep.standing)) .. " bei " .. AT.FactionName(a.rep.faction),
+                done = rd })
+        end
+        local tnpc, tobj = r and r[8] and r[8][1], nil
+        if not tnpc then tobj = r and r[9] and r[9][1] end
+        Add(g, { kind = "turnin", text = c.name, who = (tnpc and AT.NpcName(tnpc)) or (tobj and AT.NpcName(tobj, true)),
+            where = Where(tnpc or tobj, tobj ~= nil), done = qd, quest = c.id, npc = tnpc, obj = tobj })
+    end
+    if a.steps then
+        local g = { name = a.name, steps = {} }
+        out.groups[#out.groups + 1] = g
+        for _, st in ipairs(a.steps) do
+            if st.kind == "kill" then
+                Add(g, { kind = "kill", text = AT.NpcName(st.npc) or ("NPC " .. st.npc), where = st.where,
+                    done = AT.Owned(a.key) == true and true or false, npc = st.npc })
+            elseif st.kind == "item" then
+                Add(g, { kind = "item", text = AT.ItemName(st.item) or ("Gegenstand " .. st.item), where = st.where,
+                    done = AT.Owned(st.item), item = st.item })
+            end
+        end
+    end
+    -- Schluss: der Zugang selbst.
+    local fin
+    if a.key then
+        local have = AT.Owned(a.key)
+        local fq = final and QState(final)
+        fin = { kind = "access", text = AT.ItemName(a.key) or a.name, item = a.key,
+            done = Tri(have == true or fq == true, have == nil and fq == nil) }
+    else
+        fin = { kind = "access", text = "Eingestimmt: " .. a.name, done = final and QState(final) }
+    end
+    out.final = fin
+    out.flat[#out.flat + 1] = fin
+    -- Stand: erledigt/gesamt, naechster offener Schritt, "unknown" wenn
+    -- der Client zu einem frueheren Schritt nichts sagt.
+    local done, nxt, unknown = 0, nil, false
+    for _, st in ipairs(out.flat) do
+        if st.done == true then done = done + 1
+        else
+            if st.done == nil then unknown = true end
+            if not nxt then nxt = st end
+        end
+    end
+    if fin.done == true then done, nxt = #out.flat, nil end
+    out.done, out.total, out.next = done, #out.flat, nxt
+    -- Angefangen heisst: ein Schritt ausser "Stufe erreicht" ist erledigt.
+    local real = 0
+    for _, st in ipairs(out.flat) do if st.done == true and st.kind ~= "level" then real = real + 1 end end
+    out.state = (fin.done == true and "done") or (unknown and real == 0 and "unknown") or (real > 0 and "progress") or "open"
+    return out
+end
+
+-- Pfeil zu einem Schritt: Quest im Log -> der Quest folgen; sonst die Lage
+-- des NPCs/Objekts. true, wenn gesetzt.
+function AT.GuideStep(st)
+    local QA = WeintCodex.UIQuestArrow
+    if not (st and QA) then return false end
+    if st.quest and st.kind ~= "pickup" and InLog(st.quest) and QA.Pick then QA.Pick(st.quest) return true end
+    local id, obj = st.npc, false
+    if not id and st.obj then id, obj = st.obj, true end
+    local map, x, y = AT.Place(id, obj)
+    if not (map and QA.SetCustom) then return false end
+    QA.SetCustom({ map = map, x = x, y = y, title = (AT.STEP_KIND[st.kind] or "") .. ": " .. (st.who or st.text) })
+    return true
+end
+function AT.CanGuideStep(st)
+    if not st then return false end
+    if st.quest and st.kind ~= "pickup" and InLog(st.quest) then return true end
+    if st.npc then return AT.Place(st.npc) ~= nil end
+    if st.obj then return AT.Place(st.obj, true) ~= nil end
+    return false
+end
+
+--------------------------------------------------
+-- Ablauf im Detailbereich (wie ein Flussdiagramm): je Quest ein Kasten,
+-- darin die Schritte als Zeilen mit Haken; Kaesten durch eine Linie
+-- verbunden, Stufen als Knoten dazwischen. Ein Rahmen, Kaesten und Zeilen
+-- aus Pools - beim naechsten Zeichnen wiederverwendet.
+--------------------------------------------------
+
+AT.FLOW = { BOX_PAD = 8, HEAD = 20, LINE = 17, GAP = 14, RAIL = 10 }
+local flow, flowFinal
+local flowBoxes, boxLines = {}, {}
+AT.flowBoxes = flowBoxes
+local function C(n) return WeintCodex.Colors[n] or WeintCodex.Colors.textNormal end
+
+local function FlowLine(box, i)
+    local lines = boxLines[box]
+    local l = lines[i]
+    if l then return l end
+    l = CreateFrame("Button", nil, box)
+    l:SetHeight(AT.FLOW.LINE)
+    l.mark = l:CreateTexture(nil, "ARTWORK")
+    l.mark:SetTexture(K.MEDIA .. "disc")
+    l.mark:SetSize(7, 7)
+    l.mark:SetPoint("LEFT", l, "LEFT", 0, 0)
+    l.text = K.NewText(l, 11)
+    l.text:SetPoint("LEFT", l, "LEFT", 12, 0)
+    l.text:SetPoint("RIGHT", l, "RIGHT", 0, 0)
+    l.text:SetJustifyH("LEFT")
+    l.text:SetWordWrap(false)
+    l:SetScript("OnEnter", function(self)
+        local tt = _G.GameTooltip
+        if not (tt and self.step) then return end
+        tt:SetOwner(self, "ANCHOR_LEFT")
+        local st = self.step
+        tt:AddLine((AT.STEP_KIND[st.kind] or "") .. ": " .. st.text, 1, 1, 1)
+        if st.who then tt:AddLine(st.who) end
+        if st.where then tt:AddLine(st.where) end
+        tt:AddLine((st.done == true and "erledigt") or (st.done == nil and "Stand unbekannt") or "offen")
+        if AT.CanGuideStep(st) then tt:AddLine("Klick: Questpfeil hierhin", 0.6, 0.8, 1) end
+        tt:Show()
+    end)
+    l:SetScript("OnLeave", function() if _G.GameTooltip then _G.GameTooltip:Hide() end end)
+    l:SetScript("OnClick", function(self) if self.step then AT.GuideStep(self.step) end end)
+    lines[i] = l
+    return l
+end
+
+local function FlowBox(i)
+    local b = flowBoxes[i]
+    if b then return b end
+    b = CreateFrame("Frame", nil, flow)
+    b.bg = b:CreateTexture(nil, "BACKGROUND")
+    b.bg:SetAllPoints(b)
+    b.edge = b:CreateTexture(nil, "BORDER")
+    b.edge:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
+    b.edge:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 0, 0)
+    b.edge:SetWidth(3)
+    b.title = K.NewText(b, 12)
+    b.title:SetPoint("TOPLEFT", b, "TOPLEFT", AT.FLOW.BOX_PAD + 2, -5)
+    b.title:SetPoint("RIGHT", b, "RIGHT", -AT.FLOW.BOX_PAD, 0)
+    b.title:SetJustifyH("LEFT")
+    b.title:SetWordWrap(false)
+    b.link = flow:CreateTexture(nil, "ARTWORK")
+    b.link:SetWidth(2)
+    b.node = K.NewText(flow, 10)
+    boxLines[b] = {}
+    flowBoxes[i] = b
+    return b
+end
+
+-- Zeile: "Annehmen: Name – Wer, Wo"
+function AT.StepLine(st)
+    local kind = AT.STEP_KIND[st.kind] or ""
+    local extra = st.who and (" – " .. st.who) or ""
+    if st.where and st.kind ~= "level" then extra = extra .. (extra ~= "" and ", " or " – ") .. st.where end
+    if st.kind == "pickup" or st.kind == "turnin" then
+        return kind .. (st.who and (" bei " .. st.who) or "") .. (st.where and (", " .. st.where) or "")
+    end
+    return kind .. ": " .. st.text .. extra
+end
+
+function AT.FlowWidget(parent, width, model)
+    if not flow then
+        flow = CreateFrame("Frame", nil, parent)
+        AT.flow = flow
+    end
+    flow:SetParent(parent)
+    flow:SetWidth(width)
+    local F = AT.FLOW
+    local y, used = 0, 0
+    local nextStep = model.next
+    for gi, g in ipairs(model.groups) do
+        used = gi
+        local b = FlowBox(gi)
+        local n = 0
+        local allDone, anyNil, cur = true, false, false
+        for _, st in ipairs(g.steps) do
+            if st.kind ~= "level" then
+                n = n + 1
+                local l = FlowLine(b, n)
+                l.step = st
+                l:ClearAllPoints()
+                l:SetPoint("TOPLEFT", b, "TOPLEFT", F.BOX_PAD + 2, -(F.HEAD + 2 + (n - 1) * F.LINE))
+                l:SetPoint("RIGHT", b, "RIGHT", -F.BOX_PAD, 0)
+                local col = (st.done == true and C("success")) or (st == nextStep and C("accent")) or (st.done == nil and C("textFaint")) or C("textMuted")
+                l.mark:SetVertexColor(col[1], col[2], col[3], 1)
+                l.text:SetText(AT.StepLine(st))
+                local tc = (st.done == true and C("textMuted")) or (st == nextStep and C("textBright")) or C("textNormal")
+                l.text:SetTextColor(tc[1], tc[2], tc[3])
+                l:Show()
+                if st.done ~= true then allDone = false end
+                if st.done == nil then anyNil = true end
+                if st == nextStep then cur = true end
+            elseif st == nextStep then
+                cur = true
+            end
+        end
+        for k = n + 1, #boxLines[b] do boxLines[b][k]:Hide() end
+        -- Stufe als Knoten ueber dem Kasten
+        local lvlStep
+        for _, st in ipairs(g.steps) do if st.kind == "level" then lvlStep = st end end
+        b.node:ClearAllPoints()
+        if lvlStep then
+            b.node:SetPoint("TOPLEFT", flow, "TOPLEFT", F.RAIL + 6, y)
+            b.node:SetText("ab Stufe " .. lvlStep.level .. (lvlStep.done == true and "" or (lvlStep.done == false and " – noch nicht" or "")))
+            local nc = lvlStep.done == false and C("warning") or C("textFaint")
+            b.node:SetTextColor(nc[1], nc[2], nc[3])
+            b.node:Show()
+            y = y - 14
+        else
+            b.node:Hide()
+        end
+        local h = F.HEAD + 4 + n * F.LINE + 4
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", flow, "TOPLEFT", 0, y)
+        b:SetSize(width, h)
+        local bg = cur and C("surface3") or C("surface2")
+        b.bg:SetColorTexture(bg[1], bg[2], bg[3], 1)
+        local ec = (allDone and C("success")) or (cur and C("accent")) or (anyNil and C("textFaint")) or C("textMuted")
+        b.edge:SetColorTexture(ec[1], ec[2], ec[3], 1)
+        b.title:SetText((g.level and g.level > 0) and (g.name .. "  ·  Stufe " .. g.level) or g.name)
+        local tc = allDone and C("textMuted") or C("textBright")
+        b.title:SetTextColor(tc[1], tc[2], tc[3])
+        b:Show()
+        -- Linie zum naechsten Kasten
+        b.link:ClearAllPoints()
+        b.link:SetPoint("TOPLEFT", flow, "TOPLEFT", F.RAIL, y - h)
+        b.link:SetHeight(F.GAP)
+        local lc = allDone and C("success") or C("borderStrong")
+        b.link:SetColorTexture(lc[1], lc[2], lc[3], 1)
+        b.link:Show()
+        y = y - h - F.GAP
+    end
+    for k = used + 1, #flowBoxes do
+        flowBoxes[k]:Hide()
+        flowBoxes[k].link:Hide()
+        flowBoxes[k].node:Hide()
+    end
+    -- Schluss: der Zugang
+    if not flowFinal then
+        flowFinal = CreateFrame("Frame", nil, flow)
+        flowFinal.bg = flowFinal:CreateTexture(nil, "BACKGROUND")
+        flowFinal.bg:SetAllPoints(flowFinal)
+        flowFinal.text = K.NewText(flowFinal, 12)
+        flowFinal.text:SetPoint("LEFT", flowFinal, "LEFT", 10, 0)
+        flowFinal.text:SetPoint("RIGHT", flowFinal, "RIGHT", -10, 0)
+        flowFinal.text:SetJustifyH("LEFT")
+        flowFinal.text:SetWordWrap(false)
+    end
+    local fin = model.final
+    local fc = (fin.done == true and C("success")) or (fin.done == nil and C("textFaint")) or C("accent")
+    flowFinal:ClearAllPoints()
+    flowFinal:SetPoint("TOPLEFT", flow, "TOPLEFT", 0, y)
+    flowFinal:SetSize(width, 26)
+    flowFinal.bg:SetColorTexture(fc[1], fc[2], fc[3], fin.done == true and 0.25 or 0.12)
+    flowFinal.text:SetText((fin.done == true and "Geschafft: " or "Ziel: ") .. fin.text)
+    local tb = C("textBright")
+    flowFinal.text:SetTextColor(tb[1], tb[2], tb[3])
+    flowFinal:Show()
+    AT.flowFinal = flowFinal
+    y = y - 26
+    flow:SetHeight(-y)
+    return flow
+end
+
+--------------------------------------------------
+-- Stand je Charakter (1.1.11.0, Wunsch: "mit Uebersicht pro Charakter").
+-- Nur lokal, nichts wird gesendet: WeintCodex_SavedData.attune.chars[Name-
+-- Realm] = { name, realm, class, faction, level, at, att = { [id] =
+-- { d = erledigt, t = gesamt, s = Zustand } } }. Gelesen beim Anmelden, nach
+-- Abgabe einer Quest, Stufenaufstieg und beim Oeffnen der Endgame-Seite.
+-- Ein anderer Charakter zeigt den Stand vom letzten Mal, mit Datum.
+--------------------------------------------------
+
+function AT.Store(create)
+    local sv = _G.WeintCodex_SavedData
+    if type(sv) ~= "table" then return nil end   -- nie in eine Ersatztabelle
+    local a = sv.attune
+    if type(a) ~= "table" then
+        if not create then return nil end
+        a = {}
+        sv.attune = a
+    end
+    if type(a.chars) ~= "table" then a.chars = {} end
+    return a
+end
+
+function AT.Snapshot()
+    local key = K.CharKey and K.CharKey()
+    if not key then return nil end
+    local st = AT.Store(true)
+    if not st then return nil end
+    local name, realm = key:match("^(.-)%-(.+)$")
+    local class
+    if _G.UnitClass then
+        local ok, _, c = pcall(_G.UnitClass, "player")
+        class = ok and K.Plain(c) or nil
+    end
+    local f = Faction()
+    local c = st.chars[key] or {}
+    c.name, c.realm = name or key, realm
+    c.class = type(class) == "string" and class or c.class
+    c.faction = f or c.faction
+    c.level = Lvl() or c.level
+    c.at = (_G.time and K.Plain(_G.time())) or c.at
+    c.att = c.att or {}
+    for _, a in ipairs(WeintCodex.AttunementData.list) do
+        local m = AT.Steps(a, f)
+        c.att[a.id] = { d = m.done, t = m.total, s = m.state }
+    end
+    st.chars[key] = c
+    return c, key
+end
+
+-- { { key, name, realm, class, faction, level, at, att, me } } - eigener
+-- Charakter zuerst, dann nach Realm und Name.
+function AT.Characters()
+    local st = AT.Store(false)
+    local me = K.CharKey and K.CharKey()
+    local out = {}
+    for key, c in pairs(st and st.chars or {}) do
+        if type(c) == "table" then
+            out[#out + 1] = { key = key, name = c.name or key, realm = c.realm, class = c.class, faction = c.faction,
+                level = c.level, at = c.at, att = c.att or {}, me = key == me }
+        end
+    end
+    table.sort(out, function(a, b)
+        if a.me ~= b.me then return a.me end
+        if tostring(a.realm) ~= tostring(b.realm) then return tostring(a.realm) < tostring(b.realm) end
+        return tostring(a.name) < tostring(b.name)
+    end)
+    return out
+end
+
+function AT.Forget(key)
+    local st = AT.Store(false)
+    if st and st.chars[key] then st.chars[key] = nil return true end
+    return false
+end
+
+--------------------------------------------------
 -- Tracker
 --------------------------------------------------
 
@@ -188,10 +708,10 @@ end
 function AT.Print()
     local say = function(t) print(WeintCodex.ColorText("accent", "[WeintCodex]") .. " " .. t) end
     for _, a in ipairs(WeintCodex.AttunementData.list) do
-        local final = AT.FinalQuest(a)
-        local chain = final and AT.Chain(final) or {}
-        local st = AT.State(chain)
-        say(a.name .. ": " .. (st.state == "done" and "fertig" or ((st.done) .. "/" .. st.total .. " – als Nächstes " .. (st.next and st.next.name or "?"))))
+        local m = AT.Steps(a)
+        local n = m.next
+        say(a.name .. ": " .. (m.state == "done" and "fertig" or (m.done .. "/" .. m.total .. " – als Nächstes "
+            .. (n and AT.StepLine(n) or "?"))))
     end
 end
 
