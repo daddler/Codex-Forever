@@ -9664,7 +9664,8 @@ do
         assert(p == 80 and q == 8, "Preis/Menge 100: " .. p .. "/" .. q)
         assert(st.items[200] == nil, "Gebot ohne Sofortkauf gespeichert")
         assert(select(1, Get(300)) == 100000 and st.full and st.via == "Vollscan" and st.lots == 4 and st.n == 2, "Vollscan-Ablage")
-        assert(lines[#lines]:find("4 Angebote, 2 Gegenstände", 1, true), "Meldung: " .. lines[#lines])
+        assert(lines[#lines]:find("2 Gegenstände aus 4 Auktionen", 1, true), "Meldung: " .. lines[#lines])
+        assert(AP.DoneText("Suche", 9, 3, false):find("3 Gegenstände – unvollständig", 1, true), "Meldung der Suche")
         AP.BATCH = savedBatch
         -- Keine 15 Minuten spaeter: kein zweiter Vollscan, gleich die Suche.
         AP.Start()
@@ -30641,6 +30642,33 @@ do
         assert(id == 2589 and best == 1500, "eigenes Angebot unterboten oder falsch gelesen: " .. tostring(best))
         local src = io.open(ROOT .. "/ui/auctionsell.lua"):read("*a")
         assert(src:find('"Preis unbekannt"', 1, true), "unbekannter Preis ohne Wort")
+        -- 1.1.11.1: gleiche Gegenstaende einmal, leerer Link nie als "[]".
+        local oldC, oldI = G.C_Container, G.C_Item
+        G.C_Container = {
+            GetContainerNumSlots = function(bag) return bag == 4 and 3 or 0 end,
+            GetContainerItemInfo = function(_, slot)
+                return ({ { itemID = 2519, stackCount = 200, hyperlink = "|Hitem:2519|h[Patrone]|h" },
+                          { itemID = 2519, stackCount = 150, hyperlink = "|Hitem:2519|h[Patrone]|h" },
+                          { itemID = 7777, stackCount = 7, hyperlink = "|Hitem:7777|h[]|h" } })[slot]
+            end,
+        }
+        local asked
+        G.C_Item = { GetItemNameByID = function() return nil end, RequestLoadItemDataByID = function(id) asked = id end }
+        local list = AS.BagItems()
+        assert(#list == 2, "gleiche Gegenstaende mehrfach: " .. #list)
+        local pat
+        for _, e in ipairs(list) do if e.id == 2519 then pat = e end end
+        assert(pat and pat.count == 350 and pat.stacks == 2 and pat.slot == 1, "Stapel nicht zusammengezaehlt")
+        AS.mode = "sell"
+        local rows = AS.Rows()
+        local empty
+        for _, r in ipairs(rows) do if r.id == 7777 then empty = r.text end end
+        assert(empty and not empty:find("[]", 1, true) and empty:find("lädt", 1, true) and asked == 7777 and AS.waiting,
+            "leerer Name: " .. tostring(empty))
+        G.C_Item = { GetItemNameByID = function(id) return id == 7777 and "Kupfererz" or nil end }
+        assert(AS.Label("|Hitem:7777|h[]|h", 7777) == "Kupfererz", "Name ueber die Nummer fehlt")
+        G.C_Container, G.C_Item = oldC, oldI
+        AS.waiting = nil
     end)
     Check(ok, "Auktionshaus: Verkaufsliste und Unterbieten" .. (ok and "" or (": " .. tostring(err))))
 end

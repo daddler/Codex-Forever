@@ -9,6 +9,14 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.11.1] – 2026-12-12
+
+Auktionshaus: Verkaufsliste ohne Doppelte und ohne leere Namen; Scanmeldung zählt Auktionen.
+
+### Behoben
+- Verkaufsliste (`ui/auctionsell.lua`, Bild eines Spielers): achtmal „[Genaue Patronen] ×200“ untereinander und eine Zeile „[] ×7“. `AS.BagItems` fasst gleiche Gegenstände zu einer Zeile zusammen (Menge und Wert aller Stapel, Klick legt weiter den ersten Stapel in den Verkauf, Tooltip nennt die Zahl der Stapel). Ein leerer Link (Gegenstand noch nicht im Speicher des Clients) wird über `C_Item.GetItemNameByID` ersetzt, sonst „Gegenstand N lädt …“ mit `RequestLoadItemDataByID` und neuem Aufbau nach `GET_ITEM_INFO_RECEIVED` (`AS.Label`).
+- Meldung nach dem Scan (`AP.DoneText`, `ui/auctionprices.lua`): „34.908 Angebote“ las sich wie Stück, während das Auktionshaus bei einem Geschoss 187.334 verfügbare Stück zeigte. Jetzt „N Gegenstände aus M Auktionen“ mit dem Hinweis, dass eine Auktion ein ganzer Stapel ist; die seitenweise Suche liest keine Auktionen und nennt nur die Gegenstände.
+
 ## [1.1.11.0] – 2026-12-11
 
 Charakterfenster nach Art von ElvUI; Flugspiel Autorennen; Spieleauswahl 2 × 3; Rahmen bei Debuffs einfärben; Einstimmungen in feinen Schritten mit Übersicht je Charakter.

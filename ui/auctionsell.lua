@@ -128,10 +128,14 @@ end
 -- Liste der Taschen
 --------------------------------------------------
 
--- { bag, slot, id, link, icon, count, price (je Stueck oder nil) }, sortiert.
-local listBuf = {}
+-- { bag, slot, id, link, icon, count, stacks, price (je Stueck oder nil) },
+-- sortiert. 1.1.11.1 (Bild eines Spielers: achtmal "[Genaue Patronen] ×200"
+-- untereinander): ein Gegenstand steht EINMAL, mit allem, was du davon hast;
+-- der Klick legt weiter den ersten Stapel in den Verkauf.
+local listBuf, byId = {}, {}
 function AS.BagItems()
     for i = #listBuf, 1, -1 do listBuf[i] = nil end
+    for k in pairs(byId) do byId[k] = nil end
     local ci = _G.C_Container
     if not (ci and ci.GetContainerNumSlots and ci.GetContainerItemInfo) then return listBuf end
     local ap = AP()
@@ -140,9 +144,17 @@ function AS.BagItems()
         for slot = 1, (ok and tonumber(n) or 0) do
             local ok2, info = pcall(ci.GetContainerItemInfo, bag, slot)
             if ok2 and type(info) == "table" and info.itemID and not info.isBound then
-                local e = ap and ap.Lookup and ap.Lookup(info.itemID)
-                listBuf[#listBuf + 1] = { bag = bag, slot = slot, id = info.itemID, link = info.hyperlink,
-                    icon = info.iconFileID, count = info.stackCount or 1, price = e and e.price or nil }
+                local have = byId[info.itemID]
+                if have then
+                    have.count = have.count + (info.stackCount or 1)
+                    have.stacks = have.stacks + 1
+                else
+                    local e = ap and ap.Lookup and ap.Lookup(info.itemID)
+                    have = { bag = bag, slot = slot, id = info.itemID, link = info.hyperlink,
+                        icon = info.iconFileID, count = info.stackCount or 1, stacks = 1, price = e and e.price or nil }
+                    byId[info.itemID] = have
+                    listBuf[#listBuf + 1] = have
+                end
             end
         end
     end
@@ -270,22 +282,38 @@ local function Fill(i, e)
     r:Show()
 end
 
+-- Der Name einer Zeile. 1.1.11.1 (Bild: "[] ×7"): kennt der Client den
+-- Gegenstand noch nicht, ist der Link leer - dann der Name ueber die Nummer,
+-- sonst "laedt …", und die Liste kommt neu, sobald das Spiel ihn schickt
+-- (GET_ITEM_INFO_RECEIVED). Nie eine leere Klammer.
+function AS.Label(link, id)
+    if type(link) == "string" and link ~= "" and not link:find("[]", 1, true) then return link end
+    local ci = _G.C_Item
+    local name = ci and ci.GetItemNameByID and id and K.Plain(ci.GetItemNameByID(id))
+    if type(name) == "string" and name ~= "" then return name end
+    if ci and ci.RequestLoadItemDataByID and id then pcall(ci.RequestLoadItemDataByID, id) end
+    AS.waiting = true
+    return "Gegenstand " .. tostring(id or "?") .. " lädt …"
+end
+
 local listOut = {}
 function AS.Rows()
     for i = #listOut, 1, -1 do listOut[i] = nil end
     local ap = AP()
     local money = function(c) return ap and ap.Money and ap.Money(c) or tostring(c) end
+    AS.waiting = nil
     if AS.mode == "sell" then
         for _, e in ipairs(AS.BagItems()) do
             listOut[#listOut + 1] = { bag = e.bag, slot = e.slot, id = e.id, icon = e.icon,
-                text = (e.link or "") .. (e.count > 1 and (" ×" .. e.count) or ""),
+                text = AS.Label(e.link, e.id) .. (e.count > 1 and (" ×" .. e.count) or ""),
                 value = e.price and money(e.price * e.count) or "Preis unbekannt",
+                hint = e.stacks > 1 and ("In " .. e.stacks .. " Stapeln. Klick: den ersten Stapel in den Verkauf legen.") or nil,
                 act = function(row) AS.Post(row.bag, row.slot) end }
         end
     elseif AS.mode == "own" then
         for _, a in ipairs(AS.owned) do
             listOut[#listOut + 1] = { id = a.id,
-                text = (a.under and (WeintCodex.ColorText("danger", "!") .. " ") or "") .. (a.link or ("Gegenstand " .. tostring(a.id))) .. (a.count > 1 and (" ×" .. a.count) or ""),
+                text = (a.under and (WeintCodex.ColorText("danger", "!") .. " ") or "") .. AS.Label(a.link, a.id) .. (a.count > 1 and (" ×" .. a.count) or ""),
                 value = a.sold and "verkauft" or (a.each and money(a.each) or "–"),
                 hint = a.under and "Vielleicht unterboten: das günstigste bekannte Angebot liegt darunter (kann auch deins sein). Klick: zurückziehen." or "Klick: zurückziehen.",
                 act = not a.sold and function() if AS.Cancel(a.auctionID) then AS.QueryOwned() end end or nil }
@@ -370,6 +398,12 @@ local function OnEvent(_, event, arg)
         if panel then panel:Hide() end
     elseif event == "BAG_UPDATE_DELAYED" then
         if panel and panel:IsShown() then AS.Refresh() end
+    elseif event == "GET_ITEM_INFO_RECEIVED" then
+        -- nur wenn eine Zeile noch "laedt …" sagt, und einmal je Bild
+        if AS.waiting and not AS.soon and panel and panel:IsShown() and _G.C_Timer and _G.C_Timer.After then
+            AS.soon = true
+            _G.C_Timer.After(0.2, AS.RefreshSoon)
+        end
     elseif event == "OWNED_AUCTIONS_UPDATED" then
         AS.ReadOwned()
         if panel and panel:IsShown() then AS.Refresh() end
@@ -377,13 +411,14 @@ local function OnEvent(_, event, arg)
         AS.OnResults(event, arg)
     end
 end
+function AS.RefreshSoon() AS.soon = nil AS.Refresh() end
 ev:SetScript("OnEvent", K.Measured("Verkaufen", OnEvent))
 AS.OnEvent = OnEvent
 
 function AS.Apply()
     local on = Get("ahSell") or Get("ahUndercut")
     for _, e in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "BAG_UPDATE_DELAYED", "OWNED_AUCTIONS_UPDATED",
-        "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED" }) do
+        "GET_ITEM_INFO_RECEIVED", "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED" }) do
         if on then pcall(ev.RegisterEvent, ev, e) else pcall(ev.UnregisterEvent, ev, e) end
     end
     AS.Refresh()
@@ -400,4 +435,4 @@ K.Listen(function(kind, key)
 end)
 
 -- /wcui speicher: interne Tabellen dieser Datei (1.0.8.27).
-WeintCodex.Hold("ui/auctionsell.lua", function() return { listBuf = listBuf, rows = rows, listOut = listOut } end)
+WeintCodex.Hold("ui/auctionsell.lua", function() return { listBuf = listBuf, byId = byId, rows = rows, listOut = listOut } end)

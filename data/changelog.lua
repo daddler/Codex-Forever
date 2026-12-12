@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.11.1",
+        date    = "12.12.2026",
+        notes   = {
+            "|cff7C6CFFDie Verkaufsliste am Auktionshaus ist aufgeräumt|r: Jeder Gegenstand steht nur noch einmal, mit allem, was du davon in den Taschen hast – acht Stapel Patronen sind eine Zeile. Gegenstände, deren Namen das Spiel noch nicht geschickt hat, stehen nicht mehr als leere Klammer da, sondern mit „lädt …“, bis der Name kommt.",
+            "|cff7C6CFFDie Meldung nach dem Preisscan sagt, was sie zählt|r: Gezählt werden Auktionen, nicht Stück – eine Auktion ist ein ganzer Stapel. Darum kann ein einzelnes Geschoss im Auktionshaus mehr Stück haben, als der Scan Auktionen meldet.",
+        },
+    },
+    {
         version = "1.1.11.0",
         date    = "11.12.2026",
         notes   = {

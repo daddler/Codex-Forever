@@ -537,6 +537,22 @@ local function Stop()
     Progress()
 end
 
+-- Die Meldung nach dem Scan. 1.1.11.1 (Bild eines Spielers: "34.908
+-- Angebote" im Chat, im Auktionshaus aber 187.334 Stueck EINES Geschosses):
+-- gezaehlt werden Auktionen, nicht Stueck - eine Auktion traegt einen ganzen
+-- Stapel, und "Verfuegbar" im Auktionshaus zaehlt Stueck. Die Suche liest
+-- je Gegenstand eine Zeile, keine Auktionen - dort nur die Gegenstaende.
+function AP.DoneText(via, lots, n, full)
+    local t
+    if via == "Vollscan" then
+        t = "Auktionshaus gelesen: " .. Thousands(n) .. " Gegenstände aus " .. Thousands(lots)
+            .. " Auktionen (eine Auktion ist ein ganzer Stapel – „Verfügbar“ im Auktionshaus zählt Stück)"
+    else
+        t = "Auktionshaus gelesen: " .. Thousands(n) .. " Gegenstände"
+    end
+    return t .. (full and "." or " – unvollständig, der Server hat nicht alles geschickt.")
+end
+
 local function Finish(full, closed)
     local s = scan
     if not s then return end
@@ -568,8 +584,7 @@ local function Finish(full, closed)
     if full and AP.OnOwnScanHook then AP.OnOwnScanHook(s.side) end
     AP.last = { ok = true, full = full, via = s.via, lots = s.lots, n = n, kept = kept, at = Time(), side = s.side }
     Log(s.via .. ": " .. s.lots .. " Angebote, " .. n .. " Gegenstände" .. (full and "" or ", unvollständig"))
-    Say("Auktionshaus gelesen: " .. Thousands(s.lots) .. " Angebote, " .. Thousands(n) .. " Gegenstände"
-        .. (full and "." or " – unvollständig, der Server hat nicht alles geschickt."))
+    Say(AP.DoneText(s.via, s.lots, n, full))
 end
 AP.Finish = Finish
 
