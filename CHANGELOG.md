@@ -11,10 +11,10 @@ nicht zusammen.
 
 ## [1.1.11.2] – 2026-12-12
 
-Chat ab Werk in der Schrift des Spiels.
+Chat und Flüsterfenster ab Werk in der Schrift des Spiels.
 
 ### Behoben
-- Meldung einer Spielerin: „eine Art Schimpfwortfilter an, obwohl der von Blizzard aus ist – kann manchmal nicht alle Sätze richtig lesen“. WeintCodex schreibt keine Nachricht um und fasst den Sprachfilter des Spiels nicht an (kein `profanityFilter`, kein Nachrichtenfilter außer dem Verbergen der Flüstern im Messenger). Gefunden aber: der Chat stand in `K.FontPath()` – ab Werk IBM Plex Sans Condensed, ohne Kyrillisch, Griechisch und ohne Zeichen wie ♥ ★ ✓ ♪ (mit fontTools gegen alle Schriften in `media/fonts` gezählt; keine unserer Schriften hat ♪, japanische oder koreanische Zeichen). Fehlende Zeichen lässt das Spiel weg. Neue Einstellung `chat.chatFont` (Chat → Allgemein): `"game"` (ab Werk) = die Schrift, die das Spiel dem Fenster gab (beim ersten Mal gemerkt, `CH.FontFor`), sonst `ChatFontNormal`; `"ui"` = die eigene wie bisher. Gilt für Text und Eingabezeile. Der Messenger hat seine eigene Schriftwahl (`msgFont`, ab Werk Plex Sans: Kyrillisch ja, Symbole nein) und bleibt unverändert.
+- Meldung einer Spielerin: „eine Art Schimpfwortfilter an, obwohl der von Blizzard aus ist – kann manchmal nicht alle Sätze richtig lesen“. WeintCodex schreibt keine Nachricht um und fasst den Sprachfilter des Spiels nicht an (kein `profanityFilter`, kein Nachrichtenfilter außer dem Verbergen der Flüstern im Messenger). Gefunden aber: der Chat stand in `K.FontPath()` – ab Werk IBM Plex Sans Condensed, ohne Kyrillisch, Griechisch und ohne Zeichen wie ♥ ★ ✓ ♪ (mit fontTools gegen alle Schriften in `media/fonts` gezählt; keine unserer Schriften hat ♪, japanische oder koreanische Zeichen). Fehlende Zeichen lässt das Spiel weg. Neue Einstellung `chat.chatFont` (Chat → Allgemein): `"game"` (ab Werk) = die Schrift, die das Spiel dem Fenster gab (beim ersten Mal gemerkt, `CH.FontFor`), sonst `ChatFontNormal`; `"ui"` = die eigene wie bisher. Gilt für Text und Eingabezeile. Auch der Messenger (`ui/messenger.lua`, `msgFont`) steht ab Werk auf `"game"` (Rückfrage: „im Whisper wird gefiltert, in der Gruppe nicht“ – Flüstern stehen ab Werk nur im Fenster, das bisher Plex Sans nahm: Kyrillisch ja, Symbole nein); „Schrift des Spiels“ ist jetzt die Schrift von `ChatFontNormal`, nicht `STANDARD_TEXT_FONT`.
 
 ### Bekannt
 - Ob das die Ursache bei der Spielerin ist, ist nicht bestätigt – zeigt der Chat statt Wörtern Zeichenfolgen wie „%$#@!“, ist es der Filter des Spiels, nicht die Schrift.

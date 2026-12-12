@@ -30685,6 +30685,11 @@ do
         K.Set("chat", "chatFont", "ui")
         assert(CH.FontFor({ gameFont = "Fonts\\ARIALN.TTF" }) == K.FontPath(), "Schrift der Oberflaeche nicht genommen")
         K.Set("chat", "chatFont", old)
+        assert(K.Get("comfort", "msgFont") == "game", "Fluesterfenster nicht in der Schrift des Spiels: " .. tostring(K.Get("comfort", "msgFont")))
+        local oldCF = rawget(_G, "ChatFontNormal")
+        _G.ChatFontNormal = { GetFont = function() return "Fonts\\ARIALN.TTF", 14, "" end }
+        assert(WeintCodex.UIMessenger.FontPath() == "Fonts\\ARIALN.TTF", "Fluesterfenster nimmt nicht die Chatschrift des Spiels")
+        _G.ChatFontNormal = oldCF
     end)
     Check(ok, "Chat: Schrift des Spiels ab Werk" .. (ok and "" or (": " .. tostring(err))))
 end

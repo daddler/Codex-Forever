@@ -74,7 +74,10 @@ MS.DEFAULTS = {
     msgIcon     = true,   -- Symbol zum Oeffnen (6.19.1.0)
     msgKeep     = true,   -- 6.30.43.0: Verlauf der letzten 7 Tage behalten (je Charakter)
     -- 6.30.36.0 (Wunsch: "Schriftfarbe, Schriftart etc."):
-    msgFont     = "sans",
+    -- 1.1.11.2 (Meldung: "im Whisper wird gefiltert, in der Gruppe nicht"):
+    -- ab Werk die Schrift des Spiels - Plex Sans hat keine Zeichen wie
+    -- ♥ ★ ♪ und nichts Japanisches/Koreanisches, das Spiel laesst sie weg.
+    msgFont     = "game",
     msgSize     = 12,
     msgColorIn  = K.ColorDefault("textBright"),
     msgColorOut = K.ColorDefault("textNormal"),
@@ -83,7 +86,8 @@ MS.DEFAULTS = {
 
 -- Schriften zur Wahl: Schluessel in WeintCodex.Fonts, dazu die des Spiels.
 MS.FONTS = {
-    { value = "sans",     text = "IBM Plex Sans (Standard)" },
+    { value = "game",     text = "Schrift des Spiels (Standard, alle Zeichen)" },
+    { value = "sans",     text = "IBM Plex Sans" },
     { value = "hudSemi",  text = "IBM Plex Condensed" },
     { value = "inter",    text = "Inter" },
     { value = "roboto",   text = "Roboto Condensed" },
@@ -92,11 +96,16 @@ MS.FONTS = {
     { value = "exo",      text = "Exo 2" },
     { value = "serif",    text = "Newsreader (Serif)" },
     { value = "mono",     text = "IBM Plex Mono" },
-    { value = "game",     text = "Schrift des Spiels" },
 }
 function MS.FontPath()
     local k = K.Get(KEY, "msgFont")
-    if k == "game" then return _G.STANDARD_TEXT_FONT or F.sans end
+    if k == "game" or k == nil then
+        -- die Schrift, in der das Spiel den Chat schreibt
+        local obj = _G.rawget(_G, "ChatFontNormal")
+        local f = type(obj) == "table" and obj.GetFont and obj:GetFont()
+        if type(f) == "string" and f ~= "" then return f end
+        return _G.STANDARD_TEXT_FONT or F.sans
+    end
     return (type(k) == "string" and F[k]) or F.sans
 end
 function MS.FontSize()
