@@ -1944,6 +1944,8 @@ an Immersion/DialogueUI, eigener Code und Entwurf:
 Einstellungsseite: Szene oben, Kamera-Feinheiten unter „Erweitert“
 (höchstens 15 sichtbar).
 
+**Ein Klick (1.1.12.0).** Der Knopf unten rechts (`DL.Click`) tut beim ersten Klick, was draufsteht – auch während der Text einläuft und schon auf dem ersten Abschnitt; ohne Handlung blättert er sofort. Nur Leertaste/Enter (`DL.Primary`) und Klick in den Text lesen erst (Text ganz, dann blättern), dann handeln. Vorher brauchte eine Annahme mit drei Abschnitten bis zu sechs Klicks.
+
 - Nach dem Verhalten von DialogueUI (keine Lizenz angegeben → nur Verhalten,
   kein Code, keine Medien). Seite „Gespräche“ im Komfort, ab Werk aus.
 - `DL.TakeOver` meldet `GossipFrame` (`GOSSIP_SHOW/CLOSED`) und `QuestFrame`
@@ -2232,6 +2234,8 @@ Wunsch des Spielers: „so etwas wie Questie, inklusive Karte, mit Filter“.
 Verhalten von Questie, **kein Code** (GPL-3.0). Von Haus aus **aus**, geht
 ohne Oberfläche (`comfort`: `qhOn`, `qhAvail`, `qhLow`, `qhTurnin`,
 `qhTargets`, `qhBar`).
+
+**Questlinks (1.1.12.0, `qhLinkDone`).** Klick auf einen Questlink im Chat: unter dem Tooltip des Spiels steht erledigt / im Questlog (fertig) / noch nicht – nur aus dem Client, sonst keine Zeile (`QH.OnLinkTip`, nachgehakt an `SetHyperlink`). Unabhängig von der Karte.
 
 **Bestand:** `data/questdb.lua`, **erzeugt** von
 `.github/scripts/import_questdb.py` aus der Questdatenbank der Community für
@@ -2953,6 +2957,8 @@ abschneidet, zeigt erst das Spiel.
 
 Beta-Test: „ein Feature wie Decursive – so haben Spieler, die sonst nicht
 mit Klickzaubern zu tun haben, direkt eine Möglichkeit zu entfluchen.“
+
+**Ton (1.1.12.0, `dispelSound`).** Leuchtet ein Feld auf, spielt `DP.Chime` einen Ton aus der Liste von „Raus da!“ (ab Werk „Glocke der Nachtelfen“), höchstens alle `DP.SOUND_GAP` = 2 s. Keine Datei von Decursive. Im Kampf ohne lesbare Debuff-Art kein Leuchten, also kein Ton.
 
 **Die Grundlage, nicht Decursive.** Ein Schalter im Reiter „Klickzauber“
 der Gruppenrahmen (`clickDispel`, von Haus aus aus) legt die Zauber der
@@ -5252,6 +5258,8 @@ Ab Werk die eigenen Rahmen (`source = "own"`), die Rahmen des Spiels
 des Spiels waren nicht zu halten – Seitentasten kommen dort nie an (das
 Spiel liefert Klicks nur für Maustaste 1–5, gemessen 1.0.6.17), und Blizzard
 setzt die Klicks seiner Rahmen selbst.
+
+**Tooltip an Symbolen (1.1.12.0, `auraTips`).** Buff-/Debuff-Symbole bekommen keine Maus; `GF.TipTick` prüft, solange der Zeiger auf einem Rahmen steht, zehnmal je Sekunde per `IsMouseOver`, welches Symbol darunter liegt (`Obj:HoveredIcon`, `opts.tips`), und zeigt dessen Tooltip mit Restzeit (`A.ShowIconTip`). Aura aus dem Knopf (alter Weg), im Container aus einem Feld des Spiels oder über das Bild (nur offene Werte). Nichts erkannt: Tooltip des Spielers. Klickzauber und `[@mouseover]` bleiben am Rahmen.
 
 * **HoT-Felder:** vier Felder, je ein Zauber und ein Platz. Container des
   Spiels mit Filter `HELPFUL|PLAYER` und `includeSpellIDs` – Lua liest keine

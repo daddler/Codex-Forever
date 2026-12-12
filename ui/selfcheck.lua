@@ -113,6 +113,32 @@ Check("Chat: Knöpfe", function(add)
     for _, l in ipairs(CH.ButtonLines()) do add("", "   " .. l) end
 end)
 
+-- 1.1.12.0: Wuensche einer Spielerin - was davon im Spiel ankommt.
+Check("Tooltips, Questlinks, Töne", function(add)
+    local A, QH, DP, DL = WeintCodex.UIAuras, WeintCodex.UIQuestHelper, WeintCodex.UIDispel, WeintCodex.UIDialogue
+    local t = A and A.stats and A.stats.tips
+    if t then
+        add(t.none > 0 and t.shown == 0 and SC.OPEN or SC.OK, string.format(
+            "Gruppenrahmen, Maus über Symbol: %d Tooltips (%d mit eigener Zeile), %d ohne erkennbare Aura · erkannt über: %s",
+            t.shown, t.own, t.none, tostring(t.via)))
+    end
+    local l = QH and QH.linkStats
+    if l then
+        add(l.unknown > 0 and l.shown == 0 and SC.OPEN or SC.OK, string.format(
+            "Questlinks angeklickt: %d, mit Status %d, Client ohne Antwort %d", l.links, l.shown, l.unknown))
+    end
+    local d = DP and DP.soundStats
+    if d then
+        add(SC.OK, string.format("Entfluchen-Ton: %d gespielt, %d gedrosselt · gewählt: %s",
+            d.played, d.quiet, tostring(K.Get("groupframes", "dispelSound"))))
+    end
+    local g = DL and DL.stats
+    if g then
+        add(SC.OK, string.format("Gespräche: %d Klicks auf den Knopf, %d davon während der Text noch lief",
+            g.clicks or 0, g.early or 0))
+    end
+end)
+
 Check("Geheime Werte", function(add)
     if type(_G.issecretvalue) == "function" then
         add(SC.OK, "Der Client kennt geheime Werte (issecretvalue) – WeintCodex rechnet nur mit offenen.")

@@ -55,6 +55,7 @@ QH.DEFAULTS = {
     qhEventsAll = false, -- auch Feste, die gerade nicht laufen
     qhBooks     = true,  -- 6.57.0.0: Buecher der Bibliothek, die noch fehlen
     qhTooltip   = true,  -- 1.0.14.4: Quests im Tooltip von Gegnern und NPCs
+    qhLinkDone  = true,  -- 1.1.12.0: Klick auf einen Questlink im Chat sagt, ob erledigt
 }
 QH.FILTERS = {
     { key = "qhAvail",   text = "Neue Quests" },
@@ -1856,6 +1857,9 @@ local function Build(B)
           { type = "toggle", label = "Quests im Tooltip", key = "qhTooltip",
             description = "Am Gegner oder NPC: für welche deiner Quests er Ziel ist, was du bei ihm abgibst und was er dir anbietet.",
             disabled = function() return not K.Get(KEY, "qhOn") end })
+    B:Row({ type = "toggle", label = "Questlinks: schon erledigt?", key = "qhLinkDone",
+            description = "Klick auf eine Quest im Chat (Gilde, Gruppe …): darunter steht, ob du sie abgeschlossen hast, sie im Questlog hast oder noch nicht." },
+          { type = "empty" })
 end
 
 --------------------------------------------------
@@ -1980,6 +1984,72 @@ function QH.HookTooltip()
     end
 end
 QH.HookTooltip()
+
+--------------------------------------------------
+-- 1.1.12.0 (Spielerin: "Wenn jemand eine Quest postet in der Gilde oder in
+-- der Gruppe, mit einem Klick sehen, ob man diese Quest schon abgeschlossen
+-- hat"): Klick auf einen Questlink oeffnet den Tooltip des Spiels; darunter
+-- eine Zeile. Was gilt, sagt nur der Client (erledigt, im Questlog) -
+-- antwortet er nicht, steht da nichts. Unabhaengig von der Karte.
+--------------------------------------------------
+QH.LINK_TEXT = {
+    done   = { "Bereits abgeschlossen", "success" },
+    ready  = { "Im Questlog – fertig zum Abgeben", "gold" },
+    log    = { "Im Questlog", "gold" },
+    open   = { "Noch nicht abgeschlossen", "textMuted" },
+}
+QH.linkStats = { links = 0, shown = 0, unknown = 0 }
+
+-- "done", "ready", "log", "open" oder nil (weiss nicht).
+function QH.LinkState(id)
+    local done = QH.Done(id)
+    if done == true then return "done" end
+    local ql = _G.C_QuestLog
+    if ql and ql.GetLogIndexForQuestID then
+        local ok, idx = pcall(ql.GetLogIndexForQuestID, id)
+        idx = ok and K.Plain(idx) or nil
+        if type(idx) == "number" and idx > 0 then
+            local okC, fin = false, nil
+            if ql.IsComplete then okC, fin = pcall(ql.IsComplete, id) end
+            return (okC and K.Plain(fin) == true) and "ready" or "log"
+        end
+    end
+    if done == false then return "open" end
+    return nil
+end
+
+function QH.QuestIdOfLink(link)
+    if type(link) ~= "string" then return nil end
+    return tonumber(link:match("^quest:(%d+)") or link:match("|Hquest:(%d+)"))
+end
+
+function QH.OnLinkTip(tt, link)
+    if not (K.IsActive(KEY) and Get("qhLinkDone")) then return end
+    if tt.IsForbidden and tt:IsForbidden() then return end
+    local id = QH.QuestIdOfLink(link)
+    if not id then return end
+    local st = QH.linkStats
+    st.links = st.links + 1
+    local state = QH.LinkState(id)
+    if not state then st.unknown = st.unknown + 1 return end
+    local t = QH.LINK_TEXT[state]
+    local c = C[t[2]] or C.textMuted
+    tt:AddLine(t[1], c[1], c[2], c[3])
+    st.shown = st.shown + 1
+    if tt.Show then tt:Show() end
+end
+
+function QH.HookLinks()
+    if QH._linkHooked or not _G.hooksecurefunc then return end
+    QH._linkHooked = true
+    for _, n in ipairs({ "ItemRefTooltip", "GameTooltip" }) do
+        local tt = _G[n]
+        if tt and type(tt.SetHyperlink) == "function" then
+            pcall(_G.hooksecurefunc, tt, "SetHyperlink", K.Measured("Questhilfe: Questlink", QH.OnLinkTip))
+        end
+    end
+end
+QH.HookLinks()
 
 local mod = K.Module(KEY)
 if mod then

@@ -9,6 +9,18 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.12.0] – 2026-12-12
+
+Vier Wünsche einer Spielerin: Gespräche mit einem Klick, Restzeit an Gruppenbuffs, Questlinks mit Status, Ton beim Entfluchen.
+
+### Geändert
+- Gespräche (`ui/dialogue.lua`): „immer doppelt klicken auf Questannahme, Abgabe etc.“ Befund: `DL.Primary` zeigte beim ersten Druck erst den einlaufenden Text ganz (`DL.Advance`), und mit „Text in Sprechabschnitten“ (ab Werk an) trug der Knopf auf jedem Abschnitt vor dem letzten nur „Weiter“ – je Abschnitt bis zu zwei Klicks, bei drei Abschnitten bis zu sechs bis zur Annahme. Jetzt: der Knopf (`DL.Click`) trägt die Handlung schon ab dem ersten Abschnitt und handelt beim ersten Klick (`DL.Act`), auch während der Text einläuft; ohne Handlung (reines Gespräch, Belohnung noch nicht gewählt) blättert er sofort. Leertaste/Enter und Klick in den Text lesen wie bisher (erst ganz, dann blättern, dann handeln). Zähler in `/wcui prüfen`.
+
+### Neu
+- Gruppenrahmen (`ui/groupframes.lua`, `ui/auras.lua`): Tooltip an Buff- und Debuff-Symbolen mit Restzeit, Schalter „Tooltip an Buffs und Debuffs“ (`auraTips`, ab Werk an, unter „Erweitert“). Die Symbole bekommen **keine** Maus – Klickzauber und `[@mouseover]` am Rahmen bleiben; solange der Zeiger auf einem Rahmen steht, prüft ein Rahmen zehnmal je Sekunde (`GF.TipTick`) über `IsMouseOver`, welches Symbol darunter liegt (`Obj:HoveredIcon`). Welche Aura: alter Weg aus dem Knopf (Index, Instanz); im Container des Spiels aus einem Feld des Knopfs, falls der Client eins hat, sonst über das Bild gegen `GetAuraDataByIndex` – nur mit offenen Werten, also im Kampf womöglich nicht. Tooltip des Spiels (`SetUnitAuraByAuraInstanceID`/`SetUnitAura`), sonst eigene Zeile mit Name; Restzeit („noch 29 Min.“) dazu, wenn der Tooltip keine nennt. Ohne erkennbare Aura bleibt der Tooltip des Spielers. **Ob das Feld des Containers im Forever-Client existiert, ist nicht gemessen**; `/wcui prüfen` → „Tooltips, Questlinks, Töne“ zeigt, worüber erkannt wurde.
+- Questhilfe (`ui/questhelper.lua`): Klick auf einen Questlink im Chat – darunter „Bereits abgeschlossen“, „Im Questlog“, „Im Questlog – fertig zum Abgeben“ oder „Noch nicht abgeschlossen“, nur aus dem Client (`IsQuestFlaggedCompleted`, `GetLogIndexForQuestID`, `IsComplete`); antwortet er nicht, keine Zeile. Schalter `qhLinkDone` (ab Werk an), unabhängig von der Karte. Nachhaken an `ItemRefTooltip`/`GameTooltip:SetHyperlink`.
+- Entfluchen (`ui/dispel.lua`): Ton, wenn ein Feld aufleuchtet (`DP.Chime`, höchstens alle zwei Sekunden, `DP.SOUND_GAP`), Auswahl aus der Tonliste von „Raus da!“, ab Werk „Glocke der Nachtelfen“ (Datei des Spiels über ihre Nummer), „Kein Ton“ schaltet ab; Probe beim Auswählen. Keine Datei von Decursive. Im Kampf gibt der Client die Art eines Debuffs womöglich nicht heraus – dann leuchtet kein Feld und es klingt nichts.
+
 ## [1.1.11.6] – 2026-12-12
 
 Knöpfe des Spiels in der Reiterzeile wieder bedienbar, mit Selbstprüfung.

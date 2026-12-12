@@ -73,6 +73,8 @@ local defaults = {
     -- 1.0.7.33 (Spieler: "Kraeutersuche etc. von allen - unnoetig"):
     -- "raid" = Buffs, die du selbst wirken kannst (Filter des Spiels,
     -- wie seine Schlachtzugsrahmen), "mine" = nur deine, "all" = alle.
+    -- 1.1.12.0 (Spielerin: Zeit der Gruppenbuffs beim Drueberfahren sehen)
+    auraTips    = true,
     buffFilter  = "mine",   -- 1.0.7.35: wie VoidBox "HELPFUL|PLAYER" (auf Forever erprobt)
     onlyDispellable = true,
     -- Seit 6.3.2.4 (Beta-Test: "muss etwas detaillierter werden"):
@@ -797,9 +799,9 @@ local function Style(b)
             level = (c.health:GetFrameLevel() or 1) + 1 })
     end
     c.debuffs = WeintCodex.UIAuras.Create(host, { filter = "HARMFUL|RAID", max = 3, size = 16,
-        spacing = 1, anchor = "BOTTOMRIGHT", growth = "LEFT", growthV = "UP", perRow = 3 })
+        spacing = 1, anchor = "BOTTOMRIGHT", growth = "LEFT", growthV = "UP", perRow = 3, tips = true })
     c.buffs = WeintCodex.UIAuras.Create(host, { filter = GF.BuffFilter(), exclude = GF.NOISE, max = 4, size = 14,
-        spacing = 1, anchor = "BOTTOMLEFT", growth = "RIGHT", growthV = "UP", perRow = 4 })
+        spacing = 1, anchor = "BOTTOMLEFT", growth = "RIGHT", growthV = "UP", perRow = 4, tips = true })
 
     for k, v in pairs(Btn) do b[k] = v end
 
@@ -826,23 +828,70 @@ local function Style(b)
     b:SetScript("OnEnter", function(self)
         self._wc.hover:Show()
         if not self._wcUnit then return end
-        if _G.UnitFrame_OnEnter then
-            self.unit = self._wcUnit
-            _G.UnitFrame_OnEnter(self)
-        elseif _G.GameTooltip_SetDefaultAnchor then
-            _G.GameTooltip_SetDefaultAnchor(GameTooltip, self)
-            GameTooltip:SetUnit(self._wcUnit)
-            GameTooltip:Show()
-        end
+        GF.UnitTip(self)
+        GF.WatchTips(self)
     end)
     b:SetScript("OnLeave", function(self)
         self._wc.hover:Hide()
+        GF.WatchTips(nil)
         if _G.UnitFrame_OnLeave then _G.UnitFrame_OnLeave(self) else GameTooltip:Hide() end
     end)
     allButtons[#allButtons + 1] = b
 end
 
 GF._Style = Style   -- fuer den Prueflauf: einen Knopf einrichten wie der Kopfrahmen
+
+-- Tooltip des Spielers am Rahmen (wie bisher).
+function GF.UnitTip(self)
+    if not self._wcUnit then return end
+    if _G.UnitFrame_OnEnter then
+        self.unit = self._wcUnit
+        _G.UnitFrame_OnEnter(self)
+    elseif _G.GameTooltip_SetDefaultAnchor then
+        _G.GameTooltip_SetDefaultAnchor(GameTooltip, self)
+        GameTooltip:SetUnit(self._wcUnit)
+        GameTooltip:Show()
+    end
+end
+
+-- 1.1.12.0 (Spielerin: "die Zeit [der Gruppenbuffs] im Gruppenframe sehen,
+-- wenn man mit der Maus ueber das Icon geht"): solange der Zeiger auf einem
+-- Rahmen steht, schaut EIN Rahmen zehnmal je Sekunde, ob er ueber einem
+-- Buff- oder Debuff-Symbol liegt, und zeigt dann dessen Tooltip (mit
+-- Restzeit), sonst den des Spielers. Die Symbole bekommen keine Maus -
+-- Klickzauber und [@mouseover] am Rahmen bleiben, wie sie sind.
+GF.TIP_STEP = 0.1
+local tipWatch, tipBtn, tipIcon, tipAcc
+function GF.TipTick(_, el)
+    tipAcc = (tipAcc or 0) + (el or 0)
+    if tipAcc < GF.TIP_STEP then return end
+    tipAcc = 0
+    local b = tipBtn
+    local c = b and _G.rawget(b, "_wc")
+    if not c then GF.WatchTips(nil) return end
+    local obj, icon = nil, nil
+    if Opt("buffs") and c.buffs then icon = c.buffs:HoveredIcon() obj = c.buffs end
+    if not icon and Opt("debuffs") and c.debuffs then icon = c.debuffs:HoveredIcon() obj = c.debuffs end
+    if icon == tipIcon then return end
+    tipIcon = icon
+    local tt = _G.GameTooltip
+    if not tt then return end
+    if icon and WeintCodex.UIAuras.ShowIconTip(tt, b, obj, icon) then return end
+    GF.UnitTip(b)
+end
+function GF.WatchTips(b)
+    tipBtn, tipIcon, tipAcc = nil, nil, 0
+    if not (b and Opt("auraTips")) then
+        if tipWatch then tipWatch:Hide() end
+        return
+    end
+    if not tipWatch then
+        tipWatch = CreateFrame("Frame")
+        tipWatch:SetScript("OnUpdate", K.Measured("Gruppenrahmen: Tooltip", GF.TipTick))
+    end
+    tipBtn = b
+    tipWatch:Show()
+end
 
 --------------------------------------------------
 -- Kopfrahmen
@@ -1433,7 +1482,9 @@ K.Register({
                         { value = "mine", text = "Nur deine" },
                         { value = "all",  text = "Alle" } },
                     description = "Aufspüren (Kräuter, Mineralien …) erscheint nie." },
-                  { type = "empty" })
+                  { type = "toggle", label = "Tooltip an Buffs und Debuffs", key = "auraTips",
+                    description = "Maus über ein Symbol: Name und Restzeit. Klicks und Mouseover-Makros wirken weiter auf den Spieler.",
+                    disabled = function() return not (K.Get(KEY, "buffs") or K.Get(KEY, "debuffs")) end })
             B:Row({ type = "toggle", label = "Krone beim Gruppenleiter", key = "leaderIcon" },
                   { type = "toggle", label = "Balken: Leben des Ziels", key = "groupTargetBar",
                     description = "Rechts neben jedem Rahmen ein schmaler Balken: das Leben des Ziels dieses Mitspielers, rot bei Gegnern." })

@@ -68,7 +68,13 @@ DP.DEFAULTS = {
     dispelBarGroup = false,    -- nur in einer Gruppe
     dispelOwnSpell = "",       -- 1.10.25.0: eigener Bannzauber aus dem Zauberbuch
     dispelOwnType  = "Magic",
+    -- 1.1.12.0 (Spielerin: "einen dezenten Ton, wie Decursive es macht"):
+    -- ein Ton, wenn ein Feld zu leuchten beginnt. Toene aus der Liste von
+    -- "Raus da!" (ui/firealarm.lua) - keine Datei von Decursive.
+    dispelSound    = "nebell",
 }
+DP.SOUND_GAP = 2       -- hoechstens ein Ton je so viele Sekunden
+DP.soundStats = { played = 0, quiet = 0 }
 
 local function Opt(k) return K.Get(KEY, k) end
 
@@ -404,12 +410,34 @@ function DP.PaintCell(c)
         end
         if col then
             b.fill:SetVertexColor(col[1], col[2], col[3], 1)
+            -- Neu entflammt (vorher dunkel): ein leiser Ton.
+            if not b.fill:IsShown() then DP.Chime() end
             b.fill:Show()
         else
             b.fill:Hide()
         end
     end
 end
+
+-- Ton, wenn ein Feld aufleuchtet; gedrosselt, damit ein Fluch auf fuenf
+-- Spielern nicht fuenfmal klingelt.
+local lastChime = -math.huge
+function DP.Chime(now)
+    local key = Opt("dispelSound")
+    if type(key) ~= "string" or key == "none" or key == "" then return false end
+    now = now or (_G.GetTime and K.Plain(_G.GetTime())) or 0
+    if type(now) ~= "number" or now - lastChime < DP.SOUND_GAP then
+        DP.soundStats.quiet = DP.soundStats.quiet + 1
+        return false
+    end
+    local FA = WeintCodex.UIFireAlarm
+    if not (FA and FA.PlayKey) then return false end
+    lastChime = now
+    FA.PlayKey(key, "Master")
+    DP.soundStats.played = DP.soundStats.played + 1
+    return true
+end
+function DP.ResetChime() lastChime = -math.huge end
 
 function DP.PaintAll()
     if not bar then return end
@@ -442,7 +470,16 @@ function DP.BuildPage(B)
           { type = "toggle", label = "Nur in einer Gruppe", key = "dispelBarGroup",
             disabled = function() return not Opt("dispelBar") end })
     B:Row({ type = "slider", label = "Größe", key = "dispelBarSize", min = 10, max = 28, step = 1, suffix = " px",
-            disabled = function() return not Opt("dispelBar") end }, { type = "empty" })
+            disabled = function() return not Opt("dispelBar") end },
+          { type = "dropdown", label = "Ton beim Aufleuchten", key = "dispelSound",
+            items = function() local FA = WeintCodex.UIFireAlarm return FA and FA.Items(true) or { { value = "none", text = "Kein Ton" } } end,
+            description = "Leise, höchstens alle zwei Sekunden einmal. „Kein Ton“ schaltet ihn ab.",
+            set = function(v)
+                K.Set(KEY, "dispelSound", v)
+                local FA = WeintCodex.UIFireAlarm
+                if FA and v ~= "none" and v ~= "" then FA.Preview(v, "Master") end
+            end,
+            disabled = function() return not Opt("dispelBar") end })
     B:Section("Eigener Bannzauber",
         "Fehlt ein Zauber – etwa einer gegen Magie, den deine Klasse in Forever neu hat –, wähle ihn hier aus deinem Zauberbuch und sag, was er entfernt. Er bekommt ein eigenes Feld.")
     local items = { { value = "", text = "Keiner" } }

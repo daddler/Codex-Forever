@@ -300,6 +300,13 @@ local function BuildEngine(self, minimal)
             end
             local icon, cd, count, dur = StyleIcon(button, size, o)
             pcall(button.SetMouseClickEnabled, button, false)
+            -- 1.1.12.0: fuer den Tooltip am Symbol (opts.tips) - der Knopf
+            -- bleibt ohne Maus, gemerkt werden nur er und sein Bild.
+            if o.tips then
+                button._wcIcon = icon
+                self.tipButtons = self.tipButtons or {}
+                self.tipButtons[#self.tipButtons + 1] = button
+            end
             local okI, errI = pcall(button.SetIcon, button, icon)
             if not okI then Note("SetIcon", errI) end
             local okC, errC = pcall(button.SetDurationCooldown, button, cd)
@@ -358,8 +365,9 @@ local function LegacyButton(self)
     return b
 end
 
-local function PaintLegacy(b, unit, aura)
+local function PaintLegacy(b, unit, aura, index)
     b.icon:SetTexture(aura.icon)
+    b._wcIcon, b._wcIndex, b._wcAuraId = b.icon, index, aura.auraInstanceID
     local cu = _G.C_UnitAuras
     local id = aura.auraInstanceID
     if cu and cu.GetAuraApplicationDisplayCount and type(id) ~= "nil" then
@@ -417,7 +425,7 @@ local function AuraAt(unit, i, filter)
     if _G.UnitAura then
         local name, icon, count, _, duration, expiration = _G.UnitAura(unit, i, filter)
         if type(name) ~= "nil" then
-            return { icon = icon, applications = count, duration = duration, expirationTime = expiration }
+            return { name = name, icon = icon, applications = count, duration = duration, expirationTime = expiration }
         end
     end
     return nil
@@ -485,7 +493,7 @@ function Obj:Build()
             self.events:SetScript("OnUpdate", nil)
         end
     end
-    self.buttons, self.events, self.ticker = nil, nil, nil
+    self.buttons, self.events, self.ticker, self.tipButtons = nil, nil, nil, nil
     -- 1.0.8.4: Felder mit Zauberliste (HoT-Felder) folgen dem allgemeinen
     -- Urteil "Container kaputt" nicht - selbst lesen hiesse fuer sie: im
     -- Kampf leer. Sie pruefen sich selbst (Obj:SpellCheck -> self.legacy).
@@ -691,7 +699,7 @@ function Obj:Refresh()
                     self.buttons[shown] = b
                 end
                 Place(self, b, shown)
-                PaintLegacy(b, unit, aura)
+                PaintLegacy(b, unit, aura, i)
                 end
             end
         end)
@@ -701,6 +709,145 @@ function Obj:Refresh()
     -- Die Zahlen laufen nur, solange es etwas zu zaehlen gibt.
     self.events:SetScript("OnUpdate", (o.timer and shown > 0) and self.ticker or nil)
     if o.timer then for i = 1, shown do TickLegacy(self.buttons[i]) end end
+end
+
+--------------------------------------------------
+-- Tooltip am Symbol (1.1.12.0, Spielerin: "die Zeit [der Gruppenbuffs] im
+-- Gruppenframe sehen, wenn man mit der Maus ueber das Icon geht")
+--------------------------------------------------
+-- Die Symbole bekommen dafuer KEINE Maus: der Zeiger bleibt auf dem Rahmen
+-- darunter, Klickzauber und [@mouseover]-Makros wirken dort weiter. Der
+-- Rahmen fragt beim Darueberfahren, welches Symbol unter dem Zeiger liegt
+-- (Obj:HoveredIcon - reine Lage, IsMouseOver), und zeigt dessen Aura.
+-- Welche Aura: was der Knopf selbst weiss (alter Weg: Nummer und Aura;
+-- Container: ein Feld des Spiels, falls es eins gibt), sonst ueber sein
+-- Bild - nur mit offenen Werten, also ausserhalb des Kampfes. Findet sich
+-- nichts, bleibt der Tooltip des Spielers stehen; nie eine geratene Aura.
+
+stats.tips = { shown = 0, own = 0, none = 0, via = "–" }
+A.TIP_ID_FIELDS = { "auraInstanceID", "auraInstanceId" }
+
+-- Das Symbol unter dem Zeiger, oder nil. Ohne Tabelle, ohne Closure.
+function Obj:HoveredIcon()
+    local list = self.buttons or self.tipButtons
+    if not list or self.shown == false then return nil end
+    for _, b in ipairs(list) do
+        local okV, vis = pcall(b.IsVisible, b)
+        if okV and K.Bool(vis, false) then
+            local okM, over = pcall(b.IsMouseOver, b)
+            if okM and K.Bool(over, false) then return b end
+        end
+    end
+    return nil
+end
+
+-- Welche Aura zeigt das Symbol b? Liefert Nummer (Instanz), Index unter dem
+-- Filter, offene Auradaten - jedes davon kann fehlen. Alles nil: weiss nicht.
+function A.IdentifyIcon(obj, b)
+    local unit, o = obj.unit, obj.opts
+    if not (unit and b) then return nil end
+    if b._wcIndex then return b._wcAuraId, b._wcIndex, nil, "Knopf" end
+    for _, f in ipairs(A.TIP_ID_FIELDS) do
+        local v = b[f]
+        if type(v) ~= "nil" then return v, nil, nil, "Feld des Spiels" end
+    end
+    if type(b.GetAuraInstanceID) == "function" then
+        local ok, v = pcall(b.GetAuraInstanceID, b)
+        if ok and type(v) ~= "nil" then return v, nil, nil, "Feld des Spiels" end
+    end
+    -- Ueber das Bild: nur offene Werte (ausserhalb des Kampfes).
+    local icon = b._wcIcon
+    if not (icon and icon.GetTexture) then return nil end
+    local okT, tex = pcall(icon.GetTexture, icon)
+    tex = okT and K.Plain(tex) or nil
+    if type(tex) ~= "number" and type(tex) ~= "string" then return nil end
+    local cu = _G.C_UnitAuras
+    if not (cu and cu.GetAuraDataByIndex) then return nil end
+    for i = 1, 40 do
+        local ok, a = pcall(cu.GetAuraDataByIndex, unit, i, o.filter)
+        if not ok or type(a) ~= "table" then break end
+        local ic, sid = K.Plain(a.icon), K.Plain(a.spellId)
+        local skip = o.exclude and type(sid) == "number" and o.exclude[sid]
+        if not skip and type(ic) ~= "nil" and ic == tex then return a.auraInstanceID, i, a, "Bild" end
+    end
+    return nil
+end
+
+-- "noch 29 Min." - fuer die eigene Zeile, wenn der Tooltip des Spiels die
+-- Restzeit nicht nennt.
+function A.LongRemaining(sec)
+    if type(sec) ~= "number" or sec <= 0 then return nil end
+    if sec >= 3600 then
+        local h, m = math.floor(sec / 3600), math.floor((sec % 3600) / 60)
+        return m > 0 and string.format("noch %d Std. %d Min.", h, m) or string.format("noch %d Std.", h)
+    end
+    if sec >= 60 then return string.format("noch %d Min.", math.floor(sec / 60 + 0.5)) end
+    return string.format("noch %d Sek.", math.floor(sec + 0.5))
+end
+
+-- Nennt der Tooltip schon eine Restzeit? (Spiel: "29 Min. verbleibend")
+A.REMAIN_WORDS = { "verbleib", "remaining", "noch %d" }
+function A.TipHasTime(tt)
+    local name = tt.GetName and tt:GetName()
+    local n = K.Plain(tt.NumLines and tt:NumLines())
+    if type(name) ~= "string" or type(n) ~= "number" then return false end
+    for i = 1, n do
+        local fs = _G[name .. "TextLeft" .. i]
+        local t = fs and fs.GetText and K.Plain(fs:GetText())
+        if type(t) == "string" then
+            for _, w in ipairs(A.REMAIN_WORDS) do if t:find(w) then return true end end
+        end
+    end
+    return false
+end
+
+function A.AuraByIndex(unit, index, filter)
+    local cu = _G.C_UnitAuras
+    if not (cu and cu.GetAuraDataByIndex) then return nil end
+    local ok, a = pcall(cu.GetAuraDataByIndex, unit, index, filter)
+    return ok and type(a) == "table" and a or nil
+end
+
+-- Tooltip der Aura unter dem Zeiger. true, wenn einer steht.
+function A.ShowIconTip(tt, owner, obj, b)
+    local s = stats.tips
+    local unit, filter = obj.unit, obj.opts.filter
+    local id, index, aura, via = A.IdentifyIcon(obj, b)
+    if type(id) == "nil" and not index then s.none = s.none + 1 return false end
+    tt:SetOwner(owner, "ANCHOR_RIGHT")
+    local ok = false
+    if type(id) ~= "nil" and tt.SetUnitAuraByAuraInstanceID then
+        ok = pcall(tt.SetUnitAuraByAuraInstanceID, tt, unit, id, filter)
+    end
+    if not ok and index and tt.SetUnitAura then ok = pcall(tt.SetUnitAura, tt, unit, index, filter) end
+    local n = K.Plain(tt.NumLines and tt:NumLines())
+    if not ok or type(n) ~= "number" or n == 0 then
+        -- Eigene Zeilen, nur aus offenen Werten.
+        if not aura and index then aura = A.AuraByIndex(unit, index, filter) end
+        local name = aura and K.Plain(aura.name)
+        if type(name) ~= "string" then tt:Hide() s.none = s.none + 1 return false end
+        tt:AddLine(name, 1, 1, 1)
+        s.own = s.own + 1
+    end
+    -- Restzeit dazu, wenn das Spiel sie nicht nennt (offene Werte).
+    if not A.TipHasTime(tt) then
+        if not aura and index then aura = A.AuraByIndex(unit, index, filter) end
+        local e, d = aura and K.Plain(aura.expirationTime), aura and K.Plain(aura.duration)
+        local now = _G.GetTime and K.Plain(_G.GetTime())
+        local line
+        if type(e) == "number" and type(d) == "number" and d > 0 and type(now) == "number" then
+            line = A.LongRemaining(e - now)
+        elseif type(d) == "number" and d == 0 then
+            line = "ohne Ablauf"
+        end
+        if line then
+            local m = WeintCodex.Colors.textMuted
+            tt:AddLine(line, m[1], m[2], m[3])
+        end
+    end
+    tt:Show()
+    s.shown, s.via = s.shown + 1, via or s.via
+    return true
 end
 
 -- Groesse, Anzahl oder Filter geaendert. Die Engine kennt fuer die Groesse

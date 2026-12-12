@@ -22,6 +22,16 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.12.0",
+        date    = "12.12.2026",
+        notes   = {
+            "|cff7C6CFFQuests annehmen und abgeben mit einem Klick|r: Im Gesprächsfenster tut der Knopf sofort, was draufsteht – auch während der Text noch einläuft und schon auf dem ersten Abschnitt. Weiterlesen geht wie gewohnt mit einem Klick in den Text oder der Leertaste.",
+            "|cff7C6CFFRestzeit der Buffs an den Gruppenrahmen|r: Fahr mit der Maus über ein Buff- oder Debuff-Symbol im Gruppenrahmen – ein kleiner Tooltip zeigt Name und Restzeit. Klicks und Mouseover-Makros wirken weiter auf den Spieler.",
+            "|cff7C6CFFSchon erledigt?|r: Klick auf eine Quest, die jemand in Gilde oder Gruppe gepostet hat – unter dem Tooltip steht, ob du sie abgeschlossen hast, sie im Questlog hast oder noch nicht.",
+            "|cff7C6CFFEntfluchen mit Ton|r: Leuchtet ein Feld beim Entfluchen auf, klingt ein leiser Ton – höchstens alle zwei Sekunden einmal. Welcher, oder gar keiner, stellst du auf der Seite „Entfluchen“ ein.",
+        },
+    },
+    {
         version = "1.1.11.6",
         date    = "12.12.2026",
         notes   = {

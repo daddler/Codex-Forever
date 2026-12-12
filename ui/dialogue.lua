@@ -751,7 +751,7 @@ function DL.Build()
 
     primary = NewButton(win, 140, true)
     primary:SetPoint("BOTTOMRIGHT", win, "BOTTOMRIGHT", -20, 14)
-    primary:SetScript("OnClick", function() DL.Primary() end)
+    primary:SetScript("OnClick", function() DL.Click() end)
     secondary = NewButton(win, 110, false)
     secondary:SetPoint("RIGHT", primary, "LEFT", -10, 0)
     secondary:SetScript("OnClick", function() DL.Secondary() end)
@@ -1123,7 +1123,10 @@ function DL.Draw(c)
     end
     for i = #list + 1, #rows do rows[i]:Hide() end
 
-    if last then
+    -- 1.1.12.0 (Spieler: "immer doppelt klicken auf Questannahme, Abgabe"):
+    -- der Knopf traegt die Handlung schon auf dem ersten Abschnitt; nur ohne
+    -- Handlung (Gespraech) heisst er "Weiter".
+    if last or (c.primary and c.canPrimary) then
         SetButton(primary, c.primary, c.canPrimary)
     else
         SetButton(primary, "Weiter  ›", true)
@@ -1474,10 +1477,42 @@ function DL.Back()
     return true
 end
 
+-- Leertaste/Enter: erst lesen (Text ganz, dann blaettern), dann handeln.
 function DL.Primary()
     local c = DL.current
     if not (c and win and win:IsShown()) then return false end
     if DL.Advance() then return true end
+    return DL.Act()
+end
+
+-- 1.1.12.0 (Spieler: "immer doppelt klicken auf Questannahme, Abgabe etc.
+-- - mit dem ersten Klick steht erst der Text ganz da"): der KNOPF tut beim
+-- ersten Klick, was auf ihm steht - auch waehrend der Text noch einlaeuft
+-- und auf jedem Abschnitt. Ohne Handlung (reines Gespraech) blaettert er
+-- sofort weiter, ohne erst den Text fertig zu zeigen. Klick in den Text und
+-- Leertaste lesen wie bisher.
+function DL.Click()
+    local c = DL.current
+    if not (c and win and win:IsShown()) then return false end
+    stats.clicks = (stats.clicks or 0) + 1
+    if c.primary and c.canPrimary then
+        if reveal then stats.early = (stats.early or 0) + 1 end
+        return DL.Act()
+    end
+    if reveal then
+        reveal, camWait = nil, nil
+        DL.revealAt = nil
+        if body then body:SetAlpha(1) end
+        DL.ShowAll()
+        DL.Rest()
+    end
+    return DL.Advance()
+end
+
+-- Die Handlung selbst (annehmen, abschliessen, Belohnung nehmen).
+function DL.Act()
+    local c = DL.current
+    if not (c and win and win:IsShown()) then return false end
     if not (c.primary and c.canPrimary) then return false end
     if c.state == "detail" then DL.Sound("accept") Call("AcceptQuest")
     elseif c.state == "progress" then Call("CompleteQuest")

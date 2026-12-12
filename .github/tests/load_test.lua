@@ -2770,6 +2770,15 @@ do
         local before = #calls
         DL.Primary()
         assert(calls[#calls] == "accept" and calls[#calls - 1] == "sound2" and #calls == before + 2, "nach dem letzten nicht angenommen")
+        -- 1.1.12.0: der Knopf nimmt schon auf dem ersten Abschnitt an, beim
+        -- ersten Klick - auch, waehrend der Text einlaeuft.
+        K.Set("comfort", "dlgType", true)
+        stub.FireEvent("QUEST_DETAIL")
+        assert(DL.page == 1, "nicht auf dem ersten Abschnitt")
+        before = #calls
+        DL.Click()
+        assert(calls[#calls] == "accept" and #calls == before + 2, "Knopf braucht mehr als einen Klick zum Annehmen")
+        K.Set("comfort", "dlgType", false)
         -- Ohne Abschnitte: ein Abschnitt, Leertaste nimmt sofort an.
         K.Set("comfort", "dlgPages", false)
         stub.FireEvent("QUEST_DETAIL")
@@ -14286,6 +14295,107 @@ do
         row.SetFrameStrata, row.GetFrameStrata, row.IsMouseOver = saved[5], saved[6], saved[7]
     end)
     Check(ok, "Chat: Knopfleiste über der Reiterleiste, verdeckt angehoben oder gemeldet" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.12.0: Wuensche einer Spielerin - Tooltip an Gruppenbuffs, Questlinks,
+-- Ton beim Entfluchen.
+do
+    local K = WeintCodex.UIKit
+    -- Tooltip an Buff-/Debuff-Symbolen der Gruppenrahmen (Name + Restzeit),
+    -- ohne Maus am Symbol; Aura ueber den Knopf oder - im Container - ueber das Bild.
+    local ok, err = pcall(function()
+        local A, G = WeintCodex.UIAuras, _G
+        local now = 1000
+        local saved = { G.C_UnitAuras, G.GetTime }
+        local aura = { name = "Arkane Intelligenz", icon = 135932, duration = 1800, expirationTime = now + 1500,
+                       auraInstanceID = 7, spellId = 1459 }
+        G.GetTime = function() return now end
+        G.C_UnitAuras = { GetAuraDataByIndex = function(_, i) if i == 1 then return aura end end }
+        local function Tip()
+            local t = { lines = {} }
+            t.SetOwner = function() end
+            t.AddLine = function(self, text) self.lines[#self.lines + 1] = text end
+            t.NumLines = function(self) return #self.lines end
+            t.Show = function(self) self.shown = true end
+            t.Hide = function(self) self.shown = false end
+            return t
+        end
+        -- alter Weg: der Knopf kennt seine Aura
+        local obj = A.Create(UIParent, { filter = "HELPFUL", max = 4, size = 14, tips = true })
+        obj:SetUnit("party1")
+        local icon = obj.buttons and obj.buttons[1]
+        assert(icon, "alter Weg ohne Knopf")
+        assert(obj:HoveredIcon() == nil, "Symbol ohne Zeiger erkannt")
+        icon.IsMouseOver = function() return true end
+        assert(obj:HoveredIcon() == icon, "Symbol unter dem Zeiger nicht erkannt")
+        local tt = Tip()
+        assert(A.ShowIconTip(tt, UIParent, obj, icon) and tt.shown, "kein Tooltip am Symbol")
+        assert(tt.lines[1] == "Arkane Intelligenz" and tt.lines[2] == "noch 25 Min.",
+            "Name/Restzeit fehlen: " .. table.concat(tt.lines, " | "))
+        -- Container: ueber das Bild, nur mit offenem Wert
+        local tex = 135932
+        local btn = { _wcIcon = { GetTexture = function() return tex end },
+                      IsVisible = function() return true end, IsMouseOver = function() return true end }
+        local fake = setmetatable({ unit = "party1", opts = { filter = "HELPFUL" }, tipButtons = { btn } }, getmetatable(obj))
+        assert(fake:HoveredIcon() == btn, "Containerknopf nicht erkannt")
+        local id, idx, _, via = A.IdentifyIcon(fake, btn)
+        assert(id == 7 and idx == 1 and via == "Bild", "Aura ueber das Bild nicht gefunden")
+        tex = 999
+        assert(A.IdentifyIcon(fake, btn) == nil, "fremdes Bild einer Aura zugeordnet")
+        tt = Tip()
+        assert(not A.ShowIconTip(tt, UIParent, fake, btn), "Tooltip ohne bekannte Aura")
+        assert(A.LongRemaining(3700) == "noch 1 Std. 1 Min." and A.LongRemaining(40) == "noch 40 Sek.", "Restzeit in Worten")
+        G.C_UnitAuras, G.GetTime = saved[1], saved[2]
+    end)
+    Check(ok, "Gruppenrahmen: Tooltip mit Restzeit an Buffs und Debuffs" .. (ok and "" or (": " .. tostring(err))))
+
+    -- Questlink im Chat angeklickt -> erledigt / im Questlog / offen.
+    ok, err = pcall(function()
+        local QH, G = WeintCodex.UIQuestHelper, _G
+        local savedQL, savedActive = G.C_QuestLog, K.IsActive
+        K.IsActive = function() return true end
+        local done, logIdx, complete = {}, {}, {}
+        G.C_QuestLog = {
+            IsQuestFlaggedCompleted = function(id) return done[id] == true end,
+            GetLogIndexForQuestID = function(id) return logIdx[id] end,
+            IsComplete = function(id) return complete[id] == true end,
+        }
+        local lines = {}
+        local tt = { AddLine = function(_, t) lines[#lines + 1] = t end, Show = function() end }
+        done[100] = true
+        QH.OnLinkTip(tt, "quest:100:12")
+        logIdx[200] = 3
+        QH.OnLinkTip(tt, "quest:200:12")
+        logIdx[300], complete[300] = 4, true
+        QH.OnLinkTip(tt, "quest:300:12")
+        QH.OnLinkTip(tt, "quest:400:12")
+        QH.OnLinkTip(tt, "item:400")
+        assert(lines[1] == "Bereits abgeschlossen" and lines[2] == "Im Questlog"
+            and lines[3] == "Im Questlog – fertig zum Abgeben" and lines[4] == "Noch nicht abgeschlossen" and #lines == 4,
+            "Questlink-Zeilen: " .. table.concat(lines, " | "))
+        -- Client antwortet nicht: keine Zeile.
+        G.C_QuestLog = {}
+        QH.OnLinkTip(tt, "quest:500:12")
+        assert(#lines == 4, "geratener Queststatus")
+        G.C_QuestLog, K.IsActive = savedQL, savedActive
+    end)
+    Check(ok, "Questhilfe: Questlink sagt, ob erledigt" .. (ok and "" or (": " .. tostring(err))))
+
+    -- Entfluchen: leiser Ton beim Aufleuchten, gedrosselt, abschaltbar.
+    ok, err = pcall(function()
+        local DP, FA = WeintCodex.UIDispel, WeintCodex.UIFireAlarm
+        local savedPlay, played = FA.PlayKey, {}
+        FA.PlayKey = function(key) played[#played + 1] = key return 0 end
+        DP.ResetChime()
+        assert(DP.Chime(100) and not DP.Chime(101) and DP.Chime(102.5), "Ton nicht gedrosselt")
+        assert(#played == 2 and played[1] == K.Get("groupframes", "dispelSound"), "falscher Ton")
+        K.Set("groupframes", "dispelSound", "none")
+        DP.ResetChime()
+        assert(not DP.Chime(200) and #played == 2, "Ton trotz „Kein Ton“")
+        K.Set("groupframes", "dispelSound", "nebell")
+        FA.PlayKey = savedPlay
+    end)
+    Check(ok, "Entfluchen: Ton beim Aufleuchten" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- Taschen: alle Plaetze aller Taschen, als Knoepfe des Spiels.
