@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.11.2",
+        date    = "12.12.2026",
+        notes   = {
+            "|cff7C6CFFIm Chat fehlen keine Zeichen mehr|r: Mit der Oberfläche schrieb der Chat in einer Schrift ohne kyrillische und griechische Buchstaben und ohne Zeichen wie Herzen oder Sterne – solche Zeichen ließ das Spiel einfach weg, und manche Sätze sahen aus wie zensiert. Der Chat liest jetzt ab Werk in der Schrift des Spiels. Die eigene Schrift gibt es weiter unter Chat → Schrift im Chat.",
+        },
+    },
+    {
         version = "1.1.11.1",
         date    = "12.12.2026",
         notes   = {

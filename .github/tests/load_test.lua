@@ -30673,6 +30673,22 @@ do
     Check(ok, "Auktionshaus: Verkaufsliste und Unterbieten" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.11.2: Chat ab Werk in der Schrift des Spiels (die eigene hat nicht
+-- alle Zeichen), auf Wunsch die der Oberflaeche.
+do
+    local ok, err = pcall(function()
+        local CH, K = WeintCodex.UIChat, WeintCodex.UIKit
+        local old = K.Get("chat", "chatFont")
+        assert(old == "game", "Chat ab Werk nicht in der Schrift des Spiels: " .. tostring(old))
+        assert(CH.FontFor({ gameFont = "Fonts\\ARIALN.TTF" }) == "Fonts\\ARIALN.TTF", "gemerkte Schrift des Spiels nicht genommen")
+        assert(type(CH.FontFor({})) == "string", "ohne gemerkte Schrift keine")
+        K.Set("chat", "chatFont", "ui")
+        assert(CH.FontFor({ gameFont = "Fonts\\ARIALN.TTF" }) == K.FontPath(), "Schrift der Oberflaeche nicht genommen")
+        K.Set("chat", "chatFont", old)
+    end)
+    Check(ok, "Chat: Schrift des Spiels ab Werk" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.7.0: Nadel am Rand (Oval statt Verschwinden) und Wegpunkt der Karte
 -- wird verfolgt.
 do

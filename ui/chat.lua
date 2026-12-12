@@ -28,6 +28,13 @@ local KEY = "chat"
 -- klein rechts in der Reiterzeile statt in einer eigenen Spalte.
 local defaults = {
     fontSize    = 13,
+    -- 1.1.11.2 (Meldung einer Spielerin: "kann manchmal nicht alle Saetze
+    -- lesen", sah aus wie ein Schimpfwortfilter): die Schriften der
+    -- Oberflaeche haben keine kyrillischen und griechischen Buchstaben und
+    -- keine Zeichen wie ♥ ★ ✓ ♪ (nachgezaehlt in media/fonts) - das Spiel
+    -- laesst solche Zeichen dann einfach weg. Ab Werk liest der Chat darum
+    -- in der Schrift des Spiels; "ui" ist die eigene Schrift wie bis 1.1.11.1.
+    chatFont    = "game",
     bgAlpha     = 60,       -- Prozent
     buttons     = "tabrow", -- tabrow | column | hide | game: die Knoepfe des Spiels
     flatTabs    = true,
@@ -285,6 +292,22 @@ end
 CH.GAME_BG = { "Background", "TopLeftTexture", "TopRightTexture", "BottomLeftTexture",
     "BottomRightTexture", "TopTexture", "BottomTexture", "LeftTexture", "RightTexture" }
 
+-- Die Schrift, in der ein Chatfenster liest: die, die das Spiel ihm gab
+-- (beim ersten Mal gemerkt, bevor WeintCodex etwas setzt), oder die der
+-- Oberflaeche.
+function CH.FontFor(d)
+    if Opt("chatFont") == "ui" then return K.FontPath() end
+    if d and type(d.gameFont) == "string" and d.gameFont ~= "" then return d.gameFont end
+    local obj = _G.rawget(_G, "ChatFontNormal")
+    local f = type(obj) == "table" and obj.GetFont and obj:GetFont()
+    if type(f) == "string" and f ~= "" then return f end
+    return _G.STANDARD_TEXT_FONT or K.FontPath()
+end
+function CH.SetChatFont(fs, d, size, flags)
+    if type(fs) ~= "table" or type(fs.SetFont) ~= "function" then return end
+    if fs:SetFont(CH.FontFor(d), size, flags) == false then fs:SetFont(K.FontPath(), size, flags) end
+end
+
 local function ApplyFrame(cf, d)
     PinBack(d)
     if not d.pinHooked and _G.hooksecurefunc and cf.SetFrameStrata then
@@ -292,9 +315,12 @@ local function ApplyFrame(cf, d)
         _G.hooksecurefunc(cf, "SetFrameStrata", function() PinBack(d) end)
     end
     d.back:SetAllPoints(cf)
-    local path = K.FontPath()
+    if not d.gameFont and cf.GetFont then
+        local f = cf:GetFont()
+        if type(f) == "string" and f ~= "" then d.gameFont = f end
+    end
     -- Chat ohne Kontur: lange Zeilen lesen sich mit Schatten ruhiger.
-    cf:SetFont(path, Opt("fontSize"), "")
+    CH.SetChatFont(cf, d, Opt("fontSize"), "")
     if cf.SetShadowOffset then
         cf:SetShadowOffset(1, -1)
         cf:SetShadowColor(0, 0, 0, 1)
@@ -347,7 +373,8 @@ local function ApplyFrame(cf, d)
         local b = WeintCodex.Colors.borderStrong
         d.editBorder:SetColor(b[1], b[2], b[3], 1)
         d.editBg:Show()
-        K.SetFont(d.edit, Opt("fontSize"))
+        if Opt("chatFont") == "ui" then K.SetFont(d.edit, Opt("fontSize"))
+        else CH.SetChatFont(d.edit, d, Opt("fontSize"), K.FontFlags()) end
         -- 1.0.6.19 (Fehlerbericht: "ChatFrameEditBox.lua:713: attempt to
         -- perform arithmetic on a secret number value (execution tainted by
         -- 'WeintCodex')" beim Klick auf einen Chatreiter): das Spiel rechnet
@@ -1186,6 +1213,10 @@ K.Register({
             B:Row({ type = "slider", label = "Schriftgröße", key = "fontSize", min = 9, max = 20, step = 1, format = px },
                   { type = "slider", label = "Deckkraft des Hintergrunds", key = "bgAlpha", min = 0, max = 100, step = 5,
                     format = function(v) return string.format("%d %%", v) end })
+            B:Row({ type = "dropdown", label = "Schrift im Chat", key = "chatFont", items = {
+                        { value = "game", text = "Wie im Spiel – alle Schriftzeichen" },
+                        { value = "ui",   text = "Schrift der Oberfläche" } },
+                    description = "Die Schrift der Oberfläche kennt keine kyrillischen und griechischen Buchstaben und keine Zeichen wie Herzen oder Sterne – solche Zeichen fehlen dann im Chat." })
             B:Row({ type = "dropdown", label = "Knöpfe des Spiels", key = "buttons", reload = true, items = {
                         { value = "tabrow", text = "Klein in der Reiterzeile" },
                         { value = "column", text = "In einer Spalte links" },
