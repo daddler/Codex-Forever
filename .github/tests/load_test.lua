@@ -31209,6 +31209,86 @@ do
     Check(ok, "Chat: Rechtsklick schreibt an die Gilde" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.11.4: Chatzeile schliesst sich beim Shift-Klick - Link aufgefangen.
+do
+    local ok, err = pcall(function()
+        local CH, G = WeintCodex.UIChat, _G
+        local saved = { G.ChatFrame_OpenChat, G.ChatFrameUtil, G.ChatEdit_GetActiveWindow, G.GetCurrentKeyBoardFocus }
+        local active, opened, inserted
+        local cf = {}
+        local function Box(kind, text, tell, chan)
+            local b = { focus = true, chatFrame = cf, attr = { chatType = kind, tellTarget = tell, channelTarget = chan }, text = text }
+            function b:HasFocus() return self.focus end
+            function b:GetAttribute(k) return self.attr[k] end
+            function b:GetText() return self.text end
+            function b:Insert(t) inserted = (inserted or "") .. t end
+            return b
+        end
+        local eb2 = Box("PARTY", "")
+        G.ChatFrameUtil = nil
+        G.ChatEdit_GetActiveWindow = function() return active end
+        G.ChatFrame_OpenChat = function(t, f) opened = t assert(f == cf, "falsches Chatfenster") active = eb2 end
+        G.GetCurrentKeyBoardFocus = function() return nil end
+        local link = "|cffffffff|Hitem:2589::::::::1:::::::|h[Leinenstoff]|h|r"
+        local function Close(b) b.focus = false CH.OnClosed(b) end
+        -- Zeile schliesst sich, dann kommt der Link: wieder offen, mit Text.
+        local eb = Box("PARTY", "schau: ")
+        CH.NoteEdit(eb)
+        Close(eb)
+        CH.rescuedAt, active, opened, inserted = nil, nil, nil, nil
+        CH.OnLink(link)
+        assert(opened == "/p " and inserted == "schau: " .. link, "Link nicht aufgefangen: " .. tostring(opened) .. " " .. tostring(inserted))
+        assert(CH.closed == nil, "Rettung doppelt moeglich")
+        -- Mit Enter gesendet: nichts.
+        eb = Box("GUILD", "hallo")
+        CH.NoteEdit(eb)
+        Close(eb)
+        CH.OnSent(eb)
+        CH.rescuedAt, active, opened, inserted = nil, nil, nil, nil
+        CH.OnLink(link)
+        assert(opened == nil, "nach Enter wieder geoeffnet")
+        -- Andere Eingabe hat den Fokus: nichts.
+        eb = Box("PARTY", "")
+        CH.NoteEdit(eb)
+        Close(eb)
+        G.GetCurrentKeyBoardFocus = function() return {} end
+        CH.rescuedAt, active, opened = nil, nil, nil
+        CH.OnLink(link)
+        assert(opened == nil, "fremde Eingabe uebergangen")
+        G.GetCurrentKeyBoardFocus = function() return nil end
+        -- Das Spiel hat den Link selbst eingesetzt: nichts.
+        eb = Box("PARTY", "")
+        CH.NoteEdit(eb)
+        Close(eb)
+        CH.rescuedAt, opened = nil, nil
+        active = eb2
+        CH.OnLink(link)
+        assert(opened == nil, "trotz offener Zeile geoeffnet")
+        -- Zu spaet: nichts.
+        eb = Box("PARTY", "")
+        CH.NoteEdit(eb)
+        Close(eb)
+        CH.closed.at = CH.closed.at - 5
+        CH.rescuedAt, active, opened = nil, nil, nil
+        CH.OnLink(link)
+        assert(opened == nil, "Link Sekunden spaeter noch aufgefangen")
+        -- Hoechstens einmal je Sekunde.
+        eb = Box("PARTY", "")
+        CH.NoteEdit(eb)
+        Close(eb)
+        active, opened = nil, nil
+        CH.rescuedAt = G.GetTime and G.GetTime() or 0
+        CH.OnLink(link)
+        assert(opened == nil, "Rettung in Schleife")
+        -- Art der Zeile wiederhergestellt.
+        assert(CH.Prefix("WHISPER", "Rita") == "/w Rita " and CH.Prefix("CHANNEL", nil, 2) == "/2 "
+               and CH.Prefix("GUILD") == "/g " and CH.Prefix("EMOTE") == nil, "Praefix falsch")
+        CH.rescuedAt, CH.closed = nil, nil
+        G.ChatFrame_OpenChat, G.ChatFrameUtil, G.ChatEdit_GetActiveWindow, G.GetCurrentKeyBoardFocus = saved[1], saved[2], saved[3], saved[4]
+    end)
+    Check(ok, "Chat: Link beim Schliessen der Zeile aufgefangen" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.7.13: Rezept-Gegenstand im Tooltip - je eigenem Charakter.
 do
     local ok, err = pcall(function()

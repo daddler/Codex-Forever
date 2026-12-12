@@ -26,6 +26,7 @@ WeintCodex_ChangelogData = {
         date    = "12.12.2026",
         notes   = {
             "|cff7C6CFFKein Fehler mehr beim Flüstern, wenn die Chatzeile offen ist|r: Stand die Chatzeile des Spiels offen, während das Flüsterfenster die Eingabe übernehmen wollte, meldete das Spiel einen Fehler. Das Fenster nimmt der offenen Chatzeile die Eingabe nicht mehr weg – du schreibst dann dort weiter, schon an die richtige Person gerichtet.",
+            "|cff7C6CFFGegenstände verlinken klappt auch, wenn sich die Chatzeile schließt|r: Bei manchen schloss sich die Chatzeile beim Shift-Klick auf einen Gegenstand, und der Link ging verloren. Codex öffnet die Zeile jetzt gleich wieder – mit derselben Art (Gruppe, Gilde, Flüstern …) und dem schon Getippten – und setzt den Link ein.",
             "|cff7C6CFFBei 300 bleibt der Skill-Weg zu|r: Hast du einen Beruf ausgelernt, öffnet sich der Skill-Weg neben dem Berufsfenster nicht mehr von selbst. Mit dem Knopf „Skill-Weg“ holst du ihn bei Bedarf trotzdem hervor.",
         },
     },

@@ -1144,11 +1144,108 @@ function CH.UpdateEditState()
     end
 end
 
+-- 1.1.11.4 (Meldung einer Spielerin, im Stream nachgestellt, auch ohne
+-- andere Addons, ohne Fehlermeldung: "/p getippt, Shift+Linksklick auf ein
+-- Item - die Eingabe schliesst sich, kein Link"). Bei allen anderen klappt
+-- es; die Ursache bei ihr ist nicht gefunden. Statt zu raten faengt
+-- WeintCodex den Fall auf: schliesst sich die Chatzeile des Spiels und kommt
+-- kurz danach (CH.LINK_RESCUE) ein Link, oeffnet WeintCodex die Zeile mit
+-- derselben Art (/p, /g, /w Name ...) und dem Getippten wieder und setzt den
+-- Link ein. Schliesst sie sich kurz NACH einem Link, ebenso. Mit Enter oder
+-- Escape geschlossen = gewollt, nichts passiert. Nie im Kampf, nie wenn eine
+-- andere Eingabe den Fokus hat, hoechstens einmal je Sekunde.
+CH.LINK_RESCUE = 0.8
+CH.SLASH = { SAY = "/s ", YELL = "/y ", PARTY = "/p ", RAID = "/ra ", GUILD = "/g ", OFFICER = "/o ",
+             INSTANCE_CHAT = "/i ", RAID_WARNING = "/rw " }
+CH.rescues = 0
+local live = {}       -- je Zeile: was gerade geschrieben wird { kind, tell, chan, text }
+local function ActiveEdit()
+    local util = _G.ChatFrameUtil
+    local f = (type(util) == "table" and util.GetActiveWindow) or _G.ChatEdit_GetActiveWindow
+    if type(f) ~= "function" then return nil end
+    local ok, eb = pcall(f)
+    return ok and type(eb) == "table" and eb or nil
+end
+CH.ActiveEdit = ActiveEdit
+local function Now() return _G.GetTime and _G.GetTime() or 0 end
+
+function CH.Prefix(kind, tell, chan)
+    if CH.SLASH[kind] then return CH.SLASH[kind] end
+    if (kind == "WHISPER" or kind == "BN_WHISPER") and type(tell) == "string" and tell ~= "" then return "/w " .. tell .. " " end
+    if kind == "CHANNEL" and tonumber(chan) then return "/" .. math.floor(tonumber(chan)) .. " " end
+    return nil
+end
+
+function CH.NoteEdit(eb)
+    if K.InCombat() or not (eb.HasFocus and K.Bool(eb:HasFocus(), false)) then return end
+    local st = live[eb] or {}
+    live[eb] = st
+    st.kind = eb.GetAttribute and K.Plain(eb:GetAttribute("chatType")) or nil
+    st.tell = eb.GetAttribute and K.Plain(eb:GetAttribute("tellTarget")) or nil
+    st.chan = eb.GetAttribute and K.Plain(eb:GetAttribute("channelTarget")) or nil
+    local text = eb.GetText and K.Plain(eb:GetText())
+    st.text = type(text) == "string" and text or ""
+end
+
+function CH.Reopen(c, link)
+    if K.InCombat() or Now() - (CH.rescuedAt or -10) < 1 then return false end
+    if ActiveEdit() then return false end
+    local kb = _G.GetCurrentKeyBoardFocus and _G.GetCurrentKeyBoardFocus()
+    if kb then return false end
+    local prefix = CH.Prefix(c.kind, c.tell, c.chan)
+    local open = (_G.ChatFrameUtil and _G.ChatFrameUtil.OpenChat) or _G.ChatFrame_OpenChat
+    if not (prefix and open) then return false end
+    CH.rescuedAt = Now()
+    if not pcall(open, prefix, c.frame) then return false end
+    local eb = ActiveEdit()
+    if not (eb and eb.Insert) then return false end
+    local text = (c.text or "") .. (link or "")
+    if text ~= "" then pcall(eb.Insert, eb, text) end
+    CH.rescues = CH.rescues + 1
+    return true
+end
+
+function CH.OnClosed(eb)
+    local st = live[eb]
+    live[eb] = nil
+    if not st or K.InCombat() then CH.closed = nil return end
+    st.at, st.eb, st.frame = Now(), eb, eb.chatFrame
+    CH.closed = st
+    -- Link kurz vor dem Schliessen: steht schon im Getippten - nach Enter-
+    -- und Escape-Haken (die laufen nach diesem) noch einmal nachsehen.
+    if CH.linkAt and st.at - CH.linkAt < 0.3 and _G.C_Timer and _G.C_Timer.After then
+        _G.C_Timer.After(0, function()
+            if CH.closed == st then CH.closed = nil CH.Reopen(st, "") end
+        end)
+    end
+end
+
+-- Mit Enter gesendet oder mit Escape verworfen: gewollt geschlossen.
+function CH.OnSent(eb)
+    live[eb] = nil
+    if CH.closed and CH.closed.eb == eb then CH.closed = nil end
+end
+
+function CH.OnLink(link)
+    if type(link) ~= "string" or link == "" then return end
+    local c = CH.closed
+    if ActiveEdit() then CH.linkAt = Now() return end
+    if not c or Now() - c.at > CH.LINK_RESCUE then return end
+    CH.closed = nil
+    CH.Reopen(c, link)
+end
+
 function CH.HookEdit(eb)
     if type(eb) ~= "table" or editHooked[eb] or not eb.HookScript then return end
     editHooked[eb] = true
     for _, s in ipairs({ "OnShow", "OnHide", "OnEditFocusGained", "OnEditFocusLost" }) do
         pcall(eb.HookScript, eb, s, function() CH.UpdateEditState() end)
+    end
+    pcall(eb.HookScript, eb, "OnEditFocusGained", function(self) CH.closed = nil CH.NoteEdit(self) end)
+    pcall(eb.HookScript, eb, "OnTextChanged", function(self) CH.NoteEdit(self) end)
+    pcall(eb.HookScript, eb, "OnEditFocusLost", function(self) CH.OnClosed(self) end)
+    for _, s in ipairs({ "OnEnterPressed", "OnEscapePressed" }) do
+        pcall(eb.HookScript, eb, s, CH.OnSent)
     end
     -- Das Spiel setzt die Deckkraft der Zeile selbst (klassisch: 0,35,
     -- wenn nicht geschrieben wird) - danach gilt wieder unsere.
@@ -1172,8 +1269,27 @@ function CH.TakeFontSize(size)
     return true
 end
 
+local linkHooked = false
+function CH.HookLinks()
+    if linkHooked or not _G.hooksecurefunc then return end
+    linkHooked = true
+    if type(_G.ChatEdit_InsertLink) == "function" then pcall(_G.hooksecurefunc, "ChatEdit_InsertLink", CH.OnLink) end
+    local CFU = _G.ChatFrameUtil
+    if type(CFU) == "table" and type(CFU.InsertLink) == "function" then pcall(_G.hooksecurefunc, CFU, "InsertLink", CH.OnLink) end
+    -- Shift-Klick auf einen Stapel oeffnet ohne Chatzeile das Teilen-Fenster;
+    -- kam der Link gerade durch die Rettung an, gleich wieder zu (wie im
+    -- Messenger: Hide, nie Cancel - das schriebe Felder aus Addon-Code).
+    local ssf = _G.StackSplitFrame
+    if type(ssf) == "table" and ssf.HookScript then
+        ssf:HookScript("OnShow", function(self)
+            if CH.rescuedAt and Now() - CH.rescuedAt < 0.3 then self:Hide() end
+        end)
+    end
+end
+
 local function Enable()
     ApplyAll()
+    CH.HookLinks()
     -- Fluesterfenster und neue Reiter legt das Spiel spaeter an.
     if _G.hooksecurefunc and _G.FCF_OpenTemporaryWindow then
         _G.hooksecurefunc("FCF_OpenTemporaryWindow", function() ApplyAll() end)

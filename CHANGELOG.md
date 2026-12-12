@@ -11,10 +11,11 @@ nicht zusammen.
 
 ## [1.1.11.4] – 2026-12-12
 
-Messenger ohne Fehler bei offener Chatzeile, Skill-Weg bei ausgelerntem Beruf zu.
+Messenger ohne Fehler bei offener Chatzeile, Link-Rettung im Chat, Skill-Weg bei ausgelerntem Beruf zu.
 
 ### Behoben
 - Fehlerbericht (Eisenschmiede, nicht im Kampf): `ChatFrameEditBox.lua:713: attempt to perform arithmetic on a secret number value (execution tainted by 'WeintCodex')`, über `MS.SafeFocus` ← `MS.TakeFocus`/`OnReply`. Nimmt Addon-Code einer offenen Chatzeile des Spiels den Fokus (`input:SetFocus()`), schließt das Spiel diese Zeile in unserer Ausführung, und `UpdateHeader` rechnet mit geheimen Breiten. Der bisherige Schutz (`Guarded`) verhinderte das nicht. Jetzt nimmt `MS.SafeFocus` den Fokus nie, solange eine Chatzeile des Spiels aktiv ist (`MS.stats.focusKept`); `MS.FocusOrReply` richtet dann die Chatzeile auf das Gespräch (`/w Name `). Folge, ehrlich: mit „direkt senden“ schreibt man nach R bei offener Chatzeile dort weiter, nicht im Fenster.
+- Meldung einer Spielerin (im Stream nachgestellt, auch nur mit WeintCodex, ohne Fehlermeldung, `chatStyle` „im“ wie bei allen): „/p getippt, Shift+Linksklick auf ein Item – die Eingabe schließt sich, kein Link“. Bei allen anderen geht es; die **Ursache ist nicht gefunden**. `ui/chat.lua` fängt den Fall auf statt zu raten: was in der Chatzeile geschrieben wird, merkt `CH.NoteEdit` (Art, Ziel, Kanal, Text); schließt sie sich ohne Enter/Escape (`CH.OnClosed`, `CH.OnSent`) und kommt binnen `CH.LINK_RESCUE` (0,8 s) ein Link über `ChatEdit_InsertLink`/`ChatFrameUtil.InsertLink` ohne aktive Zeile an, öffnet `CH.Reopen` sie mit dem Präfix der Art (`CH.Prefix`: /p, /g, /w Name …) und setzt Getipptes + Link ein. Schließt sie sich binnen 0,3 s nach einem Link, ebenso. Nie im Kampf, nie wenn eine andere Eingabe den Fokus hat, höchstens einmal je Sekunde; das danach aufspringende Teilen-Fenster wird verborgen (wie im Messenger). Nur mit dem Modul Chat. Ob es bei ihr greift, zeigt erst das Spiel.
 
 ### Geändert
 - Wunsch eines Spielers: „wenn man in einem Beruf auf 300 ist, braucht der Skillweg nicht mehr eingeblendet zu werden“. `PT.Maxed()` (Fertigkeit ≥ `PRO.RANK_CAP[#PRO.RANK_CAP]`, unbekannt = nicht ausgelernt) hält den Planer am Berufsfenster zu; der Knopf „Skill-Weg“ öffnet ihn (`PT.sideOpened`) bis zum Schließen des Fensters.
