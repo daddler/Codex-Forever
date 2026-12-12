@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.11.5",
+        date    = "12.12.2026",
+        notes   = {
+            "|cff7C6CFFVerlinken in den Chat zuverlässiger|r: Schließt sich die Chatzeile beim Shift-Klick auf einen Gegenstand, öffnet Codex sie wieder – jetzt mit dem Link und dem schon Getippten, nicht mehr leer. Codex prüft kurz danach, ob der Link wirklich drinsteht, und versucht es sonst noch einmal.",
+            "|cff7C6CFFGeht der Link trotzdem verloren, kannst du es melden|r: Dann erscheint das Fehlerfenster von Codex mit dem Knopf zum Melden – mit einem kurzen Protokoll, woran es lag. Was du schreibst, steht nicht darin.",
+        },
+    },
+    {
         version = "1.1.11.4",
         date    = "12.12.2026",
         notes   = {

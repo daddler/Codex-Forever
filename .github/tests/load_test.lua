@@ -31209,84 +31209,167 @@ do
     Check(ok, "Chat: Rechtsklick schreibt an die Gilde" .. (ok and "" or (": " .. tostring(err))))
 end
 
--- 1.1.11.4: Chatzeile schliesst sich beim Shift-Klick - Link aufgefangen.
+-- 1.1.11.4/1.1.11.5: Chatzeile schliesst sich beim Shift-Klick - Link
+-- aufgefangen, nachgeprueft, sonst gemeldet.
 do
     local ok, err = pcall(function()
-        local CH, G = WeintCodex.UIChat, _G
-        local saved = { G.ChatFrame_OpenChat, G.ChatFrameUtil, G.ChatEdit_GetActiveWindow, G.GetCurrentKeyBoardFocus }
-        local active, opened, inserted
+        local CH, G, ER = WeintCodex.UIChat, _G, WeintCodex.UIErrors
+        local saved = { G.ChatFrame_OpenChat, G.ChatFrameUtil, G.ChatEdit_GetActiveWindow, G.GetCurrentKeyBoardFocus,
+                        G.C_Timer, G.GetTime, G.IsShiftKeyDown, G.IsMouseButtonDown, ER.Record, ER.Announce, ER.MouseChain }
+        ER.MouseChain = function() return "(ItemButton) < (Frame) < WeintCodexBags" end
+        local clock, queue = 100, {}
+        G.GetTime = function() return clock end
+        G.C_Timer = { After = function(sec, fn) queue[#queue + 1] = fn end }
+        local function Run() local q = queue queue = {} for _, fn in ipairs(q) do fn() end end
+        local reported = {}
+        ER.Record = function(kind, msg, stack, extra) reported[#reported + 1] = msg return { key = msg, extra = extra } end
+        ER.Announce = function() end
+        local active, opened, opens = nil, nil, 0
         local cf = {}
         local function Box(kind, text, tell, chan)
             local b = { focus = true, chatFrame = cf, attr = { chatType = kind, tellTarget = tell, channelTarget = chan }, text = text }
             function b:HasFocus() return self.focus end
             function b:GetAttribute(k) return self.attr[k] end
             function b:GetText() return self.text end
-            function b:Insert(t) inserted = (inserted or "") .. t end
+            function b:Insert(t) self.text = (self.text or "") .. t end
+            function b:GetName() return "ChatFrame1EditBox" end
             return b
         end
-        local eb2 = Box("PARTY", "")
+        local eb2
         G.ChatFrameUtil = nil
         G.ChatEdit_GetActiveWindow = function() return active end
-        G.ChatFrame_OpenChat = function(t, f) opened = t assert(f == cf, "falsches Chatfenster") active = eb2 end
+        G.ChatFrame_OpenChat = function(t, f)
+            opened, opens = t, opens + 1
+            assert(f == cf, "falsches Chatfenster")
+            eb2 = Box("PARTY", "")
+            active = eb2
+        end
         G.GetCurrentKeyBoardFocus = function() return nil end
+        G.IsShiftKeyDown = function() return true end
+        G.IsMouseButtonDown = function() return true end
         local link = "|cffffffff|Hitem:2589::::::::1:::::::|h[Leinenstoff]|h|r"
-        local function Close(b) b.focus = false CH.OnClosed(b) end
-        -- Zeile schliesst sich, dann kommt der Link: wieder offen, mit Text.
+        local function Fresh() clock = clock + 5 active, opened, opens, eb2 = nil, nil, 0, nil CH.closed = nil queue = {} end
+        local function Close(b) b.focus = false if active == b then active = nil end CH.OnClosed(b) end
+
+        -- 1) Zeile schliesst sich, dann kommt der Link: wieder offen, mit Text, Pruefung ok.
+        Fresh()
         local eb = Box("PARTY", "schau: ")
+        active = eb
         CH.NoteEdit(eb)
         Close(eb)
-        CH.rescuedAt, active, opened, inserted = nil, nil, nil, nil
         CH.OnLink(link)
-        assert(opened == "/p " and inserted == "schau: " .. link, "Link nicht aufgefangen: " .. tostring(opened) .. " " .. tostring(inserted))
-        assert(CH.closed == nil, "Rettung doppelt moeglich")
-        -- Mit Enter gesendet: nichts.
+        assert(opened == "/p " and eb2.text == "schau: " .. link, "Link nicht aufgefangen: " .. tostring(opened) .. " " .. tostring(eb2 and eb2.text))
+        local v0 = CH.stats.verified
+        clock = clock + 0.2 Run()
+        assert(CH.stats.verified == v0 + 1 and #reported == 0, "Pruefung nach der Rettung falsch")
+
+        -- 2) Rueckmeldung 1.1.11.5: Link kommt in die schon fokuslose Zeile,
+        --    dann schliesst sie sich - wieder offen MIT Link, nicht leer.
+        Fresh()
+        eb = Box("PARTY", "")
+        active = eb
+        CH.NoteEdit(eb)
+        eb.focus = false
+        CH.OnLink(link)
+        eb:Insert(link) CH.NoteEdit(eb)              -- das Spiel setzt ihn ein (ohne Fokus)
+        eb.text = "" CH.NoteEdit(eb)                 -- und leert beim Schliessen
+        Close(eb)
+        clock = clock + 0.2 Run()
+        assert(opened == "/p " and eb2 and eb2.text == link, "leer wieder geoeffnet: " .. tostring(eb2 and eb2.text))
+        clock = clock + 0.2 Run()
+        assert(#reported == 0, "gemeldet, obwohl gerettet")
+
+        -- 3) Zeile geht nach dem Oeffnen immer wieder zu: nach CH.TRIES gemeldet, mit Protokoll.
+        Fresh()
+        G.ChatFrame_OpenChat = function(t) opened, opens = t, opens + 1 eb2 = Box("PARTY", "") active = eb2 end
+        eb = Box("PARTY", "")
+        active = eb
+        CH.NoteEdit(eb)
+        Close(eb)
+        CH.OnLink(link)
+        for _ = 1, 4 do active = nil clock = clock + 0.2 Run() end
+        assert(#reported == 1 and reported[1]:find("Link verloren", 1, true), "nicht gemeldet: " .. tostring(reported[1]))
+        assert(opens == CH.TRIES, "Versuche: " .. opens)
+        assert(#CH.LogLines() > 0, "kein Protokoll")
+        reported = {}
+
+        -- 4) Mit Enter gesendet: nichts.
+        Fresh()
         eb = Box("GUILD", "hallo")
+        active = eb
         CH.NoteEdit(eb)
         Close(eb)
         CH.OnSent(eb)
-        CH.rescuedAt, active, opened, inserted = nil, nil, nil, nil
         CH.OnLink(link)
-        assert(opened == nil, "nach Enter wieder geoeffnet")
-        -- Andere Eingabe hat den Fokus: nichts.
+        Run()
+        assert(opened == nil and #reported == 0, "nach Enter wieder geoeffnet")
+
+        -- 5) Andere Eingabe hat den Fokus (Suche, Messenger): nichts, kein Fehler.
+        Fresh()
         eb = Box("PARTY", "")
+        active = eb
         CH.NoteEdit(eb)
         Close(eb)
         G.GetCurrentKeyBoardFocus = function() return {} end
-        CH.rescuedAt, active, opened = nil, nil, nil
         CH.OnLink(link)
-        assert(opened == nil, "fremde Eingabe uebergangen")
+        Run()
+        assert(opened == nil and #reported == 0, "fremde Eingabe uebergangen")
         G.GetCurrentKeyBoardFocus = function() return nil end
-        -- Das Spiel hat den Link selbst eingesetzt: nichts.
+
+        -- 6) Das Spiel hat den Link selbst eingesetzt und die Zeile bleibt: nichts.
+        Fresh()
         eb = Box("PARTY", "")
+        active = eb
+        CH.NoteEdit(eb)
+        CH.OnLink(link)
+        eb:Insert(link)
+        clock = clock + 0.2 Run()
+        assert(opened == nil and #reported == 0, "trotz offener Zeile geoeffnet")
+
+        -- 7) Lange danach: ein Link woanders hin - nichts.
+        Fresh()
+        eb = Box("PARTY", "")
+        active = eb
+        CH.NoteEdit(eb)
+        G.IsShiftKeyDown = function() return false end
+        Close(eb)
+        clock = clock + 5
+        CH.OnLink(link)
+        Run()
+        assert(opened == nil and #reported == 0, "Link Sekunden spaeter noch aufgefangen")
+
+        -- 8) Beim Shift-Klick geschlossen, es kommt gar kein Link: gemeldet.
+        Fresh()
+        G.IsShiftKeyDown = function() return true end
+        eb = Box("PARTY", "")
+        active = eb
         CH.NoteEdit(eb)
         Close(eb)
-        CH.rescuedAt, opened = nil, nil
-        active = eb2
-        CH.OnLink(link)
-        assert(opened == nil, "trotz offener Zeile geoeffnet")
-        -- Zu spaet: nichts.
+        clock = clock + 1 Run()
+        assert(#reported == 1 and reported[1]:find("kein Link", 1, true), "Shift-Klick ohne Link nicht gemeldet")
+
+        -- 9) Klick in die Spielwelt mit Umschalt: gewollt zu, nicht gemeldet.
+        Fresh()
+        reported = {}
+        ER.MouseChain = function() return "nichts (Spielwelt)" end
         eb = Box("PARTY", "")
+        active = eb
         CH.NoteEdit(eb)
         Close(eb)
-        CH.closed.at = CH.closed.at - 5
-        CH.rescuedAt, active, opened = nil, nil, nil
-        CH.OnLink(link)
-        assert(opened == nil, "Link Sekunden spaeter noch aufgefangen")
-        -- Hoechstens einmal je Sekunde.
-        eb = Box("PARTY", "")
-        CH.NoteEdit(eb)
-        Close(eb)
-        active, opened = nil, nil
-        CH.rescuedAt = G.GetTime and G.GetTime() or 0
-        CH.OnLink(link)
-        assert(opened == nil, "Rettung in Schleife")
+        clock = clock + 1 Run()
+        assert(#reported == 0, "Klick in die Welt gemeldet")
+        ER.MouseChain = function() return "(ItemButton) < (Frame) < WeintCodexBags" end
+
         -- Art der Zeile wiederhergestellt.
         assert(CH.Prefix("WHISPER", "Rita") == "/w Rita " and CH.Prefix("CHANNEL", nil, 2) == "/2 "
                and CH.Prefix("GUILD") == "/g " and CH.Prefix("EMOTE") == nil, "Praefix falsch")
-        CH.rescuedAt, CH.closed = nil, nil
-        G.ChatFrame_OpenChat, G.ChatFrameUtil, G.ChatEdit_GetActiveWindow, G.GetCurrentKeyBoardFocus = saved[1], saved[2], saved[3], saved[4]
+        CH.closed, CH.lastState = nil, nil
+        G.ChatFrame_OpenChat, G.ChatFrameUtil, G.ChatEdit_GetActiveWindow, G.GetCurrentKeyBoardFocus,
+            G.C_Timer, G.GetTime, G.IsShiftKeyDown, G.IsMouseButtonDown, ER.Record, ER.Announce =
+            saved[1], saved[2], saved[3], saved[4], saved[5], saved[6], saved[7], saved[8], saved[9], saved[10]
+        ER.MouseChain = saved[11]
     end)
-    Check(ok, "Chat: Link beim Schliessen der Zeile aufgefangen" .. (ok and "" or (": " .. tostring(err))))
+    Check(ok, "Chat: Link beim Schliessen der Zeile aufgefangen, nachgeprueft, gemeldet" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.0.7.13: Rezept-Gegenstand im Tooltip - je eigenem Charakter.

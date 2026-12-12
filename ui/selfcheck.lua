@@ -74,6 +74,30 @@ Check("Fehler", function(add)
     end
 end)
 
+-- 1.1.11.5 (Meldung: "Shift-Klick schliesst die Chatzeile, kein Link" -
+-- nur bei einer Spielerin): Zaehler und Protokoll der Absicherung in
+-- ui/chat.lua - wer schloss die Zeile, kam der Link an, half das Oeffnen.
+Check("Chat: Verlinken", function(add)
+    local CH = WeintCodex.UIChat
+    if not (CH and CH.stats) then return end
+    if not (K.IsActive and K.IsActive("chat")) then
+        add(SC.OPEN, "Modul Chat ist aus – die Absicherung beim Verlinken ruht.")
+        return
+    end
+    local st = CH.stats
+    local style = _G.GetCVar and K.Plain(_G.GetCVar("chatStyle"))
+    add(st.failed > 0 and SC.BAD or SC.OK, string.format(
+        "%d Links in die Chatzeile, %d nach Schließen wieder geöffnet, %d geprüft ok, %d verloren, %d mal beim Shift-Klick geschlossen (Chatstil %s).",
+        st.links, st.rescues, st.verified, st.failed, st.closedShift, Show(style)))
+    local lines = CH.LogLines and CH.LogLines(12) or {}
+    if #lines == 0 then
+        add("", "   Noch nichts mitgeschrieben – einmal mit Shift einen Gegenstand in den Chat verlinken, dann wiederholen.")
+    else
+        add("", "   Zuletzt (Sekunden seit dem Laden):")
+        for _, l in ipairs(lines) do add("", "   " .. l) end
+    end
+end)
+
 Check("Geheime Werte", function(add)
     if type(_G.issecretvalue) == "function" then
         add(SC.OK, "Der Client kennt geheime Werte (issecretvalue) – WeintCodex rechnet nur mit offenen.")

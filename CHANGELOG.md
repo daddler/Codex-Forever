@@ -9,6 +9,17 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.11.5] – 2026-12-12
+
+Verlinken in den Chat: Rettung nachgebessert, Nachprüfung, Meldung mit Protokoll.
+
+### Behoben
+- Rückmeldung zu 1.1.11.4: „hat einmal geklappt, danach nicht mehr – die Zeile schließt sich kurz und öffnet dann leer“. `CH.NoteEdit` merkte den Text nur mit Fokus; kam der Link in die schon fokuslose (noch aktive) Zeile, fehlte er, und `CH.Reopen` öffnete leer. Jetzt: mitgeschrieben, solange die Zeile aktiv ist (ohne Fokus nur dazu, nie geleert – das Spiel leert sie beim Schließen); der Link wird für sich gemerkt und beim Öffnen angehängt, wenn er nicht im Text steht; jeder Link in die Chatzeile wird nach `CH.VERIFY` (0,15 s) nachgeprüft – fehlt er, wird er nachgetragen oder die Zeile ein zweites Mal geöffnet (`CH.TRIES` = 2). Die Sperre „höchstens einmal je Sekunde“ ist weg (Schleifen begrenzt `CH.TRIES`).
+
+### Neu
+- Wunsch des Inhabers („falls der nächste Fix nicht greift, einsehen, woran es liegt – am besten ein direkter Fehler mit Melde-Knopf“): `CH.Fail` legt einen Eintrag im Fehlerfenster an (`ER.Record("lua", "Chat: …")` + `ER.Announce`, einmal je Sitzung je Anlass, Melden & neu laden wie jeder Fehler; Art bleibt `lua`, der Vertrag der Fehlerberichte kennt nur `lua|blocked`). Anlässe: Link nach zwei Versuchen nicht in der Zeile; Zeile ging nicht wieder auf; Zeile bei gedrückter Umschalt- und Maustaste geschlossen und gar kein Link angekommen (nicht bei Klick in die Spielwelt). Anhang: Protokoll `CH.Log` (letzte 20 Zeilen: Zeile zu mit Umschalt/Maus/Tastaturfokus/Rahmen unter der Maus/Aufrufkette, wenn Lua-Code die Zeile schloss; Link angekommen; `HandleModifiedItemClick` erreicht; Rettung; Prüfung), Zähler, Chatstil, „Erst mit Enter zeigen“. Kein getippter Text im Protokoll, nur Längen.
+- `/wcui prüfen` → „Chat: Verlinken“: Zähler und die letzten zwölf Protokollzeilen.
+
 ## [1.1.11.4] – 2026-12-12
 
 Messenger ohne Fehler bei offener Chatzeile, Link-Rettung im Chat, Skill-Weg bei ausgelerntem Beruf zu.

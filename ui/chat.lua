@@ -1151,13 +1151,32 @@ end
 -- WeintCodex den Fall auf: schliesst sich die Chatzeile des Spiels und kommt
 -- kurz danach (CH.LINK_RESCUE) ein Link, oeffnet WeintCodex die Zeile mit
 -- derselben Art (/p, /g, /w Name ...) und dem Getippten wieder und setzt den
--- Link ein. Schliesst sie sich kurz NACH einem Link, ebenso. Mit Enter oder
--- Escape geschlossen = gewollt, nichts passiert. Nie im Kampf, nie wenn eine
--- andere Eingabe den Fokus hat, hoechstens einmal je Sekunde.
+-- Link ein. Mit Enter oder Escape geschlossen = gewollt, nichts passiert.
+-- Nie im Kampf, nie wenn eine andere Eingabe den Fokus hat.
+--
+-- 1.1.11.5 (Rueckmeldung: "hat einmal geklappt, danach nicht mehr - die
+-- Zeile schliesst sich kurz und oeffnet dann leer"): 1.1.11.4 nahm den Text
+-- nur, solange die Zeile den Fokus hatte - kam der Link in die schon
+-- fokuslose Zeile, fehlte er im Gemerkten, und die Zeile ging leer wieder
+-- auf. Jetzt:
+--   * der Link wird fuer sich gemerkt (CH.lastLink) und beim Oeffnen
+--     angehaengt, wenn er nicht schon im Text steht;
+--   * jeder Link in die Chatzeile wird nach CH.VERIFY s nachgeprueft (Zeile
+--     offen, Link drin?) - wenn nicht, ein zweiter Versuch (CH.TRIES);
+--   * scheitert auch der, kommt das Fehlerfenster mit "Melden", samt
+--     Protokoll der letzten Sekunden (CH.Log): wer den Fokus nahm, was unter
+--     der Maus lag, die Aufrufkette, wenn Lua-Code die Zeile schloss;
+--   * schliesst sich die Zeile bei gedrueckter Umschalt- und Maustaste und
+--     kommt gar kein Link, ebenso gemeldet;
+--   * /wcui pruefen zeigt Zaehler und Protokoll (Pruefung "Chat: Verlinken").
 CH.LINK_RESCUE = 0.8
+CH.VERIFY = 0.15
+CH.TRIES = 2
+CH.LOG_MAX = 40
 CH.SLASH = { SAY = "/s ", YELL = "/y ", PARTY = "/p ", RAID = "/ra ", GUILD = "/g ", OFFICER = "/o ",
              INSTANCE_CHAT = "/i ", RAID_WARNING = "/rw " }
-CH.rescues = 0
+CH.stats = { rescues = 0, verified = 0, failed = 0, closedShift = 0, links = 0 }
+CH.log = {}
 local live = {}       -- je Zeile: was gerade geschrieben wird { kind, tell, chan, text }
 local function ActiveEdit()
     local util = _G.ChatFrameUtil
@@ -1167,7 +1186,67 @@ local function ActiveEdit()
     return ok and type(eb) == "table" and eb or nil
 end
 CH.ActiveEdit = ActiveEdit
-local function Now() return _G.GetTime and _G.GetTime() or 0 end
+local function Now()
+    local t = _G.GetTime and K.Plain(_G.GetTime())
+    return type(t) == "number" and t or 0
+end
+local function Name(f)
+    if type(f) ~= "table" then return "nichts" end
+    local ok, n = pcall(f.GetName, f)
+    n = ok and K.Plain(n) or nil
+    if type(n) == "string" and n ~= "" then return n end
+    local ok2, ot = pcall(f.GetObjectType, f)
+    return "(" .. tostring(ok2 and K.Plain(ot) or "?") .. ")"
+end
+local function Down(fn, arg)
+    if type(fn) ~= "function" then return false end
+    local ok, v = pcall(fn, arg)
+    return ok and K.Bool(v, false) or false
+end
+local function Shift() return Down(_G.IsShiftKeyDown) end
+local function MouseDown() return Down(_G.IsMouseButtonDown, "LeftButton") or Down(_G.IsMouseButtonDown, "RightButton") end
+local function KeyFocus()
+    local f = _G.GetCurrentKeyBoardFocus
+    if type(f) ~= "function" then return nil end
+    local ok, kb = pcall(f)
+    return ok and type(kb) == "table" and kb or nil
+end
+local function TextOf(eb)
+    local t = eb and eb.GetText and K.Plain(eb:GetText())
+    return type(t) == "string" and t or nil
+end
+local function Has(text, link)
+    return type(text) == "string" and type(link) == "string" and text:find(link, 1, true) ~= nil
+end
+
+-- Protokoll: Zeit seit dem Laden und eine Zeile Text (nur Namen von
+-- Rahmen, Art der Zeile, Laengen - nie, was jemand schreibt).
+function CH.Log(text)
+    local l = CH.log
+    l[#l + 1] = string.format("%8.2f  %s", Now(), tostring(text):sub(1, 160))
+    while #l > CH.LOG_MAX do table.remove(l, 1) end
+end
+function CH.LogLines(n)
+    local out, l = {}, CH.log
+    for i = math.max(1, #l - (n or CH.LOG_MAX) + 1), #l do out[#out + 1] = l[i] end
+    return out
+end
+-- Wer hat die Zeile geschlossen? Lua-Code, der ClearFocus/SetFocus ruft,
+-- steht in der Aufrufkette; ein Klick des Spiels nicht (dann leer).
+function CH.Culprit()
+    if type(_G.debugstack) ~= "function" then return "" end
+    local ok, st = pcall(_G.debugstack, 2, 14, 0)
+    if not ok or type(st) ~= "string" then return "" end
+    local parts = {}
+    for line in st:gmatch("[^\n]+") do
+        local where = line:match("[Ii]nterface[/\\]([^\"%]]-:%d+)") or line:match("AddOns[/\\]([^\"%]]-:%d+)")
+        if where and not where:find("ui[/\\]chat%.lua") then
+            parts[#parts + 1] = where
+            if #parts >= 4 then break end
+        end
+    end
+    return table.concat(parts, " < ")
+end
 
 function CH.Prefix(kind, tell, chan)
     if CH.SLASH[kind] then return CH.SLASH[kind] end
@@ -1176,63 +1255,157 @@ function CH.Prefix(kind, tell, chan)
     return nil
 end
 
+-- Mitschreiben, solange die Zeile die aktive ist (mit oder ohne Fokus -
+-- ein Link kann in die schon fokuslose Zeile kommen). Beim Schliessen
+-- leert das Spiel sie erst, wenn sie nicht mehr aktiv ist: das bleibt aussen vor.
 function CH.NoteEdit(eb)
-    if K.InCombat() or not (eb.HasFocus and K.Bool(eb:HasFocus(), false)) then return end
+    if K.InCombat() then return end
+    local focused = eb.HasFocus and K.Bool(eb:HasFocus(), false)
+    if not focused and ActiveEdit() ~= eb then return end
+    local text = TextOf(eb)
+    -- Ohne Fokus nur dazu (ein Link kam an), nie geleert: beim Schliessen
+    -- leert das Spiel die Zeile, das Getippte soll bleiben.
+    if not focused and (text == nil or text == "") then return end
     local st = live[eb] or {}
     live[eb] = st
     st.kind = eb.GetAttribute and K.Plain(eb:GetAttribute("chatType")) or nil
     st.tell = eb.GetAttribute and K.Plain(eb:GetAttribute("tellTarget")) or nil
     st.chan = eb.GetAttribute and K.Plain(eb:GetAttribute("channelTarget")) or nil
-    local text = eb.GetText and K.Plain(eb:GetText())
-    st.text = type(text) == "string" and text or ""
+    st.text = text or st.text or ""
 end
 
+-- Die Zeile wieder oeffnen: Art, Getipptes, Link (falls noch nicht drin).
 function CH.Reopen(c, link)
-    if K.InCombat() or Now() - (CH.rescuedAt or -10) < 1 then return false end
+    if K.InCombat() then CH.Log("Rettung: im Kampf, nichts getan") return false end
     if ActiveEdit() then return false end
-    local kb = _G.GetCurrentKeyBoardFocus and _G.GetCurrentKeyBoardFocus()
-    if kb then return false end
+    local kb = KeyFocus()
+    if kb then CH.Log("Rettung: Tastatur bei " .. Name(kb) .. ", nichts getan") return false end
     local prefix = CH.Prefix(c.kind, c.tell, c.chan)
     local open = (_G.ChatFrameUtil and _G.ChatFrameUtil.OpenChat) or _G.ChatFrame_OpenChat
-    if not (prefix and open) then return false end
+    if not (prefix and open) then CH.Log("Rettung: Art " .. tostring(c.kind) .. " unbekannt") return false end
     CH.rescuedAt = Now()
-    if not pcall(open, prefix, c.frame) then return false end
+    local okOpen, err = pcall(open, prefix, c.frame)
+    if not okOpen then CH.Log("Rettung: Öffnen gescheitert: " .. tostring(err)) return false end
     local eb = ActiveEdit()
-    if not (eb and eb.Insert) then return false end
-    local text = (c.text or "") .. (link or "")
+    if not (eb and eb.Insert) then CH.Log("Rettung: geöffnet, aber keine aktive Zeile") return false end
+    local text = c.text or ""
+    if type(link) == "string" and link ~= "" and not Has(text, link) then text = text .. link end
     if text ~= "" then pcall(eb.Insert, eb, text) end
-    CH.rescues = CH.rescues + 1
+    CH.stats.rescues = CH.stats.rescues + 1
+    CH.Log(string.format("Rettung: Zeile (%s) geöffnet, %d Zeichen eingesetzt%s", tostring(c.kind), #text,
+        Has(text, link) and ", Link drin" or ""))
     return true
+end
+
+-- Fehlerfenster mit "Melden" (ui/errors.lua) - einmal je Sitzung je Anlass.
+function CH.Fail(reason)
+    CH.stats.failed = CH.stats.failed + 1
+    CH.Log("GESCHEITERT: " .. reason)
+    local ER = WeintCodex.UIErrors
+    if not (ER and ER.Record and ER.Announce) then return false end
+    local lines = { "Chat-Verlinken, Protokoll (Sekunden seit dem Laden):" }
+    for _, l in ipairs(CH.LogLines(20)) do lines[#lines + 1] = "  " .. l end
+    lines[#lines + 1] = string.format("Zähler: %d Links, %d gerettet, %d geprüft ok, %d gescheitert, %d mit Umschalt geschlossen",
+        CH.stats.links, CH.stats.rescues, CH.stats.verified, CH.stats.failed, CH.stats.closedShift)
+    lines[#lines + 1] = "Chatstil " .. tostring(_G.GetCVar and K.Plain(_G.GetCVar("chatStyle")))
+        .. " · Erst mit Enter zeigen " .. tostring(Opt("editOnEnter"))
+    local ok, e = pcall(ER.Record, "lua", "Chat: " .. reason, "", table.concat(lines, "\n"))
+    if ok and e then pcall(ER.Announce, e) end
+    return ok
+end
+
+-- Nach CH.VERIFY s: steht der Link in einer offenen Zeile?
+function CH.Verify(link, tries)
+    local t = _G.C_Timer
+    if not (t and t.After) then return end
+    local at = CH.linkAt
+    t.After(CH.VERIFY, function()
+        if CH.linkAt ~= at then return end                    -- neuer Link, der prueft selbst
+        if (CH.sentAt or -10) >= at then CH.stats.verified = CH.stats.verified + 1 return end
+        local eb = ActiveEdit()
+        local text = TextOf(eb)
+        if eb and Has(text, link) then
+            CH.stats.verified = CH.stats.verified + 1
+            CH.Log("Prüfung: Link steht in " .. Name(eb))
+            return
+        end
+        if eb and type(text) ~= "string" then CH.Log("Prüfung: Text nicht lesbar – unbekannt, kein Fehler") return end
+        CH.Log(eb and ("Prüfung: Zeile offen, Link fehlt (" .. #text .. " Zeichen)") or "Prüfung: keine Zeile offen")
+        if K.InCombat() then return end
+        if tries >= CH.TRIES then
+            CH.Fail("Link verloren – die Chatzeile schließt sich beim Verlinken, auch nach " .. CH.TRIES .. " Versuchen")
+            return
+        end
+        local c = CH.closed or CH.lastState
+        if eb and eb.Insert then
+            pcall(eb.Insert, eb, link)
+            CH.Log("Prüfung: Link nachgetragen")
+        elseif not (c and CH.Reopen(c, link)) then
+            CH.Fail("Link verloren – die Chatzeile ließ sich nicht wieder öffnen")
+            return
+        end
+        CH.closed = nil
+        CH.Verify(link, tries + 1)
+    end)
 end
 
 function CH.OnClosed(eb)
     local st = live[eb]
     live[eb] = nil
-    if not st or K.InCombat() then CH.closed = nil return end
+    if K.InCombat() then CH.closed = nil return end
+    local shift, mouse = Shift(), MouseDown()
+    local ER = WeintCodex.UIErrors
+    local under = (ER and ER.MouseChain and ER.MouseChain()) or "?"
+    local culprit = CH.Culprit()
+    CH.Log(string.format("Zeile zu: %s, Umschalt %s, Maus %s, Tastatur bei %s, unter der Maus %s%s",
+        Name(eb), shift and "ja" or "nein", mouse and "ja" or "nein", Name(KeyFocus()), under,
+        culprit ~= "" and (", Aufruf " .. culprit) or ""))
+    -- Klick in die Spielwelt schliesst die Zeile mit Absicht - kein Fall.
+    local onWorld = under:find("^nichts") or under:find("^WorldFrame")
+    if not st then CH.closed = nil return end
     st.at, st.eb, st.frame = Now(), eb, eb.chatFrame
-    CH.closed = st
-    -- Link kurz vor dem Schliessen: steht schon im Getippten - nach Enter-
-    -- und Escape-Haken (die laufen nach diesem) noch einmal nachsehen.
-    if CH.linkAt and st.at - CH.linkAt < 0.3 and _G.C_Timer and _G.C_Timer.After then
-        _G.C_Timer.After(0, function()
-            if CH.closed == st then CH.closed = nil CH.Reopen(st, "") end
-        end)
+    CH.closed, CH.lastState = st, st
+    -- Beim Shift-Klick geschlossen: kommt kein Link, ist genau ihr Fall -
+    -- melden (das Spiel hat dann gar nicht verlinkt).
+    if shift and mouse and not onWorld then
+        CH.stats.closedShift = CH.stats.closedShift + 1
+        local t = _G.C_Timer
+        if t and t.After then
+            t.After(CH.LINK_RESCUE, function()
+                if CH.closed == st and (CH.linkAt or -10) < st.at and (CH.sentAt or -10) < st.at and not ActiveEdit() then
+                    CH.Fail("Chatzeile beim Shift-Klick geschlossen, es kam kein Link an")
+                end
+            end)
+        end
     end
 end
 
 -- Mit Enter gesendet oder mit Escape verworfen: gewollt geschlossen.
 function CH.OnSent(eb)
     live[eb] = nil
+    CH.sentAt = Now()
     if CH.closed and CH.closed.eb == eb then CH.closed = nil end
 end
 
 function CH.OnLink(link)
     if type(link) ~= "string" or link == "" then return end
-    local c = CH.closed
-    if ActiveEdit() then CH.linkAt = Now() return end
-    if not c or Now() - c.at > CH.LINK_RESCUE then return end
-    CH.closed = nil
-    CH.Reopen(c, link)
+    local now = Now()
+    if CH.linkAt == now and CH.lastLink == link then return end   -- beide Haken, ein Link
+    local eb, c = ActiveEdit(), CH.closed
+    local recent = c and now - c.at <= CH.LINK_RESCUE
+    if not eb and not recent then return end                      -- Link woanders hin (Suche, Messenger ...)
+    CH.lastLink, CH.linkAt = link, now
+    CH.stats.links = CH.stats.links + 1
+    CH.Log(string.format("Link: Zeile %s, Tastatur bei %s, Umschalt %s", eb and Name(eb) or "zu",
+        Name(KeyFocus()), Shift() and "ja" or "nein"))
+    if not eb then
+        CH.closed = nil
+        if not CH.Reopen(c, link) then
+            if not K.InCombat() and not KeyFocus() then CH.Fail("Link verloren – die Chatzeile war schon zu und ging nicht wieder auf") end
+            return
+        end
+    end
+    CH.Verify(link, 1)
 end
 
 function CH.HookEdit(eb)
@@ -1279,6 +1452,14 @@ function CH.HookLinks()
     -- Shift-Klick auf einen Stapel oeffnet ohne Chatzeile das Teilen-Fenster;
     -- kam der Link gerade durch die Rettung an, gleich wieder zu (wie im
     -- Messenger: Hide, nie Cancel - das schriebe Felder aus Addon-Code).
+    -- Protokoll: kam der Klick mit Taste ueberhaupt beim Spiel an?
+    if type(_G.HandleModifiedItemClick) == "function" then
+        pcall(_G.hooksecurefunc, "HandleModifiedItemClick", function(link)
+            if CH.closed or ActiveEdit() then
+                CH.Log("Klick mit Taste beim Spiel angekommen, Link " .. (type(K.Plain(link)) == "string" and "ja" or "nein"))
+            end
+        end)
+    end
     local ssf = _G.StackSplitFrame
     if type(ssf) == "table" and ssf.HookScript then
         ssf:HookScript("OnShow", function(self)
