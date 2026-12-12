@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.12.1",
+        date    = "12.12.2026",
+        notes   = {
+            "|cff7C6CFFBattle.net-Freunden antworten geht wieder|r: Wer dir über Battle.net flüsterte, bekam deine Antwort über die Chatzeile nicht – stattdessen kam „'6' kann nicht angeflüstert werden“. Die Chatzeile zielt jetzt auf den Namen deines Freundes.",
+        },
+    },
+    {
         version = "1.1.12.0",
         date    = "12.12.2026",
         notes   = {

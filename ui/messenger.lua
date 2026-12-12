@@ -521,6 +521,22 @@ function MS.Leftover(rest)
     return true
 end
 
+-- Name eines Battle.net-Gespraechs, wie ihn die Chatzeile des Spiels als
+-- Ziel braucht: vom Client zur Nummer (gilt fuer diese Sitzung), sonst der
+-- Absendername der Nachricht. Nie die Nummer selbst.
+function MS.BNetName(c)
+    if not (c and c.bn) then return nil end
+    local id = tonumber(c.target)
+    local bn = _G.C_BattleNet
+    if id and bn and bn.GetAccountInfoByID then
+        local ok, info = pcall(bn.GetAccountInfoByID, id)
+        local n = ok and type(info) == "table" and K.Plain(info.accountName) or nil
+        if type(n) == "string" and n ~= "" then return n end
+    end
+    if type(c.name) == "string" and c.name ~= "" and not tonumber(c.name) then return c.name end
+    return nil
+end
+
 local function OpenGameReply(c, text)
     if Fighting() then
         MS.stats.combatKept = (MS.stats.combatKept or 0) + 1
@@ -549,8 +565,20 @@ local function OpenGameReply(c, text)
         text, rest = K.ChatSafe(text, K.CHAT_MAX - #head)
     end
     if c.bn then
+        -- 1.1.12.1 (Meldung mit Bild: "'6' kann nicht angefluestert werden",
+        -- bei jedem Battle.net-Fluestern, Antworten geht nicht): die Chatzeile
+        -- des Spiels will den NAMEN des Kontos (wie ChatFrame_ReplyTell mit
+        -- dem Absender), nicht die Nummer. Mit der Nummer zielte sie auf
+        -- einen Spieler "6" - beim Enter kam die Meldung des Spiels.
+        local name = MS.BNetName(c)
+        if not name then
+            MS.stats.bnNoName = (MS.stats.bnNoName or 0) + 1
+            print(WeintCodex.ColorText("accent", "[WeintCodex]") .. " "
+                .. tostring(c.name or "?") .. ": Das Spiel nennt den Battle.net-Namen gerade nicht – antworte im Messenger oder mit R.")
+            return false
+        end
         local f = (_G.ChatFrameUtil and _G.ChatFrameUtil.SendBNetTell) or _G.ChatFrame_SendBNetTell
-        if f and pcall(f, c.target) then
+        if f and pcall(f, name) then
             MS.Leftover(rest)
             if text and text ~= "" then
                 local eb = (_G.ChatFrameUtil and _G.ChatFrameUtil.GetActiveWindow and _G.ChatFrameUtil.GetActiveWindow())

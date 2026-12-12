@@ -1443,7 +1443,15 @@ function CH.Reopen(c, link)
     local open = (_G.ChatFrameUtil and _G.ChatFrameUtil.OpenChat) or _G.ChatFrame_OpenChat
     if not (prefix and open) then CH.Log("Rettung: Art " .. tostring(c.kind) .. " unbekannt") return false end
     CH.rescuedAt = Now()
-    local okOpen, err = pcall(open, prefix, c.frame)
+    -- 1.1.12.1: Battle.net-Fluestern wie das Spiel selbst (ChatFrame_ReplyTell)
+    -- ueber den Namen des Kontos, nicht als "/w Name".
+    local bnTell = (_G.ChatFrameUtil and _G.ChatFrameUtil.SendBNetTell) or _G.ChatFrame_SendBNetTell
+    local okOpen, err
+    if c.kind == "BN_WHISPER" and bnTell and type(c.tell) == "string" and c.tell ~= "" then
+        okOpen, err = pcall(bnTell, c.tell)
+    else
+        okOpen, err = pcall(open, prefix, c.frame)
+    end
     if not okOpen then CH.Log("Rettung: Öffnen gescheitert: " .. tostring(err)) return false end
     local eb = ActiveEdit()
     if not (eb and eb.Insert) then CH.Log("Rettung: geöffnet, aber keine aktive Zeile") return false end

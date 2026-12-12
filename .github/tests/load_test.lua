@@ -10379,7 +10379,16 @@ do
         assert(opened[#opened] == "/w Anna-Testrealm ", "Klick in die Antwortzeile: " .. tostring(opened[#opened]))
         assert(MS.Send("w:Anna", "gleich") == true and opened[#opened] == "/w Anna-Testrealm gleich", "Chatzeile: " .. tostring(opened[#opened]))
         MS.Send("bn:42", "ok")
-        assert(bnTell[#bnTell] == 42, "Battle.net-Antwort")
+        -- 1.1.12.1: der Name, nie die Nummer ("'6' kann nicht angefluestert werden").
+        assert(bnTell[#bnTell] == MS.conv["bn:42"].name and type(bnTell[#bnTell]) == "string",
+            "Battle.net-Antwort zielt auf " .. tostring(bnTell[#bnTell]))
+        do
+            local savedBN = G.C_BattleNet
+            G.C_BattleNet = { GetAccountInfoByID = function(id) return id == 42 and { accountName = "|Kq42|k" } or nil end }
+            MS.Send("bn:42", "ok")
+            assert(bnTell[#bnTell] == "|Kq42|k", "Name vom Client nicht genommen")
+            G.C_BattleNet = savedBN
+        end
 
         -- Direkt: gesendet; gesperrt -> abgeschaltet, gemerkt, Text in die Chatzeile.
         local sentDirect = {}
@@ -10825,7 +10834,7 @@ do
         assert(MS.current == "bn:31" and #opened == nOpen + 1, "Battle.net: Chatzeile zielte schon richtig")
         eb:SetAttribute("tellTarget", "Jemandanders")
         R()
-        assert(#opened == nOpen + 2 and opened[#opened] == "bn:31", "Battle.net: Chatzeile nicht neu gezielt")
+        assert(#opened == nOpen + 2 and opened[#opened] == "bn:Bnfreund", "Battle.net: Chatzeile nicht neu gezielt: " .. tostring(opened[#opened]))
         nOpen = #opened
         -- Gespraech inzwischen geschlossen: nichts, und nicht neu angelegt.
         MS.Close("bn:31")

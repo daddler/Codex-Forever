@@ -9,6 +9,13 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.12.1] – 2026-12-12
+
+Battle.net-Flüstern: Antwort über die Chatzeile zielte auf die Nummer statt auf den Namen.
+
+### Behoben
+- Meldung mit Bild: bei jedem Battle.net-Flüstern „'6' kann nicht angeflüstert werden. Möglicherweise sind die Blizzard-Dienste nicht verfügbar.“, direkt antworten ging nicht. Ursache: `OpenGameReply` (Messenger, ohne „direkt senden“, Taste R, Klick in die Antwortzeile) gab `ChatFrame_SendBNetTell` die Kontonummer des Gesprächs (`c.target`) statt des Namens; das Spiel nimmt `tellTarget` als Namen (wie `ChatFrame_ReplyTell` mit dem Absender) und meldete beim Senden `BN_UNABLE_TO_RESOLVE_NAME` mit „6“. `MS.EditAimsAt` verglich schon mit dem Namen – darum zielte R jedes Mal neu. Der Prüflauf hatte die Nummer als richtig festgeschrieben. Jetzt `MS.BNetName`: Name vom Client (`C_BattleNet.GetAccountInfoByID(...).accountName`), sonst der Absendername; ohne Namen ein Hinweis statt einer falschen Zeile. Direktes Senden (`BNSendWhisper` mit Nummer) war richtig und bleibt. Die Rettung beim Verlinken (`CH.Reopen`) öffnet Battle.net-Flüstern ebenfalls über `SendBNetTell` mit Namen statt „/w Name“.
+
 ## [1.1.12.0] – 2026-12-12
 
 Vier Wünsche einer Spielerin: Gespräche mit einem Klick, Restzeit an Gruppenbuffs, Questlinks mit Status, Ton beim Entfluchen.
