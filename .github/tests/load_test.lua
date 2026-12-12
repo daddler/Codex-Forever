@@ -14241,6 +14241,51 @@ do
         _G.FCF_GetCurrentChatFrame = nil
     end)
     Check(ok, "Chat: Fenster, Reiter, Eingabezeile, Knopfspalte" .. (ok and "" or (": " .. tostring(err))))
+
+    -- 1.1.11.6: Knopfleiste nie unter der Reiterleiste; verdeckt -> angehoben, sonst gemeldet.
+    ok, err = pcall(function()
+        local CH, ER, G = WeintCodex.UIChat, WeintCodex.UIErrors, _G
+        local row, qj = G.WeintCodexChatTabRow, G.QuickJoinToastButton
+        assert(row and qj and qj:GetParent() == row, "Knopfleiste fehlt")
+        local saved = { G.GeneralDockManager, G.GetMouseFoci, ER.Record, ER.Announce, row.SetFrameStrata, row.GetFrameStrata, row.IsMouseOver }
+        row.SetFrameStrata = function(self, v) self._strata = v end
+        row.GetFrameStrata = function(self) return self._strata or "LOW" end
+        row.IsMouseOver = function() return true end
+        local function Fake(name, strata, level)
+            return { GetName = function() return name end, GetFrameStrata = function() return strata end,
+                     GetFrameLevel = function() return level end, GetParent = function() return G.UIParent end }
+        end
+        G.GeneralDockManager = Fake("GeneralDockManager", "MEDIUM", 20)
+        row._strata = "LOW"
+        assert(CH.LiftTabRow() and row:GetFrameStrata() == "MEDIUM" and row:GetFrameLevel() == 30,
+            "Knopfleiste unter der Reiterleiste: " .. row:GetFrameStrata() .. "/" .. row:GetFrameLevel())
+        local reported = {}
+        ER.Record = function(_, msg, _, extra) reported[#reported + 1] = msg return { key = msg, extra = extra } end
+        ER.Announce = function() end
+        CH.buttonCovered = nil
+        -- Klick trifft den Knopf: nichts.
+        G.GetMouseFoci = function() return { qj } end
+        CH.OnMouseDown()
+        assert(#reported == 0 and CH.buttonCovered == nil, "Knopf getroffen und doch verdeckt")
+        -- Verdeckt von einem Rahmen auf HIGH: angehoben, nicht gemeldet.
+        local cover = Fake("IrgendeinRahmen", "HIGH", 50)
+        G.GetMouseFoci = function() return { cover } end
+        CH.OnMouseDown()
+        assert(row:GetFrameStrata() == "HIGH" and row:GetFrameLevel() == 60 and #reported == 0, "nicht angehoben")
+        -- Derselbe Rahmen faengt wieder: gemeldet.
+        CH.OnMouseDown()
+        assert(#reported == 1 and reported[1]:find("IrgendeinRahmen", 1, true), "verdeckt nicht gemeldet")
+        -- Ueber Menues/Dialoge nie: gemeldet, nicht angehoben.
+        CH.buttonCovered = nil
+        G.GetMouseFoci = function() return { Fake("EinMenue", "FULLSCREEN_DIALOG", 5) } end
+        CH.OnMouseDown()
+        assert(row:GetFrameStrata() == "HIGH" and #reported == 2, "ueber ein Menue gehoben")
+        assert(#CH.ButtonLines() >= 2, "Stand der Knoepfe fehlt")
+        CH.buttonCovered = nil
+        G.GeneralDockManager, G.GetMouseFoci, ER.Record, ER.Announce = saved[1], saved[2], saved[3], saved[4]
+        row.SetFrameStrata, row.GetFrameStrata, row.IsMouseOver = saved[5], saved[6], saved[7]
+    end)
+    Check(ok, "Chat: Knopfleiste über der Reiterleiste, verdeckt angehoben oder gemeldet" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- Taschen: alle Plaetze aller Taschen, als Knoepfe des Spiels.

@@ -9,6 +9,13 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.11.6] – 2026-12-12
+
+Knöpfe des Spiels in der Reiterzeile wieder bedienbar, mit Selbstprüfung.
+
+### Behoben
+- Meldung mit Bild: eine Spielerin kann die Knöpfe oben rechts im Chat (Knöpfe des Spiels „Klein in der Reiterzeile“, ab Werk) nicht mehr bedienen; Einstellungen ab Werk. Befund im Code: die Knopfleiste `WeintCodexChatTabRow` lag auf der Schicht des Chatfensters (LOW, Stufe +5), die Reiterleiste `GeneralDockManager` hebt WeintCodex mit „Flache Reiter“ auf MEDIUM (`RaiseDock`) – sie spannt über die ganze Reiterzeile, also auch über die Knöpfe. Ob sie dort Klicks fängt, hängt vom Client ab; **gemessen ist es nicht**, auch nicht, warum es nur bei ihr auffällt. Jetzt: `CH.LiftTabRow` legt die Leiste auf die höhere Schicht von Chatfenster und Reiterleiste, Stufe +10 (auch nach jedem `RaiseDock`). Zusätzlich `CH.OnMouseDown` auf `GLOBAL_MOUSE_DOWN`: liegt die Maus über der Leiste und bekommt ein fremder Rahmen den Klick, hebt WeintCodex die Leiste über ihn (höchstens Schicht HIGH, nie über Menüs/Dialoge, nie im Kampf) und schreibt es mit (`CH.Log`); fängt derselbe Rahmen wieder oder ist er höher, Fehlerfenster mit „Melden“ (`CH.FailButtons`, Anhang: Protokoll, Schicht/Stufe von Leiste, Reiterleiste und jedem Knopf, `CH.ButtonLines`). `/wcui prüfen` → „Chat: Knöpfe“.
+
 ## [1.1.11.5] – 2026-12-12
 
 Verlinken in den Chat: Rettung nachgebessert, Nachprüfung, Meldung mit Protokoll.

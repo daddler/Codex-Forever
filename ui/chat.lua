@@ -475,6 +475,8 @@ function RaiseDock()
     dockGuard = true
     dock:SetFrameStrata("MEDIUM")
     dockGuard = false
+    -- 1.1.11.6: die Knopfleiste bleibt ueber der Reiterleiste.
+    if CH.LiftTabRow then CH.LiftTabRow() end
     if not dockHooked and _G.hooksecurefunc then
         dockHooked = true
         _G.hooksecurefunc(dock, "SetFrameStrata", function(_, v)
@@ -544,8 +546,7 @@ local function LayoutTabRow()
     tabrow:ClearAllPoints()
     tabrow:SetPoint("TOPRIGHT", cf, "TOPRIGHT", PAD - 2, TAB_H + 2)
     tabrow:SetSize(120, TAB_H - 2)
-    tabrow:SetFrameStrata(cf:GetFrameStrata() or "LOW")
-    tabrow:SetFrameLevel((cf:GetFrameLevel() or 1) + 5)
+    CH.LiftTabRow()
     local x = 0
     for _, n in ipairs(COLUMN_BUTTONS) do
         local b = _G[n]
@@ -563,6 +564,163 @@ local function LayoutTabRow()
     tabrow:Show()
 end
 CH.LayoutTabRow = LayoutTabRow
+
+-- 1.1.11.6 (Meldung mit Bild: "eine Spielerin kann die Knoepfe oben rechts
+-- im Chat nach dem Update nicht mehr bedienen"). Die Knopfleiste lag auf der
+-- Schicht des Chatfensters (LOW), die Reiterleiste des Spiels hebt
+-- WeintCodex mit "flache Reiter" auf MEDIUM (RaiseDock) - sie liegt ueber
+-- der ganzen Breite der Reiterzeile, also auch ueber den Knoepfen. Ob sie
+-- dort Klicks faengt, haengt vom Client ab; gemessen ist es nicht. Jetzt:
+--   * die Knopfleiste liegt nie unter Chatfenster oder Reiterleiste
+--     (hoehere Schicht der beiden, Stufe darueber);
+--   * faengt beim Klick trotzdem ein anderer Rahmen die Maus ueber der
+--     Knopfleiste (GLOBAL_MOUSE_DOWN), hebt WeintCodex sie ueber diesen -
+--     nur bis Schicht HIGH, nie ueber Menues und Dialoge, nie im Kampf - und
+--     schreibt es mit (CH.Log, /wcui pruefen "Chat: Knoepfe"); hilft auch
+--     das nicht, kommt das Fehlerfenster mit "Melden".
+CH.STRATA = { BACKGROUND = 1, LOW = 2, MEDIUM = 3, HIGH = 4, DIALOG = 5, FULLSCREEN = 6,
+              FULLSCREEN_DIALOG = 7, TOOLTIP = 8 }
+CH.LIFT_MAX = "HIGH"
+CH.buttonStats = { clicks = 0, covered = 0, lifted = 0 }
+local function StrataOf(f)
+    local ok, v = pcall(f.GetFrameStrata, f)
+    v = ok and K.Plain(v) or nil
+    return CH.STRATA[v] and v or "LOW"
+end
+local function LevelOf(f)
+    local ok, v = pcall(f.GetFrameLevel, f)
+    v = ok and K.Plain(v) or nil
+    return type(v) == "number" and v or 1
+end
+-- Ueber diese Rahmen legen (Schicht, Stufe); ohne Angabe: Chat und Reiterleiste.
+function CH.LiftTabRow(over)
+    if not tabrow or K.InCombat() then return false end
+    local strata, level = "LOW", 1
+    local list = over and { over } or { _G.ChatFrame1, _G.GeneralDockManager }
+    for _, f in ipairs(list) do
+        if type(f) == "table" and f.GetFrameStrata then
+            local fs, fl = StrataOf(f), LevelOf(f)
+            if CH.STRATA[fs] > CH.STRATA[strata] then strata, level = fs, fl
+            elseif fs == strata and fl > level then level = fl end
+        end
+    end
+    if CH.STRATA[strata] > CH.STRATA[CH.LIFT_MAX] then return false end
+    -- nie tiefer als bisher (ein frueheres Anheben bleibt)
+    local cur = StrataOf(tabrow)
+    if over and CH.STRATA[cur] > CH.STRATA[strata] then return true end
+    tabrow:SetFrameStrata(strata)
+    tabrow:SetFrameLevel(math.min(level + 10, 9000))
+    return true
+end
+
+local function IsOurs(f)
+    for _ = 1, 6 do
+        if type(f) ~= "table" then return false end
+        if f == tabrow then return true end
+        local ok, p = pcall(f.GetParent, f)
+        f = ok and p or nil
+    end
+    return false
+end
+local function MouseTop()
+    if _G.GetMouseFoci then
+        local ok, a, b = pcall(_G.GetMouseFoci)
+        if not ok then return nil end
+        if type(a) == "table" and type(a[1]) == "table" then return a[1] end
+        if type(a) == "table" and a.GetObjectType then return a end
+        return type(b) == "table" and b or nil
+    end
+    if _G.GetMouseFocus then
+        local ok, f = pcall(_G.GetMouseFocus)
+        return ok and type(f) == "table" and f or nil
+    end
+    return nil
+end
+local function FrameName(f)
+    if type(f) ~= "table" then return "nichts (Spielwelt)" end
+    local ok, n = pcall(f.GetName, f)
+    n = ok and K.Plain(n) or nil
+    if type(n) == "string" and n ~= "" then return n end
+    local pok, p = pcall(f.GetParent, f)
+    local pn = pok and type(p) == "table" and select(2, pcall(p.GetName, p)) or nil
+    return "(Rahmen" .. (type(pn) == "string" and (" in " .. pn) or "") .. ")"
+end
+
+-- Ein Klick irgendwo: liegt die Maus ueber der Knopfleiste, wer bekommt ihn?
+function CH.OnMouseDown()
+    if not (tabrow and tabrow:IsShown()) then return end
+    local okOver, over = pcall(tabrow.IsMouseOver, tabrow)
+    if not (okOver and K.Bool(over, false)) then return end
+    local top = MouseTop()
+    CH.buttonStats.clicks = CH.buttonStats.clicks + 1
+    if IsOurs(top) then
+        CH.Log("Knopfleiste: Klick trifft " .. FrameName(top))
+        CH.buttonCovered = nil
+        return
+    end
+    if type(top) ~= "table" then return end           -- Luecke zwischen den Knoepfen
+    CH.buttonStats.covered = CH.buttonStats.covered + 1
+    local name = FrameName(top)
+    CH.Log(string.format("Knopfleiste verdeckt von %s (%s/%d), Leiste %s/%d", name, StrataOf(top), LevelOf(top),
+        StrataOf(tabrow), LevelOf(tabrow)))
+    if CH.buttonCovered == name then
+        CH.FailButtons("Knöpfe oben rechts im Chat verdeckt von " .. name .. " – Anheben hilft nicht")
+        return
+    end
+    CH.buttonCovered = name
+    if CH.LiftTabRow(top) then
+        CH.buttonStats.lifted = CH.buttonStats.lifted + 1
+        CH.Log("Knopfleiste angehoben auf " .. StrataOf(tabrow) .. "/" .. LevelOf(tabrow) .. " – nächster Klick sollte gehen")
+    else
+        CH.FailButtons("Knöpfe oben rechts im Chat verdeckt von " .. name .. " (" .. StrataOf(top) .. ") – nicht angehoben")
+    end
+end
+
+function CH.FailButtons(reason)
+    CH.Log("GESCHEITERT: " .. reason)
+    local ER = WeintCodex.UIErrors
+    if not (ER and ER.Record and ER.Announce) then return false end
+    local lines = { "Chat-Knöpfe, Protokoll (Sekunden seit dem Laden):" }
+    for _, l in ipairs(CH.LogLines(12)) do lines[#lines + 1] = "  " .. l end
+    for _, l in ipairs(CH.ButtonLines()) do lines[#lines + 1] = "  " .. l end
+    local ok, e = pcall(ER.Record, "lua", "Chat: " .. reason, "", table.concat(lines, "\n"))
+    if ok and e then pcall(ER.Announce, e) end
+    return ok
+end
+
+-- Stand jeder Taste: wo sie haengt, sichtbar, Schicht/Stufe.
+function CH.ButtonLines()
+    local out = {}
+    if tabrow then
+        out[#out + 1] = string.format("Knopfleiste %s/%d, %s", StrataOf(tabrow), LevelOf(tabrow),
+            K.Bool(tabrow:IsShown(), false) and "sichtbar" or "verborgen")
+    end
+    local dock = _G.GeneralDockManager
+    if type(dock) == "table" and dock.GetFrameStrata then
+        out[#out + 1] = string.format("Reiterleiste des Spiels %s/%d", StrataOf(dock), LevelOf(dock))
+    end
+    for _, n in ipairs(COLUMN_BUTTONS) do
+        local b = _G[n]
+        if type(b) == "table" and b.IsShown then
+            local okP, p = pcall(b.GetParent, b)
+            local okE, en = pcall(function() return b.IsEnabled and b:IsEnabled() end)
+            local okM, mo = pcall(function() return b.IsMouseEnabled and b:IsMouseEnabled() end)
+            out[#out + 1] = string.format("%s: in %s, %s, %s/%d%s%s", n, FrameName(okP and p or nil),
+                K.Bool(b:IsShown(), false) and "sichtbar" or "verborgen", StrataOf(b), LevelOf(b),
+                (okE and K.Plain(en) == false) and ", gesperrt" or "",
+                (okM and K.Plain(mo) == false) and ", ohne Maus" or "")
+        end
+    end
+    return out
+end
+
+local mouseEv
+function CH.WatchMouse()
+    if mouseEv then return end
+    mouseEv = CreateFrame("Frame")
+    if not pcall(mouseEv.RegisterEvent, mouseEv, "GLOBAL_MOUSE_DOWN") then return end
+    mouseEv:SetScript("OnEvent", function() CH.OnMouseDown() end)
+end
 
 local function LayoutColumn()
     local cf = _G.ChatFrame1
@@ -1074,6 +1232,7 @@ local function ApplyAll()
         K.AfterCombat(LayoutColumn)
     elseif mode == "tabrow" then
         K.AfterCombat(LayoutTabRow)
+        CH.WatchMouse()
     end
     if Opt("infoBar") then BuildInfoBar() elseif info then info:Hide() end
     -- Reiter sichtbar lassen: das Spiel blendet sie nach ein paar Sekunden

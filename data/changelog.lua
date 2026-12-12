@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.11.6",
+        date    = "12.12.2026",
+        notes   = {
+            "|cff7C6CFFDie Knöpfe oben rechts im Chat reagieren wieder|r: Die kleinen Knöpfe des Spiels in der Reiterzeile konnten unter der Leiste mit den Chatreitern liegen und nahmen dann keinen Klick an. Sie liegen jetzt immer obenauf. Fängt trotzdem etwas anderes den Klick ab, hebt Codex sie darüber – und wenn auch das nicht hilft, kannst du es mit einem Klick melden.",
+        },
+    },
+    {
         version = "1.1.11.5",
         date    = "12.12.2026",
         notes   = {

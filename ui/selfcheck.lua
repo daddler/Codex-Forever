@@ -98,6 +98,21 @@ Check("Chat: Verlinken", function(add)
     end
 end)
 
+-- 1.1.11.6 (Meldung: "Knoepfe oben rechts im Chat lassen sich nicht mehr
+-- bedienen"): Lage der Knopfleiste und was einen Klick darauf zuletzt fing.
+Check("Chat: Knöpfe", function(add)
+    local CH = WeintCodex.UIChat
+    if not (CH and CH.buttonStats and CH.ButtonLines) then return end
+    if not (K.IsActive and K.IsActive("chat")) or K.Get("chat", "buttons") ~= "tabrow" then
+        add(SC.OK, "Knöpfe des Spiels nicht in der Reiterzeile – nichts zu prüfen.")
+        return
+    end
+    local st = CH.buttonStats
+    add(st.covered > st.lifted and SC.BAD or SC.OK, string.format(
+        "%d Klicks auf die Knopfleiste, %d davon verdeckt, %d mal angehoben.", st.clicks, st.covered, st.lifted))
+    for _, l in ipairs(CH.ButtonLines()) do add("", "   " .. l) end
+end)
+
 Check("Geheime Werte", function(add)
     if type(_G.issecretvalue) == "function" then
         add(SC.OK, "Der Client kennt geheime Werte (issecretvalue) – WeintCodex rechnet nur mit offenen.")
