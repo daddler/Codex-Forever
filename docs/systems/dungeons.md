@@ -1305,6 +1305,11 @@ Punkt hätte die Luft für den nächsten Bereich aufgebraucht. Siehe
   `data/questitems.lua` bleibt auf dem alten Stand. ShortestPathForever 1.57.1:
   Geländekarten neu (`import_nav.py`). WhatsTraining_RecipeSources (MIT):
   siehe `docs/systems/character.md`, *Dritte Stimme für Lücken*.
+- **Update_12_12 (1.1.11.3):** AtlasLoot 1.6.7 (Beute Hyjal/Barrow Deeps,
+  „Boss noch unbekannt“ statt der englischen Sammelgruppe), ShortestPathForever
+  1.59.1, MapUtils 1.10.39, Naowh 2.0.1 (Raidfähigkeiten als Vereinigung, weil
+  Naowh nur noch die Auswahl von BigWigs_Forever führt), `parts` für Raidkämpfe
+  ohne Hauptgegner (Time-Lost Battalion). Siehe CHANGELOG.
 - **Nicht übernommen** (Lizenz): DungeonNav (All Rights Reserved),
   Quest Item Cleaner (All Rights Reserved), ForeverDungeonJournal (keine
   Lizenz), Crafter's Journal (keine Lizenz); Naowhs Auktionspreis-Feed

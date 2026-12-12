@@ -81,6 +81,12 @@ local LIVE = WeintCodex.Sources.LIVE_RAIDS
 -- dort, auch wo Naowh alte Nummern gestrichen hat. Ohne Liste bleiben
 -- Del'lynar Songwood, Ravus and Darlissa, Sonya Darkhallow - niemand fuehrt
 -- eine. Namen und Texte liefert der Client.
+-- 1.1.11.3 (Update_12_12): Naowh Forever 2.0.1 fuehrt in Raids.lua nur noch
+-- die Faehigkeiten, auf die die Bossdateien von BigWigs_Forever eine Leiste
+-- oder Meldung haben - eine Auswahl, keine Streichung. Darum hier die
+-- Vereinigung: was 1.9.7 aus dem Dungeon Journal hatte, bleibt; neu sind
+-- Priestess 1293989, Council 1281765/1280472/1289141/1289238, Wild King
+-- 1269868, Nythus 1296416/1315237/1271000, Onyxia 22686/1297517/1297589.
 -- DIE REIHENFOLGE (`order`) bleibt die des Beta-Clients: Naowh nennt die
 -- seine ausdruecklich "die des Erfolgs, nicht bestaetigt", DBM fuehrt
 -- keine. Eine bessere Quelle gibt es nicht.
@@ -148,7 +154,9 @@ WeintCodex_Raids = {
         bosses   = {
             { id = "bandalar",             name = "Bandalar",              order = 1, npc = 249790, encounter = 3337,
                 abilities = { 1250494, 1250316, 1250381, 1250387 } },
-            { id = "time_lost_battalion",  name = "Time-Lost Battalion",   order = 2, encounter = 3339,
+            -- drei Gegner, kein Hauptgegner: `parts` (1.1.11.3, BigWigs_Forever
+            -- 12.1.4 RegisterEnableMob: Vaelorian, Basaltus, Astraea; nur Nummern)
+            { id = "time_lost_battalion",  name = "Time-Lost Battalion",   order = 2, encounter = 3339, parts = { 250081, 250080, 261790 },
                 abilities = { 1290729, 1291019, 1291080, 1291107, 1291148 } },
             { id = "old_gloomlurker",      name = "Old Gloomlurker",       order = 3, npc = 250070, encounter = 3338,
                 abilities = { 1271848, 1315307, 1306438 } },
@@ -157,9 +165,9 @@ WeintCodex_Raids = {
             { id = "elder_minderel",       name = "The Restoration of Ala'ro", was = "Elder Minderel", order = 5, npc = 253861, encounter = 3342,
                 abilities = { 1288490, 1306794, 1307882, 1293889, 1289916, 1288561, 1286043 } },
             { id = "council_of_thorns",    name = "Council of Thorns",     order = 6, npc = 250082, encounter = 3347,
-                abilities = { 1289129, 1289133, 1280634, 1289145, 1289136, 1289137, 1289128 } },
+                abilities = { 1289129, 1289133, 1280634, 1289145, 1289136, 1289137, 1289128, 1281765, 1280472, 1289141, 1289238 } },
             { id = "the_wild_king",        name = "The Wild King",         order = 7, npc = 250079, encounter = 3349,
-                abilities = { 1269047, 1269150, 1269532, 1269585, 1269603, 1294510, 1298874 } },
+                abilities = { 1269047, 1269150, 1269532, 1269585, 1269603, 1294510, 1298874, 1269868 } },
             { id = "ancient_of_decay",     name = "Ancient of Decay",      order = 8, npc = 250076, encounter = 3344,
                 abilities = { 1258572, 1258747, 1258974 } },
             { id = "sylvesteris_dusksong", name = "Sylvestris Dusksong", was = "Sylvesteris Dusksong", order = 9, npc = 257638, encounter = 3340,
@@ -167,11 +175,11 @@ WeintCodex_Raids = {
             { id = "gharalis_the_abyssal", name = "Gharalis the Abyssal",  order = 10, npc = 250075, encounter = 3345,
                 abilities = { 1263726, 1263086, 1298627, 1263129 } },
             { id = "anara_chillwind",      name = "Priestess of the Eclipse", was = "Anara Chillwind", order = 11, npc = 249787, encounter = 3341,
-                abilities = { 1271351, 1270650, 1286114, 1271632, 1288388, 1271352, 1270651 } },
+                abilities = { 1271351, 1270650, 1286114, 1271632, 1288388, 1271352, 1270651, 1293989 } },
             { id = "tracker_stillwind",    name = "Tracker Stillwind",     order = 12, npc = 250074, encounter = 3343,
                 abilities = { 1287976, 1288972, 1288961, 1288850, 1285990, 1288908 } },
             { id = "nythus_the_dreambound", name = "Nythus the Dreambound", order = 13, npc = 250078, encounter = 3348,
-                abilities = { 1270643, 1270648, 1319611 } },
+                abilities = { 1270643, 1270648, 1319611, 1296416, 1315237, 1271000 } },
         },
     },
 
@@ -191,7 +199,7 @@ WeintCodex_Raids = {
         bossSource = LIVE,
         bosses   = {
             { id = "onyxia", name = "Onyxia", order = 1, npc = 10184, encounter = 1084,
-                abilities = { 15847, 17086, 18392, 18435, 18500, 19633, 19983, 20019, 20279, 22191 } },
+                abilities = { 15847, 17086, 18392, 18435, 18500, 19633, 19983, 20019, 20279, 22191, 22686, 1297517, 1297589 } },
         },
     },
 

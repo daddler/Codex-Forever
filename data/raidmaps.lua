@@ -2,7 +2,7 @@
 -- WeintCodex :: Karten der Forever-Schlachtzuege (Bildnummern des Clients)
 --------------------------------------------------
 -- ERZEUGT von .github/scripts/import_raidmaps.py - nicht von Hand aendern.
--- HERKUNFT (nur fuer Betreuer): MapUtils 1.10.33 (GPL-3.0),
+-- HERKUNFT (nur fuer Betreuer): MapUtils 1.10.39 (GPL-3.0),
 -- data/forever/instances.lua - nur Zahlen: welche Kachel des Clients an
 -- welcher Stelle einer Ebene liegt. Art `community`. Die Bilder liegen im
 -- Client; WeintCodex liefert keines aus. Laesst sich eine Kachel nicht
@@ -152,6 +152,7 @@ WeintCodex.RaidPins = {
         { "hyjal_summit", "bandalar", 1, 0.374, 0.368, "n" },
         { "hyjal_summit", "old_gloomlurker", 1, 0.466, 0.227, "n" },
         { "hyjal_summit", "ancient_of_decay", 1, 0.513, 0.370, "n" },
+        { "hyjal_summit", "time_lost_battalion", 1, 0.645, 0.368, "n" },
         { "hyjal_summit", "sylvesteris_dusksong", 1, 0.754, 0.367, "n" },
         { "hyjal_summit", "gharalis_the_abyssal", 2, 0.277, 0.454, "n" },
         { "hyjal_summit", "kathris_the_haunted", 2, 0.889, 0.471, "n" },

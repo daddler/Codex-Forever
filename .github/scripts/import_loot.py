@@ -380,6 +380,12 @@ def main():
                 bname = label(get(g, "name"), loc)
                 if not bname or "Loot will be updated" in bname:
                     continue
+                # 1.1.11.3: AtlasLoot 1.6.7 fuehrt in Hyjal eine Gruppe
+                # "UNCONFIRMED WICH BOSS DROPS THIS" - Beute, deren Boss die
+                # Sammler nicht kennen. Unbekannt bleibt unbekannt, aber nicht
+                # als englischer Zuruf im Spiel.
+                if "UNCONFIRMED" in bname.upper():
+                    bname = "Boss noch unbekannt"
                 npc = get(g, "npcID")
                 npc = int(npc) if isinstance(npc, float) else (int(npc["arr"][0]) if isinstance(npc, dict) and npc["arr"] and isinstance(npc["arr"][0], float) else None)
                 its = merge_diffs(g)

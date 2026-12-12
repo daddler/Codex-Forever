@@ -52,6 +52,10 @@ local function Raids()
         for _, b in ipairs(r.bosses or {}) do
             local e = { r.id, b.id, b.name }
             if type(b.npc) == "number" then raidIdx.npc[b.npc] = e end
+            -- Kaempfe aus mehreren Gegnern ohne Hauptgegner (1.1.11.3)
+            for _, p in ipairs(type(b.parts) == "table" and b.parts or {}) do
+                if type(p) == "number" then raidIdx.npc[p] = e end
+            end
             if type(b.encounter) == "number" then raidIdx.enc[b.encounter] = e end
             raidIdx.name[r.id .. "/" .. b.id] = b.name
         end

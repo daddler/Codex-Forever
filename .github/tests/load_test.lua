@@ -25406,7 +25406,7 @@ do
                 assert(p[4] > 0 and p[4] < 1 and p[5] > 0 and p[5] < 1 and p[6] == "n", "Raidpunkt falsch: " .. p[2])
             end
         end
-        assert(rn == 20, "Raidpunkte: " .. rn)
+        assert(rn == 21, "Raidpunkte: " .. rn)
         local seen1 = 0
         for _, p in ipairs(RP[2981]) do if p[3] == 1 then seen1 = seen1 + 1 end end
         DM.view.page:SetSize(640, 512)
@@ -30671,6 +30671,19 @@ do
         AS.waiting = nil
     end)
     Check(ok, "Auktionshaus: Verkaufsliste und Unterbieten" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.11.3: Kampf aus mehreren Gegnern ohne Hauptgegner (Time-Lost
+-- Battalion) wird ueber jeden seiner Gegner erkannt.
+do
+    local ok, err = pcall(function()
+        local BID = WeintCodex.BossID
+        for _, npc in ipairs({ 250081, 250080, 261790 }) do
+            local e = BID.Npc(npc)
+            assert(e and e.dungeon == "hyjal_summit" and e.boss == "time_lost_battalion", "nicht erkannt: " .. npc)
+        end
+    end)
+    Check(ok, "Raidboss aus mehreren Gegnern über jede NPC-Nummer" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.1.11.2: Chat ab Werk in der Schrift des Spiels (die eigene hat nicht

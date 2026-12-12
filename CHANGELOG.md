@@ -9,6 +9,17 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.11.3] – 2026-12-12
+
+Update_12_12: Beute, Raidfähigkeiten, Time-Lost Battalion, Wege.
+
+### Geändert
+- Update_12_12 (Draft): AtlasLootClassic 1.6.7 → `data/loot.lua` (Hyjal/Barrow Deeps/Onyxia neu gefasst, 5000 → 5069 Einträge; die Gruppe „UNCONFIRMED WICH BOSS DROPS THIS“ heißt im Spiel „Boss noch unbekannt“, `import_loot.py`). ShortestPathForever 1.59.1 → `data/travel.lua` (Aufzüge mit getrennten Haltepunkten oben/unten). MapUtils 1.10.39 → `data/raidmaps.lua` (Bosspunkt Time-Lost Battalion). QuestItemCleanerForever 0.5.11 → `data/questitems.lua` (nur Kopfzeile).
+- `data/raids.lua`: Naowh Forever 2.0.1 führt in `RaidTools/Data/Raids.lua` nur noch die Fähigkeiten, auf die BigWigs_Forever eine Leiste hat – eine Auswahl, keine Streichung. Übernommen als Vereinigung mit 1.9.7: neu Priestess 1293989, Council 1281765/1280472/1289141/1289238, Wild King 1269868, Nythus 1296416/1315237/1271000, Onyxia 22686/1297517/1297589.
+- Time-Lost Battalion: `parts = { 250081, 250080, 261790 }` (Vaelorian, Basaltus, Astraea; BigWigs_Forever 12.1.4, nur Nummern). `modules/bossid.lua` und `import_raidmaps.py` lesen `parts`.
+- Ohne Änderung: alle übrigen Naowh-Importer (2.0.1), DungeonNav 2.5.5 und ForeverDungeonJournal 3.0.8 (keine Lizenz, nicht gelesen). DBM-Raids-Forever r841 bringt vor allem Aurenwarnungen und eine Berserker-Zeit für Well of Sorrow (240 s) – keine neuen Abstände, `data/boss_timers_live.lua` unverändert. BigWigs_Forever 12.1.4: Amethrax Geode Pulse erster Einsatz 5,0 s statt 5,6 s – nicht übernommen (Codex führt für Amethrax keine Zeit aus BigWigs, nur aus Kampfaufzeichnungen).
+- Neu im Draft, nicht übernommen: ForeverCore 1.18.9 (Bibliothek, keine Daten), DoesItDie 1.0.0 (MIT, DoT-Restschaden auf der Lebensleiste – eine Funktion, keine Daten), DBM-Core/GUI/Midnight (keine Forever-Daten).
+
 ## [1.1.11.2] – 2026-12-12
 
 Chat und Flüsterfenster ab Werk in der Schrift des Spiels.

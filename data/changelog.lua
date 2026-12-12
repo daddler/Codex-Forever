@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.11.3",
+        date    = "12.12.2026",
+        notes   = {
+            "|cff7C6CFFMehr Beute aus Hyjal|r: Die Beutelisten von Hyjal Summit und Barrow Deeps sind auf dem Stand der Spielersammlungen vom 12. Dezember – fast 70 Gegenstände mehr. Was die Sammler noch keinem Boss zuordnen können, steht unter „Boss noch unbekannt“.",
+            "|cff7C6CFFRaidbosse vollständiger|r: Council of Thorns, The Wild King, Nythus, die Priestess of the Eclipse und Onyxia haben weitere Fähigkeiten auf der Seite Bosse. Das Time-Lost Battalion erkennt Codex jetzt an jedem seiner drei Gegner, und es steht auf der Raidkarte.",
+            "|cff7C6CFFWege und Aufzüge genauer|r: Die Aufzüge in Donnerfels und anderswo haben genauere Haltepunkte für den Questpfeil.",
+        },
+    },
+    {
         version = "1.1.11.2",
         date    = "12.12.2026",
         notes   = {

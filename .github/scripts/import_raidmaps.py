@@ -82,6 +82,10 @@ def main():
         if m:
             raid = m.group(1)
             continue
+        mp = re.search(r'\{ id = "(\w+)".*?parts = \{([\d, ]+)\}', line)
+        if mp:
+            for n in re.findall(r"\d+", mp.group(2)):
+                npc_of[int(n)] = (raid, mp.group(1))
         m = re.search(r'\{ id = "(\w+)".*?npc = (\d+)', line)
         if m and raid:
             npc_of[int(m.group(2))] = (raid, m.group(1))
