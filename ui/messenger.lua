@@ -501,6 +501,23 @@ local function Fighting()
 end
 MS.Fighting = Fighting
 MS.stats = MS.stats or {}
+
+-- 1.1.12.1 (Wunsch des Inhabers: "/wcui pruefen soll mit melden, warum ihre
+-- Whisper nicht richtig gehen"): kurzes Protokoll je Fluestern - Art,
+-- erfasst, im Chat verborgen, Fenster gezeigt, wohin geantwortet. Nie Namen,
+-- nie Text.
+MS.LOG_MAX = 30
+MS.log = MS.log or {}
+function MS.Log(text)
+    local t = _G.GetTime and K.Plain(_G.GetTime())
+    MS.log[#MS.log + 1] = string.format("%8.1f  %s", type(t) == "number" and t or 0, tostring(text))
+    while #MS.log > MS.LOG_MAX do table.remove(MS.log, 1) end
+end
+function MS.LogLines(n)
+    local out = {}
+    for i = math.max(1, #MS.log - (n or 12) + 1), #MS.log do out[#out + 1] = MS.log[i] end
+    return out
+end
 local lastNote
 function MS.Note(text)
     if text == lastNote then return end   -- einmal je Kampf genuegt
@@ -571,6 +588,7 @@ local function OpenGameReply(c, text)
         -- dem Absender), nicht die Nummer. Mit der Nummer zielte sie auf
         -- einen Spieler "6" - beim Enter kam die Meldung des Spiels.
         local name = MS.BNetName(c)
+        MS.Log("Antwort über die Chatzeile: Battle.net " .. (name and "mit Namen" or "OHNE Namen – nicht geöffnet"))
         if not name then
             MS.stats.bnNoName = (MS.stats.bnNoName or 0) + 1
             print(WeintCodex.ColorText("accent", "[WeintCodex]") .. " "
@@ -590,6 +608,7 @@ local function OpenGameReply(c, text)
         return false
     end
     local line = "/w " .. c.target .. " " .. (text or "")
+    MS.Log("Antwort über die Chatzeile: Spieler")
     local open = (_G.ChatFrameUtil and _G.ChatFrameUtil.OpenChat) or _G.ChatFrame_OpenChat
     if open then
         local ok = pcall(open, line)
@@ -1428,6 +1447,8 @@ function MS.Send(key, text)
     end
     -- Die Sperre meldet das Spiel noch im Aufruf: danach gilt wieder jede.
     if ER and ER.ExpectEnd then ER.ExpectEnd() end
+    MS.Log("Direkt gesendet (" .. (c.bn and "Battle.net" or "Spieler") .. "): "
+        .. ((MS.blockedNow or not ok) and "vom Spiel abgelehnt" or "ok"))
     if MS.blockedNow or not ok then
         -- Das Spiel laesst es nicht: zurueck auf die Chatzeile, mit dem Text.
         OpenGameReply(c, full)
@@ -1679,7 +1700,10 @@ end
 -- Ein- oder ausgehendes Fluestern. Geheim: nur zaehlen.
 function MS.OnWhisper(event, text, sender, guid, bnID)
     if not MS.Active() then return end
+    local kindTxt = (BN_EVENT[event] and "Battle.net" or "Spieler")
+        .. ((event == "CHAT_MSG_WHISPER_INFORM" or event == "CHAT_MSG_BN_WHISPER_INFORM") and ", raus" or ", rein")
     if not MS.Capturable(event, text, sender, bnID) then
+        MS.Log(kindTxt .. ": nicht lesbar (Nummer " .. type(K.Plain(bnID)) .. ") – bleibt im Chat")
         MS.locked = MS.locked + 1
         if win and win:IsShown() then MS.Redraw() end
         return
@@ -1704,6 +1728,97 @@ function MS.OnWhisper(event, text, sender, guid, bnID)
     end
     if not visible then MS.current = key end
     Pop(key)
+    MS.Log(kindTxt .. ": erfasst, im Chat " .. (MS.Hiding() and "verborgen" or "auch zu sehen")
+        .. ", Fenster " .. ((win and win:IsShown()) and "offen" or (MS.pending and "eingeklappt (Kampf)" or "zu")))
+    -- 1.1.12.1: verborgen im Chat, also muss das Fenster es zeigen.
+    if not out and MS.Hiding() then MS.WatchShown(key, text) end
+end
+
+-- 1.1.12.1 (Meldung: eine Spielerin bekommt Battle.net-Fluestern gar nicht
+-- zu sehen, bei anderen geht es): der Chatfilter verbirgt, was das Fenster
+-- zeigt. Ist das Fenster kurz danach NICHT zu sehen (und nicht absichtlich
+-- im Kampf eingeklappt), geht die Nachricht nicht verloren: sie kommt als
+-- eigene Zeile in den Chat, und das Fehlerfenster bietet "Melden" an - mit
+-- dem Zustand des Fensters, ohne Namen und ohne Text.
+MS.SHOW_CHECK = 1.0
+function MS.ShownProblem()
+    if not win then return "Fenster nicht gebaut" end
+    if not K.Bool(win:IsShown(), false) then return "Fenster nicht offen" end
+    if not K.Bool(win:IsVisible(), false) then return "Fenster offen, aber unsichtbar (Elternrahmen verborgen)" end
+    local a = win.GetEffectiveAlpha and K.Plain(win:GetEffectiveAlpha())
+    if type(a) == "number" and a < 0.1 then return string.format("Fenster durchsichtig (Deckkraft %.2f)", a) end
+    local l, r, t, b = K.Plain(win:GetLeft()), K.Plain(win:GetRight()), K.Plain(win:GetTop()), K.Plain(win:GetBottom())
+    local sw = _G.UIParent and K.Plain(_G.UIParent:GetWidth())
+    local sh = _G.UIParent and K.Plain(_G.UIParent:GetHeight())
+    if type(l) == "number" and type(r) == "number" and type(t) == "number" and type(b) == "number"
+        and type(sw) == "number" and type(sh) == "number" and sw > 0 and sh > 0 then
+        local sc = K.Plain(win:GetEffectiveScale()) or 1
+        local us = K.Plain(_G.UIParent:GetEffectiveScale()) or 1
+        local f = (type(sc) == "number" and type(us) == "number" and us > 0) and sc / us or 1
+        if r * f < 20 or l * f > sw - 20 or t * f < 20 or b * f > sh - 20 then
+            return string.format("Fenster außerhalb des Bildschirms (%d/%d bis %d/%d)", l, b, r, t)
+        end
+        if (r - l) * f < 40 or (t - b) * f < 40 then return "Fenster winzig" end
+    end
+    return nil
+end
+
+function MS.ShowStateLines()
+    local out = {}
+    local function v(fn, ...) if not fn then return "?" end local ok, a = pcall(fn, ...) return ok and tostring(K.Plain(a)) or "?" end
+    if win then
+        out[#out + 1] = "Fenster: offen " .. v(win.IsShown, win) .. ", sichtbar " .. v(win.IsVisible, win)
+            .. ", Deckkraft " .. v(win.GetEffectiveAlpha, win) .. ", Größe " .. v(win.GetEffectiveScale, win)
+            .. ", links " .. v(win.GetLeft, win) .. ", unten " .. v(win.GetBottom, win)
+            .. ", Schicht " .. v(win.GetFrameStrata, win)
+    end
+    local up = _G.UIParent
+    if up then out[#out + 1] = "UIParent: sichtbar " .. v(up.IsVisible, up) .. ", Deckkraft " .. v(up.GetAlpha, up) end
+    out[#out + 1] = "Einstellungen: nur im Fenster " .. tostring(Get("hide")) .. ", direkt senden " .. tostring(Get("direct"))
+        .. ", im Kampf zeigen " .. tostring(Get("combat")) .. ", Verlauf " .. tostring(Get("keep"))
+    out[#out + 1] = "Im Kampf: " .. tostring(K.InCombat()) .. " · eingeklappt " .. tostring(MS.pending ~= nil or MS.folded ~= nil)
+    return out
+end
+
+function MS.CheckShown(key, text)
+    if not (MS.Active() and MS.Hiding()) then return nil end
+    -- Absichtlich zurueckgehalten (Kampf): das Symbol zeigt es, kein Fehler.
+    if MS.pending or (K.InCombat() and not Get("combat")) then return nil end
+    -- Oberflaeche absichtlich weg (Alt+Z) oder fuer ein Gespraech
+    -- ausgeblendet (ui/dialogue.lua): kein Fehler.
+    local up = _G.UIParent
+    if up and not K.Bool(up:IsShown(), true) then return nil end
+    local DL = WeintCodex.UIDialogue
+    if DL and DL.win and K.Bool(DL.win:IsShown(), false) then return nil end
+    local problem = MS.ShownProblem()
+    MS.stats.shownOk = (MS.stats.shownOk or 0) + (problem and 0 or 1)
+    MS.Log("Prüfung nach " .. MS.SHOW_CHECK .. " s: " .. (problem or "Fenster zu sehen"))
+    if not problem then return nil end
+    MS.stats.notShown = (MS.stats.notShown or 0) + 1
+    MS.stats.notShownWhy = problem
+    local c = conv[key or ""]
+    -- Die Nachricht nicht verlieren: als eigene Zeile in den Chat.
+    if c and type(text) == "string" then
+        print(WeintCodex.ColorText("accent", "[WeintCodex]") .. " Flüstern von " .. tostring(c.name or "?") .. ": " .. text)
+    end
+    local ER = WeintCodex.UIErrors
+    if ER and ER.Record and ER.Announce then
+        local lines = { "Messenger: Flüstern im Chat verborgen, Fenster nicht zu sehen.",
+            "Art: " .. ((c and c.bn) and "Battle.net" or "Spieler") .. " · Grund: " .. problem }
+        for _, l in ipairs(MS.ShowStateLines()) do lines[#lines + 1] = l end
+        lines[#lines + 1] = "Protokoll (Sekunden seit dem Laden):"
+        for _, l in ipairs(MS.LogLines(15)) do lines[#lines + 1] = "  " .. l end
+        local ok, e = pcall(ER.Record, "lua", "Messenger: Flüstern nicht zu sehen (" .. problem .. ")", "", table.concat(lines, "\n"))
+        if ok and e then pcall(ER.Announce, e) end
+    end
+    return problem
+end
+
+function MS.WatchShown(key, text)
+    local t = _G.C_Timer
+    if type(t) == "table" and type(t.After) == "function" then
+        t.After(MS.SHOW_CHECK, function() MS.CheckShown(key, text) end)
+    end
 end
 
 -- Abwesend/Beschaeftigt-Antworten und "nicht online": in welches Gespraech?
@@ -2069,6 +2184,10 @@ function MS.StatusLines()
     out[#out + 1] = "Direkt senden: " .. (Get("direct") and "an" or "aus")
         .. (blocked and _G.date and (" · gemessen gesperrt am " .. _G.date("%d.%m. %H:%M", blocked)) or "")
         .. (MS.lastDirect and (" · zuletzt " .. MS.lastDirect) or "")
+    out[#out + 1] = string.format("Eingehend im Fenster gezeigt: %d · nicht zu sehen: %d%s · Battle.net ohne Namen: %d",
+        MS.stats.shownOk or 0, MS.stats.notShown or 0,
+        MS.stats.notShownWhy and (" (zuletzt: " .. MS.stats.notShownWhy .. ")") or "", MS.stats.bnNoName or 0)
+    for _, l in ipairs(MS.ShowStateLines()) do out[#out + 1] = l end
     out[#out + 1] = "Gespräche dieser Sitzung: " .. #order .. (MS.locked > 0 and (" · " .. MS.locked .. " während einer Sperre nur im Chat") or "")
     -- Nur im Fenster: welcher Chatfilter des Spiels da ist (6.19.1.0).
     local api = MS.filterApi

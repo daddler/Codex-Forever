@@ -10768,7 +10768,13 @@ do
         local function Next()
             local q = queue
             queue = {}
-            for _, e in ipairs(q) do assert(e[1] == 0, "nicht im naechsten Bild: " .. tostring(e[1])) e[2]() end
+            for _, e in ipairs(q) do
+                -- 1.1.12.1: Pruefung "Fenster zu sehen?" (eigener Test) laeuft hier nicht mit.
+                if e[1] ~= MS.SHOW_CHECK then
+                    assert(e[1] == 0, "nicht im naechsten Bild: " .. tostring(e[1]))
+                    e[2]()
+                end
+            end
         end
         local function R() replyHook() Next() end
         MS.win:Hide()
@@ -14405,6 +14411,36 @@ do
         FA.PlayKey = savedPlay
     end)
     Check(ok, "Entfluchen: Ton beim Aufleuchten" .. (ok and "" or (": " .. tostring(err))))
+
+    -- 1.1.12.1: im Chat verborgenes Fluestern, Fenster nicht zu sehen ->
+    -- Zeile in den Chat und Fehlerfenster mit Melden (ohne Name/Text im Bericht).
+    ok, err = pcall(function()
+        local MS, ER, G = WeintCodex.UIMessenger, WeintCodex.UIErrors, _G
+        local saved = { MS.Active, MS.Hiding, ER.Record, ER.Announce, G.print, G.InCombatLockdown }
+        MS.Active, MS.Hiding = function() return true end, function() return true end
+        G.InCombatLockdown = function() return false end
+        local rec, printed = {}, {}
+        ER.Record = function(kind, msg, _, extra) rec[#rec + 1] = { kind, msg, extra } return {} end
+        ER.Announce = function() end
+        G.print = function(t) printed[#printed + 1] = t end
+        MS.pending = nil
+        MS.Ensure("bn:6", "Freundin", 6, true)
+        MS.Show("bn:6", true)
+        assert(MS.CheckShown("bn:6", "huhu") == nil and #rec == 0, "sichtbares Fenster gemeldet")
+        MS.win:Hide()
+        local why = MS.CheckShown("bn:6", "huhu")
+        assert(why == "Fenster nicht offen" and #rec == 1 and rec[1][1] == "lua", "unsichtbares Fenster nicht gemeldet")
+        assert(printed[#printed]:find("huhu", 1, true), "Nachricht ging verloren")
+        assert(not rec[1][3]:find("huhu", 1, true) and not rec[1][3]:find("Freundin", 1, true), "Text oder Name im Bericht")
+        assert(rec[1][3]:find("Protokoll", 1, true), "Protokoll fehlt im Bericht")
+        for _, l in ipairs(MS.log) do
+            assert(not l:find("huhu", 1, true) and not l:find("Freundin", 1, true), "Text oder Name im Protokoll")
+        end
+        MS.Active, MS.Hiding, ER.Record, ER.Announce, G.print, G.InCombatLockdown =
+            saved[1], saved[2], saved[3], saved[4], saved[5], saved[6]
+        MS.Close("bn:6")
+    end)
+    Check(ok, "Messenger: verborgenes Fluestern ohne sichtbares Fenster nicht verloren, gemeldet" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- Taschen: alle Plaetze aller Taschen, als Knoepfe des Spiels.

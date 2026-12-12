@@ -721,6 +721,18 @@ Check("Flüstern", function(add)
     local active = MS.Active()
     add(active and SC.OK or SC.OPEN, active and "An" or "Aus (Handel & Gespräche → Flüstern)")
     for _, line in ipairs(MS.StatusLines()) do add("", "   " .. line) end
+    -- 1.1.12.1: warum Fluestern nicht ankommt oder Antworten scheitern.
+    local st = MS.stats or {}
+    if (st.notShown or 0) > 0 then
+        add(SC.BAD, "Flüstern war im Chat verborgen, das Fenster aber nicht zu sehen: " .. tostring(st.notShownWhy))
+    end
+    if (st.bnNoName or 0) > 0 then
+        add(SC.BAD, "Battle.net-Antwort ohne Namen des Freundes – die Chatzeile wurde nicht geöffnet.")
+    end
+    if MS.LogLines and #MS.log > 0 then
+        add("", "   Protokoll (ohne Namen und Text):")
+        for _, l in ipairs(MS.LogLines(12)) do add("", "     " .. l) end
+    end
 end)
 
 -- Karte (6.20.0.0): Eingaenge im Bestand, ob der Client Kontinent und

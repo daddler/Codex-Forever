@@ -26,6 +26,7 @@ WeintCodex_ChangelogData = {
         date    = "12.12.2026",
         notes   = {
             "|cff7C6CFFBattle.net-Freunden antworten geht wieder|r: Wer dir über Battle.net flüsterte, bekam deine Antwort über die Chatzeile nicht – stattdessen kam „'6' kann nicht angeflüstert werden“. Die Chatzeile zielt jetzt auf den Namen deines Freundes.",
+            "|cff7C6CFFKein Flüstern geht mehr verloren|r: Ist das Flüsterfenster einmal nicht zu sehen, steht die Nachricht trotzdem im Chat – und du kannst es mit einem Klick melden.",
         },
     },
     {
