@@ -9,6 +9,16 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.11.4] – 2026-12-12
+
+Messenger ohne Fehler bei offener Chatzeile, Skill-Weg bei ausgelerntem Beruf zu.
+
+### Behoben
+- Fehlerbericht (Eisenschmiede, nicht im Kampf): `ChatFrameEditBox.lua:713: attempt to perform arithmetic on a secret number value (execution tainted by 'WeintCodex')`, über `MS.SafeFocus` ← `MS.TakeFocus`/`OnReply`. Nimmt Addon-Code einer offenen Chatzeile des Spiels den Fokus (`input:SetFocus()`), schließt das Spiel diese Zeile in unserer Ausführung, und `UpdateHeader` rechnet mit geheimen Breiten. Der bisherige Schutz (`Guarded`) verhinderte das nicht. Jetzt nimmt `MS.SafeFocus` den Fokus nie, solange eine Chatzeile des Spiels aktiv ist (`MS.stats.focusKept`); `MS.FocusOrReply` richtet dann die Chatzeile auf das Gespräch (`/w Name `). Folge, ehrlich: mit „direkt senden“ schreibt man nach R bei offener Chatzeile dort weiter, nicht im Fenster.
+
+### Geändert
+- Wunsch eines Spielers: „wenn man in einem Beruf auf 300 ist, braucht der Skillweg nicht mehr eingeblendet zu werden“. `PT.Maxed()` (Fertigkeit ≥ `PRO.RANK_CAP[#PRO.RANK_CAP]`, unbekannt = nicht ausgelernt) hält den Planer am Berufsfenster zu; der Knopf „Skill-Weg“ öffnet ihn (`PT.sideOpened`) bis zum Schließen des Fensters.
+
 ## [1.1.11.3] – 2026-12-12
 
 Update_12_12: Beute, Raidfähigkeiten, Time-Lost Battalion, Wege.

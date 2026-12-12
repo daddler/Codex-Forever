@@ -2899,9 +2899,24 @@ end
 -- 6.144.1.0 (Beta-Test: "beim naechsten Oeffnen wieder da"): × blendet nur
 -- bis zum Schliessen des Berufsfensters aus, nicht dauerhaft.
 PT.sideClosed = false
-local function SideHidden()
-    return PT.sideClosed and true or false
+-- 1.1.11.4 (Wunsch eines Spielers: "wenn man in einem Beruf auf 300 ist,
+-- braucht der Skillweg nicht mehr eingeblendet zu werden"): ist der offene
+-- Beruf ausgelernt (hoechste Stufe von PRO.RANK_CAP), bleibt der Planer zu;
+-- der Knopf "Skill-Weg" oeffnet ihn bis zum Schliessen des Fensters.
+-- Fertigkeit unbekannt = nicht ausgelernt (der Planer kommt wie bisher).
+PT.sideOpened = false
+function PT.Maxed(key)
+    key = key or PT.OpenProfession()
+    local s = key and PRO.Skills()[key]
+    local top = PRO.RANK_CAP and PRO.RANK_CAP[#PRO.RANK_CAP]
+    return type(s) == "table" and type(s.rank) == "number" and type(top) == "number" and s.rank >= top or false
 end
+local function SideHidden()
+    if PT.sideClosed then return true end
+    if PT.sideOpened then return false end
+    return PT.Maxed()
+end
+PT.SideHidden = SideHidden
 
 local function BuildSide(host)
     if side then return side end
@@ -2950,7 +2965,7 @@ local function BuildSide(host)
     f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -8)
     -- Knopf am Fenster des Spiels, um den Weg wieder zu zeigen.
     f.open = WeintCodex.CreateButton(host, { kind = "ghost", text = "Skill-Weg", height = 22, size = 11, padding = 14, radius = 0,
-        onClick = function() PT.sideClosed = false PT.RefreshSide() end })
+        onClick = function() PT.sideClosed, PT.sideOpened = false, true PT.RefreshSide() end })
     f.open:SetPoint("BOTTOMRIGHT", host, "TOPRIGHT", 0, 4)
     f._host = host
     side = f
@@ -3040,10 +3055,10 @@ function PT.HookHost(host)
     if hooked[host] or not host.HookScript then return end
     hooked[host] = true
     host:HookScript("OnShow", function()
-        PT.sideClosed = false
+        PT.sideClosed, PT.sideOpened = false, false
         PT.RefreshSide()
     end)
-    host:HookScript("OnHide", function() PT.sideClosed = false end)
+    host:HookScript("OnHide", function() PT.sideClosed, PT.sideOpened = false, false end)
 end
 
 function PT.RefreshSide()
@@ -3079,8 +3094,8 @@ do
     pcall(sev.RegisterEvent, sev, "TRADE_SKILL_CLOSE")
     sev:SetScript("OnEvent", WeintCodex.Measured("Berufe-Werkzeuge", function(_, event)
         if event == "TRADE_SKILL_CLOSE" or event == "TRADE_SKILL_SHOW" then
-            if event == "TRADE_SKILL_CLOSE" then PT.sideClosed = false return end
-            PT.sideClosed = false
+            if event == "TRADE_SKILL_CLOSE" then PT.sideClosed, PT.sideOpened = false, false return end
+            PT.sideClosed, PT.sideOpened = false, false
         end
         if queued then return end
         queued = true

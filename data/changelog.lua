@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.11.4",
+        date    = "12.12.2026",
+        notes   = {
+            "|cff7C6CFFKein Fehler mehr beim Flüstern, wenn die Chatzeile offen ist|r: Stand die Chatzeile des Spiels offen, während das Flüsterfenster die Eingabe übernehmen wollte, meldete das Spiel einen Fehler. Das Fenster nimmt der offenen Chatzeile die Eingabe nicht mehr weg – du schreibst dann dort weiter, schon an die richtige Person gerichtet.",
+            "|cff7C6CFFBei 300 bleibt der Skill-Weg zu|r: Hast du einen Beruf ausgelernt, öffnet sich der Skill-Weg neben dem Berufsfenster nicht mehr von selbst. Mit dem Knopf „Skill-Weg“ holst du ihn bei Bedarf trotzdem hervor.",
+        },
+    },
+    {
         version = "1.1.11.3",
         date    = "12.12.2026",
         notes   = {

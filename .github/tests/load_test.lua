@@ -6085,7 +6085,34 @@ do
             PT.sideClosed = true
             PT.RefreshSide()
         end
-        PT.sideClosed = false
+        -- 1.1.11.4: Beruf ausgelernt (300) - Planer bleibt zu, Knopf oeffnet ihn.
+        do
+            local key = learned[1] or "alchemy"
+            PT.OpenProfession = function() return key end
+            local oldSkills = PRO.Skills
+            local top = PRO.RANK_CAP[#PRO.RANK_CAP]
+            PRO.Skills = function() return { [key] = { rank = top, max = top } } end
+            PT.sideClosed, PT.sideOpened = false, false
+            PT.RefreshSide()
+            assert(PT.Maxed() and not PT.side:IsShown() and PT.side.open:IsShown(), "Planer bei 300 offen")
+            local click = PT.side.open:GetScript("OnClick")
+            assert(click, "Knopf Skill-Weg ohne Klick")
+            click(PT.side.open)
+            assert(PT.sideOpened and PT.side:IsShown(), "Knopf oeffnet den Planer bei 300 nicht")
+            local hostF = _G.ProfessionsFrame
+            local onHide, onShow = hostF:GetScript("OnHide"), hostF:GetScript("OnShow")
+            if onHide then onHide(hostF) end
+            if onShow then onShow(hostF) end
+            assert(not PT.sideOpened and not PT.side:IsShown(), "Planer bei 300 nach dem Wiederoeffnen offen")
+            PRO.Skills = function() return { [key] = { rank = top - 1, max = top } } end
+            PT.RefreshSide()
+            assert(not PT.Maxed() and PT.side:IsShown(), "Planer unter 300 zu")
+            PRO.Skills = function() return {} end
+            PT.RefreshSide()
+            assert(not PT.Maxed() and PT.side:IsShown(), "unbekannte Fertigkeit gilt als ausgelernt")
+            PRO.Skills = oldSkills
+        end
+        PT.sideClosed, PT.sideOpened = false, false
         PT.OpenProfession = oldOpen
         host:Hide()
         _G.ProfessionsFrame = nil
@@ -10758,7 +10785,19 @@ do
         replyHook()
         assert(not focused, "direkt: Fokus im selben Augenblick wie die Taste (das r landet darin)")
         Next()
-        assert(focused and #opened == nOpen + 1, "direkt: Fokus nicht im Fenster oder Chatzeile geoeffnet")
+        -- 1.1.11.4: die Chatzeile des Spiels ist offen (R oeffnet sie) - nie
+        -- ihr den Fokus nehmen (secret number beim Schliessen), sondern sie
+        -- auf das Gespraech richten.
+        assert(not focused and #opened == nOpen + 2 and opened[#opened] == "/w Rita ",
+            "direkt: offener Chatzeile den Fokus genommen oder nicht auf Rita gerichtet")
+        -- Keine Chatzeile offen: ins eigene Feld.
+        local oldAW = G.ChatEdit_GetActiveWindow
+        G.ChatEdit_GetActiveWindow = function() return nil end
+        replyHook()
+        Next()
+        assert(focused and #opened == nOpen + 2, "direkt ohne Chatzeile: Fokus nicht im Fenster")
+        G.ChatEdit_GetActiveWindow = oldAW
+        nOpen = #opened - 1
         MS.input.SetFocus = nil
         K.Set("comfort", "msgDirect", false)
         -- Zwischen Taste und naechstem Bild abgeschaltet: nichts mehr anfassen.

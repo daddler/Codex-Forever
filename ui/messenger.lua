@@ -1454,7 +1454,7 @@ function MS.OnEnterKey()
             local util = _G.ChatFrameUtil
             local f = (type(util) == "table" and util.GetActiveWindow) or _G.ChatEdit_GetActiveWindow
             local eb = f and f()
-            if not MS.TakeFocus(eb) and input then MS.SafeFocus(input) end
+            if not MS.TakeFocus(eb) then MS.FocusOrReply(key) end
         elseif not MS.EditAimsAt(key) then
             OpenGameReply(conv[key])
         end
@@ -1800,19 +1800,26 @@ end
 -- unserem Aufruf - im Kampf und in Instanzen rechnet es dabei mit geheimen
 -- Werten und bricht ab ("secret number value, tainted by WeintCodex").
 -- Dort bleibt die Chatzeile darum, wie sie ist.
-local function Guarded()
-    if K.InCombat() then return true end
-    if _G.IsInInstance then
-        local ok, inside = pcall(_G.IsInInstance)
-        if ok and K.Plain(inside) == true then return true end
-    end
-    return false
-end
+-- 1.1.11.4 (Fehlerbericht aus Eisenschmiede, ohne Kampf, ohne Instanz:
+-- "ChatFrameEditBox.lua:713 ... secret number value (execution tainted by
+-- 'WeintCodex')", ueber SafeFocus nach der Taste R): es passiert auch
+-- draussen. Darum IMMER: ist eine Chatzeile des Spiels offen, nimmt
+-- WeintCodex ihr den Fokus nicht - geschrieben wird dann dort, gezielt auf
+-- das Gespraech (MS.FocusOrReply). Schliessen darf sie nur der Spieler.
 function MS.SafeFocus(box)
     if not (box and box.SetFocus) then return false end
-    if ActiveEdit() and Guarded() then return false end
+    if ActiveEdit() then
+        MS.stats.focusKept = (MS.stats.focusKept or 0) + 1
+        return false
+    end
     box:SetFocus()
     return true
+end
+-- Ins eigene Feld, sonst die Chatzeile des Spiels auf das Gespraech.
+function MS.FocusOrReply(key)
+    if input and MS.SafeFocus(input) then return true end
+    if conv[key] and not MS.EditAimsAt(key) then OpenGameReply(conv[key]) end
+    return false
 end
 
 -- Zielt die offene Chatzeile schon auf dieses Gespraech?
@@ -1847,7 +1854,7 @@ function MS.OnReply(_, src)
         if not (MS.Active() and conv[key]) then return end
         if Fighting() then return end   -- Fenster ja, Chatzeile des Spiels nie
         if Get("direct") then
-            if input then MS.SafeFocus(input) end
+            MS.FocusOrReply(key)
             return
         end
         if not MS.EditAimsAt(key) then OpenGameReply(conv[key]) end
