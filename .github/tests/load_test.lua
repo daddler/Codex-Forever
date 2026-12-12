@@ -14441,6 +14441,41 @@ do
         MS.Close("bn:6")
     end)
     Check(ok, "Messenger: verborgenes Fluestern ohne sichtbares Fenster nicht verloren, gemeldet" .. (ok and "" or (": " .. tostring(err))))
+
+    -- 1.1.12.2: Battle.net-Gespraech aus dem Verlauf (ohne Nummer) findet den
+    -- Freund wieder - ueber den Pruefwert des BattleTags, sonst eindeutigen Namen.
+    ok, err = pcall(function()
+        local MS, G = WeintCodex.UIMessenger, _G
+        local saved = { G.C_BattleNet, G.BNGetNumFriends }
+        local friends = {
+            { bnetAccountID = 11, accountName = "Svalbra", battleTag = "Sval#1234" },
+            { bnetAccountID = 12, accountName = "Doppelt", battleTag = "A#1" },
+            { bnetAccountID = 13, accountName = "Doppelt", battleTag = "B#2" },
+        }
+        G.BNGetNumFriends = function() return #friends end
+        G.C_BattleNet = {
+            GetFriendAccountInfo = function(i) return friends[i] end,
+            GetAccountInfoByID = function(id) for _, f in ipairs(friends) do if f.bnetAccountID == id then return f end end end,
+        }
+        local c = { bn = true, name = "Svalbra", restored = true }
+        assert(MS.ResolveBN(c) and c.target == 11 and c.tagHash == MS.TagHash("Sval#1234"), "ueber den Namen nicht gefunden")
+        local d = { bn = true, name = "Anders", tagHash = MS.TagHash("B#2") }
+        assert(MS.ResolveBN(d) and d.target == 13, "ueber den BattleTag nicht gefunden")
+        local e = { bn = true, name = "Doppelt" }
+        assert(not MS.ResolveBN(e) and e.target == nil, "mehrdeutiger Name gewaehlt")
+        assert(not MS.ResolveBN({ bn = true, name = "Niemand" }), "Unbekannter gefunden")
+        -- gespeichert wird nur der Pruefwert, nie der BattleTag
+        MS.Ensure("bn:11", "Svalbra", 11, true)
+        local snap = MS.Snapshot and MS.Snapshot()
+        if snap then
+            for _, st in pairs(snap.chars) do for _, cv in pairs(st.conv) do
+                for _, v in pairs(cv) do assert(v ~= "Sval#1234", "BattleTag gespeichert") end
+            end end
+        end
+        MS.Close("bn:11")
+        G.C_BattleNet, G.BNGetNumFriends = saved[1], saved[2]
+    end)
+    Check(ok, "Messenger: Battle.net-Gespraech aus dem Verlauf findet den Freund wieder" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- Taschen: alle Plaetze aller Taschen, als Knoepfe des Spiels.

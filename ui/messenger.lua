@@ -224,6 +224,7 @@ function MS.Ensure(key, name, target, bn)
     end
     if target ~= nil then c.target = target end
     if name then c.name = name end
+    if bn and type(target) == "number" and not c.tagHash then c.tagHash = MS.TagHashOf(target) end
     Touch(key)
     return c
 end
@@ -554,6 +555,60 @@ function MS.BNetName(c)
     return nil
 end
 
+-- 1.1.12.2 (Inhaber, Bild: "Svalbra: Antworten geht erst wieder, wenn eine
+-- neue Nachricht kommt" - nach dem Neuladen fuer das Update): ein
+-- Battle.net-Gespraech aus dem Verlauf hat keine Nummer (sie gilt nur eine
+-- Sitzung und wird nie gespeichert). Jetzt sucht WeintCodex den Freund in
+-- der Freundesliste des Spiels: ueber einen Pruefwert seines BattleTags
+-- (gespeichert nur als Zahl, nie der BattleTag selbst), sonst ueber den
+-- Kontonamen - nur, wenn genau EIN Freund passt. Sonst bleibt es beim
+-- Hinweis; nie ein geratener Empfaenger.
+function MS.TagHash(tag)
+    if type(tag) ~= "string" or tag == "" then return nil end
+    local h = 5381
+    for i = 1, #tag do h = (h * 33 + tag:byte(i)) % 4294967296 end
+    return string.format("%08x", h)
+end
+
+function MS.TagHashOf(id)
+    local bn = _G.C_BattleNet
+    id = tonumber(id)
+    if not (id and bn and bn.GetAccountInfoByID) then return nil end
+    local ok, info = pcall(bn.GetAccountInfoByID, id)
+    local tag = ok and type(info) == "table" and K.Plain(info.battleTag) or nil
+    return MS.TagHash(tag)
+end
+
+function MS.ResolveBN(c)
+    if not (c and c.bn) then return false end
+    if type(c.target) == "number" or (type(c.target) == "string" and c.target ~= "") then return true end
+    local bn = _G.C_BattleNet
+    local numF = _G.BNGetNumFriends
+    if not (bn and bn.GetFriendAccountInfo and numF) then return false end
+    local okN, n = pcall(numF)
+    n = okN and tonumber(K.Plain(n)) or 0
+    local byTag, byName, names = nil, nil, 0
+    for i = 1, n do
+        local ok, acc = pcall(bn.GetFriendAccountInfo, i)
+        if ok and type(acc) == "table" then
+            local id = K.Plain(acc.bnetAccountID)
+            if type(id) == "number" then
+                if c.tagHash and MS.TagHash(K.Plain(acc.battleTag)) == c.tagHash then byTag = id end
+                local an = K.Plain(acc.accountName)
+                if type(an) == "string" and an == c.name then byName, names = id, names + 1 end
+            end
+        end
+    end
+    local id = byTag or (names == 1 and byName) or nil
+    MS.Log("Battle.net-Gespräch aus dem Verlauf: Freund "
+        .. (byTag and "über BattleTag gefunden" or (id and "über den Namen gefunden")
+            or (names > 1 and "mehrdeutig – nicht gewählt" or "nicht gefunden")))
+    if not id then return false end
+    c.target = id
+    c.tagHash = c.tagHash or MS.TagHashOf(id)
+    return true
+end
+
 local function OpenGameReply(c, text)
     if Fighting() then
         MS.stats.combatKept = (MS.stats.combatKept or 0) + 1
@@ -562,6 +617,7 @@ local function OpenGameReply(c, text)
         return false
     end
     if not c then return false end
+    if c.bn then MS.ResolveBN(c) end
     -- 1.0.2.1 (Lua-Fehler "GetAutoCompletePresenceID (Usage ...)" beim
     -- Absenden): Battle.net-Gespraeche aus dem Verlauf haben kein Ziel mehr
     -- (die Kennung gilt nur eine Sitzung, darum nie gespeichert). Eine
@@ -569,8 +625,8 @@ local function OpenGameReply(c, text)
     -- abstuerzen. Ohne Ziel: keine Zeile, ein Hinweis.
     if type(c.target) ~= "string" and type(c.target) ~= "number" or c.target == "" then
         print(WeintCodex.ColorText("accent", "[WeintCodex]") .. " "
-            .. tostring(c.name or "?") .. ": Antworten geht erst wieder, wenn eine neue Nachricht kommt"
-            .. " – nach dem Neuladen kennt das Spiel das Battle.net-Gespräch nicht mehr.")
+            .. tostring(c.name or "?") .. ": In deiner Battle.net-Freundesliste nicht eindeutig zu finden."
+            .. " Antworten geht wieder, sobald eine neue Nachricht kommt – oder flüstere über die Freundesliste.")
         return false
     end
     -- 1.1.7.0: nur Kodes, die der Server annimmt, und nie laenger als die
@@ -1422,6 +1478,7 @@ local sendAt = -1e9
 function MS.Send(key, text)
     local c = conv[key]
     if not c or type(text) ~= "string" or text == "" then return false end
+    if c.bn then MS.ResolveBN(c) end
     if not Get("direct") then return OpenGameReply(c, text) end
     -- 1.1.7.0: ein ungueltiger |-Kode liess das direkte Senden scheitern
     -- (pcall), der Text ging dann unveraendert in die Chatzeile des Spiels -
@@ -1579,6 +1636,7 @@ local function RestoreOne(charKey, store, mine)
             local lines = MS.Prune(s.lines)
             if #lines > 0 then
                 conv[ck] = { key = ck, name = s.name, target = (not s.bn) and s.target or nil, bn = s.bn and true or false,
+                             tagHash = s.bn and type(s.tagHash) == "string" and s.tagHash or nil,
                              class = s.class, pinned = s.pinned and true or nil,
                              lines = lines, unread = 0, restored = true, char = charKey }
                 Touch(ck)
@@ -1620,6 +1678,7 @@ function MS.Snapshot()
             local st = out.chars[owner]
             if not st then st = { conv = {}, order = {} } out.chars[owner] = st end
             st.conv[raw] = { name = c.name, target = (not c.bn) and c.target or nil, bn = c.bn or nil,
+                             tagHash = c.bn and c.tagHash or nil,
                              class = c.class, pinned = c.pinned or nil, lines = lines }
             st.order[#st.order + 1] = raw
         end

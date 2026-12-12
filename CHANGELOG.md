@@ -9,6 +9,13 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.12.2] – 2026-12-12
+
+Battle.net-Gespräche aus dem Verlauf: Antworten nach dem Neuladen.
+
+### Behoben
+- Bild des Inhabers: „Svalbra: Antworten geht erst wieder, wenn eine neue Nachricht kommt – nach dem Neuladen kennt das Spiel das Battle.net-Gespräch nicht mehr.“ („bei mir ging es vorher“). Kein neuer Fehler aus 1.1.12.x: der Hinweis steht seit 1.0.2.1 da, wenn man ein Battle.net-Gespräch aus dem Verlauf beantwortet – die Kontonummer gilt nur eine Sitzung und wird nicht gespeichert; das Neuladen für das Update hat das Gespräch zu einem aus dem Verlauf gemacht. Jetzt `MS.ResolveBN` (vor jedem Senden und jeder Antwort über die Chatzeile): Suche in der Freundesliste (`BNGetNumFriends`, `C_BattleNet.GetFriendAccountInfo`) über einen Prüfwert des BattleTags (`MS.TagHash`, 32 Bit, gespeichert als `tagHash` – nie der BattleTag selbst), sonst über den Kontonamen, nur wenn genau ein Freund passt. Sonst der Hinweis, jetzt mit „oder flüstere über die Freundesliste“. Ergebnis im Protokoll von `/wcui prüfen`. Gespräche, die vor diesem Stand gespeichert wurden, haben noch keinen Prüfwert und werden nur über den Namen gefunden.
+
 ## [1.1.12.1] – 2026-12-12
 
 Battle.net-Flüstern: Antwort über die Chatzeile zielte auf die Nummer statt auf den Namen.

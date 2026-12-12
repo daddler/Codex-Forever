@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.12.2",
+        date    = "12.12.2026",
+        notes   = {
+            "|cff7C6CFFBattle.net-Gespräche nach dem Neuladen weiterführen|r: Antwortest du auf ein Gespräch von vor dem Neuladen, sucht Codex deinen Freund in der Battle.net-Freundesliste – du musst nicht mehr warten, bis er wieder schreibt.",
+        },
+    },
+    {
         version = "1.1.12.1",
         date    = "12.12.2026",
         notes   = {
