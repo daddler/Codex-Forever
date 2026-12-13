@@ -22,7 +22,7 @@
 -- „9 / 11“, jede Karte mit eigener Seite und „Descargar“): Drowned City
 -- (2 Ebenen), Krol'dok, Alcaz (2), Blackmaw Hold (6), Shaper's Terrace (2) -
 -- jeweils die aktuelle Fassung, 3000x2000 auf 1024x683 verkleinert, sonst
--- unveraendert. Die beiden Schlachtzuege fehlten dort noch; seit 1.1.13.1
+-- unveraendert. Die beiden Schlachtzuege fehlten dort noch; seit 1.1.13.0
 -- stehen seine vier Zeichnungen von Hyjal Summit in data/raidmaps.lua
 -- (erzeugt, vor den Kacheln des Clients, dieselben Bedingungen).
 --

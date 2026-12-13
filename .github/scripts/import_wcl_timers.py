@@ -136,7 +136,7 @@ class Api:
                     data = json.load(r)
                 break
             except urllib.error.HTTPError as e:
-                # 1.1.13.1: die Grenze gilt je Stunde - bis zu zwei Stunden warten,
+                # 1.1.13.0: die Grenze gilt je Stunde - bis zu zwei Stunden warten,
                 # ohne dabei Versuche fuer echte Fehler zu verbrauchen (vorher brach
                 # der Lauf nach fuenf Wartezeiten mit einem Fehler ab).
                 if e.code == 429 and waits < 12:

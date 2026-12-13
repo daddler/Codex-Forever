@@ -28,7 +28,7 @@ wird er wie in MapUtils umgerechnet: Zeichnung -> Welt ueber die Grenzen in
 shared/InstanceMap/instance_pos_data.lua, Welt -> Kachelbild ueber wx/wy/ps
 bzw. affine. Nur Zahlen, kein Code.
 
-1.1.13.1 (Wunsch: die Zeichnungen von Santiago Reyes fuer Hyjal Summit, auf
+1.1.13.0 (Wunsch: die Zeichnungen von Santiago Reyes fuer Hyjal Summit, auf
 https://www.sreyesmaps.com/mapas/la-cima-hyjal veroeffentlicht): liegt eine
 Ebene der Zeichnung gepackt in media/dungeonmaps/<Schluessel>_a/_b.blp
 (make_dungeonmaps.py, Bilder unveraendert aus MapUtils' media/, dort mit

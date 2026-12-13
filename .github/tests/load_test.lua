@@ -25642,7 +25642,7 @@ do
         -- data/raids.lua.
         local RD = WeintCodex.RaidData
         for _, r in ipairs(RD.All()) do
-            -- 1.1.13.1: vier Zeichnungen von Santiago Reyes vor den vier Ebenen aus Kacheln.
+            -- 1.1.13.0: vier Zeichnungen von Santiago Reyes vor den vier Ebenen aus Kacheln.
             if r.id == "hyjal_summit" then assert(D.MAPS[r.instance] and #D.MAPS[r.instance].floors == 8, "Hyjal: Karte fehlt") end
             if r.id == "barrow_deeps" then assert(D.MAPS[r.instance] and #D.MAPS[r.instance].floors == 1, "Barrow Deeps: Karte fehlt") end
         end
@@ -25672,7 +25672,7 @@ do
         DM.Layout()
         DM.ShowFloor(1)
         assert(not DM.view.tiles[#cav.place]:IsShown(), "Kacheln der vorigen Ebene bleiben stehen")
-        -- 1.1.13.1: Ebene 1 ist die Zeichnung, mit Nennung des Zeichners, zwei Bilder.
+        -- 1.1.13.0: Ebene 1 ist die Zeichnung, mit Nennung des Zeichners, zwei Bilder.
         local drawn = 0
         for i, f in ipairs(D.MAPS[2981].floors) do
             if f.files then
