@@ -87,6 +87,9 @@ local LIVE = WeintCodex.Sources.LIVE_RAIDS
 -- Vereinigung: was 1.9.7 aus dem Dungeon Journal hatte, bleibt; neu sind
 -- Priestess 1293989, Council 1281765/1280472/1289141/1289238, Wild King
 -- 1269868, Nythus 1296416/1315237/1271000, Onyxia 22686/1297517/1297589.
+-- 1.1.13.0 (Update_13_12): Naowh Forever 2.1.1 nennt bei Onyxia dazu
+-- 1298428 (Druckwelle der Hortwachen) und 1298437 (Waffe entzuenden) - beide
+-- auch in BigWigs_Forever (OnyxiasLair/Onyxia.lua, nur Nummern verglichen).
 -- DIE REIHENFOLGE (`order`) bleibt die des Beta-Clients: Naowh nennt die
 -- seine ausdruecklich "die des Erfolgs, nicht bestaetigt", DBM fuehrt
 -- keine. Eine bessere Quelle gibt es nicht.
@@ -199,7 +202,7 @@ WeintCodex_Raids = {
         bossSource = LIVE,
         bosses   = {
             { id = "onyxia", name = "Onyxia", order = 1, npc = 10184, encounter = 1084,
-                abilities = { 15847, 17086, 18392, 18435, 18500, 19633, 19983, 20019, 20279, 22191, 22686, 1297517, 1297589 } },
+                abilities = { 15847, 17086, 18392, 18435, 18500, 19633, 19983, 20019, 20279, 22191, 22686, 1297517, 1297589, 1298428, 1298437 } },
         },
     },
 

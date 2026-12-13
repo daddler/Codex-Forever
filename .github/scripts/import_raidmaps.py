@@ -18,6 +18,16 @@ unberuehrt. "adt180": die Kacheln liegen gedreht im Client und werden um
 180 Grad gedreht gezeichnet (Norden oben); die Lage x/y gilt schon gedreht.
 Die Datei wird mit regulaeren Ausdruecken gelesen, nie ausgefuehrt.
 
+1.1.13.0 (MapUtils 1.10.43): Hyjal Summit zeigt dort jetzt die Zeichnungen
+von Santiago Reyes; die Kacheln des Clients stehen seither nur noch in
+data/classic/instanceminimap.lua (MM.maps[Schluessel] = { w, h, wx, wy, ps
+oder affine, kind, tiles }), und die Bosspunkte gelten fuer die Zeichnung.
+Fuer solche Ebenen kommen die Kacheln von dort; ein Bosspunkt nimmt seine
+Lage auf der Minikarte (`minimap = {x, y}`), wo MapUtils sie fuehrt, sonst
+wird er wie in MapUtils umgerechnet: Zeichnung -> Welt ueber die Grenzen in
+shared/InstanceMap/instance_pos_data.lua, Welt -> Kachelbild ueber wx/wy/ps
+bzw. affine. Nur Zahlen, kein Code.
+
 Aufruf:
     python3 -I .github/scripts/import_raidmaps.py <MapUtils-Ordner>
 """
@@ -33,6 +43,68 @@ def lua_str(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
+def art_key(key):
+    """"2981_2" -> 2981002 (so rechnet MapUtils)."""
+    if "_" in key:
+        a, b = key.split("_")
+        return int(a) * 1000 + int(b)
+    return int(key)
+
+
+def read_minimap(src):
+    """data/classic/instanceminimap.lua: MM.maps[n] = { ... } -> dict."""
+    path = os.path.join(src, "data", "classic", "instanceminimap.lua")
+    out = {}
+    if not os.path.exists(path):
+        return out
+    text = open(path, encoding="utf-8").read()
+    for m in re.finditer(r'MM\.maps\[(\d+)\] = \{\n(.*?)\n\}', text, re.S):
+        body = m.group(2)
+        def num(k):
+            v = re.search(r'\["%s"\] = (-?[0-9.]+)' % k, body)
+            return float(v.group(1)) if v else None
+        kind = re.search(r'\["kind"\] = "(\w+)"', body)
+        tiles = re.search(r'\["tiles"\] = "([^"]*)"', body)
+        aff = re.search(r'\["affine"\] = \{([^}]*)\}', body)
+        place = []
+        for item in (tiles.group(1) if tiles else "").split(","):
+            parts = item.split(":")
+            if len(parts) >= 5:
+                place.append(tuple(int(float(p)) for p in parts[:5]))
+        out[int(m.group(1))] = {
+            "w": int(num("w") or 0), "h": int(num("h") or 0),
+            "wx": num("wx"), "wy": num("wy"), "ps": num("ps"),
+            "affine": [float(v) for v in aff.group(1).split(",")] if aff else None,
+            "kind": kind.group(1) if kind else None, "place": place,
+        }
+    return out
+
+
+def read_bounds(src):
+    """shared/InstanceMap/instance_pos_data.lua: ["2981_2"] = {Instanz, x1, x2, y1, y2[, m]}."""
+    path = os.path.join(src, "shared", "InstanceMap", "instance_pos_data.lua")
+    out = {}
+    if not os.path.exists(path):
+        return out
+    for m in re.finditer(r'\["(\d+(?:_\d+)?)"\] = \{(\d+), (-?[0-9.]+), (-?[0-9.]+), (-?[0-9.]+), (-?[0-9.]+)(, [^}]*)?\}',
+                         open(path, encoding="utf-8").read()):
+        if m.group(7):
+            continue    # gedrehte/affine Zeichnungen: nicht nachgerechnet, Punkt faellt weg
+        out[m.group(1)] = tuple(float(m.group(i)) for i in range(3, 7))
+    return out
+
+
+def project(pb, u, v):
+    """Zeichnung (u, v) -> Welt -> Kachelbild (0..1), wie MapUtils' BuildPinProjector."""
+    (x1, x2, y1, y2), mm = pb
+    wx = x2 - v * (x2 - x1)
+    wy = y2 - u * (y2 - y1)
+    if mm["affine"]:
+        a = mm["affine"]
+        return a[0] * wx + a[1] * wy + a[2], a[3] * wx + a[4] * wy + a[5]
+    return (mm["wy"] - wy) * mm["ps"] / mm["w"], (mm["wx"] - wx) * mm["ps"] / mm["h"]
+
+
 def main():
     if len(sys.argv) < 2:
         raise SystemExit(__doc__)
@@ -46,7 +118,33 @@ def main():
             if m:
                 toc = m.group(1)
                 break
+    # Nur Schlachtzuege (instance = ... in data/raids.lua); Dungeons wie
+    # City of Dalaran fuehrt Codex schon mit Zeichnungen.
+    raid_insts = {int(n) for n in re.findall(r"^\s+instance = (\d+),",
+                  open(os.path.join(ROOT, "data", "raids.lua"), encoding="utf-8").read(), re.M)}
+    mini = read_minimap(src)
+    bounds = read_bounds(src)
+    proj = {}
     maps = []
+    # 1.1.13.0: Zeichnungen (ohne Kacheln) -> Kacheln aus der Minikarte.
+    for m in re.finditer(r'data\.art\[(\d+)\] = \{"([^"]+)", \{(.*?)\}\}\n', text):
+        inst, iname, body = int(m.group(1)), m.group(2), m.group(3)
+        if inst not in raid_insts:
+            continue
+        floors = []
+        for fm in re.finditer(r'\{(\d+|"\d+_\d+"), "([^"]*)", [A-Z_]+\}', body):
+            key = fm.group(1).strip('"')
+            pkey = art_key(key)
+            mm = mini.get(pkey)
+            if not mm or mm["kind"] not in ("adt", "adt180") or not mm["place"]:
+                print("Ebene ohne Kacheln des Clients:", key)
+                continue
+            b = bounds.get(key)
+            if b:
+                proj[pkey] = (b, mm)
+            floors.append((fm.group(2), mm["w"], mm["h"], mm["kind"] == "adt180", mm["place"], pkey))
+        if floors:
+            maps.append((inst, iname, floors))
     for m in re.finditer(r'data\.art\[(\d+)\] = \{\n\t"([^"]+)",\n\t\{\n(.*?)\n\t\},\n\}', text, re.S):
         inst, iname, body = int(m.group(1)), m.group(2), m.group(3)
         floors = []
@@ -93,9 +191,15 @@ def main():
     pins_by_key = {}
     for m in re.finditer(r'\n    \[(\d+)\] = \{\n(.*?)\n    \},', ptext, re.S):
         rows = []
-        for b in re.finditer(r'\{"boss", ([0-9.]+), ([0-9.]+), (\d+)\}', m.group(2)):
-            rows.append((float(b.group(1)), float(b.group(2)), int(b.group(3))))
-        pins_by_key[int(m.group(1))] = rows
+        key = int(m.group(1))
+        for b in re.finditer(r'\{"boss", ([0-9.]+), ([0-9.]+), (\d+)(?:, minimap = \{([0-9.]+), ([0-9.]+)\})?\}', m.group(2)):
+            x, y = float(b.group(1)), float(b.group(2))
+            if b.group(4):
+                x, y = float(b.group(4)), float(b.group(5))
+            elif key in proj:
+                x, y = project(proj[key], x, y)
+            rows.append((x, y, int(b.group(3))))
+        pins_by_key[key] = rows
     pins = {}
     unknown = []
     for inst, _, floors in maps:

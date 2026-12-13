@@ -98,6 +98,7 @@ BM.EMPH_SCALE = 1.5
 BM.stats = { timeline = 0, secret = 0, warnings = 0, encounters = 0, countdowns = 0, heard = 0,
     casts = 0, castSecret = 0, emotes = 0, engaged = 0 }
 
+local next = _G.next
 local function Plain(v) return K.Plain(v) end
 local function Now() return (_G.GetTime and Plain(_G.GetTime())) or 0 end
 local function Opt(k) return K.IsActive(KEY) and K.Get(KEY, k) and true or false end
@@ -536,7 +537,10 @@ function BM.Tick(doText)
     for i = 1, BM.MAX_ROWS do TickRow(frame.rows[i]) end
     for i = 1, BM.EMPH_ROWS do TickRow(emph.rows[i]) end
     BM.TrackFrame(tNow)
-    if tText then BM.CheckWatches() end
+    if tText then
+        BM.CheckWatches()
+        if BM.pending and next(BM.pending) then BM.FlushStale(tNow) end
+    end
     if tSeqMiss and BM.seqPlay and not BM._inSeq then
         local P, miss = BM.seqPlay, tSeqMiss
         if miss.seqJ > P.pos then P.pos = miss.seqJ end
@@ -2020,6 +2024,11 @@ BM.Predict = Predict
 -- naechsten Einsatz wartet, bis der Zauber zu Ende ist (BM.CastStop).
 local pending = {}       -- Zauber -> { at, gap, icon, sound, soon }
 BM.pending = pending
+-- 1.1.13.0: kam das Ende der Zauberleiste nie (Plakette verschwunden,
+-- Ereignis fuer eine andere Einheit), wartete die Vorhersage dieser
+-- Faehigkeit bis zum Kampfende - und im Ablauf auch alles danach. So
+-- lange laeuft keine Zauberleiste eines Bosses.
+BM.PENDING_MAX = 15
 function BM.FlushPending(spell)
     local p = spell and pending[spell]
     if not p then return nil end
@@ -2027,6 +2036,19 @@ function BM.FlushPending(spell)
     if p.seq then BM.SeqPlan() return true end
     Predict(spell, p.gap - (Now() - p.at), p.icon, p.sound, p.gap, p.soon, p.count)
     return true
+end
+-- Im Takt der Zahlen: haengengebliebene Wartende freigeben (keine Tabelle).
+function BM.FlushStale(now)
+    local spell = next(pending)
+    while spell do
+        local p = pending[spell]
+        local nxt = next(pending, spell)
+        if p and now - (p.since or now) >= BM.PENDING_MAX then
+            BM.stats.stale = (BM.stats.stale or 0) + 1
+            BM.FlushPending(spell)
+        end
+        spell = nxt
+    end
 end
 
 local function Spells(store)
@@ -2088,11 +2110,11 @@ function BM.LearnCast(unit, spell, icon, spellID, casting)
     local e = type(rec.edit) == "table" and rec.edit or nil
     if mode == "timer" and BM.SeqCast(spell, now) then
         BM.Stop("nx" .. spell)
-        if casting then pending[spell] = { seq = true } else BM.SeqPlan() end
+        if casting then pending[spell] = { seq = true, since = now } else BM.SeqPlan() end
     elseif mode == "timer" then
         if casting then
             BM.Stop("nx" .. spell)
-            if gap then pending[spell] = { at = now, gap = gap, icon = rec.icon, sound = sound, soon = e and e.soon, count = e and e.count } end
+            if gap then pending[spell] = { at = now, since = now, gap = gap, icon = rec.icon, sound = sound, soon = e and e.soon, count = e and e.count } end
         else
             Predict(spell, gap, rec.icon, sound, gap, e and e.soon, e and e.count)
         end
@@ -2477,8 +2499,8 @@ function BM.Report()
     local BTM = WeintCodex.UIBossTimers
     if BTM then
         local nc, nl, nn = BTM.Count()
-        add(string.format("Zeiten: %d Bosse aus Classic, %d aus dem Live-Spiel, %d gemessen ohne feste Zeit · Kämpfe mit Vorhersage: %d · Zauber zugeordnet: %d · nicht eindeutig: %d%s",
-            nc, nl or 0, nn or 0, BTM.stats.started, BTM.stats.synced, BTM.stats.unmatched,
+        add(string.format("Zeiten: %d Bosse aus Classic, %d aus dem Live-Spiel, %d gemessen ohne feste Zeit · Kämpfe mit Vorhersage: %d · Zauber zugeordnet: %d · nicht eindeutig: %d · Fenster verpasst, weitergerechnet: %d%s",
+            nc, nl or 0, nn or 0, BTM.stats.started, BTM.stats.synced, BTM.stats.unmatched, BTM.stats.skipped or 0,
             f and string.format(" · dieser Kampf: %d Fähigkeiten (%s)", f._classic or 0,
                 f._timerNone and "Live, gemessen: keine feste Zeit"
                 or (f._timerKind == "live" and "Live" or (f._timerKind and "Classic" or "keine"))) or ""))

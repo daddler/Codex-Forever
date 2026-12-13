@@ -2,7 +2,7 @@
 -- WeintCodex :: Karten der Forever-Schlachtzuege (Bildnummern des Clients)
 --------------------------------------------------
 -- ERZEUGT von .github/scripts/import_raidmaps.py - nicht von Hand aendern.
--- HERKUNFT (nur fuer Betreuer): MapUtils 1.10.39 (GPL-3.0),
+-- HERKUNFT (nur fuer Betreuer): MapUtils 1.10.43 (GPL-3.0),
 -- data/forever/instances.lua - nur Zahlen: welche Kachel des Clients an
 -- welcher Stelle einer Ebene liegt. Art `community`. Die Bilder liegen im
 -- Client; WeintCodex liefert keines aus. Laesst sich eine Kachel nicht
@@ -44,7 +44,7 @@ WeintCodex.RaidMapData = {
                 { 7268970, 768, 768, 256, 256 },
                 { 7268972, 1024, 768, 256, 256 },
             } },
-            { name = "Hyjal Caverns", w = 2752, h = 1230, place = {
+            { name = "The Undergrove", w = 2752, h = 1230, place = {
                 { 8415710, 0, 768, 256, 256 },
                 { 8415714, 256, 768, 256, 256 },
                 { 8415717, 512, 768, 256, 256 },
@@ -146,18 +146,18 @@ WeintCodex.RaidMapData = {
 
 WeintCodex.RaidPins = {
     [2981] = {
-        { "hyjal_summit", "tracker_stillwind", 1, 0.200, 0.590, "n" },
-        { "hyjal_summit", "elder_minderel", 1, 0.270, 0.632, "n" },
+        { "hyjal_summit", "tracker_stillwind", 1, 0.195, 0.603, "n" },
+        { "hyjal_summit", "elder_minderel", 1, 0.271, 0.631, "n" },
         { "hyjal_summit", "anara_chillwind", 1, 0.322, 0.492, "n" },
         { "hyjal_summit", "bandalar", 1, 0.374, 0.368, "n" },
-        { "hyjal_summit", "old_gloomlurker", 1, 0.466, 0.227, "n" },
-        { "hyjal_summit", "ancient_of_decay", 1, 0.513, 0.370, "n" },
-        { "hyjal_summit", "time_lost_battalion", 1, 0.645, 0.368, "n" },
-        { "hyjal_summit", "sylvesteris_dusksong", 1, 0.754, 0.367, "n" },
+        { "hyjal_summit", "old_gloomlurker", 1, 0.465, 0.227, "n" },
+        { "hyjal_summit", "ancient_of_decay", 1, 0.514, 0.370, "n" },
+        { "hyjal_summit", "time_lost_battalion", 1, 0.646, 0.368, "n" },
+        { "hyjal_summit", "sylvesteris_dusksong", 1, 0.749, 0.364, "n" },
         { "hyjal_summit", "gharalis_the_abyssal", 2, 0.277, 0.454, "n" },
         { "hyjal_summit", "kathris_the_haunted", 2, 0.889, 0.471, "n" },
-        { "hyjal_summit", "nythus_the_dreambound", 3, 0.480, 0.305, "n" },
-        { "hyjal_summit", "council_of_thorns", 3, 0.548, 0.305, "n" },
+        { "hyjal_summit", "nythus_the_dreambound", 3, 0.480, 0.303, "n" },
+        { "hyjal_summit", "council_of_thorns", 3, 0.548, 0.307, "n" },
         { "hyjal_summit", "the_wild_king", 4, 0.447, 0.597, "n" },
     },
     [3052] = {

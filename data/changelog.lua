@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.13.0",
+        date    = "13.12.2026",
+        notes   = {
+            "|cff7C6CFFBosskämpfe: die Vorhersage bleibt dran|r: Fähigkeiten, die zu einem festen Zeitpunkt kommen, hörten nach der ersten Leiste auf – danach kam nichts mehr, wenn das Spiel den Zauber nicht beim Namen nannte. Jetzt steht so eine Fähigkeit kurz auf „jetzt“, und die nächste Leiste folgt.",
+            "|cff7C6CFFNeue Daten von Spielern|r: Quests mit Gebern und Zielen, Herkunft der Rezepte, Beute aus Barrow Deeps und Onyxias Hort, zwei weitere Fähigkeiten von Onyxia und die Bosspunkte auf der Karte von Hyjal Summit sind auf dem neuesten Stand.",
+        },
+    },
+    {
         version = "1.1.12.2",
         date    = "12.12.2026",
         notes   = {

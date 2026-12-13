@@ -41,10 +41,20 @@ local K = WeintCodex.UIKit
 local Plain = K.Plain
 
 BT.SLACK = 1.5          -- s: so weit ausserhalb des Fensters zaehlt ein Zauber noch
+-- 1.1.13.0 (Meldung: "die Faehigkeiten kommen, aber nach den ersten kommt
+-- nichts mehr"): 162 Zeilen des Bestands haben ein Fenster unter 0,5 s
+-- (frueh = spaet, z. B. "nach 30 s, dann alle 40 s"). Die "~"-Leiste endet
+-- genau dort - die Fensterleiste hatte keine Zeit mehr, und nur deren Ende
+-- rechnete das naechste Fenster. Ohne offen gemeldeten Zauber (in Dungeons
+-- und Raids meist geheim) riss die Kette nach dem ersten Einsatz ab.
+-- Jetzt: ein so schmales Fenster steht kurz auf "jetzt", ein verpasstes
+-- Fenster rechnet sofort weiter.
+BT.MIN_WINDOW = 1.5     -- s: so lange steht ein schmales Fenster mindestens
+BT.NARROW = 0.5         -- s: schmaler ist "zu einem festen Zeitpunkt"
 BT.DEDUP = 2            -- s: Start und Erfolg desselben Zaubers einmal
 BT.state = {}           -- Faehigkeiten dieses Kampfes
 BT.follow = {}          -- Ausloeser-Zauber -> { { Zauber, frueh, spaet }, ... }
-BT.stats = { started = 0, synced = 0, unmatched = 0 }
+BT.stats = { started = 0, synced = 0, unmatched = 0, skipped = 0 }
 
 local function Now() return _G.GetTime() end
 
@@ -124,6 +134,24 @@ local function Apply(a, e)
 end
 
 local Show
+-- Das Fenster ist vorbei (gesehen oder nicht): das naechste rechnen.
+local function Advance(a)
+    -- Feste Zeitpunkte: der naechste, gesehen oder nicht.
+    if a.seq then
+        a.idx = a.idx + 1
+        local t = a.seq[a.idx]
+        if t then a.lo, a.hi = a.t0 + t, a.t0 + t + a.spread Show(a) end
+        return
+    end
+    -- Nicht gesehen: wiederholt er, liegt das naechste Fenster
+    -- zwischen "frueh nach dem fruehesten" und "spaet nach dem spaetesten".
+    if a.rlo > 0 then
+        a.lo, a.hi = a.lo + a.rlo, a.hi + a.rhi
+        Show(a)
+    end
+end
+BT.Advance = Advance
+
 -- Leiste fuer eine Faehigkeit: vor dem Fenster bis zum fruehesten Einsatz,
 -- im Fenster "moeglich" bis zum spaetesten.
 Show = function(a)
@@ -138,32 +166,30 @@ Show = function(a)
         t.count = BM.Counts and BM.Counts(a.count) or nil
         local v = t._v
         t.onEnd = function() if t._v == v then Show(a) end end
-    elseif a.hi > now then
-        local t = BM.Start(key, BM.Tagged(a.name, a.id) .. " – jederzeit", a.hi - now, a.icon, "gold")
-        t.classic = true
-        -- Grosse Warnung: in Dungeons nennt das Spiel den Zauber oft nicht -
-        -- dann warnt das Fenster der Vorhersage ("~").
-        if a.warn and a.warnedAt ~= a.lo and BM.Warn then
-            a.warnedAt = a.lo
-            BM.Warn("~ " .. BM.Tagged(a.name, a.id), a.icon)
-        end
-        local v = t._v
-        t.onEnd = function()
-            if t._v ~= v then return end
-            -- Feste Zeitpunkte: der naechste, gesehen oder nicht.
-            if a.seq then
-                a.idx = a.idx + 1
-                local t = a.seq[a.idx]
-                if t then a.lo, a.hi = a.t0 + t, a.t0 + t + a.spread Show(a) end
-                return
-            end
-            -- Nicht gesehen: wiederholt er, liegt das naechste Fenster
-            -- zwischen "frueh nach dem fruehesten" und "spaet nach dem spaetesten".
-            if a.rlo > 0 then
-                a.lo, a.hi = a.lo + a.rlo, a.hi + a.rhi
-                Show(a)
-            end
-        end
+        return
+    end
+    -- Schmales Fenster, gerade erreicht: kurz "jetzt" statt gar nichts.
+    local narrow = a.hi - a.lo < BT.NARROW
+    local hi = a.hi
+    if hi - now < BT.MIN_WINDOW and now - a.lo < BT.MIN_WINDOW then hi = now + BT.MIN_WINDOW end
+    if hi <= now then
+        -- Verpasst (Ruckler, Leiste nicht sichtbar): gleich weiter.
+        BT.stats.skipped = BT.stats.skipped + 1
+        Advance(a)
+        return
+    end
+    local t = BM.Start(key, BM.Tagged(a.name, a.id) .. (narrow and " – jetzt" or " – jederzeit"), hi - now, a.icon, "gold")
+    t.classic = true
+    -- Grosse Warnung: in Dungeons nennt das Spiel den Zauber oft nicht -
+    -- dann warnt das Fenster der Vorhersage ("~").
+    if a.warn and a.warnedAt ~= a.lo and BM.Warn then
+        a.warnedAt = a.lo
+        BM.Warn("~ " .. BM.Tagged(a.name, a.id), a.icon)
+    end
+    local v = t._v
+    t.onEnd = function()
+        if t._v ~= v then return end
+        Advance(a)
     end
 end
 

@@ -1310,6 +1310,13 @@ Punkt hätte die Luft für den nächsten Bereich aufgebraucht. Siehe
   1.59.1, MapUtils 1.10.39, Naowh 2.0.1 (Raidfähigkeiten als Vereinigung, weil
   Naowh nur noch die Auswahl von BigWigs_Forever führt), `parts` für Raidkämpfe
   ohne Hauptgegner (Time-Lost Battalion). Siehe CHANGELOG.
+- **Update_13_12 (1.1.13.0):** QuestieDB 1.1.14 (Questbestand und Herkunft der
+  Rezepte neu, u. a. Ruf-Quests von Barkskin Burrow am Hyjal), AtlasLoot 1.6.8
+  (Beute Barrow Deeps/Onyxia), MapUtils 1.10.43 (Raidkarten: Kacheln aus der
+  Minikarten-Tabelle, Punkte umgerechnet), Naowh 2.1.1 (Onyxia +1298428/1298437;
+  Barkskin Burrow ohne Rufbelohnungen – nichts übernommen), DBM r842 (keine
+  Zeiten geändert, nur `logsNeeded`). OneForAll 6.15, ShortestPath 1.59.2 und
+  die übrigen Naowh-Module ändern an den erzeugten Dateien nichts.
 - **Nicht übernommen** (Lizenz): DungeonNav (All Rights Reserved),
   Quest Item Cleaner (All Rights Reserved), ForeverDungeonJournal (keine
   Lizenz), Crafter's Journal (keine Lizenz); Naowhs Auktionspreis-Feed

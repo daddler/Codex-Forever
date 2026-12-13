@@ -9,6 +9,22 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.13.0] – 2026-12-13
+
+Bossmod: Vorhersage riss nach dem ersten Einsatz ab. Daten aus Update_13_12.
+
+### Behoben
+- Meldung des Inhabers: „beim BossMod kommen zwar die Fähigkeiten, aber nach den ersten Fähigkeiten kommt nichts mehr“. Ursache in `ui/bosstimers.lua`: 162 Zeilen der Zeitbestände (98 gemessen aus Kampfaufzeichnungen, 61 aus Classic, 3 von Hand) haben ein Fenster unter 0,5 s (früh = spät, z. B. Power Overwhelming „nach 10,5 s, dann alle 30,3 s“). Die „~“-Leiste endete genau beim frühesten Zeitpunkt; `Show` fand dann kein offenes Fenster mehr und legte keine „jederzeit“-Leiste an – und nur deren Ende rechnete die Wiederholung bzw. den nächsten festen Zeitpunkt. Ohne offen gemeldeten Zauber (in Dungeons und Raids meist geheim) war nach dem ersten Einsatz Schluss. Jetzt: ein schmales Fenster steht mindestens 1,5 s auf „– jetzt“ (`BT.MIN_WINDOW`), ein verpasstes Fenster rechnet sofort weiter (`BT.Advance`, Zähler „Fenster verpasst, weitergerechnet“ in `/wcui bosse`). Der Prüflauf hatte nur das erste Fenster geprüft, nie das zweite – jetzt läuft er Well of Sorrow über drei Einsätze.
+- Dazu (gefunden beim Suchen): eine eigene Vorhersage, die auf das Ende der Zauberleiste wartet (`pending`), wartete bis Kampfende, wenn das Ende nie kam (Plakette verschwunden, Ereignis für eine andere Einheit) – im eigenen Ablauf auch jeder spätere Eintrag dieser Fähigkeit. Jetzt nach 15 s freigegeben (`BM.FlushStale`, `BM.PENDING_MAX`).
+- Raidkarten (`import_raidmaps.py`): MapUtils 1.10.43 zeigt Hyjal jetzt mit den Zeichnungen von Santiago Reyes; die Kacheln des Clients stehen nur noch in `data/classic/instanceminimap.lua`, die Bosspunkte gelten für die Zeichnung. Der alte Importer hätte Hyjal stillschweigend verloren. Jetzt Kacheln aus der Minikarten-Tabelle (nur Schlachtzüge), Punkte über `minimap = {x, y}` oder umgerechnet wie MapUtils (Grenzen aus `instance_pos_data.lua`, `wx`/`wy`/`ps`); Abweichung zu den Punkten von 1.10.39 höchstens 0,013. Ebene 2 heißt dort jetzt „The Undergrove“ statt „Hyjal Caverns“.
+
+### Geändert (Update_13_12)
+- QuestieDB 1.1.14: `data/questdb.lua` (u. a. die Ruf-Quests von Barkskin Burrow am Hyjal, neue NPCs am Hyjal) und `data/recipe_sources.lua` neu erzeugt; `data/questmissable.lua` nur der Stand.
+- AtlasLoot 1.6.8: Barrow Deeps je Boss ein Gegenstand mehr, Onyxia vier mehr (`data/loot.lua`).
+- Naowh Forever 2.1.1: Onyxia `abilities` um 1298428 und 1298437 (auch in BigWigs_Forever, nur Nummern verglichen). Barkskin Burrow steht dort ohne Rufbelohnungen – in `data/reprewards.lua` daher nichts.
+- DBM-Raids-Forever/Vanilla r842: keine Zeit geändert (nur `logsNeeded`), `data/boss_timers_live.lua` bleibt.
+- Ohne Wirkung auf erzeugte Dateien: OneForAll 6.15.0, ShortestPathForever 1.59.2, die übrigen Naowh-Module. Nicht übernommen wie bisher: DungeonNav, ProfessionMaster, Attune, ForeverCore (Lizenz).
+
 ## [1.1.12.2] – 2026-12-12
 
 Battle.net-Gespräche aus dem Verlauf: Antworten nach dem Neuladen.

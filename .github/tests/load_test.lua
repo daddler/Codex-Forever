@@ -29274,6 +29274,62 @@ do
     Check(ok, "Schlachtzuege: Erkennung und Zeiten aus dem Live-Spiel" .. (ok and "" or (": " .. tostring(err))))
 end
 do
+    -- 1.1.13.0 (Meldung: "nach den ersten Faehigkeiten kommt nichts mehr"):
+    -- ein Fenster frueh = spaet (Power Overwhelming: nach 10,5 s, dann alle
+    -- 30,3 s) riss nach der "~"-Leiste ab. Jetzt: kurz "jetzt", dann weiter -
+    -- ohne dass das Spiel den Zauber offen meldet. Und: eine Vorhersage, die
+    -- auf das Ende einer Zauberleiste wartet, haengt nie bis Kampfende.
+    local BM, BTM, BID = WeintCodex.UIBossMod, WeintCodex.UIBossTimers, WeintCodex.BossID
+    local sv = { _G.GetTime, _G.C_Spell, BM.fight, BM.Opt }
+    local logsSaved = WeintCodex.BossTimersLogs
+    WeintCodex.BossTimersLogs = nil
+    for k in pairs(BTM.merged) do BTM.merged[k] = nil end
+    local ok, err = pcall(function()
+        local now = 0
+        _G.GetTime = function() return now end
+        _G.C_Spell = { GetSpellName = function(id) return "Z" .. id end, GetSpellTexture = function() return 1 end }
+        BM.Opt = function() return true end
+        for k in pairs(BM.timers) do BM.timers[k] = nil end
+        BM.fight = { start = 0, codex = BID.Encounter(3483) }
+        assert(BTM.Start() == 3, "drei Faehigkeiten am Well of Sorrow")
+        local function step(to)
+            while now < to - 1e-9 do now = math.min(to, now + 0.1) BM.Tick(true) end
+        end
+        local skipped = BTM.stats.skipped
+        step(10.6)
+        local t = BM.timers["nxZ1311134"]
+        assert(t and t.label:find("jetzt", 1, true) and not t.label:find("~", 1, true), "schmales Fenster steht kurz auf jetzt: " .. tostring(t and t.label))
+        step(13)
+        t = BM.timers["nxZ1311134"]
+        assert(t and t.label:find("^~") and math.abs(t.ends - 40.8) < 0.01, "naechster Einsatz nach 30,3 s: " .. tostring(t and t.ends))
+        step(41.5)
+        step(44)
+        t = BM.timers["nxZ1311134"]
+        assert(t and math.abs(t.ends - 71.1) < 0.01, "dritter Einsatz: " .. tostring(t and t.ends))
+        -- Summon Tears (30 s, dann alle 40 s) laeuft ebenso weiter.
+        t = BM.timers["nxZ1293400"]
+        assert(t and math.abs(t.ends - 70) < 0.01, "Summon Tears weiter: " .. tostring(t and t.ends))
+        -- Verpasstes Fenster (lange nichts gezeichnet): gleich weiter, nie haengen.
+        local a = BTM.state["Z1311134"]
+        now = 200
+        BTM.Advance(a)
+        assert(a.lo > 200 and BM.timers["nxZ1311134"], "verpasstes Fenster rechnet weiter")
+        assert(BTM.stats.skipped > skipped, "verpasstes Fenster gezaehlt")
+        -- Wartende Vorhersage (Zauberleiste ohne Ende): nach PENDING_MAX frei.
+        BM.pending["Hieb"] = { at = 200, since = 200, gap = 20, icon = 1 }
+        now = 200 + BM.PENDING_MAX + 0.1
+        BM.Tick(true)
+        assert(not BM.pending["Hieb"] and BM.timers["nxHieb"] and math.abs(BM.timers["nxHieb"].ends - 220) < 0.01,
+            "haengende Vorhersage freigegeben")
+    end)
+    _G.GetTime, _G.C_Spell, BM.fight, BM.Opt = sv[1], sv[2], sv[3], sv[4]
+    for k in pairs(BM.timers) do BM.timers[k] = nil end
+    for k in pairs(BM.pending) do BM.pending[k] = nil end
+    BTM.Stop()
+    WeintCodex.BossTimersLogs = logsSaved
+    Check(ok, "Vorhersage: schmale Fenster und verpasste Einsaetze rechnen weiter, Wartendes haengt nie" .. (ok and "" or (": " .. tostring(err))))
+end
+do
     -- 1.1.2.0: dritte Sammlung fuer Herkunftsluecken der Rezepte.
     local PRO = WeintCodex.Professions
     local ok, err = pcall(function()
