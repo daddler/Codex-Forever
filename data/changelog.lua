@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.14.0",
+        date    = "13.12.2026",
+        notes   = {
+            "|cff7C6CFFDie Flugzeit fliegt mit|r: der Balken läuft flüssig statt in kleinen Sprüngen, vorn leuchtet ein Kopf, ein Lichtstreif zieht von links nach rechts über die geflogene Strecke, erreichte Halte blitzen kurz auf, und die Anzeige gleitet beim Abheben herein. Kurz vor der Landung wird die Zeit golden. Ist die Flugzeit einer Strecke noch unbekannt, wandert nur ein Licht über die leere Bahn – geraten wird weiterhin nichts.",
+        },
+    },
+    {
         version = "1.1.13.0",
         date    = "13.12.2026",
         notes   = {

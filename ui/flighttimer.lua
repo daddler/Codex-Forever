@@ -125,7 +125,26 @@ end
 --------------------------------------------------
 -- Anzeige (1.4.0.0 nach dem Vorbild auf dem Bild: "Start › Ziel", Restzeit,
 -- Balken mit den Halten, darunter der naechste Halt und zwei Knoepfe)
+--
+-- 1.1.14.0 (Wunsch: "etwas cooler gestaltet, ein paar Animationen von links
+-- nach rechts"): der Balken laeuft je Bild statt in Viertelsekunden-
+-- Spruengen, traegt einen Verlauf im Akzent und vorn einen leuchtenden
+-- Kopf; ein Lichtstreif zieht ueber das Geflogene, hinter dem Kopf faerbt
+-- ein Schimmer die Kachel; erreichte Halte leuchten auf, die Kachel gleitet
+-- von links herein. Was die Anzeige SAGT, bleibt gleich: ist die Dauer
+-- unbekannt, gibt es keinen Kopf und keinen Fortschritt - nur ein Licht,
+-- das ueber die leere Bahn wandert (es wird gemessen, nicht geraten).
+-- Je Bild nur Rechnen und Setzen: keine Tabelle, keine Funktion.
 --------------------------------------------------
+
+FT.BAR_H = 6
+FT.SHINE_W = 36         -- Breite des Lichtstreifs
+FT.SHINE_RUN = 1.4      -- so lange zieht er einmal hinueber
+FT.SHINE_EVERY = 2.6    -- und so oft (mit Pause) auf dem Geflogenen
+FT.SEEK_EVERY = 1.6     -- ohne bekannte Dauer: ohne Pause, ueber die ganze Bahn
+FT.SOON = 10            -- so kurz vor der Landung wird die Zeit golden
+
+local sin, max, min = math.sin, math.max, math.min
 
 local function SmallButton(parent, text, onClick)
     local b = CreateFrame("Button", nil, parent)
@@ -144,12 +163,76 @@ local function SmallButton(parent, text, onClick)
     return b
 end
 
+-- Waagerechter Verlauf (nur beim Bau). Ohne SetGradient/CreateColor: false.
+local function Gradient(tex, c1, a1, c2, a2)
+    local CC = _G.CreateColor
+    if not (tex and tex.SetGradient and CC) then return false end
+    return (pcall(tex.SetGradient, tex, "HORIZONTAL",
+        CC(c1[1], c1[2], c1[3], a1), CC(c2[1], c2[2], c2[3], a2)))
+end
+
+-- Eine Animation, die es auf diesem Client vielleicht nicht gibt: nie ein Fehler.
+local function Anim(group, kind)
+    local ok, a = pcall(group.CreateAnimation, group, kind)
+    return ok and a or nil
+end
+
+-- Einblenden: von links herein, dabei sichtbar werden.
+local function BuildIntro(f)
+    local ok, ag = pcall(f.CreateAnimationGroup, f)
+    if not ok or not ag then return nil end
+    local jump, slide = Anim(ag, "Translation"), Anim(ag, "Translation")
+    local hide, show = Anim(ag, "Alpha"), Anim(ag, "Alpha")
+    if not (jump and slide and hide and show) then return nil end
+    pcall(function()
+        jump:SetOffset(-28, 0) jump:SetDuration(0) jump:SetOrder(1)
+        hide:SetFromAlpha(0) hide:SetToAlpha(0) hide:SetDuration(0) hide:SetOrder(1)
+        slide:SetOffset(28, 0) slide:SetDuration(0.35) slide:SetOrder(2)
+        show:SetFromAlpha(0) show:SetToAlpha(1) show:SetDuration(0.3) show:SetOrder(2)
+        if slide.SetSmoothing then slide:SetSmoothing("OUT") end
+    end)
+    return ag
+end
+
+-- Aufleuchten an einem erreichten Halt.
+local function BuildPing(parent)
+    local t = parent:CreateTexture(nil, "OVERLAY", nil, 2)
+    t:SetTexture(K.GLOW_TEXTURE)
+    t:SetSize(14, 14)
+    if t.SetBlendMode then t:SetBlendMode("ADD") end
+    local c = C.accentBright or C.accent
+    t:SetVertexColor(c[1], c[2], c[3], 1)
+    t:SetAlpha(0)
+    local ok, ag = pcall(t.CreateAnimationGroup, t)
+    if ok and ag then
+        local sc, al = Anim(ag, "Scale"), Anim(ag, "Alpha")
+        pcall(function()
+            if sc then
+                if sc.SetScaleFrom then sc:SetScaleFrom(0.5, 0.5) sc:SetScaleTo(2.2, 2.2) else sc:SetScale(2.2, 2.2) end
+                sc:SetDuration(0.6)
+                if sc.SetSmoothing then sc:SetSmoothing("OUT") end
+            end
+            if al then al:SetFromAlpha(1) al:SetToAlpha(0) al:SetDuration(0.6) end
+        end)
+        t.ping = ag
+    end
+    return t
+end
+
 local function Build()
     if frame then return frame end
     frame = CreateFrame("Frame", "WeintCodexFlightTimer", UIParent)
     frame:SetSize(FT.W, FT.H)
     frame:SetFrameStrata("MEDIUM")
     frame.kachel = K.Kachel(frame, { shadow = 4 })
+    local a, ab = C.accent, C.accentBright or C.accent
+    -- Schimmer auf der Kachel: vom linken Rand bis zum Kopf, vorn am hellsten.
+    frame.wash = frame:CreateTexture(nil, "BORDER", nil, 0)
+    frame.wash:SetPoint("TOPLEFT", frame, "TOPLEFT", 1, -1)
+    frame.wash:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 1, 1)
+    frame.wash:SetTexture(K.BAR_TEXTURE)
+    frame.wash.ok = Gradient(frame.wash, a, 0, a, 0.16)
+    frame.wash:Hide()
     frame.title = K.NewText(frame, 12, "OVERLAY")
     frame.title:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -7)
     frame.title:SetPoint("RIGHT", frame, "RIGHT", -64, 0)
@@ -161,14 +244,50 @@ local function Build()
     frame.bar = K.NewBar(frame)
     frame.bar:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, -28)
     frame.bar:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, -28)
-    frame.bar:SetHeight(5)
+    frame.bar:SetHeight(FT.BAR_H)
     frame.bar:SetMinMaxValues(0, 1)
-    local a = C.accent
     frame.bar:SetStatusBarColor(a[1], a[2], a[3], 1)
+    -- Verlauf im Akzent: hinten gedaempft, vorn hell.
+    local fill = frame.bar.GetStatusBarTexture and frame.bar:GetStatusBarTexture()
+    if fill then Gradient(fill, C.accentDim or a, 1, ab, 1) end
     frame.barBg = frame.bar:CreateTexture(nil, "BACKGROUND")
     frame.barBg:SetAllPoints(frame.bar)
     local s = C.surface1
     frame.barBg:SetColorTexture(s[1], s[2], s[3], 1)
+    -- Lichtstreif: zwei Haelften (an, ab), beschnitten auf das Geflogene.
+    local clip = CreateFrame("Frame", nil, frame.bar)
+    clip:SetPoint("TOPLEFT", frame.bar, "TOPLEFT", 0, 0)
+    clip:SetPoint("BOTTOMLEFT", frame.bar, "BOTTOMLEFT", 0, 0)
+    clip:SetWidth(1)
+    clip.ok = clip.SetClipsChildren ~= nil and (pcall(clip.SetClipsChildren, clip, true)) or false
+    frame.clip = clip
+    local w = C.textBright
+    local sl = clip:CreateTexture(nil, "OVERLAY", nil, 1)
+    local sr = clip:CreateTexture(nil, "OVERLAY", nil, 1)
+    for _, t in ipairs({ sl, sr }) do
+        t:SetTexture(K.BAR_TEXTURE)
+        t:SetWidth(FT.SHINE_W / 2)
+        t:SetPoint("TOP", clip, "TOP", 0, 0)
+        t:SetPoint("BOTTOM", clip, "BOTTOM", 0, 0)
+        if t.SetBlendMode then t:SetBlendMode("ADD") end
+    end
+    sr:SetPoint("LEFT", sl, "RIGHT", 0, 0)
+    clip.ok = clip.ok and Gradient(sl, w, 0, w, 0.55) and Gradient(sr, w, 0.55, w, 0) or false
+    frame.shine, frame.shineR = sl, sr
+    if not clip.ok then sl:Hide() sr:Hide() end
+    frame._shine = 0
+    -- Ueber Streif und Balken: Halte und der Kopf.
+    frame.top = CreateFrame("Frame", nil, frame.bar)
+    frame.top:SetAllPoints(frame.bar)
+    frame.top:SetFrameLevel((frame.bar:GetFrameLevel() or 1) + 3)
+    frame.head = CreateFrame("Frame", nil, frame.top)
+    frame.head:SetSize(2, FT.BAR_H + 6)
+    frame.head.glow = K.Glow(frame.head, { color = { ab[1], ab[2], ab[3], 0.9 }, spread = 7,
+                                           layer = "ARTWORK", sublevel = 0, blend = "ADD" })
+    frame.head.core = frame.head:CreateTexture(nil, "OVERLAY")
+    frame.head.core:SetAllPoints(frame.head)
+    frame.head.core:SetColorTexture(w[1], w[2], w[3], 1)
+    frame.head:Hide()
     frame.marks = {}
     frame.next = K.NewText(frame, 11, "OVERLAY")
     frame.next:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 8, 8)
@@ -179,10 +298,16 @@ local function Build()
     frame.games:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 5)
     frame.land = SmallButton(frame, "Landen", function() FT.RequestLanding() end)
     frame.land:SetPoint("RIGHT", frame.games, "LEFT", -4, 0)
+    frame.intro = BuildIntro(frame)
     frame:Hide()
+    frame:HookScript("OnShow", function(self)
+        if self.intro then self.intro:Stop() self.intro:Play() end
+        self._shine = 0
+    end)
     frame.WCShowForUnlock = function(self, on)
         self._unlock = on and true or nil
         if on then
+            self._len = nil
             FT.Fill("Orgrimmar › Ratchet", "2:10", 0.4, "Nächster Halt: Crossroads · 1:19", { 0.55 })
             self:Show()
         elseif not flight then
@@ -192,6 +317,7 @@ local function Build()
         end
     end
     frame:SetScript("OnUpdate", function(self, el)
+        FT.Animate(el)
         if self._unlock then return end
         self._acc = (self._acc or 0) + (el or 0)
         if self._acc < 0.25 then return end
@@ -203,28 +329,109 @@ local function Build()
     return frame
 end
 
+-- Wie weit der Flug ist (0..1), oder nil (Dauer unbekannt). Mit bekannter
+-- Dauer je Bild aus der Uhr, sonst der Stand des letzten Takts (Vorschau).
+function FT.Part()
+    if not frame then return nil end
+    local p
+    if frame._len and frame._len > 0 and frame._t0 then
+        p = (Now() - frame._t0) / frame._len
+    else
+        p = frame._part
+    end
+    if p then p = max(0, min(1, p)) end
+    return p
+end
+
+-- Je Bild: Balken, Kopf, Schimmer, Lichtstreif. Nur Rechnen und Setzen.
+function FT.Animate(el)
+    local f = frame
+    if not f then return end
+    el = el or 0
+    local width = f.bar:GetWidth() or (FT.W - 16)
+    local p = FT.Part()
+    local sw = FT.SHINE_W
+    local x
+    f._shine = (f._shine or 0) + el
+    if p then
+        f.bar:SetValue(p)
+        local px = width * p
+        f.head:ClearAllPoints()
+        f.head:SetPoint("CENTER", f.bar, "LEFT", px, 0)
+        f.head:Show()
+        if f.head.glow and f.head.glow.tex then
+            f.head.glow.tex:SetAlpha(0.6 + 0.4 * sin(f._shine * 4))
+        end
+        if f.wash.ok then
+            f.wash:SetWidth(max(1, 7 + px))
+            f.wash:Show()
+        end
+        f.clip:SetWidth(max(1, px))
+        if f._shine >= FT.SHINE_EVERY then f._shine = f._shine - FT.SHINE_EVERY end
+        x = -sw + (px + sw) * (f._shine / FT.SHINE_RUN)
+        if f._shine > FT.SHINE_RUN or px < 2 then x = nil end
+    else
+        f.bar:SetValue(0)
+        f.head:Hide()
+        f.wash:Hide()
+        f.clip:SetWidth(max(1, width))
+        if f._shine >= FT.SEEK_EVERY then f._shine = f._shine - FT.SEEK_EVERY end
+        x = -sw + (width + sw) * (f._shine / FT.SEEK_EVERY)
+    end
+    if f.clip.ok then
+        if x then
+            f.shine:ClearAllPoints()
+            f.shine:SetPoint("TOP", f.clip, "TOP", 0, 0)
+            f.shine:SetPoint("BOTTOM", f.clip, "BOTTOM", 0, 0)
+            f.shine:SetPoint("LEFT", f.clip, "LEFT", x, 0)
+            f.shine:Show() f.shineR:Show()
+        else
+            f.shine:Hide() f.shineR:Hide()
+        end
+    end
+    f._x = x
+end
+
 -- `marks`: Lage der Zwischenhalte auf dem Balken (0..1), nur bekannte.
-function FT.Fill(title, time, part, line, marks)
+-- Was hinter dem Kopf liegt, leuchtet; wer gerade erreicht wird, blitzt auf.
+function FT.Fill(title, time, part, line, marks, soon)
     frame.title:SetText(title)
     frame.time:SetText(time)
-    frame.bar:SetValue(part and math.max(0, math.min(1, part)) or 0)
+    local tc = soon and (C.goldBright or C.gold) or C.textBright
+    frame.time:SetTextColor(tc[1], tc[2], tc[3], 1)
+    part = part and max(0, min(1, part)) or nil
+    frame._part = part
+    frame.bar:SetValue(part or 0)
     frame.next:SetText(line or "")
+    local width = frame.bar:GetWidth() or (FT.W - 16)
     local n = 0
     for _, m in ipairs(marks or {}) do
         n = n + 1
         local t = frame.marks[n]
         if not t then
-            t = frame.bar:CreateTexture(nil, "OVERLAY")
-            t:SetSize(5, 9)
+            t = frame.top:CreateTexture(nil, "OVERLAY", nil, 1)
+            t:SetSize(3, FT.BAR_H + 6)
+            t.glow = BuildPing(frame.top)
             frame.marks[n] = t
         end
-        local c = C.textBright
-        t:SetColorTexture(c[1], c[2], c[3], 1)
+        local lit = part ~= nil and m <= part
+        local c = lit and (C.accentBright or C.accent) or C.textMuted
+        t:SetColorTexture(c[1], c[2], c[3], lit and 1 or 0.85)
         t:ClearAllPoints()
-        t:SetPoint("CENTER", frame.bar, "LEFT", (frame.bar:GetWidth() or (FT.W - 16)) * m, 0)
+        t:SetPoint("CENTER", frame.bar, "LEFT", width * m, 0)
         t:Show()
+        t.glow:ClearAllPoints()
+        t.glow:SetPoint("CENTER", t, "CENTER", 0, 0)
+        if lit and t._lit == false and t.glow.ping then
+            t.glow.ping:Stop()
+            t.glow.ping:Play()
+        end
+        t._lit = lit
     end
-    for i = n + 1, #frame.marks do frame.marks[i]:Hide() end
+    for i = n + 1, #frame.marks do
+        frame.marks[i]:Hide()
+        frame.marks[i]._lit = nil
+    end
     frame.land:SetShown(FT.CanLand())
     local FG = WeintCodex.UIFlightGames
     frame.games:SetShown(FG ~= nil and FG.Ask ~= nil)
@@ -308,8 +515,10 @@ function FT.Tick()
     end
     if total then
         local left = total - gone
-        FT.Fill(title, left > 0 and FT.Format(left) or "gleich", gone / (f.at[#f.stops] or total), line, marks)
+        frame._t0, frame._len = f.start, f.at[#f.stops] or total
+        FT.Fill(title, left > 0 and FT.Format(left) or "gleich", gone / frame._len, line, marks, left <= FT.SOON)
     else
+        frame._t0, frame._len = nil, nil
         FT.Fill(title, "unbekannt · " .. FT.Format(gone), nil, line, marks)
     end
     frame:Show()
@@ -410,6 +619,8 @@ function FT.Start()
     flight = { from = p.from, fromName = p.fromName, to = p.to, name = p.name, total = total, source = source,
                start = Now(), stops = stops, at = at, map = p.map, reached = 0, reachedAt = {} }
     Build()
+    -- Ein neuer Flug: kein Halt blitzt auf, nur weil er im letzten dunkel war.
+    for _, t in ipairs(frame.marks) do t._lit = nil end
     FT.Tick()
     return true
 end

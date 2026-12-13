@@ -24552,6 +24552,90 @@ do
     Check(ok, "Flugzeit: Ziel vom Klick, Dauer gemessen vor Daten, unbekannt ehrlich, Zwischenstopps, Landen" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.14.0: Flugzeit bewegt - Balken je Bild aus der Uhr, Kopf nur mit
+-- bekannter Dauer, erreichter Halt blitzt einmal auf, je Bild nichts angelegt.
+do
+    local G = _G
+    local oT, oM, oG, oTaxi, oR, oS = G.C_TaxiMap, G.GetTaxiMapID, G.GetTime, G.UnitOnTaxi, G.GetNumRoutes, G.TaxiGetNodeSlot
+    local ok, err = pcall(function()
+        local FT = WeintCodex.UIFlightTimer
+        local now = 5000
+        G.GetTime = function() return now end
+        G.UnitOnTaxi = function() return true end
+        G.GetTaxiMapID = function() return 1411 end
+        G.C_TaxiMap = { GetAllTaxiNodes = function() return {
+            { nodeID = 23, slotIndex = 1, state = 0, name = "Orgrimmar, Durotar" },
+            { nodeID = 25, slotIndex = 2, state = 1, name = "Crossroads, The Barrens" },
+            { nodeID = 80, slotIndex = 3, state = 1, name = "Ratchet, The Barrens" },
+            { nodeID = 998, slotIndex = 4, state = 1, name = "Niemandsland, Testland" } } end }
+        G.GetNumRoutes = function(slot) return slot == 3 and 2 or 1 end
+        G.TaxiGetNodeSlot = function(_, hop) return ({ 2, 3 })[hop] end
+        WeintCodex_SavedData.flightTimes = nil
+        WeintCodex_SavedData.flightLegs = { ["23>25"] = 50, ["25>80"] = 50 }
+        FT.ReadMap()
+        FT.OnTake(3)
+        assert(FT.Start(), "Flug nicht begonnen")
+        local fr = FT.frame
+        fr.bar:SetWidth(254)
+        now = 5040
+        FT.Tick()
+        local mk = fr.marks[1]
+        assert(mk and mk:IsShown() and mk._lit == false, "Halt vor dem Kopf nicht dunkel")
+        local plays = 0
+        mk.glow.ping = { Stop = function() end, Play = function() plays = plays + 1 end }
+        -- zwischen zwei Takten: der Balken laeuft trotzdem weiter
+        now = 5040.1
+        FT.Animate(0.1)
+        local v1 = fr.bar:GetValue()
+        now = 5040.2
+        FT.Animate(0.1)
+        assert(fr.bar:GetValue() > v1 and math.abs(fr.bar:GetValue() - 0.402) < 1e-6, "Balken nicht je Bild: " .. tostring(fr.bar:GetValue()))
+        assert(fr.head:IsShown(), "Kopf fehlt trotz bekannter Dauer")
+        now = 5055
+        FT.Tick()
+        assert(mk._lit == true and plays == 1, "erreichter Halt blitzt nicht auf")
+        FT.Tick()
+        assert(plays == 1, "Halt blitzt bei jedem Takt")
+        now = 5095
+        FT.Tick()
+        assert(fr.time:GetText() == "0:05", "Restzeit kurz vor der Landung: " .. tostring(fr.time:GetText()))
+        -- je Bild nichts angelegt (SetPoint der Attrappe ist `function(...)`,
+        -- und das legt in Lua 5.1 je Aufruf eine Tabelle `arg` an - kurz ohne)
+        local oSP = stub.Methods.SetPoint
+        stub.Methods.SetPoint = function() end
+        collectgarbage("collect")
+        collectgarbage("stop")
+        local before = collectgarbage("count")
+        for i = 1, 2000 do FT.Animate(0.016) end
+        local grown = collectgarbage("count") - before
+        collectgarbage("restart")
+        stub.Methods.SetPoint = oSP
+        assert(grown < 4, string.format("Animation legt je Bild an: %.1f KB", grown))
+        FT.Land()
+        -- Unbekannte Dauer: kein Kopf, kein Fortschritt, nur das wandernde Licht.
+        FT.ReadMap()
+        FT.OnTake(4)
+        FT.Start()
+        now = 5120
+        FT.Tick()
+        FT.Animate(0.5)
+        assert(FT.Part() == nil and fr.bar:GetValue() == 0 and not fr.head:IsShown(), "unbekannte Dauer mit Fortschritt")
+        if fr.clip.ok then assert(fr._x ~= nil, "kein wanderndes Licht bei unbekannter Dauer") end
+        FT.Land()
+        -- Vorschau im Gestaltungsmodus: fester Stand, Kopf da.
+        fr:WCShowForUnlock(true)
+        FT.Animate(0.016)
+        assert(math.abs(FT.Part() - 0.4) < 1e-9 and fr.head:IsShown(), "Vorschau ohne Kopf")
+        fr:WCShowForUnlock(false)
+        assert(not fr:IsShown(), "Vorschau bleibt stehen")
+    end)
+    collectgarbage("restart")
+    pcall(WeintCodex.UIFlightTimer.Land)
+    WeintCodex_SavedData.flightTimes, WeintCodex_SavedData.flightLegs = nil, nil
+    G.C_TaxiMap, G.GetTaxiMapID, G.GetTime, G.UnitOnTaxi, G.GetNumRoutes, G.TaxiGetNodeSlot = oT, oM, oG, oTaxi, oR, oS
+    Check(ok, "Flugzeit bewegt: Balken je Bild, Kopf nur mit Dauer, Halt blitzt einmal, nichts je Bild angelegt" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.10.29.0: Seelensplitter ab Werk aus, Hexenmeister bekommt einmal einen Hinweis.
 do
     local ok, err = pcall(function()

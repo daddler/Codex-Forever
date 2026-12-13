@@ -9,6 +9,13 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.14.0] – 2026-12-13
+
+Flugzeit mit Bewegung.
+
+### Geändert
+- Wunsch des Inhabers (Bild der Flugzeit): „Kann man die Flugzeitübersicht etwas cooler gestalten? Ein paar Animationen von links nach rechts oder so. Informativ ist es auf jeden Fall schon, nur schöner wäre cooler“. `ui/flighttimer.lua`: der Balken wird je Bild aus der Uhr gesetzt (`FT.Part`/`FT.Animate`, vorher alle 0,25 s), Verlauf im Akzent (gedämpft → hell), leuchtender Kopf am Ende des Geflogenen (pulsiert), Lichtstreif von links nach rechts, beschnitten auf das Geflogene (`SetClipsChildren`; ohne Beschneiden kein Streif), Schimmer auf der Kachel bis zum Kopf, Halte hinter dem Kopf im Akzent und beim Erreichen einmal aufblitzend, Einblenden von links beim Abheben, Restzeit golden ab 10 s. Unbekannte Dauer: kein Kopf, kein Fortschritt, nur ein wanderndes Licht über die leere Bahn. Inhalt und Texte unverändert. Je Bild nur Rechnen und Setzen – der Prüflauf misst 2000 Bilder ohne angelegten Speicher. Im Spiel nicht gesehen: Verlauf (`SetGradient`) und Animationen sind in `pcall` gebaut, fehlt etwas, bleibt der Balken einfarbig wie bisher.
+
 ## [1.1.13.0] – 2026-12-13
 
 Bossmod: Vorhersage riss nach dem ersten Einsatz ab. Daten aus Update_13_12.
