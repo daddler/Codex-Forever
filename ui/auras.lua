@@ -205,13 +205,18 @@ local function StyleIcon(button, size, o)
     -- FontString ohne Schrift ist in SetText ein harter Fehler.
     K.SetFont(count, math.max(8, math.floor(size * 0.5)))
 
-    local dur = K.NewText(top, math.max(9, math.floor(size * 0.46)))
+    local dur = K.NewText(top, A.TimerFontSize(size))
     dur:SetPoint("TOPLEFT", button, "TOPLEFT", -3, 4)
     dur:SetJustifyH("LEFT")
     dur:SetShown(o and o.timer and true or false)
     return icon, cd, count, dur
 end
 A.StyleIcon = StyleIcon
+
+-- Schrift der Restzeit auf einem Symbol: gut halb so hoch wie das Symbol.
+function A.TimerFontSize(size)
+    return math.max(8, math.floor((size or 14) * 0.55))
+end
 
 -- Restzeit in Worten des Spiels: Sekunden als Zahl, ab einer Minute "2m",
 -- ab einer Stunde "1h". Nur fuer offene Zahlen.
@@ -320,6 +325,11 @@ local function BuildEngine(self, minimal)
             if cd.GetCountdownFontString then
                 local okF, fs = pcall(cd.GetCountdownFontString, cd)
                 if okF and type(fs) == "table" and fs.SetAlpha then fs:SetAlpha(o.timer and 1 or 0) end
+                -- 1.1.14.0 (Bild: "58 m" groesser als das Symbol): die Zahl
+                -- des Spiels in der Groesse des Symbols, nicht in seiner.
+                if o.timer and okF and type(fs) == "table" and fs.SetFont then
+                    pcall(K.SetFont, fs, A.TimerFontSize(size))
+                end
             end
             if dur and dur.Hide then dur:Hide() end
         end,
@@ -862,7 +872,7 @@ function Obj:ApplyLayout(opts)
         for _, b in ipairs(self.buttons) do
             b:SetSize(new.size, new.size)
             K.SetFont(b.count, math.max(8, math.floor(new.size * 0.5)))
-            K.SetFont(b.dur, math.max(9, math.floor(new.size * 0.46)))
+            K.SetFont(b.dur, A.TimerFontSize(new.size))
             b.dur:SetShown(new.timer and true or false)
         end
         self:Refresh()

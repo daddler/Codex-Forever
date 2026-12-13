@@ -11,7 +11,10 @@ nicht zusammen.
 
 ## [1.1.14.0] – 2026-12-13
 
-Flugzeit mit Bewegung.
+Flugzeit mit Bewegung. Gruppenrahmen ohne große Restzeit und ohne doppelte Buffs.
+
+### Behoben
+- Meldung des Inhabers (Bild: „58 m“ groß über den Buffs eines Gruppenrahmens): „Der Buff Timer in der Gruppe ist zu groß. Das stört. Schöner wäre es, wenn man einfach mit der Maus über das Icon geht und dann eine kleine Info bekommt … dass das doppelt ist“. Ursache: HoT-Feld 1 (Platz „Rechts“) trägt beim Magier ab Werk Arkane Intelligenz; mit „Restzeit als Zahl“ (ab Werk an) zeichnete das Spiel seine Zahl in seiner eigenen, großen Schrift über ein 14-px-Symbol – und dieselbe Aura stand zusätzlich in der Buffreihe (Filter „nur eigene“). Jetzt: `hotTimer` ab Werk aus; Tooltip mit Restzeit auch an den HoT-Feldern (`GF.TipTick`); Zahl, wenn eingeschaltet, in der Größe des Symbols (`A.TimerFontSize`); die Buffreihe schließt die Zauber der belegten HoT-Felder aus (`GF.BuffExclude`). Wer die Zahl selbst eingeschaltet hatte, behält sie (dann klein).
 
 ### Geändert
 - Wunsch des Inhabers (Bild der Flugzeit): „Kann man die Flugzeitübersicht etwas cooler gestalten? Ein paar Animationen von links nach rechts oder so. Informativ ist es auf jeden Fall schon, nur schöner wäre cooler“. `ui/flighttimer.lua`: der Balken wird je Bild aus der Uhr gesetzt (`FT.Part`/`FT.Animate`, vorher alle 0,25 s), Verlauf im Akzent (gedämpft → hell), leuchtender Kopf am Ende des Geflogenen (pulsiert), Lichtstreif von links nach rechts, beschnitten auf das Geflogene (`SetClipsChildren`; ohne Beschneiden kein Streif), Schimmer auf der Kachel bis zum Kopf, Halte hinter dem Kopf im Akzent und beim Erreichen einmal aufblitzend, Einblenden von links beim Abheben, Restzeit golden ab 10 s. Unbekannte Dauer: kein Kopf, kein Fortschritt, nur ein wanderndes Licht über die leere Bahn. Inhalt und Texte unverändert. Je Bild nur Rechnen und Setzen – der Prüflauf misst 2000 Bilder ohne angelegten Speicher. Im Spiel nicht gesehen: Verlauf (`SetGradient`) und Animationen sind in `pcall` gebaut, fehlt etwas, bleibt der Balken einfarbig wie bisher.

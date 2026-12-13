@@ -5267,6 +5267,13 @@ setzt die Klicks seiner Rahmen selbst.
   Aura, deshalb auch im Kampf. Alle Ränge: Rangketten aus `data/trainer.lua`
   und Lehrer-Voraussetzungen mit gleichem Namen (`GF.RankSet`). `-1` =
   Vorschlag der Klasse (`GF.CLASS_HOTS`, Classic-Nummern, Art `classic`).
+  **Seit 1.1.14.0** (Bild: „58 m“ über den Buffs, „zu groß, das stört“, und
+  derselbe Buff doppelt): `hotTimer` ab Werk aus, die Restzeit steht im
+  Tooltip am Symbol (`GF.TipTick` prüft die HoT-Felder zuerst, `tips = true`);
+  eingeschaltet in der Größe des Symbols (`A.TimerFontSize`, auch für die
+  Zahl des Spiels über `GetCountdownFontString`). Die Buffreihe schließt aus,
+  was ein HoT-Feld zeigt (`GF.BuffExclude`: `GF.NOISE` + alle Ränge der
+  belegten Felder, dieselbe Tabelle bei gleichen Feldern).
 * **Bannring:** `UIAuras.DispelRing`, Container `HARMFUL|RAID` mit einem
   unsichtbaren Knopf und vier Randstreifen, gefärbt vom Spiel über eine
   Kurve (`GameColors.dispelMagic` usw.).

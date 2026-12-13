@@ -14364,6 +14364,37 @@ do
     end)
     Check(ok, "Gruppenrahmen: Tooltip mit Restzeit an Buffs und Debuffs" .. (ok and "" or (": " .. tostring(err))))
 
+    -- 1.1.14.0 (Bild: "58 m" gross ueber den Buffs, derselbe Buff doppelt):
+    -- HoT-Felder ab Werk ohne Zahl, Tooltip auch an ihnen, die Buffreihe
+    -- laesst aus, was ein HoT-Feld zeigt, kleine Zahl, wenn eingeschaltet.
+    ok, err = pcall(function()
+        local GF, A = WeintCodex.UIGroupFrames, WeintCodex.UIAuras
+        assert(K.Module("groupframes").defaults.hotTimer == false, "HoT-Felder ab Werk mit Zahl")
+        assert(A.TimerFontSize(14) <= 8 and A.TimerFontSize(28) <= 15, "Restzeit groesser als das halbe Symbol")
+        local oGet = K.Get
+        local set = { hots = true, hot1 = 1459, hot2 = 0, hot3 = 0, hot4 = 0 }
+        K.Get = function(mod, key) if mod == "groupframes" and set[key] ~= nil then return set[key] end return oGet(mod, key) end
+        local ex = GF.BuffExclude()
+        assert(ex[1459] and ex[2383], "Buffreihe zeigt den Buff des HoT-Felds noch einmal (oder Aufspueren)")
+        assert(GF.BuffExclude() == ex, "neue Tabelle bei gleichen Feldern - Container baut neu")
+        set.hots = false
+        assert(GF.BuffExclude() == GF.NOISE, "ohne HoT-Felder fehlt der Buff in der Reihe")
+        set.hots = true
+        -- Tooltip: das HoT-Feld unter dem Zeiger
+        local btn = {}
+        local hot = { shown = true, HoveredIcon = function() return btn end }
+        local b = { _wc = { wcHots = { hot } } }
+        local oShow, seen = A.ShowIconTip, nil
+        A.ShowIconTip = function(_, _, obj, icon) seen = (obj == hot and icon == btn) return true end
+        GF.WatchTips(b)
+        GF.TipTick(nil, 1)
+        A.ShowIconTip = oShow
+        GF.WatchTips(nil)
+        K.Get = oGet
+        assert(seen, "kein Tooltip am HoT-Feld")
+    end)
+    Check(ok, "Gruppenrahmen: HoT-Felder ohne grosse Zahl, Tooltip, nicht doppelt in der Buffreihe" .. (ok and "" or (": " .. tostring(err))))
+
     -- Questlink im Chat angeklickt -> erledigt / im Questlog / offen.
     ok, err = pcall(function()
         local QH, G = WeintCodex.UIQuestHelper, _G

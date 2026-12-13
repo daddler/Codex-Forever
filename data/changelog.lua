@@ -26,6 +26,7 @@ WeintCodex_ChangelogData = {
         date    = "13.12.2026",
         notes   = {
             "|cff7C6CFFDie Flugzeit fliegt mit|r: der Balken läuft flüssig statt in kleinen Sprüngen, vorn leuchtet ein Kopf, ein Lichtstreif zieht von links nach rechts über die geflogene Strecke, erreichte Halte blitzen kurz auf, und die Anzeige gleitet beim Abheben herein. Kurz vor der Landung wird die Zeit golden. Ist die Flugzeit einer Strecke noch unbekannt, wandert nur ein Licht über die leere Bahn – geraten wird weiterhin nichts.",
+            "|cff7C6CFFRuhigere Gruppenrahmen|r: die große Restzeit auf einem HoT-Feld (etwa „58 m“ über Arkaner Intelligenz) ist ab Werk weg – fahr mit der Maus über das Symbol, dann steht die Restzeit im Tooltip. Was ein HoT-Feld zeigt, steht nicht mehr zusätzlich in der Buffreihe. Wer die Zahl will, schaltet sie bei den HoT-Feldern wieder ein; sie ist dann so klein wie das Symbol.",
         },
     },
     {

@@ -95,7 +95,9 @@ local defaults = {
     targetRing  = true,
     hots        = true,
     hotSize     = 14,
-    hotTimer    = true,
+    -- 1.1.14.0 (Bild: "58 m" ueber den Buffs, "zu gross, das stoert"): ab
+    -- Werk keine Zahl mehr - die Restzeit steht im Tooltip am Symbol.
+    hotTimer    = false,
     hot1 = -1, hot2 = -1, hot3 = 0, hot4 = 0,   -- -1 = Vorschlag der Klasse, 0 = leer
     hot1Pos = "RIGHT", hot2Pos = "LEFT", hot3Pos = "CENTER", hot4Pos = "TOPRIGHT",
     dispelRing  = true,
@@ -131,6 +133,30 @@ GF.CLASS_HOTS = {
 GF.NOISE = {}
 for _, id in ipairs({ 2383, 2580, 2481, 1494, 19878, 19879, 19880, 19882, 19883, 19884, 19885, 5225, 5500, 5502, 43308 }) do
     GF.NOISE[id] = true
+end
+-- 1.1.14.0 (Bild: derselbe Buff im HoT-Feld UND in der Buffreihe, "das ist
+-- doppelt"): was ein HoT-Feld zeigt, zeigt die Buffreihe nicht noch einmal.
+-- Dieselbe Tabelle, solange die Felder gleich bleiben - der Baustein baut
+-- nur bei einer neuen neu.
+local buffExclude, buffExcludeKey = GF.NOISE, ""
+function GF.BuffExclude()
+    local ids = {}
+    if K.Get(KEY, "hots") then
+        for i = 1, 4 do
+            local id = GF.HotSpell(i)
+            if id then ids[#ids + 1] = id end
+        end
+    end
+    table.sort(ids)
+    local key = table.concat(ids, ",")
+    if key == buffExcludeKey then return buffExclude end
+    local set = {}
+    for id in pairs(GF.NOISE) do set[id] = true end
+    for _, id in ipairs(ids) do
+        for x in pairs(GF.RankSet(id) or { [id] = true }) do set[x] = true end
+    end
+    buffExclude, buffExcludeKey = (key == "" and GF.NOISE or set), key
+    return buffExclude
 end
 GF.BUFF_FILTERS = { raid = "HELPFUL|RAID", mine = "HELPFUL|PLAYER", all = "HELPFUL" }
 function GF.BuffFilter() return GF.BUFF_FILTERS[K.Get(KEY, "buffFilter")] or GF.BUFF_FILTERS.mine end
@@ -475,7 +501,7 @@ function Btn:Layout(w, h)
         local o = c.wcHots[i]
         if id then
             local opts = { filter = "HELPFUL|PLAYER", max = 1, size = hs, spacing = 0, anchor = "TOPLEFT",
-                growth = "RIGHT", growthV = "DOWN", perRow = 1, spells = GF.RankSet(id), timer = Opt("hotTimer") }
+                growth = "RIGHT", growthV = "DOWN", perRow = 1, spells = GF.RankSet(id), timer = Opt("hotTimer"), tips = true }
             if not o then
                 o = WeintCodex.UIAuras.Create(c.hotHost, opts)
                 c.wcHots[i] = o
@@ -496,7 +522,7 @@ function Btn:Layout(w, h)
     if _G.rawget(c, "ring") then c.ring:SetShown(Opt("dispelRing") and true or false) end
 
     if c.buffs then
-        c.buffs:ApplyLayout({ filter = GF.BuffFilter(), exclude = GF.NOISE, max = Opt("buffMax"), size = Opt("buffSize"), spacing = 1,
+        c.buffs:ApplyLayout({ filter = GF.BuffFilter(), exclude = GF.BuffExclude(), max = Opt("buffMax"), size = Opt("buffSize"), spacing = 1,
             anchor = "BOTTOMLEFT", growth = "RIGHT", growthV = "UP", perRow = Opt("buffMax") })
         c.buffs:ClearAllPoints()
         c.buffs:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 2, ph + 3)
@@ -800,7 +826,7 @@ local function Style(b)
     end
     c.debuffs = WeintCodex.UIAuras.Create(host, { filter = "HARMFUL|RAID", max = 3, size = 16,
         spacing = 1, anchor = "BOTTOMRIGHT", growth = "LEFT", growthV = "UP", perRow = 3, tips = true })
-    c.buffs = WeintCodex.UIAuras.Create(host, { filter = GF.BuffFilter(), exclude = GF.NOISE, max = 4, size = 14,
+    c.buffs = WeintCodex.UIAuras.Create(host, { filter = GF.BuffFilter(), exclude = GF.BuffExclude(), max = 4, size = 14,
         spacing = 1, anchor = "BOTTOMLEFT", growth = "RIGHT", growthV = "UP", perRow = 4, tips = true })
 
     for k, v in pairs(Btn) do b[k] = v end
@@ -870,7 +896,18 @@ function GF.TipTick(_, el)
     local c = b and _G.rawget(b, "_wc")
     if not c then GF.WatchTips(nil) return end
     local obj, icon = nil, nil
-    if Opt("buffs") and c.buffs then icon = c.buffs:HoveredIcon() obj = c.buffs end
+    -- 1.1.14.0: auch die HoT-Felder (sie liegen ueber allem anderen).
+    local hots = Opt("hots") and _G.rawget(c, "wcHots")
+    if hots then
+        for i = 1, 4 do
+            local o = hots[i]
+            if o and o.shown ~= false then
+                icon = o:HoveredIcon()
+                if icon then obj = o break end
+            end
+        end
+    end
+    if not icon and Opt("buffs") and c.buffs then icon = c.buffs:HoveredIcon() obj = c.buffs end
     if not icon and Opt("debuffs") and c.debuffs then icon = c.debuffs:HoveredIcon() obj = c.debuffs end
     if icon == tipIcon then return end
     tipIcon = icon
@@ -1498,7 +1535,8 @@ K.Register({
             local off = function() return not K.Get(KEY, "hots") end
             B:Section("HoT-Felder", "Bis zu vier eigene Zauber je Rahmen, jeder an seinem Platz – das Spiel zeigt sie, solange sie liegen, auch im Kampf. Alle Ränge eines Zaubers zählen. Nur deine eigenen.")
             B:Row({ type = "toggle", label = "HoT-Felder anzeigen", key = "hots" },
-                  { type = "toggle", label = "Restzeit als Zahl", key = "hotTimer", disabled = off })
+                  { type = "toggle", label = "Restzeit als Zahl", key = "hotTimer", disabled = off,
+                    description = "Klein auf dem Symbol. Aus: die Restzeit steht im Tooltip, wenn du mit der Maus über das Symbol fährst." })
             for i = 1, 4 do
                 B:Row({ type = "dropdown", label = "Feld " .. i, key = "hot" .. i, items = GF.HotItems(i), disabled = off },
                       { type = "dropdown", label = "Platz", key = "hot" .. i .. "Pos", items = GF.PosItems(), disabled = off })
