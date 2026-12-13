@@ -137,6 +137,11 @@ Check("Tooltips, Questlinks, Töne", function(add)
         add(SC.OK, string.format("Gespräche: %d Klicks auf den Knopf, %d davon während der Text noch lief",
             g.clicks or 0, g.early or 0))
     end
+    -- 1.1.13.0: Mahnung „Interaktionstaste ohne Taste“ (ui/interacthint.lua).
+    local IHm = WeintCodex.UIInteractHint
+    if IHm and IHm.StatusLine then
+        add((IHm.stats.helptip or IHm.stats.pointer) and SC.OK or SC.OPEN, IHm.StatusLine())
+    end
 end)
 
 Check("Geheime Werte", function(add)

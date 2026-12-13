@@ -25724,6 +25724,55 @@ do
     Check(ok, "Dungeonkarten: bekannte Instanz zeigt ihre Ebenen" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.13.0 (Meldung: "Fix das, dass das nicht mehr auftaucht. Das nervt"):
+-- die Mahnung "Interaktionstaste ohne Taste" schliesst sich sofort - nur sie.
+do
+    local ok, err = pcall(function()
+        local IH = WeintCodex.UIInteractHint
+        assert(IH and IH.Hook, "Modul fehlt")
+        local oldHook, oldHT, oldNP, oldText = _G.hooksecurefunc, _G.HelpTip, _G.NPE_TutorialPointerFrame, _G[IH.KEY]
+        _G.hooksecurefunc = function(obj, name, fn)
+            local orig = obj[name]
+            obj[name] = function(...) local r = orig(...) fn(...) return r end
+        end
+        _G[IH.KEY] = "|cnHIGHLIGHT_FONT_COLOR:Die |r|cnNORMAL_FONT_COLOR:Interaktionstaste|r erlaubt ..."
+        local open = {}
+        _G.HelpTip = {
+            Show = function(self, parent, info) open[info.text] = true end,
+            Hide = function(self, parent, text) open[text] = nil end,
+        }
+        local function Fake(text)
+            local fs = { GetText = function() return text end, GetObjectType = function() return "FontString" end }
+            local f = { shown = true }
+            f.IsShown = function() return f.shown end
+            f.Hide = function() f.shown = false end
+            f.GetRegions = function() return fs end
+            f.GetChildren = function() return end
+            return f
+        end
+        local mine, other = Fake(_G[IH.KEY]), Fake("Andere Einführung")
+        _G.NPE_TutorialPointerFrame = {
+            FramePool = { EnumerateActive = function() return pairs({ [mine] = true, [other] = true }) end },
+            Show = function() return 1 end,
+        }
+        IH.stats.helptip, IH.stats.pointer, IH.stats.hidden = false, false, 0
+        IH.Hook()
+        assert(IH.stats.helptip and IH.stats.pointer, "nicht eingehaengt")
+        HelpTip:Show(UIParent, { text = _G[IH.KEY] })
+        HelpTip:Show(UIParent, { text = "Ein anderer Hinweis" })
+        assert(open[_G[IH.KEY]] == nil, "Mahnung bleibt stehen")
+        assert(open["Ein anderer Hinweis"], "fremden Hinweis geschlossen")
+        NPE_TutorialPointerFrame:Show("Andere Einführung")
+        assert(other.shown and mine.shown, "Zeiger ohne Anlass geschlossen")
+        NPE_TutorialPointerFrame:Show(_G[IH.KEY])
+        assert(not mine.shown and other.shown, "Zeiger der Mahnung nicht (nur) geschlossen")
+        assert(IH.stats.hidden == 2 and IH.StatusLine():find("2×", 1, true), IH.StatusLine())
+        _G.hooksecurefunc, _G.HelpTip, _G.NPE_TutorialPointerFrame, _G[IH.KEY] = oldHook, oldHT, oldNP, oldText
+        IH.stats.helptip, IH.stats.pointer, IH.stats.hidden = false, false, 0
+    end)
+    Check(ok, "Mahnung Interaktionstaste: nur sie wird geschlossen" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.29.0: Anfang einer Questreihe (Questhilfe-Bestand).
 do
     local QH = WeintCodex.UIQuestHelper
