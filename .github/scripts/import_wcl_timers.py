@@ -108,10 +108,18 @@ class Api:
             self.token = json.load(r)["access_token"]
         return self.token
 
-    def q(self, query, variables=None, cached=True):
+    def q(self, query, variables=None, cached=True, listing=False):
+        """listing=True (1.1.13.0): Listen von Berichten und Ranglisten
+        aendern sich mit jedem hochgeladenen Kampf - sie liegen in einem
+        Unterordner je Tag (lists-JJJJMMTT), damit ein neuer Lauf neue
+        Berichte findet. Inhalte eines Berichts bleiben im Cache."""
         variables = variables or {}
         key = hashlib.sha1((query + json.dumps(variables, sort_keys=True)).encode()).hexdigest()
-        path = os.path.join(self.cache, key + ".json")
+        folder = self.cache
+        if listing:
+            folder = os.path.join(self.cache, "lists-" + time.strftime("%Y%m%d"))
+            os.makedirs(folder, exist_ok=True)
+        path = os.path.join(folder, key + ".json")
         if cached and os.path.exists(path):
             data = json.load(open(path))
             if data.get("__denied__"):
@@ -224,7 +232,7 @@ def raid_fights(api, rows, per_boss):
             page = 1
             while len(fights) < per_boss:
                 d = api.q("query($e:Int,$p:Int){ worldData { encounter(id:$e) { characterRankings(metric:dps, page:$p) } } }",
-                          {"e": rid, "p": page})["worldData"]["encounter"]
+                          {"e": rid, "p": page}, listing=True)["worldData"]["encounter"]
                 cr = d and d["characterRankings"]
                 if not cr or not isinstance(cr, dict) or not cr.get("rankings"):
                     break
@@ -292,7 +300,7 @@ def more_dungeon_reports(api, raid_codes, known, enough, max_chars):
             seen_chars.add(ch["id"])
             try:
                 d = api.q("query($i:Int){ characterData { character(id:$i) { recentReports(limit:100) { data { code zone { id } } } } } }",
-                          {"i": ch["id"]})
+                          {"i": ch["id"]}, listing=True)
             except Denied:
                 continue
             c = (d["characterData"] or {}).get("character")
@@ -413,7 +421,7 @@ def owner_guild_reports(api, start, known, cap):
             lists.append((BY_GUILD_Q, {"g": g, "z": DUNGEON_ZONE}))
         for qq, v in lists:
             try:
-                d = api.q(qq, v)["reportData"]["reports"]["data"]
+                d = api.q(qq, v, listing=True)["reportData"]["reports"]["data"]
             except (Denied, RuntimeError, urllib.error.URLError, TimeoutError):
                 continue
             for x in d:
@@ -429,7 +437,7 @@ def dungeon_reports(api):
     codes, page = [], 1
     while True:
         d = api.q("query($z:Int,$p:Int){ reportData { reports(zoneID:$z, limit:100, page:$p) { data { code } has_more_pages } } }",
-                  {"z": DUNGEON_ZONE, "p": page})["reportData"]["reports"]
+                  {"z": DUNGEON_ZONE, "p": page}, listing=True)["reportData"]["reports"]
         codes += [r["code"] for r in d["data"]]
         if not d["has_more_pages"]:
             return codes
