@@ -56,6 +56,7 @@ keine Uhr.
 """
 import argparse
 import base64
+import glob
 import hashlib
 import json
 import os
@@ -166,6 +167,61 @@ class Api:
             json.dump(data, open(path, "w"))
         return data
 
+    def q_lists(self, query, variables=None):
+        """Eine Liste frisch (listing=True) UND jede frueher gespeicherte
+        Antwort derselben Frage (Cache ohne Tag, fruehere Tage) - neue
+        Berichte kommen dazu, alte gehen nicht verloren. Ohne das fielen am
+        13.12.2026 Wailing Caverns und Jergosh weg: wer jetzt spielt, levelt
+        dort kaum noch, die frische Liste nennt ihre Berichte nicht mehr."""
+        variables = variables or {}
+        out = [self.q(query, variables, listing=True)]
+        key = hashlib.sha1((query + json.dumps(variables, sort_keys=True)).encode()).hexdigest() + ".json"
+        today = os.path.join(self.cache, "lists-" + time.strftime("%Y%m%d"), key)
+        older = [os.path.join(self.cache, key)]
+        older += sorted(glob.glob(os.path.join(self.cache, "lists-*", key)), reverse=True)
+        for path in older:
+            if path == today or not os.path.exists(path):
+                continue
+            try:
+                data = json.load(open(path))
+            except (OSError, ValueError):
+                continue
+            if not data.get("__denied__"):
+                out.append(data)
+        return out
+
+    def cached_report_codes(self, zone):
+        """Dungeonberichte, die fruehere Laeufe schon in Listen gefunden haben
+        (Spieler, Besitzer, Gilden, Liste der Zone) - ohne eine Abfrage. Die
+        Auswahl der Spieler haengt an den Raidberichten und ist begrenzt; ohne
+        das verlor ein Lauf mit anderen Raidberichten alte Dungeonberichte."""
+        out = []
+        paths = glob.glob(os.path.join(self.cache, "*.json")) + glob.glob(os.path.join(self.cache, "lists-*", "*.json"))
+        for path in sorted(paths):
+            try:
+                with open(path) as fh:
+                    head = fh.read(40)
+                    if not (head.startswith('{"characterData"') or head.startswith('{"reportData": {"reports"')):
+                        continue
+                    fh.seek(0)
+                    data = json.load(fh)
+            except (OSError, ValueError):
+                continue
+            rows = []
+            if "characterData" in data:
+                c = (data["characterData"] or {}).get("character") or {}
+                rows = ((c.get("recentReports") or {}).get("data")) or []
+                rows = [x for x in rows if (x.get("zone") or {}).get("id") == zone]
+            else:
+                rows = ((data["reportData"] or {}).get("reports") or {}).get("data") or []
+                # Listen der Zone, der Besitzer und Gilden fragen nur die Dungeonzone ab;
+                # traegt eine Zeile ihre Zone, muss sie stimmen.
+                rows = [x for x in rows if "zone" not in x or (x.get("zone") or {}).get("id") == zone]
+            for x in rows:
+                if x.get("code") and x["code"] not in out:
+                    out.append(x["code"])
+        return out
+
     def budget(self):
         d = self.q("{ rateLimitData { limitPerHour pointsSpentThisHour } }", cached=False)["rateLimitData"]
         return d["limitPerHour"] - d["pointsSpentThisHour"]
@@ -238,16 +294,21 @@ def raid_fights(api, rows, per_boss):
         for rid in wcl.get(enc, [enc]):
             page = 1
             while len(fights) < per_boss:
-                d = api.q("query($e:Int,$p:Int){ worldData { encounter(id:$e) { characterRankings(metric:dps, page:$p) } } }",
-                          {"e": rid, "p": page}, listing=True)["worldData"]["encounter"]
-                cr = d and d["characterRankings"]
-                if not cr or not isinstance(cr, dict) or not cr.get("rankings"):
-                    break
-                for r in cr["rankings"]:
-                    f = (r["report"]["code"], r["report"]["fightID"])
-                    if f not in fights:
-                        fights.append(f)
-                if not cr.get("hasMorePages"):
+                more = False
+                rows_seen = False
+                for ans in api.q_lists("query($e:Int,$p:Int){ worldData { encounter(id:$e) { characterRankings(metric:dps, page:$p) } } }",
+                                       {"e": rid, "p": page}):
+                    d = ans["worldData"]["encounter"]
+                    cr = d and d["characterRankings"]
+                    if not cr or not isinstance(cr, dict) or not cr.get("rankings"):
+                        continue
+                    rows_seen = True
+                    for r in cr["rankings"]:
+                        f = (r["report"]["code"], r["report"]["fightID"])
+                        if f not in fights:
+                            fights.append(f)
+                    more = more or bool(cr.get("hasMorePages"))
+                if not rows_seen or not more:
                     break
                 page += 1
         found[enc] = fights[:per_boss]
@@ -306,15 +367,16 @@ def more_dungeon_reports(api, raid_codes, known, enough, max_chars):
                 continue
             seen_chars.add(ch["id"])
             try:
-                d = api.q("query($i:Int){ characterData { character(id:$i) { recentReports(limit:100) { data { code zone { id } } } } } }",
-                          {"i": ch["id"]}, listing=True)
+                answers = api.q_lists("query($i:Int){ characterData { character(id:$i) { recentReports(limit:100) { data { code zone { id } } } } } }",
+                                      {"i": ch["id"]})
             except Denied:
                 continue
-            c = (d["characterData"] or {}).get("character")
-            for x in ((c or {}).get("recentReports") or {}).get("data") or []:
-                if (x.get("zone") or {}).get("id") == DUNGEON_ZONE and x["code"] not in known:
-                    known.add(x["code"])
-                    yield x["code"]
+            for d in answers:
+                c = (d["characterData"] or {}).get("character")
+                for x in ((c or {}).get("recentReports") or {}).get("data") or []:
+                    if (x.get("zone") or {}).get("id") == DUNGEON_ZONE and x["code"] not in known:
+                        known.add(x["code"])
+                        yield x["code"]
             if enough and enough():
                 return
     print(f"  Spieler durchsucht: {len(seen_chars)}")
@@ -428,7 +490,7 @@ def owner_guild_reports(api, start, known, cap):
             lists.append((BY_GUILD_Q, {"g": g, "z": DUNGEON_ZONE}))
         for qq, v in lists:
             try:
-                d = api.q(qq, v, listing=True)["reportData"]["reports"]["data"]
+                d = [x for ans in api.q_lists(qq, v) for x in ans["reportData"]["reports"]["data"]]
             except (Denied, RuntimeError, urllib.error.URLError, TimeoutError):
                 continue
             for x in d:
@@ -443,10 +505,13 @@ def owner_guild_reports(api, start, known, cap):
 def dungeon_reports(api):
     codes, page = [], 1
     while True:
-        d = api.q("query($z:Int,$p:Int){ reportData { reports(zoneID:$z, limit:100, page:$p) { data { code } has_more_pages } } }",
-                  {"z": DUNGEON_ZONE, "p": page}, listing=True)["reportData"]["reports"]
-        codes += [r["code"] for r in d["data"]]
-        if not d["has_more_pages"]:
+        more = False
+        for ans in api.q_lists("query($z:Int,$p:Int){ reportData { reports(zoneID:$z, limit:100, page:$p) { data { code } has_more_pages } } }",
+                               {"z": DUNGEON_ZONE, "p": page}):
+            d = ans["reportData"]["reports"]
+            codes += [r["code"] for r in d["data"] if r["code"] not in codes]
+            more = more or bool(d["has_more_pages"])
+        if not more:
             return codes
         page += 1
 
@@ -573,10 +638,27 @@ def main():
     dkeys, dnpcs, npc_key = codex_dungeon_encounters()
 
     segs = {}                                        # Codex-Schluessel -> Abschnitte
+    # 1.1.13.0: derselbe Kampf steht oft in vielen Berichten (mehrfach
+    # hochgeladen, im Raid von mehreren Spielern; ein Bericht wiederholte
+    # denselben Abschnitt dutzendfach ohne einen Zauber). Gleicher Boss und
+    # gleiche Dauer auf 0,1 s = ein Kampf. Vorher fuellte so ein einziger Kampf
+    # die ganze Stichprobe eines Bosses, und leere Kopien rechneten feste
+    # Zeiten weg (Minloth).
+    seen_fp = set()
+    dupes = [0]
+
+    def fresh(k, sg):
+        fp = (k, round((sg["end"] - sg["start"]) / 100.0))
+        if fp in seen_fp:
+            dupes[0] += 1
+            return False
+        seen_fp.add(fp)
+        return True
+
     for enc, fl in raid_found.items():
         for code, fid in fl:
             for s in segments_for(api, code, {enc}, raid_npcs):
-                if s["fight"] == fid:
+                if s["fight"] == fid and fresh(raid_keys[enc], s):
                     segs.setdefault(raid_keys[enc], []).append(s)
     for enc in raid_keys:
         if not raid_found.get(enc):
@@ -595,7 +677,11 @@ def main():
     codes += by_players
     by_owner = list(owner_guild_reports(api, list(codes), known, a.scan))
     codes += by_owner
-    print(f"Dungeonberichte: {len(codes)} ({len(by_players)} ueber Spieler, {len(by_owner)} ueber Besitzer/Gilden)")
+    by_cache = [c for c in api.cached_report_codes(DUNGEON_ZONE) if c not in known]
+    known.update(by_cache)
+    codes += by_cache
+    print(f"Dungeonberichte: {len(codes)} ({len(by_players)} ueber Spieler, {len(by_owner)} ueber Besitzer/Gilden, "
+          f"{len(by_cache)} aus frueheren Laeufen)")
 
     # 1. Encounter-Nummern lernen, die der Codex nicht kennt.
     learned = learn_encounters(api, codes, dkeys, npc_key)
@@ -610,7 +696,7 @@ def main():
 
     def add(k, sg):
         sid = (sg["code"], sg["fight"], sg["start"])
-        if sid not in seen_seg and len(segs.get(k, [])) < a.fights:
+        if sid not in seen_seg and len(segs.get(k, [])) < a.fights and fresh(k, sg):
             seen_seg.add(sid)
             segs.setdefault(k, []).append(sg)
 
@@ -629,6 +715,7 @@ def main():
         for sg in npc_segments(api, code, rep, keys_npc, want):
             if len(segs.get(sg["key"], [])) < a.fights:
                 add(sg["key"], sg)
+    print(f"  doppelte Kaempfe verworfen: {dupes[0]}")
     have = {k.split("/")[0] for k in segs}
     all_keys = set(dkeys.values()) | set(npc_key.values())
     for d in sorted({k.split("/")[0] for k in all_keys} - have):
