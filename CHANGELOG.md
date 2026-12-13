@@ -9,6 +9,13 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.14.1] – 2026-12-13
+
+Auswahl der Flugspiele neu gestaltet.
+
+### Geändert
+- Wunsch des Inhabers (Bild der Auswahl): „Mach auch das etwas schöner – das sieht noch sehr amateurhaft aus“. `ui/flightgames.lua`: Karten 196 statt 128 px hoch, feiner Rand statt grünem Streifen, Akzentschimmer oben, Bild auf einem Schein, kurze Zeile zweizeilig (vorher „Überholen und auswe…“), Bestwert je Karte in Gold mit Tausenderpunkt statt einer umbrechenden Zeile „Bestwerte: …“ (nie gespielt: „noch nicht gespielt“, nie 0), Hover mit Rand/Schein im Akzent und gehobenem Bild, Karten erscheinen beim Öffnen nacheinander. Fußzeile statt drei verstreuter Knöpfe: links leise „Nicht mehr fragen“, rechts „Bestenliste der Gilde“ und „Nein danke“. Alle Knöpfe der Flugspiele mit feinem Rand, unter der Maus im Akzent. Im Spiel nicht gesehen; Verlauf und Animationen in `pcall`.
+
 ## [1.1.14.0] – 2026-12-13
 
 Flugzeit mit Bewegung. Gruppenrahmen ohne große Restzeit und ohne doppelte Buffs.

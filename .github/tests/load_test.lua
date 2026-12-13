@@ -32619,8 +32619,27 @@ do
         assert(#cards == 6, "nicht sechs Karten")
         local w = (FG.BOARD - (FG.CARD_COLS - 1) * FG.CARD_GAP) / FG.CARD_COLS
         assert(w >= 120 and FG.CARD_COLS * w + (FG.CARD_COLS - 1) * FG.CARD_GAP <= FG.W - 40, "Karten zu breit")
-        assert(36 + 2 * (FG.CARD_H + FG.CARD_GAP) + 40 < FG.WIN_H - 68 - 20 - 72, "Karten reichen in die Knoepfe")
+        -- 1.1.14.0: Karten enden mit Luft ueber der Fusszeile
+        assert(36 + 2 * FG.CARD_H + FG.CARD_GAP + FG.FOOT_Y + 20 <= FG.WIN_H - 68 - 20, "Karten reichen in die Fusszeile")
         assert(cards[6].short:GetText() == "Überholen und ausweichen", "kurze Zeile fehlt")
+        -- Bestwert je Karte: Zahl mit Punkt, nie gespielt ist nicht 0
+        local bestT = FG.Best(true)
+        local keep = {}
+        for k, v in pairs(bestT) do keep[k] = v end
+        for k in pairs(keep) do bestT[k] = nil end
+        bestT.hunt = 14633
+        FG.PaintCards()
+        local hunt, jew
+        for _, c in ipairs(cards) do if c.key == "hunt" then hunt = c elseif c.key == "jewels" then jew = c end end
+        assert(hunt.best:GetText() == "14.633" and hunt.bestLabel:IsShown(), "Bestwert der Karte: " .. tostring(hunt.best:GetText()))
+        assert(jew.best:GetText() == "noch nicht gespielt" and not jew.bestLabel:IsShown(), "nie gespielt als Zahl")
+        assert(FG.Points(5850) == "5.850" and FG.Points(815) == "815" and FG.Points(1234567) == "1.234.567", "Tausenderpunkte")
+        bestT.hunt = nil
+        for k, v in pairs(keep) do bestT[k] = v end
+        -- Maus ueber einer Karte: Rand im Akzent, zurueck beim Verlassen
+        cards[1]:GetScript("OnEnter")(cards[1])
+        cards[1]:GetScript("OnLeave")(cards[1])
+        assert(FG.views.ask.never and not FG.views.ask.never.bg:IsShown(), "Nicht mehr fragen nicht leise")
         FG.flight.scores = {}
         FG.Close()
     end)

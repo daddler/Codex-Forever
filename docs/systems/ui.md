@@ -2113,6 +2113,20 @@ aus der Gildenliste), erreichbar aus Frage und Ergebnis; das Ergebnis nennt
 „Platz X in der Gilde (alle Zeiten) · Platz Y auf dieser Strecke“, wenn es
 mehr als einen Eintrag gibt. `/wcui prüfen`: „Flugspiele: Bestenliste“.
 
+**Auswahl neu gestaltet (1.1.14.1).** Wunsch mit Bild: „Mach auch das etwas
+schöner – das sieht noch sehr amateurhaft aus“. Was störte: grüner Streifen
+links an jeder Karte, Bestwerte als umbrechende Textzeile, gut 130 px Leere,
+drei Knöpfe verstreut, „Überholen und auswe…“. Jetzt: Karten 196 px hoch mit
+feinem Rand und Akzentschimmer oben, Bild auf einem Schein (`K.Glow`), kurze
+Zeile zweizeilig, unten je Karte „BESTWERT“ und die Zahl in Gold
+(`FG.PaintCards`, Tausenderpunkt `FG.Points`; nie gespielt = „noch nicht
+gespielt“, nie 0); unter der Maus Rand und Schein im Akzent, das Bild hebt
+sich (`FG.CardHot`); beim Öffnen erscheinen die Karten nacheinander von unten
+(`Rise`, nur wenn die Auswahl nicht schon offen war). Fußzeile unter einer
+Linie (`FG.FOOT_Y`): links leise „Nicht mehr fragen“ (nur Text), rechts
+„Bestenliste der Gilde“ und „Nein danke“. Alle Knöpfe der Flugspiele mit
+feinem Rand, unter der Maus im Akzent (`FG.EdgeHot`).
+
 **Autorennen und Auswahl 2 × 3 (1.1.11.0).** Wunsch: „ein neues Flugspiel –
 ein Autorennen; bei der Spieleauswahl 2 Reihen à 3 Spiele, kompakter“.
 Sechstes Spiel `race` (Code `a` in `WCFG`, sonst nichts Neues nach außen).

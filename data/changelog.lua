@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.14.1",
+        date    = "13.12.2026",
+        notes   = {
+            "|cff7C6CFFFlugspiele mit neuer Auswahl|r: größere Karten mit feinem Rand, das Bild leuchtet, und unten auf jeder Karte steht dein Bestwert – oder „noch nicht gespielt“. Unter der Maus hebt sich die Karte im Akzent, beim Öffnen erscheinen die Spiele nacheinander. Die Knöpfe stehen jetzt in einer Fußzeile statt verstreut im Fenster.",
+        },
+    },
+    {
         version = "1.1.14.0",
         date    = "13.12.2026",
         notes   = {

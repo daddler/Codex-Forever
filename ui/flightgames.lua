@@ -51,8 +51,9 @@ FG.GAMES = {
 FG.SHORT = { jewels = "Drei in eine Reihe", mahjong = "Paare abräumen", hunt = "Hühner treffen",
     pairs = "Merken und aufdecken", runes = "Folge nachspielen", race = "Überholen und ausweichen" }
 FG.W, FG.WIN_H = 440, 620   -- nicht FG.H: das ist die Huehnerjagd
-FG.CARD_COLS, FG.CARD_GAP, FG.CARD_H = 3, 8, 128   -- Auswahl: 2 Reihen a 3 (1.1.11.0)
+FG.CARD_COLS, FG.CARD_GAP, FG.CARD_H = 3, 10, 196  -- Auswahl: 2 Reihen a 3 (1.1.11.0; 1.1.14.0 mit Bestwert je Karte)
 FG.BOARD = 400
+FG.FOOT_Y = 42       -- Linie ueber der Fusszeile der Auswahl (1.1.14.0)
 FG.HUHN = "Interface\\Icons\\Spell_Magic_PolymorphChicken"
 
 local win, views = nil, {}
@@ -105,7 +106,13 @@ local function Button(parent, text, w, h, onClick)
     b.bg = bg
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints(b)
-    hl:SetColorTexture(1, 1, 1, 0.08)
+    hl:SetColorTexture(1, 1, 1, 0.06)
+    -- 1.1.14.0 ("sieht noch sehr amateurhaft aus"): feiner Rand, unter der
+    -- Maus im Akzent - wie die Karten der Auswahl.
+    local bc = C.border
+    b.edge = K.Border(b, 1, bc[1], bc[2], bc[3], 1)
+    b:HookScript("OnEnter", function(self) FG.EdgeHot(self.edge, true) end)
+    b:HookScript("OnLeave", function(self) FG.EdgeHot(self.edge, false) end)
     b.text = K.NewText(b, 12)
     b.text:SetPoint("CENTER")
     b.text:SetText(text or "")
@@ -113,6 +120,36 @@ local function Button(parent, text, w, h, onClick)
     return b
 end
 FG.Button = Button
+
+-- Rand unter der Maus: Akzent, sonst die ruhige Randfarbe.
+function FG.EdgeHot(edge, on)
+    if not edge then return end
+    local c = on and C.accent or C.border
+    edge:SetColor(c[1], c[2], c[3], on and 0.9 or 1)
+end
+
+-- 14633 -> "14.633" (Bestwerte auf den Karten).
+function FG.Points(n)
+    if type(n) ~= "number" then return nil end
+    local s = tostring(math.floor(n + 0.5))
+    local out = s:reverse():gsub("(%d%d%d)", "%1."):reverse()
+    return (out:gsub("^%.", ""))
+end
+
+-- Einblenden einer Karte: kurz unsichtbar und tiefer, dann hinauf und
+-- sichtbar - je Karte etwas spaeter (1.1.14.0). Gebaut einmal, nie ein Fehler.
+local function Rise(f, delay)
+    local ok, ag = pcall(f.CreateAnimationGroup, f)
+    if not ok or not ag then return nil end
+    local done = pcall(function()
+        local j = ag:CreateAnimation("Translation") j:SetOffset(0, -12) j:SetDuration(0) j:SetOrder(1)
+        local w = ag:CreateAnimation("Alpha") w:SetFromAlpha(0) w:SetToAlpha(0) w:SetDuration(delay) w:SetOrder(1)
+        local u = ag:CreateAnimation("Translation") u:SetOffset(0, 12) u:SetDuration(0.3) u:SetOrder(2)
+        if u.SetSmoothing then u:SetSmoothing("OUT") end
+        local a = ag:CreateAnimation("Alpha") a:SetFromAlpha(0) a:SetToAlpha(1) a:SetDuration(0.25) a:SetOrder(2)
+    end)
+    return done and ag or nil
+end
 
 local function View(name)
     local v = CreateFrame("Frame", nil, win)
@@ -2309,9 +2346,11 @@ Build = function()
     local ask = View("ask")
     -- 6.79.1.0 (Beta-Test mit Bild: Erklaerungen liefen in die Knoepfe):
     -- je Spiel eine Karte - Bild, Name, Erklaerung, die ganze Karte klickbar.
-    ask.text = K.NewText(ask, 15)
+    ask.text = K.NewText(ask, 16)
     ask.text:SetPoint("TOP", ask, "TOP", 0, -4)
     ask.text:SetText("Lust auf ein Spiel, bis du landest?")
+    local tq = C.textBright
+    ask.text:SetTextColor(tq[1], tq[2], tq[3])
     -- 1.1.11.0 (Wunsch: "2 Reihen a 3 Spiele, dann ist das kompakter"):
     -- drei Karten je Reihe - Bild oben, Name, eine kurze Zeile; die ganze
     -- Erklaerung im Tooltip.
@@ -2326,20 +2365,32 @@ Build = function()
             -36 - math.floor((i - 1) / COLS) * (CARD_H + GAP))
         card.key = g.key
         ask.cards[i] = card
+        -- 1.1.14.0 ("sieht noch sehr amateurhaft aus"): Flaeche mit feinem
+        -- Rand statt Streifen am Rand, das Bild auf einem Schein im Akzent,
+        -- unten der eigene Bestwert; unter der Maus heller, Rand und Schein
+        -- im Akzent, das Bild hebt sich.
         local bg = card:CreateTexture(nil, "BACKGROUND")
         bg:SetAllPoints(card)
-        local s1 = C.surface1 or C.bgCard
+        local s1 = C.surface2 or C.bgCard
         bg:SetColorTexture(s1[1], s1[2], s1[3], 1)
-        local strip = card:CreateTexture(nil, "BORDER")
-        strip:SetPoint("TOPLEFT") strip:SetPoint("BOTTOMLEFT")
-        strip:SetWidth(3)
-        strip:SetColorTexture(acc[1], acc[2], acc[3], 1)
-        local hl = card:CreateTexture(nil, "HIGHLIGHT")
-        hl:SetAllPoints(card)
-        hl:SetColorTexture(1, 1, 1, 0.06)
+        card.bg = bg
+        local bc = C.border
+        card.edge = K.Border(card, 1, bc[1], bc[2], bc[3], 1)
+        local wash = card:CreateTexture(nil, "BORDER")
+        wash:SetPoint("TOPLEFT", card, "TOPLEFT", 0, 0)
+        wash:SetPoint("TOPRIGHT", card, "TOPRIGHT", 0, 0)
+        wash:SetHeight(CARD_H * 0.6)
+        wash:SetTexture(K.BAR_TEXTURE)
+        local okW = wash.SetGradient and _G.CreateColor and pcall(wash.SetGradient, wash, "VERTICAL",
+            _G.CreateColor(acc[1], acc[2], acc[3], 0), _G.CreateColor(acc[1], acc[2], acc[3], 0.10))
+        if not okW then wash:Hide() end
+        card.wash = wash
         local pic = CreateFrame("Frame", nil, card)
-        pic:SetSize(60, 60)
-        pic:SetPoint("TOP", card, "TOP", 0, -12)
+        pic:SetSize(64, 64)
+        pic:SetPoint("TOP", card, "TOP", 0, -18)
+        card.pic = pic
+        card.glow = K.Glow(pic, { color = { acc[1], acc[2], acc[3], 1 }, spread = 10, blend = "ADD" })
+        card.glow.tex:SetAlpha(0.25)
         local pbg = pic:CreateTexture(nil, "BACKGROUND")
         pbg:SetAllPoints(pic)
         local s2 = C.surface2 or C.bgPanel
@@ -2410,7 +2461,7 @@ Build = function()
             h:SetPoint("BOTTOMRIGHT", pic, "BOTTOMRIGHT", -4, 4)
         end
         local name = K.NewText(card, 14)
-        name:SetPoint("TOP", pic, "BOTTOM", 0, -8)
+        name:SetPoint("TOP", pic, "BOTTOM", 0, -10)
         name:SetWidth(CARD_W - 8)
         name:SetJustifyH("CENTER")
         name:SetWordWrap(false)
@@ -2418,14 +2469,31 @@ Build = function()
         name:SetTextColor(tb[1], tb[2], tb[3])
         local short = K.NewText(card, 10)
         short:SetPoint("TOP", name, "BOTTOM", 0, -4)
-        short:SetWidth(CARD_W - 8)
+        short:SetWidth(CARD_W - 12)
         short:SetJustifyH("CENTER")
-        short:SetWordWrap(false)
+        -- zwei Zeilen statt "Überholen und auswe…"
+        short:SetWordWrap(true)
+        if short.SetMaxLines then pcall(short.SetMaxLines, short, 2) end
         short:SetText(FG.SHORT[g.key] or "")
         short:SetTextColor(m[1], m[2], m[3])
-        card.name, card.short = name, short
+        -- Bestwert: Trennlinie, darunter Wort und Zahl. Nie gespielt ist
+        -- nicht 0 - dann steht das so da.
+        local sep = card:CreateTexture(nil, "ARTWORK")
+        sep:SetPoint("BOTTOMLEFT", card, "BOTTOMLEFT", 12, 36)
+        sep:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -12, 36)
+        sep:SetHeight(1)
+        sep:SetColorTexture(bc[1], bc[2], bc[3], 1)
+        local bl = K.NewText(card, 9)
+        bl:SetPoint("BOTTOM", card, "BOTTOM", 0, 23)
+        bl:SetText("BESTWERT")
+        bl:SetTextColor(m[1], m[2], m[3])
+        local bv = K.NewText(card, 13)
+        bv:SetPoint("BOTTOM", card, "BOTTOM", 0, 7)
+        card.name, card.short, card.bestLabel, card.best = name, short, bl, bv
+        card.rise = Rise(card, 0.05 * (i - 1))
         card:SetScript("OnClick", function() FG.Play(g.key) end)
         card:SetScript("OnEnter", function(self)
+            FG.CardHot(self, true)
             local tip = _G.GameTooltip
             if not tip then return end
             tip:SetOwner(self, "ANCHOR_RIGHT")
@@ -2433,23 +2501,37 @@ Build = function()
             tip:AddLine(g.hint, m[1], m[2], m[3], true)
             tip:Show()
         end)
-        card:SetScript("OnLeave", function() if _G.GameTooltip then _G.GameTooltip:Hide() end end)
+        card:SetScript("OnLeave", function(self)
+            FG.CardHot(self, false)
+            if _G.GameTooltip then _G.GameTooltip:Hide() end
+        end)
     end
-    local rowsN = math.ceil(#FG.GAMES / COLS)
-    ask.best = K.NewText(ask, 11)
-    ask.best:SetPoint("TOP", ask, "TOP", 0, -36 - rowsN * (CARD_H + GAP) - 6)
-    ask.best:SetWidth(FG.BOARD)
-    local no = Button(ask, "Nein danke", 150, 28, function() FG.Close() end)
-    no:SetPoint("BOTTOMLEFT", ask, "BOTTOMLEFT", 0, 0)
-    local never = Button(ask, "Nicht mehr fragen", 170, 28, function()
+    -- 1.1.14.0: eine Fusszeile statt drei Knoepfen im Leeren - links leise
+    -- "Nicht mehr fragen", rechts Bestenliste und "Nein danke".
+    local foot = ask:CreateTexture(nil, "ARTWORK")
+    foot:SetPoint("BOTTOMLEFT", ask, "BOTTOMLEFT", 0, FG.FOOT_Y)
+    foot:SetPoint("BOTTOMRIGHT", ask, "BOTTOMRIGHT", 0, FG.FOOT_Y)
+    foot:SetHeight(1)
+    foot:SetColorTexture(acc[1], acc[2], acc[3], 0.25)
+    local no = Button(ask, "Nein danke", 112, 28, function() FG.Close() end)
+    no:SetPoint("BOTTOMRIGHT", ask, "BOTTOMRIGHT", 0, 0)
+    ask.no = no
+    local never = Button(ask, "Nicht mehr fragen", 130, 28, function()
         K.Set(KEY, "flightGamesAsk", false)
         FG.Close()
         print(WeintCodex.ColorText("accent", "[WeintCodex]") .. " Keine Frage mehr beim Fliegen. Spielen geht weiter mit /wcui spiele; wieder fragen: Welt & Karte → Flugspiele.")
     end)
-    never:SetPoint("BOTTOMRIGHT", ask, "BOTTOMRIGHT", 0, 0)
-    -- 6.89.0.0: eigene Zeile ueber "Nein danke" / "Nicht mehr fragen".
-    ask.board = Button(ask, "Bestenliste der Gilde", 180, 28, function() FG.ShowBoard("ask") end)
-    ask.board:SetPoint("BOTTOM", ask, "BOTTOM", 0, 40)
+    never:SetPoint("BOTTOMLEFT", ask, "BOTTOMLEFT", 0, 0)
+    -- leise: ohne Flaeche und Rand, nur Text
+    never.bg:Hide()
+    never.edge:SetShown(false)
+    never.edge = nil
+    never.text:SetTextColor(m[1], m[2], m[3])
+    never:HookScript("OnEnter", function(self) self.text:SetTextColor(tb[1], tb[2], tb[3]) end)
+    never:HookScript("OnLeave", function(self) self.text:SetTextColor(m[1], m[2], m[3]) end)
+    ask.never = never
+    ask.board = Button(ask, "Bestenliste der Gilde", 170, 28, function() FG.ShowBoard("ask") end)
+    ask.board:SetPoint("RIGHT", no, "LEFT", -8, 0)
 
     -- Ergebnis
     local res = View("result")
@@ -2524,12 +2606,8 @@ end
 
 function FG.Ask(force)
     Build()
-    local best = FG.Best()
-    local parts = {}
-    for _, g in ipairs(FG.GAMES) do
-        if best and best[g.key] then parts[#parts + 1] = g.name .. " " .. best[g.key] end
-    end
-    views.ask.best:SetText(#parts > 0 and ("Bestwerte: " .. table.concat(parts, " · ")) or "")
+    FG.PaintCards()
+    local wasShown = views.ask:IsShown() and win:IsShown()
     win.title:SetText("Flugspiele")
     FG.PaintFlight()
     win.back:Hide()
@@ -2537,7 +2615,43 @@ function FG.Ask(force)
     FG.PaintMute()
     Show("ask")
     win:Show()
+    if not wasShown then
+        for _, card in ipairs(views.ask.cards) do
+            if card.rise then card.rise:Stop() card.rise:Play() end
+        end
+    end
     return true
+end
+
+-- Bestwert je Karte: Zahl in Gold, oder ehrlich "noch nicht gespielt".
+function FG.PaintCards()
+    local best = FG.Best()
+    local gb, m = C.goldBright or C.gold, C.textMuted
+    for _, card in ipairs(views.ask.cards) do
+        local v = best and best[card.key]
+        local txt = FG.Points(v)
+        -- "noch nicht gespielt" passt in 13 nicht auf eine Karte (~127 px)
+        K.SetFont(card.best, txt and 13 or 11)
+        if txt then
+            card.best:SetText(txt)
+            card.best:SetTextColor(gb[1], gb[2], gb[3])
+            card.bestLabel:Show()
+        else
+            card.best:SetText("noch nicht gespielt")
+            card.best:SetTextColor(m[1], m[2], m[3])
+            card.bestLabel:Hide()
+        end
+    end
+end
+
+-- Karte unter der Maus: heller, Rand und Schein im Akzent, Bild hebt sich.
+function FG.CardHot(card, on)
+    local c = on and (C.surface3 or C.surface2) or (C.surface2 or C.bgCard)
+    card.bg:SetColorTexture(c[1], c[2], c[3], 1)
+    FG.EdgeHot(card.edge, on)
+    if card.glow and card.glow.tex then card.glow.tex:SetAlpha(on and 0.7 or 0.25) end
+    card.pic:ClearAllPoints()
+    card.pic:SetPoint("TOP", card, "TOP", 0, on and -15 or -18)
 end
 
 function FG.Play(key)
