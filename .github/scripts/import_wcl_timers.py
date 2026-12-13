@@ -126,7 +126,8 @@ class Api:
                 raise Denied(code_of(variables))
             return data
         body = json.dumps({"query": query, "variables": variables}).encode()
-        for attempt in range(5):
+        attempt, waits = 0, 0
+        while True:
             req = urllib.request.Request(API_URL, data=body, headers={
                 "Authorization": "Bearer " + self._token(),
                 "Content-Type": "application/json", "Accept": "application/json"})
@@ -135,17 +136,23 @@ class Api:
                     data = json.load(r)
                 break
             except urllib.error.HTTPError as e:
-                if e.code == 429:
+                # 1.1.13.1: die Grenze gilt je Stunde - bis zu zwei Stunden warten,
+                # ohne dabei Versuche fuer echte Fehler zu verbrauchen (vorher brach
+                # der Lauf nach fuenf Wartezeiten mit einem Fehler ab).
+                if e.code == 429 and waits < 12:
+                    waits += 1
                     print("  Grenze der Schnittstelle erreicht - warte 10 min", file=sys.stderr)
                     time.sleep(600)
                     continue
                 if e.code in (409, 500, 502, 503, 504) and attempt < 4:
-                    time.sleep(15 * (attempt + 1))      # Server ueberlastet: kurz warten
+                    attempt += 1
+                    time.sleep(15 * attempt)      # Server ueberlastet: kurz warten
                     continue
                 raise
             except (urllib.error.URLError, TimeoutError):
                 if attempt < 4:
-                    time.sleep(15 * (attempt + 1))
+                    attempt += 1
+                    time.sleep(15 * attempt)
                     continue
                 raise
         if data.get("errors"):
