@@ -3,7 +3,7 @@
 --------------------------------------------------
 -- ERZEUGT von .github/scripts/import_wcl_timers.py - nicht von Hand
 -- aendern. Quelle (fuer Betreuer): Warcraft Logs Forever, oeffentliche
--- Berichte (Stand 10.12.2026), nur Zahlen: Encounter, Zauber, Zeitpunkte.
+-- Berichte (Stand 13.12.2026), nur Zahlen: Encounter, Zauber, Zeitpunkte.
 -- Art `community` - von Spielern im Live-Spiel aufgezeichnet.
 --
 --   ["Instanz/Boss"] = {  -- Kaempfe
@@ -20,1015 +20,943 @@
 
 WeintCodex = WeintCodex or {}
 WeintCodex.BossTimersLogs = {
-    ["alcaz_island_prison/blazeroar"] = {  -- 9 Kaempfe
-        { 18399, 6.4, 11.7, 10.8, 17.2, 100 },
+    ["alcaz_island_prison/blazeroar"] = {  -- 14 Kaempfe
+        { 18399, 7.1, 14.4, 10.9, 17.9, 100 },
     },
-    ["alcaz_island_prison/katerina_the_cleaner"] = { n = 8 },  -- gemessen, keine feste Zeit
-    ["alcaz_island_prison/overseer_wrex"] = {  -- 13 Kaempfe
-        { 9128, 5.9, 7.9, 0, 0, 100 },
-        { 16856, 12.9, 15.4, 0, 0, 100 },
+    ["alcaz_island_prison/katerina_the_cleaner"] = { n = 12 },  -- gemessen, keine feste Zeit
+    ["alcaz_island_prison/overseer_wrex"] = {  -- 24 Kaempfe
+        { 9128, 5.9, 8.4, 0, 0, 100 },
+        { 16856, 13.1, 15.3, 12.2, 15, 100 },
     },
-    ["alcaz_island_prison/the_questioner"] = {  -- 10 Kaempfe
-        { 12054, 3.6, 5.8, 17, 18.4, 100 },
+    ["alcaz_island_prison/the_questioner"] = {  -- 27 Kaempfe
+        { 12054, 3.6, 5.6, 17, 18.5, 100 },
     },
-    ["alcaz_island_prison/tidemistress_cazass"] = {  -- 12 Kaempfe
-        { 8398, 3.6, 5.7, 11, 13.4, 100 },
-        { 15532, 10.6, 11.1, 15.5, 17, 100 },
-        { 1271375, 13.2, 13.6, 18.2, 20.2, 100 },
+    ["alcaz_island_prison/tidemistress_cazass"] = {  -- 27 Kaempfe
+        { 8398, 3.6, 5.9, 10.9, 13.4, 100 },
+        { 15532, 10.6, 11.1, 15.6, 17, 100 },
+        { 1271375, 13.1, 14.2, 18.2, 20.5, 100 },
     },
-    ["barrow_deeps/amethrax"] = {  -- 20 Kaempfe
-        { 1305867, 5.6, 6, 0, 0, 100, sync = false },
-        { 1304518, 30.1, 32.2, 60.6, 61.1, 100, sync = false },
-        { 1322304, 39.3, 41.3, 0, 0, 100, sync = false },
-        { 1305127, 60.5, 61.1, 60.6, 60.8, 100, sync = false },
+    ["barrow_deeps/amethrax"] = {  -- 28 Kaempfe
+        { 1305867, 5.7, 6, 0, 0, 100, sync = false },
+        { 1304518, 30, 30.8, 60.5, 61, 100, sync = false },
+        { 1322304, 39.8, 41.3, 0, 0, 100, sync = false },
+        { 1305127, 60.4, 61.1, 60.5, 60.8, 100, sync = false },
     },
-    ["barrow_deeps/deepscar_matriarch"] = {  -- 20 Kaempfe
-        { 1302623, 8.1, 8.6, 9.7, 20.1, 100, sync = false },
-        { 1302987, 10.7, 12.3, 8.6, 20.6, 100, sync = false },
-        { 1302770, 15.5, 15.9, 20.7, 30.9, 100, sync = false },
-        { 1302882, 33.7, 43.6, 50.7, 51.2, 100, sync = false },
-        { 1304936, 43.7, 53.6, 49.9, 51.2, 100, sync = false },
+    ["barrow_deeps/deepscar_matriarch"] = {  -- 28 Kaempfe
+        { 1302623, 8.2, 8.6, 9.7, 19.5, 100, sync = false },
+        { 1302987, 10.8, 12.1, 8.5, 19.4, 100, sync = false },
+        { 1302770, 15.5, 16, 21.4, 32.9, 100, sync = false },
+        { 1302882, 33, 44.8, 50.6, 51.1, 100, sync = false },
+        { 1304936, 43, 54.8, 47.2, 51.1, 100, sync = false },
     },
-    ["barrow_deeps/elder_tangleclaw"] = {  -- 20 Kaempfe
-        { 1302131, 4.8, 6.2, 13.3, 15.7, 100, sync = false },
-        { 1298801, 13.3, 14.7, 0, 0, 100, sync = false },
+    ["barrow_deeps/elder_tangleclaw"] = {  -- 30 Kaempfe
+        { 1302131, 4.7, 6.2, 13.3, 15.8, 100, sync = false },
+        { 1298801, 13.2, 14.7, 0, 0, 100, sync = false },
     },
-    ["barrow_deeps/khalith_dreadspinner"] = {  -- 20 Kaempfe
-        { 1308207, 0, 0, 21, 21.1, 100, sync = false },
+    ["barrow_deeps/khalith_dreadspinner"] = {  -- 29 Kaempfe
+        { 1308207, 0, 0.1, 21, 21.1, 100, sync = false },
     },
-    ["barrow_deeps/well_of_sorrow"] = {  -- 20 Kaempfe
-        { 1311134, 10.1, 10.9, 30.3, 30.7, 100, sync = false },
-        { 1293599, 16.6, 19.8, 15.8, 21.6, 100, sync = false },
-        { 1293569, 21.4, 25.3, 23.2, 31.6, 100, sync = false },
+    ["barrow_deeps/well_of_sorrow"] = {  -- 30 Kaempfe
+        { 1311134, 10.5, 11, 30.3, 30.8, 100, sync = false },
+        { 1293599, 15.8, 20.5, 15.8, 20.9, 100, sync = false },
+        { 1293569, 21, 24.3, 23.1, 31.6, 100, sync = false },
     },
-    ["blackfathom_deeps/akumai"] = {  -- 20 Kaempfe
-        { 3815, 8.7, 8.7, 0, 0, 100 },
-        { 3490, 11.2, 11.2, 13.3, 13.3, 100 },
+    ["blackfathom_deeps/akumai"] = {  -- 8 Kaempfe
+        { 3815, 3.5, 13.9, 0, 0, 88 },
+        { 3490, 15.5, 23, 0, 0, 100 },
     },
-    ["blackfathom_deeps/gelihast"] = {  -- 3 Kaempfe
-        { 6533, 4.7, 6.3, 6.3, 15.7, 100 },
+    ["blackfathom_deeps/gelihast"] = {  -- 7 Kaempfe
+        { 6533, 3.5, 8.7, 7.3, 15.2, 100 },
     },
-    ["blackfathom_deeps/old_serrakis"] = { n = 3 },  -- gemessen, keine feste Zeit
-    ["blackfathom_deeps/twilight_lord_kelris"] = {  -- 20 Kaempfe
-        { 8399, 14.3, 14.3, 0, 0, 100 },
+    ["blackfathom_deeps/ghamoora"] = {  -- 6 Kaempfe
+        { 5568, 2.5, 9.7, 10.5, 15.9, 100 },
     },
-    ["blackmaw_hold/blackmaw_behemoth"] = {  -- 20 Kaempfe
-        { 1245119, 11, 11, 15.8, 15.8, 100 },
-        { 1245164, 13.4, 13.4, 11, 17.1, 100 },
-        { 1244484, 20.7, 20.7, 29.3, 29.3, 100 },
-        { 1245095, 37.2, 37.2, 0, 0, 100 },
-        { 1245154, 47.5, 47.5, 17.1, 17.1, 100 },
+    ["blackfathom_deeps/lady_sarevess"] = {  -- 6 Kaempfe
+        { 865, 1.6, 20.8, 0, 0, 67 },
     },
-    ["blackmaw_hold/bonesnout_the_unbroken"] = {  -- 20 Kaempfe
-        { 5568, 9.5, 9.5, 6.1, 6.1, 100 },
-        { 1244416, 10.7, 10.7, 0, 0, 100 },
+    ["blackfathom_deeps/old_serrakis"] = { n = 5 },  -- gemessen, keine feste Zeit
+    ["blackfathom_deeps/twilight_lord_kelris"] = {  -- 8 Kaempfe
+        { 8399, 6.1, 14.5, 25.9, 30.5, 88 },
     },
-    ["blackmaw_hold/elder_shaman_bloodmane"] = {  -- 20 Kaempfe
+    ["blackmaw_hold/blackmaw_behemoth"] = {  -- 30 Kaempfe
+        { 1245119, 10.6, 11, 0, 0, 100 },
+        { 1245164, 13, 15.5, 11, 18.3, 100 },
+        { 1244484, 20.2, 26.7, 27.8, 30.3, 100 },
+        { 1245154, 28.2, 48.1, 15.8, 19.7, 100 },
+    },
+    ["blackmaw_hold/bonesnout_the_unbroken"] = {  -- 30 Kaempfe
+        { 5568, 6, 12.4, 6, 9.8, 100 },
+        { 1244416, 9.3, 12.2, 15.8, 20.6, 100 },
+    },
+    ["blackmaw_hold/elder_shaman_bloodmane"] = {  -- 21 Kaempfe
         { 1245338, 0, 0, 0, 0, 100 },
-        { 1245883, 15.8, 15.8, 28, 28, 100 },
-        { 1245324, 18.2, 18.2, 14.6, 14.6, 100 },
-        { 1245940, 40.1, 40.1, 0, 0, 100 },
-    },
-    ["blackmaw_hold/impaan_the_imprisoner"] = {  -- 20 Kaempfe
-        { 1243090, 7.6, 7.6, 12.2, 12.2, 100 },
-        { 1243076, 25.9, 25.9, 0, 0, 100 },
-        { 1243312, 29.6, 29.6, 0, 0, 100 },
-        { 1243088, 36.5, 36.5, 0, 0, 100 },
-        { 1243080, 49.8, 49.8, 0, 0, 100 },
-        { 1243068, 60.8, 60.8, 0, 0, 100 },
-    },
-    ["blackmaw_hold/moontouched_wanderer"] = { n = 9 },  -- gemessen, keine feste Zeit
-    ["blackmaw_hold/unbound_spirit"] = {  -- 20 Kaempfe
-        { 1248008, 37.3, 37.3, 15.8, 15.9, 100 },
-        { 1248131, 129.9, 129.9, 0, 0, 100 },
-    },
-    ["blackmaw_hold/varrox_bleakhoof"] = {  -- 20 Kaempfe
-        { 1246362, 11, 11, 22, 22, 100 },
-        { 1246456, 13.4, 13.4, 22, 22, 100 },
-        { 1247087, 22, 22, 0, 0, 100 },
-        { 9081, 24.4, 24.4, 0, 0, 100 },
-    },
-    ["blackmaw_hold/withermaw"] = {  -- 20 Kaempfe
-        { 1242907, 4.9, 4.9, 7.3, 8.5, 100 },
-        { 1242884, 11, 11, 20.7, 20.7, 100 },
-    },
-    ["blackrock_depths/ambassador_flamelash"] = { n = 20 },  -- gemessen, keine feste Zeit
-    ["blackrock_depths/baelgar"] = {  -- 20 Kaempfe
-        { 13895, 8.6, 12.5, 4.8, 9.3, 100 },
-    },
-    ["blackrock_depths/dagran_thaurissan"] = {  -- 20 Kaempfe
-        { 15587, 6.1, 13.1, 0, 0, 100 },
-        { 15636, 9.3, 15, 17.1, 23.1, 100 },
-        { 8362, 15.3, 30.5, 18.2, 26.9, 85 },
-    },
-    ["blackrock_depths/fineous_darkvire"] = {  -- 20 Kaempfe
-        { 8258, 3.3, 8.6, 0, 0, 100 },
-        { 11978, 6.5, 23.7, 0, 0, 60 },
-        { 13953, 9.3, 18.5, 8.2, 23, 100 },
-        { 15346, 12.8, 24.1, 0, 0, 100 },
-        { 15493, 13.5, 27.6, 0, 0, 100 },
-    },
-    ["blackrock_depths/general_angerforge"] = {  -- 20 Kaempfe
-        { 15572, 6.8, 14.6, 4.9, 10.1, 100 },
-    },
-    ["blackrock_depths/golem_lord_argelmach"] = {  -- 20 Kaempfe
-        { 15305, 10.6, 19.7, 9.5, 24.3, 100 },
-        { 15605, 15.7, 23.4, 8.5, 13.4, 100 },
-    },
-    ["blackrock_depths/high_interrogator_gerstahn"] = {  -- 20 Kaempfe
-        { 14032, 3.6, 8.7, 0, 0, 100 },
-        { 14033, 8.6, 15.8, 12.3, 19.5, 85 },
-        { 12040, 10.8, 18.5, 9.7, 14.5, 85 },
-        { 13704, 18.5, 25, 20.7, 20.7, 76 },
-    },
-    ["blackrock_depths/houndmaster_grebmar"] = {  -- 20 Kaempfe
-        { 13730, 5.1, 13.5, 0, 0, 70 },
-        { 21049, 5.3, 11.6, 4.9, 10.9, 60 },
-    },
-    ["blackrock_depths/hurley_blackbreath"] = {  -- 20 Kaempfe
-        { 9573, 6.1, 11.9, 10.8, 14.9, 100 },
-        { 14872, 9.3, 14.5, 0, 0, 100 },
-    },
-    ["blackrock_depths/lord_incendius"] = {  -- 20 Kaempfe
-        { 13900, 0, 2.5, 0, 0, 100 },
-        { 13899, 5.1, 12.2, 0, 0, 75 },
-        { 14099, 10.2, 19.3, 0, 0, 75 },
-    },
-    ["blackrock_depths/lord_roccor"] = {  -- 20 Kaempfe
-        { 13728, 4.9, 13.3, 0, 0, 70 },
-        { 6524, 7.1, 14.3, 0, 0, 65 },
-        { 13729, 8.4, 14.5, 0, 0, 65 },
-    },
-    ["blackrock_depths/magmus"] = {  -- 20 Kaempfe
-        { 15668, 5.9, 8.7, 7.3, 12.2, 100 },
-        { 15593, 11.9, 22.5, 0, 0, 100 },
-    },
-    ["blackrock_depths/panzor"] = { n = 3 },  -- gemessen, keine feste Zeit
-    ["blackrock_depths/phalanx"] = {  -- 20 Kaempfe
-        { 15588, 8.4, 15.9, 9.7, 12, 85 },
-        { 14099, 9.6, 25.7, 0, 0, 100 },
-        { 15285, 11, 19.6, 8.5, 12.4, 100 },
-    },
-    ["blackrock_depths/plugger_spazzring"] = {  -- 20 Kaempfe
-        { 12739, 0, 3.5, 0, 0, 80 },
-        { 12742, 7.3, 17.7, 9.3, 10.9, 75 },
-    },
-    ["blackrock_depths/pyromancer_loregrain"] = {  -- 20 Kaempfe
-        { 15038, 3.3, 10.9, 8.9, 17.1, 100 },
-        { 15616, 11.4, 17.8, 0, 0, 85 },
-    },
-    ["blackrock_depths/ribbly_screwspigot"] = {  -- 20 Kaempfe
-        { 12540, 4.5, 11.8, 0, 0, 100 },
-    },
-    ["blackrock_depths/ring_of_law"] = { n = 20 },  -- gemessen, keine feste Zeit
-    ["blackrock_depths/the_seven"] = {  -- 20 Kaempfe
-        { 15245, 3.6, 13.3, 10.3, 17.6, 50 },
-        { 12493, 4.7, 11.3, 7.3, 15.5, 50 },
-        { 12742, 4.8, 14.6, 0, 0, 55 },
-    },
-    ["blackrock_depths/warder_stilgiss"] = {  -- 20 Kaempfe
-        { 12675, 0, 2.5, 0, 0, 100 },
-        { 15042, 4.6, 13.9, 7.2, 11.1, 100 },
-    },
-    ["blackrock_depths/watchman_doomgrip"] = {  -- 20 Kaempfe
-        { 11971, 6.1, 14.6, 6.8, 18.6, 100 },
-        { 15504, 18.3, 32.9, 0, 0, 100 },
-    },
-    ["city_of_dalaran/arcane_anomaly"] = {  -- 3 Kaempfe
-        { 1240682, 7.1, 20.3, 0, 0, 100 },
-        { 1241501, 9.6, 12, 18.5, 19.5, 100 },
-    },
-    ["city_of_dalaran/arcanic_enigma"] = {  -- 4 Kaempfe
-        { 8988, 5.1, 6.1, 37.5, 37.7, 100 },
-        { 1240869, 10.1, 11.2, 16.9, 18.2, 100 },
-        { 1304455, 10.1, 11.2, 15.4, 16, 100 },
-    },
-    ["city_of_dalaran/atrexis"] = {  -- 5 Kaempfe
-        { 1303266, 4.9, 6.2, 15.7, 16, 100 },
-        { 1303264, 10.3, 11, 12.6, 14.6, 100 },
-        { 6713, 16.3, 21.1, 0, 0, 100 },
-    },
-    ["city_of_dalaran/fel_ancient"] = {  -- 5 Kaempfe
-        { 1240688, 5.1, 6.2, 15.6, 15.9, 100 },
-        { 1240687, 6.6, 8.3, 10.6, 11, 100 },
-        { 1240692, 15.6, 16.1, 0, 0, 100 },
-    },
-    ["city_of_dalaran/mana_devourer"] = {  -- 3 Kaempfe
-        { 1240738, 5.1, 6.1, 11.5, 14.5, 100 },
-        { 1240750, 20.4, 20.8, 17.1, 18.2, 100 },
-    },
-    ["city_of_dalaran/shade_of_the_archmage"] = {  -- 5 Kaempfe
-        { 1304398, 7.1, 16, 10.9, 14.6, 100 },
-        { 1241515, 10.7, 12.1, 23, 24.3, 100 },
-        { 1303350, 20.4, 20.8, 31.7, 35.3, 100 },
-        { 1303598, 43.4, 47.6, 0, 0, 100 },
-        { 1303599, 45.9, 50.1, 0, 0, 100 },
-    },
-    ["city_of_dalaran/unstable_sentinel"] = {  -- 4 Kaempfe
-        { 16169, 5.8, 10.1, 11.1, 15.7, 100 },
-        { 1241329, 10.1, 10.9, 0, 0, 100 },
-    },
-    ["dire_maul/alzzin"] = {  -- 20 Kaempfe
-        { 22660, 13, 20, 0, 0, 85 },
-    },
-    ["dire_maul/captain_kromcrush"] = {  -- 20 Kaempfe
-        { 22859, 8.4, 28.2, 7.3, 15.8, 100 },
-        { 19134, 10.8, 18.6, 0, 0, 100 },
-        { 22857, 21.8, 34.8, 0, 0, 100 },
-    },
-    ["dire_maul/guard_fengus"] = {  -- 20 Kaempfe
-        { 15749, 0, 9.5, 14.6, 25.9, 85 },
-        { 15580, 8.4, 18.5, 0, 0, 100 },
-        { 11972, 9, 19.6, 7.3, 17.9, 70 },
-        { 10101, 12.2, 27.3, 0, 0, 75 },
-    },
-    ["dire_maul/guard_moldar"] = {  -- 20 Kaempfe
-        { 15749, 1.4, 12.8, 0, 0, 100 },
-        { 15580, 8.7, 18.9, 0, 0, 80 },
-        { 11972, 10.4, 23.8, 0, 0, 70 },
-        { 8269, 13.3, 19.4, 0, 0, 100 },
-    },
-    ["dire_maul/guard_slipkik"] = {  -- 20 Kaempfe
-        { 15749, 0, 6.6, 12.5, 26.7, 100 },
-        { 15580, 8.1, 16.1, 10.4, 21.2, 100 },
-        { 8269, 12, 25.6, 0, 0, 100 },
-    },
-    ["dire_maul/hydrospawn"] = {  -- 20 Kaempfe
-        { 22421, 7.3, 15.5, 0, 0, 100 },
-        { 22419, 8.3, 18.1, 0, 0, 100 },
-    },
-    ["dire_maul/illyanna_ravenoak"] = {  -- 20 Kaempfe
-        { 22914, 7, 21.6, 0, 0, 100 },
-        { 22908, 16.1, 24.4, 0, 0, 75 },
-    },
-    ["dire_maul/immolthar"] = {  -- 20 Kaempfe
-        { 22899, 1.6, 13.3, 6.1, 13.3, 100 },
-    },
-    ["dire_maul/king_gordok"] = {  -- 20 Kaempfe
-        { 15572, 4.9, 20.5, 0, 0, 100 },
-        { 16727, 9.4, 28.5, 0, 0, 100 },
-    },
-    ["dire_maul/lethtendris"] = {  -- 20 Kaempfe
-        { 12742, 0, 15.7, 0, 0, 100 },
-        { 22709, 0, 8.4, 0, 0, 80 },
-        { 17228, 8.5, 21, 0, 0, 55 },
-        { 22710, 8.8, 14.5, 0, 0, 55 },
-        { 16247, 10.6, 26.3, 0, 0, 60 },
-    },
-    ["dire_maul/magister_kalendris"] = {  -- 20 Kaempfe
-        { 17287, 0, 13, 0, 0, 100 },
-        { 7645, 4.6, 14.9, 0, 0, 100 },
-    },
-    ["dire_maul/prince_tortheldrin"] = {  -- 20 Kaempfe
-        { 3391, 3.4, 19.4, 0, 0, 100 },
-        { 20537, 6.9, 22.9, 0, 0, 85 },
-    },
-    ["dire_maul/stomper_kreeg"] = {  -- 16 Kaempfe
-        { 16740, 7.3, 15.3, 0, 0, 100 },
-        { 15577, 7.5, 21.8, 0, 0, 100 },
-        { 22833, 8.1, 21.5, 0, 0, 100 },
-        { 8269, 12.7, 17.8, 0, 0, 100 },
-    },
-    ["dire_maul/tendris_warpwood"] = {  -- 20 Kaempfe
-        { 22994, 0, 19.5, 0, 0, 75 },
-        { 5568, 7.4, 12.3, 7.1, 14.5, 100 },
-        { 22916, 8.3, 22.2, 0, 0, 100 },
-        { 22924, 14, 26.1, 0, 0, 100 },
-    },
-    ["dire_maul/zevrim_thornhoof"] = {  -- 20 Kaempfe
-        { 22478, 4.8, 20.7, 0, 0, 100 },
-        { 22651, 6.3, 23.7, 0, 0, 100 },
-    },
-    ["drowned_city/captain_dreadrise"] = {  -- 9 Kaempfe
-        { 1282842, 9.5, 12.7, 0, 0, 100 },
-        { 1282860, 11.8, 15.5, 12.8, 15.2, 100 },
-    },
-    ["drowned_city/minloth"] = {  -- 8 Kaempfe
-        { 1283250, 3.5, 3.6, 10.5, 11, 100 },
-        { 1283295, 17.8, 26.2, 0, 0, 100 },
-        { 1283313, 28.7, 37.1, 15.7, 15.8, 100 },
-        { 1313471, 30.3, 39.2, 16.9, 17, 100 },
-        { 1283327, 37.2, 46.4, 0, 0, 100 },
-    },
-    ["drowned_city/primeval_elemental"] = {  -- 7 Kaempfe
-        { 1290980, 10.8, 14.7, 0, 0, 100 },
-    },
-    ["drowned_city/vartaka"] = {  -- 8 Kaempfe
-        { 15284, 2.4, 7.7, 7.2, 9.8, 100 },
-        { 1282615, 16.3, 19.7, 15.7, 19.8, 88 },
-    },
-    ["drowned_city/zulalai"] = {  -- 10 Kaempfe
-        { 1282504, 5.9, 9.8, 18.6, 21.2, 100 },
-        { 1282519, 12, 14.2, 10.8, 15.7, 100 },
-        { 1282511, 15.2, 22.1, 0, 0, 100 },
-    },
-    ["excavation_site/relic_guardian"] = {  -- 11 Kaempfe
-        { 8374, 3, 6, 6.6, 17.4, 100 },
-        { 8078, 12, 21.6, 17, 25.8, 100 },
-        { 10101, 12.5, 26.6, 0, 0, 100 },
-        { 11876, 25.3, 39.6, 0, 0, 100 },
-    },
-    ["excavation_site/saltspine"] = {  -- 10 Kaempfe
-        { 3604, 3.3, 13.7, 22, 36.8, 100 },
-        { 1316382, 6.2, 13.7, 17.9, 29.3, 100 },
-    },
-    ["excavation_site/shadetooth"] = {  -- 11 Kaempfe
-        { 13445, 6, 12.2, 14.1, 23.6, 100 },
-        { 14100, 10.1, 15.6, 20.8, 28.2, 100 },
-        { 1284435, 30, 46.3, 0, 0, 100 },
-    },
-    ["gnomeregan/crowd_pummeler"] = {  -- 9 Kaempfe
-        { 8374, 8.8, 16.5, 0, 0, 56 },
-    },
-    ["gnomeregan/electrocutioner"] = {  -- 5 Kaempfe
-        { 11082, 12.2, 20.4, 0, 0, 80 },
-        { 11085, 18.2, 25.3, 0, 0, 100 },
-    },
-    ["gnomeregan/grubbis"] = { n = 5 },  -- gemessen, keine feste Zeit
-    ["gnomeregan/thermaplugg"] = {  -- 20 Kaempfe
-        { 10101, 11, 11, 22, 22, 100 },
-        { 11518, 34.2, 34.2, 0, 0, 100 },
-        { 11130, 70.7, 70.7, 13.3, 13.3, 100 },
-    },
-    ["gnomeregan/viscous_fallout"] = { n = 5 },  -- gemessen, keine feste Zeit
-    ["hall_of_thanes/durgen_dirgehammer"] = {  -- 6 Kaempfe
-        { 11977, 7.1, 11.3, 19.4, 22, 80 },
-        { 25710, 9.4, 13.3, 7.6, 10.1, 100 },
-    },
-    ["hall_of_thanes/faldrim_anvilmar"] = {  -- 8 Kaempfe
-        { 1292602, 5.8, 15.4, 0, 0, 88 },
-        { 13860, 6.5, 8.6, 0, 0, 88 },
-    },
-    ["hall_of_thanes/magmatus"] = {  -- 7 Kaempfe
-        { 11970, 4.3, 8.3, 7.8, 11.9, 100 },
-        { 1293228, 8.5, 10.4, 0, 0, 100 },
-    },
-    ["hall_of_thanes/plunder"] = {  -- 6 Kaempfe
-        { 11130, 6.1, 8.5, 15.8, 19.2, 80 },
-        { 22911, 10.9, 28.4, 0, 0, 100 },
-        { 21055, 11.6, 13.8, 0, 0, 100 },
-    },
-    ["hyjal_summit/anara_chillwind"] = {  -- 20 Kaempfe
-        { 1271351, 5.2, 6.1, 0, 0, 100, sync = false },
-        { 1270650, 10.6, 10.9, 0, 0, 100, sync = false },
-        { 1286114, 15.5, 15.8, 0, 0, 100, sync = false },
-        { 1271632, 60.4, 60.8, 0, 0, 100, sync = false },
-        { 1271352, 80.8, 81.4, 31.5, 32.3, 100, sync = false },
-        { 1270651, 90.7, 91.1, 31.5, 31.6, 100, sync = false },
-    },
-    ["hyjal_summit/ancient_of_decay"] = {  -- 20 Kaempfe
-        { 1258747, 9.7, 13.5, 9.7, 18.3, 100, sync = false },
-        { 1258572, 15.4, 15.9, 15.8, 21.8, 100, sync = false },
-    },
-    ["hyjal_summit/bandalar"] = {  -- 20 Kaempfe
-        { 1250494, 10.9, 15.5, 17, 21.9, 100, sync = false },
-        { 1250316, 20.3, 21, 60.4, 60.8, 100, sync = false },
-        { 1250381, 45.3, 46.1, 60.4, 60.8, 100, sync = false },
-        { 1250387, 48.9, 49.8, 60.6, 60.8, 100, sync = false },
-    },
-    ["hyjal_summit/council_of_thorns"] = {  -- 18 Kaempfe
-        { 1280669, 3.4, 3.8, 6, 7.3, 100, sync = false },
-        { 1289136, 5.1, 6.1, 70.3, 70.5, 100, sync = false },
-        { 1289128, 10.6, 11.1, 20.6, 20.8, 100, sync = false },
-        { 1280634, 20.3, 20.8, 20.6, 23, 100, sync = false },
-        { 1289137, 35.1, 36.1, 69.8, 70.5, 100, sync = false },
-    },
-    ["hyjal_summit/elder_minderel"] = { n = 20 },  -- gemessen, keine feste Zeit
-    ["hyjal_summit/gharalis_the_abyssal"] = {  -- 20 Kaempfe
-        { 1263726, 8.1, 8.7, 0, 0, 100, sync = false },
-        { 1263086, 11.8, 12.2, 0, 0, 100, sync = false },
-        { 1298627, 14.2, 15.5, 0, 0, 100, sync = false },
-        { 1263129, 20.3, 20.8, 0, 0, 100, sync = false },
-        { 1287664, 85.4, 99.8, 0, 0, 100, sync = false },
-    },
-    ["hyjal_summit/kathris_the_haunted"] = {  -- 20 Kaempfe
+        { 1245324, 11.9, 14.6, 0, 0, 100 },
+        { 1245883, 15.5, 17.2, 0, 0, 100 },
+    },
+    ["blackmaw_hold/impaan_the_imprisoner"] = {  -- 30 Kaempfe
+        { 1243312, 11.9, 23, 0, 0, 100 },
+    },
+    ["blackmaw_hold/moontouched_wanderer"] = { n = 15 },  -- gemessen, keine feste Zeit
+    ["blackmaw_hold/unbound_spirit"] = { n = 30 },  -- gemessen, keine feste Zeit
+    ["blackmaw_hold/varrox_bleakhoof"] = {  -- 30 Kaempfe
+        { 1246362, 10.1, 11.1, 0, 0, 100 },
+        { 1246456, 12.5, 13.5, 0, 0, 100 },
+        { 9081, 21.6, 28.4, 0, 0, 100 },
+    },
+    ["blackmaw_hold/withermaw"] = {  -- 30 Kaempfe
+        { 1242907, 3.6, 5.2, 7.2, 8.7, 100 },
+        { 1242884, 8.7, 13, 0, 0, 100 },
+    },
+    ["blackrock_depths/ambassador_flamelash"] = { n = 30 },  -- gemessen, keine feste Zeit
+    ["blackrock_depths/baelgar"] = { n = 30 },  -- gemessen, keine feste Zeit
+    ["blackrock_depths/dagran_thaurissan"] = {  -- 30 Kaempfe
+        { 15587, 4.7, 12.1, 6.1, 14.3, 87 },
+        { 15636, 9.9, 20.5, 18.2, 28.1, 100 },
+    },
+    ["blackrock_depths/fineous_darkvire"] = {  -- 30 Kaempfe
+        { 8258, 2.4, 12.8, 0, 0, 100 },
+        { 11978, 5.2, 19, 0, 0, 100 },
+        { 13953, 8.1, 20.5, 0, 0, 100 },
+        { 15346, 13.5, 26.4, 0, 0, 82 },
+        { 15493, 14.1, 34, 0, 0, 100 },
+    },
+    ["blackrock_depths/general_angerforge"] = {  -- 30 Kaempfe
+        { 15572, 5.3, 16.6, 4.8, 10.5, 100 },
+    },
+    ["blackrock_depths/golem_lord_argelmach"] = {  -- 30 Kaempfe
+        { 15305, 6.1, 19.4, 9.6, 18.2, 100 },
+        { 15605, 9.6, 23.1, 7.3, 15.7, 100 },
+    },
+    ["blackrock_depths/high_interrogator_gerstahn"] = {  -- 30 Kaempfe
+        { 14032, 3.8, 12.7, 0, 0, 83 },
+        { 14033, 7.7, 17.1, 0, 0, 100 },
+        { 13704, 10.9, 24.8, 0, 0, 50 },
+    },
+    ["blackrock_depths/houndmaster_grebmar"] = {  -- 24 Kaempfe
+        { 13730, 4.8, 12.9, 0, 0, 100 },
+        { 21049, 5.2, 12, 0, 0, 83 },
+        { 15615, 8.1, 19.4, 0, 0, 62 },
+    },
+    ["blackrock_depths/hurley_blackbreath"] = {  -- 30 Kaempfe
+        { 9573, 6.9, 10.9, 10.3, 17.6, 100 },
+    },
+    ["blackrock_depths/lord_incendius"] = {  -- 30 Kaempfe
+        { 13900, 0, 3.5, 0, 0, 100 },
+        { 26977, 5.2, 19.5, 0, 0, 83 },
+        { 14099, 10.7, 19.2, 0, 0, 67 },
+    },
+    ["blackrock_depths/lord_roccor"] = {  -- 30 Kaempfe
+        { 13729, 4.8, 18.5, 0, 0, 77 },
+        { 13728, 5.8, 17.2, 0, 0, 83 },
+        { 6524, 8.2, 16.4, 0, 0, 83 },
+    },
+    ["blackrock_depths/magmus"] = {  -- 30 Kaempfe
+        { 15668, 5, 14.3, 6.1, 14.6, 100 },
+    },
+    ["blackrock_depths/panzor"] = { n = 10 },  -- gemessen, keine feste Zeit
+    ["blackrock_depths/phalanx"] = {  -- 30 Kaempfe
+        { 14099, 7.3, 19.1, 0, 0, 80 },
+        { 15588, 7.3, 13.4, 0, 0, 70 },
+        { 15285, 11, 19.5, 0, 0, 73 },
+    },
+    ["blackrock_depths/plugger_spazzring"] = {  -- 30 Kaempfe
+        { 12739, 0, 4.6, 0, 0, 100 },
+    },
+    ["blackrock_depths/pyromancer_loregrain"] = {  -- 30 Kaempfe
+        { 15095, 0, 3.4, 0, 0, 100 },
+    },
+    ["blackrock_depths/ribbly_screwspigot"] = {  -- 30 Kaempfe
+        { 12540, 4.7, 11.9, 0, 0, 80 },
+        { 9080, 6.2, 17.1, 0, 0, 83 },
+    },
+    ["blackrock_depths/ring_of_law"] = { n = 30 },  -- gemessen, keine feste Zeit
+    ["blackrock_depths/the_seven"] = { n = 30 },  -- gemessen, keine feste Zeit
+    ["blackrock_depths/warder_stilgiss"] = { n = 30 },  -- gemessen, keine feste Zeit
+    ["blackrock_depths/watchman_doomgrip"] = {  -- 23 Kaempfe
+        { 11971, 5.8, 15.5, 7.1, 15.9, 100 },
+    },
+    ["city_of_dalaran/arcane_anomaly"] = {  -- 13 Kaempfe
+        { 1240682, 6.3, 17.4, 12.1, 17.8, 100 },
+        { 1241501, 10.6, 13, 18.3, 20.5, 100 },
+    },
+    ["city_of_dalaran/arcanic_enigma"] = {  -- 12 Kaempfe
+        { 8988, 5.1, 6.1, 37, 37.6, 100 },
+        { 1240869, 10.2, 11.2, 16.9, 18.2, 100 },
+        { 1304455, 10.5, 11.2, 15.5, 16, 100 },
+    },
+    ["city_of_dalaran/atrexis"] = {  -- 15 Kaempfe
+        { 1303266, 3.6, 6.1, 15.7, 16.1, 100 },
+        { 1303264, 10.5, 11.1, 12.3, 14.4, 100 },
+        { 6713, 15.9, 17.8, 0, 0, 100 },
+    },
+    ["city_of_dalaran/fel_ancient"] = {  -- 11 Kaempfe
+        { 1240688, 5.2, 6, 15.7, 15.9, 100 },
+        { 1240687, 7, 10, 10.7, 11.4, 100 },
+        { 1240692, 15.5, 16.1, 0, 0, 100 },
+    },
+    ["city_of_dalaran/lyn_the_ignored"] = {  -- 10 Kaempfe
+        { 17228, 5.7, 6.1, 10.8, 11.4, 100 },
+        { 1304473, 7.3, 14.6, 0, 0, 100 },
+        { 1303266, 10.8, 11, 20.5, 21.9, 100 },
+    },
+    ["city_of_dalaran/mana_devourer"] = {  -- 13 Kaempfe
+        { 1240738, 5.1, 6.1, 10.9, 17, 100 },
+        { 1240750, 20.2, 20.8, 17.1, 18.2, 100 },
+    },
+    ["city_of_dalaran/shade_of_the_archmage"] = {  -- 11 Kaempfe
+        { 1304398, 6.9, 14.5, 10.9, 20.3, 100 },
+        { 1241515, 10.6, 12.1, 22.7, 24.3, 100 },
+        { 1303350, 20.6, 21.8, 31.6, 34.2, 100 },
+        { 1303598, 42.2, 46.1, 0, 0, 100 },
+        { 1303599, 44.5, 48.7, 0, 0, 100 },
+    },
+    ["city_of_dalaran/unstable_sentinel"] = {  -- 11 Kaempfe
+        { 16169, 5.9, 9.3, 11.1, 15.4, 100 },
+        { 1241329, 10.1, 11.6, 0, 0, 100 },
+    },
+    ["dire_maul/alzzin"] = {  -- 30 Kaempfe
+        { 22662, 2, 10.7, 0, 0, 100 },
+        { 22661, 2.4, 11.7, 0, 0, 100 },
+        { 7948, 20.6, 34.7, 0, 0, 50 },
+    },
+    ["dire_maul/captain_kromcrush"] = {  -- 30 Kaempfe
+        { 22859, 7.4, 14.4, 7.1, 13.3, 100 },
+    },
+    ["dire_maul/guard_fengus"] = {  -- 30 Kaempfe
+        { 15749, 0, 6, 13.8, 26.7, 100 },
+        { 15580, 8.8, 19.6, 0, 0, 100 },
+        { 8269, 12.9, 28, 0, 0, 100 },
+    },
+    ["dire_maul/guard_moldar"] = {  -- 30 Kaempfe
+        { 15749, 0, 11.4, 0, 0, 100 },
+        { 11972, 8.6, 20.1, 0, 0, 77 },
+        { 8269, 14.1, 20.6, 0, 0, 100 },
+    },
+    ["dire_maul/guard_slipkik"] = {  -- 30 Kaempfe
+        { 15749, 0, 12.6, 13.3, 25.1, 100 },
+        { 11972, 7.3, 16, 0, 0, 80 },
+        { 15580, 8.8, 21.7, 0, 0, 100 },
+        { 8269, 13.1, 32.9, 0, 0, 100 },
+        { 10101, 14.1, 24.1, 0, 0, 77 },
+    },
+    ["dire_maul/hydrospawn"] = {  -- 30 Kaempfe
+        { 22419, 7.1, 17.1, 14.3, 23.6, 100 },
+        { 22421, 7.3, 14.4, 0, 0, 100 },
+        { 22714, 14.4, 32, 0, 0, 100 },
+    },
+    ["dire_maul/illyanna_ravenoak"] = {  -- 30 Kaempfe
+        { 22908, 14.5, 25.2, 0, 0, 77 },
+    },
+    ["dire_maul/immolthar"] = {  -- 30 Kaempfe
+        { 22899, 1.6, 14.6, 8.4, 14.6, 100 },
+    },
+    ["dire_maul/king_gordok"] = {  -- 30 Kaempfe
+        { 22886, 8.3, 20.9, 0, 0, 100 },
+        { 16727, 8.5, 27.4, 0, 0, 77 },
+    },
+    ["dire_maul/lethtendris"] = {  -- 30 Kaempfe
+        { 12742, 0, 15, 0, 0, 83 },
+        { 22709, 0, 8.7, 0, 0, 80 },
+    },
+    ["dire_maul/magister_kalendris"] = {  -- 30 Kaempfe
+        { 17287, 0, 10.8, 0, 0, 100 },
+    },
+    ["dire_maul/prince_tortheldrin"] = {  -- 30 Kaempfe
+        { 22995, 0, 1.2, 0, 0, 67 },
+        { 3391, 3.5, 7.4, 0, 0, 100 },
+        { 1270782, 23.4, 34.4, 0, 0, 100 },
+    },
+    ["dire_maul/stomper_kreeg"] = {  -- 26 Kaempfe
+        { 15577, 7.9, 19.4, 0, 0, 100 },
+        { 16740, 10.1, 17.8, 0, 0, 100 },
+    },
+    ["dire_maul/tendris_warpwood"] = {  -- 30 Kaempfe
+        { 22994, 0, 0.6, 0, 0, 53 },
+        { 5568, 7.9, 15.1, 7.9, 14.5, 100 },
+        { 22916, 8.6, 19.6, 0, 0, 100 },
+        { 22924, 12, 26.7, 0, 0, 100 },
+    },
+    ["dire_maul/tsuzee"] = {  -- 5 Kaempfe
+        { 15581, 3.6, 9.6, 14.5, 16.3, 80 },
+        { 12540, 4.7, 15.6, 18.1, 19.4, 100 },
+        { 21060, 8.4, 13.9, 0, 0, 60 },
+    },
+    ["dire_maul/zevrim_thornhoof"] = {  -- 30 Kaempfe
+        { 22478, 4.8, 12.4, 0, 0, 100 },
+    },
+    ["drowned_city/captain_dreadrise"] = {  -- 14 Kaempfe
+        { 1282842, 8.6, 12.1, 0, 0, 100 },
+        { 1282860, 12, 15.3, 13.4, 15.7, 100 },
+    },
+    ["drowned_city/minloth"] = {  -- 15 Kaempfe
+        { 1283250, 3.4, 3.9, 9.9, 11, 100 },
+        { 1283295, 16.8, 25.4, 0, 0, 100 },
+        { 1283313, 27.7, 36.3, 15.7, 15.8, 100 },
+        { 1313471, 30.2, 38.4, 0, 0, 100 },
+        { 1283327, 36.6, 46, 0, 0, 100 },
+    },
+    ["drowned_city/primeval_elemental"] = {  -- 10 Kaempfe
+        { 1290980, 11, 14.6, 0, 0, 100 },
+    },
+    ["drowned_city/vartaka"] = {  -- 14 Kaempfe
+        { 15284, 2.4, 7, 7.2, 9.5, 100 },
+        { 1282615, 15.8, 20.3, 15.8, 19.9, 100 },
+    },
+    ["drowned_city/zulalai"] = {  -- 15 Kaempfe
+        { 1282504, 6, 10.4, 18.2, 20.9, 100 },
+        { 1282519, 12.2, 15.1, 10.9, 15.8, 100 },
+        { 1282511, 14.9, 22.1, 0, 0, 100 },
+    },
+    ["excavation_site/relic_guardian"] = {  -- 14 Kaempfe
+        { 8374, 2, 5.9, 6.6, 17.5, 100 },
+        { 8078, 12.3, 21.4, 17.1, 25.7, 100 },
+        { 10101, 12.7, 26.1, 0, 0, 100 },
+    },
+    ["excavation_site/saltspine"] = {  -- 11 Kaempfe
+        { 3604, 5.6, 14.9, 0, 0, 100 },
+        { 1316382, 6.2, 14.7, 17.9, 29.3, 100 },
+    },
+    ["excavation_site/shadetooth"] = {  -- 14 Kaempfe
+        { 13445, 6.2, 16, 14.2, 23.1, 100 },
+        { 14100, 10.3, 15.6, 20.8, 27.9, 100 },
+    },
+    ["gnomeregan/crowd_pummeler"] = {  -- 14 Kaempfe
+        { 5568, 8.2, 19.7, 0, 0, 50 },
+        { 8374, 9, 16, 0, 0, 64 },
+    },
+    ["gnomeregan/electrocutioner"] = {  -- 8 Kaempfe
+        { 11082, 11.7, 17.2, 0, 0, 88 },
+    },
+    ["gnomeregan/grubbis"] = { n = 8 },  -- gemessen, keine feste Zeit
+    ["gnomeregan/thermaplugg"] = {  -- 10 Kaempfe
+        { 10101, 11.4, 16.6, 0, 0, 60 },
+    },
+    ["gnomeregan/viscous_fallout"] = { n = 8 },  -- gemessen, keine feste Zeit
+    ["hall_of_thanes/durgen_dirgehammer"] = {  -- 8 Kaempfe
+        { 11977, 4.3, 9.9, 18.2, 21.9, 75 },
+        { 25710, 8.5, 12.9, 8, 10.1, 100 },
+    },
+    ["hall_of_thanes/faldrim_anvilmar"] = {  -- 9 Kaempfe
+        { 1292602, 6.2, 14.9, 0, 0, 89 },
+        { 13860, 6.6, 8.6, 0, 0, 89 },
+    },
+    ["hall_of_thanes/magmatus"] = {  -- 9 Kaempfe
+        { 11970, 4.4, 8.4, 7.7, 11.8, 100 },
+        { 1293228, 8.5, 12, 0, 0, 100 },
+    },
+    ["hall_of_thanes/plunder"] = {  -- 8 Kaempfe
+        { 11130, 6.7, 8.9, 15.4, 17.1, 86 },
+        { 22911, 8.9, 15.2, 20.8, 25.5, 100 },
+        { 21055, 11.7, 14.4, 0, 0, 100 },
+    },
+    ["hyjal_summit/anara_chillwind"] = {  -- 28 Kaempfe
+        { 1271351, 5.6, 13, 21.8, 24.3, 100, sync = false },
+        { 1270650, 8.2, 10.9, 0, 0, 100, sync = false },
+        { 1286114, 15.5, 18.6, 18, 18.3, 100, sync = false },
+        { 1271632, 60.3, 61.6, 0, 0, 100, sync = false },
+        { 1271352, 80.9, 82.2, 31.5, 31.6, 100, sync = false },
+        { 1270651, 90.6, 91.9, 31.5, 31.7, 100, sync = false },
+    },
+    ["hyjal_summit/ancient_of_decay"] = {  -- 29 Kaempfe
+        { 1258747, 9.7, 13.2, 9.7, 19.4, 100, sync = false },
+        { 1258572, 15.4, 16, 16, 21.8, 100, sync = false },
+    },
+    ["hyjal_summit/bandalar"] = {  -- 29 Kaempfe
+        { 1250494, 11, 15.4, 17.8, 21.8, 100, sync = false },
+        { 1250316, 20.3, 20.9, 60.3, 60.9, 100, sync = false },
+        { 1250381, 45.2, 46.1, 60.3, 60.9, 100, sync = false },
+        { 1250387, 48.8, 49.8, 60.5, 60.9, 100, sync = false },
+    },
+    ["hyjal_summit/council_of_thorns"] = {  -- 28 Kaempfe
+        { 1280669, 3.4, 3.7, 6, 7.3, 100, sync = false },
+        { 1289136, 5.1, 6.1, 70.3, 70.7, 100, sync = false },
+    },
+    ["hyjal_summit/elder_minderel"] = { n = 29 },  -- gemessen, keine feste Zeit
+    ["hyjal_summit/gharalis_the_abyssal"] = {  -- 29 Kaempfe
+        { 1263726, 8.1, 8.6, 0, 0, 100, sync = false },
+        { 1263086, 11.8, 12.4, 0, 0, 100, sync = false },
+        { 1298627, 14.2, 15.4, 0, 0, 100, sync = false },
+        { 1263129, 20.3, 20.9, 0, 0, 100, sync = false },
+        { 1287664, 85.7, 99.2, 0, 0, 83, sync = false },
+    },
+    ["hyjal_summit/kathris_the_haunted"] = {  -- 29 Kaempfe
         { 1269404, 4.7, 5.8, 0, 0, 100, sync = false },
-        { 1269546, 6.5, 8.1, 0, 0, 100, sync = false },
-        { 1289435, 15.6, 20.7, 0, 0, 100, sync = false },
-        { 1269872, 20.6, 25.1, 0, 0, 100, sync = false },
-        { 1270498, 36.5, 45.9, 0, 0, 100, sync = false },
+        { 1269546, 6.9, 7.7, 0, 0, 100, sync = false },
+        { 1269872, 20.6, 25.2, 0, 0, 100, sync = false },
+        { 1270498, 37.8, 47.4, 0, 0, 100, sync = false },
     },
-    ["hyjal_summit/nythus_the_dreambound"] = {  -- 13 Kaempfe
-        { 1270257, 0, 0, 0, 0, 100, sync = false },
-        { 1296416, 8.6, 10.1, 13.8, 18.5, 100, sync = false },
-        { 1270262, 10.6, 12.1, 13.8, 18.6, 100, sync = false },
-        { 1315237, 12.7, 14.7, 16.9, 19.5, 100, sync = false },
-        { 1270643, 47.1, 53.2, 0, 0, 100, sync = false },
+    ["hyjal_summit/nythus_the_dreambound"] = {  -- 30 Kaempfe
+        { 1270257, 0, 0, 0, 0, 80, sync = false },
+        { 1296416, 8.5, 10.7, 14.2, 19, 100, sync = false },
+        { 1315237, 13.2, 14.5, 17, 19.9, 100, sync = false },
+        { 1270643, 48.6, 53.7, 0, 0, 100, sync = false },
     },
-    ["hyjal_summit/old_gloomlurker"] = {  -- 20 Kaempfe
-        { 1271848, 15.8, 20.6, 15.8, 20.6, 100, sync = false },
-        { 1315307, 30.3, 30.6, 43.6, 43.8, 100, sync = false },
-        { 1306438, 35.2, 35.7, 35.1, 35.3, 100, sync = false },
+    ["hyjal_summit/old_gloomlurker"] = {  -- 30 Kaempfe
+        { 1271848, 15.8, 19.5, 15.8, 20.6, 100, sync = false },
+        { 1315307, 30.3, 30.7, 43.6, 43.8, 100, sync = false },
     },
-    ["hyjal_summit/sylvesteris_dusksong"] = {  -- 20 Kaempfe
+    ["hyjal_summit/sylvesteris_dusksong"] = {  -- 30 Kaempfe
         { 1272804, 0, 0, 0, 0, 100, sync = false },
-        { 1272758, 8.7, 15, 8.9, 14.9, 100, sync = false },
-        { 1272794, 50.5, 58.5, 0, 0, 100, sync = false },
-        { 1272982, 61.7, 71.9, 9.7, 12.2, 100, sync = false },
+        { 1272758, 8.5, 12.6, 8.9, 14.6, 100, sync = false },
+        { 1272794, 48.3, 59.5, 0, 0, 100, sync = false },
+        { 1272982, 59.5, 72.5, 9.7, 12.2, 100, sync = false },
     },
-    ["hyjal_summit/the_wild_king"] = { n = 6 },  -- gemessen, keine feste Zeit
-    ["hyjal_summit/time_lost_battalion"] = {  -- 20 Kaempfe
-        { 1290729, 10.9, 18.4, 0, 0, 100, sync = false },
-        { 1291019, 30.2, 39.7, 0, 0, 100, sync = false },
-        { 1313152, 42.3, 54.6, 0, 0, 100, sync = false },
-        { 1291080, 53.8, 71.7, 0, 0, 100, sync = false },
-        { 1291107, 60.6, 73, 0, 0, 100, sync = false },
-        { 1291138, 88, 103, 0, 0, 100, sync = false },
+    ["hyjal_summit/the_wild_king"] = {  -- 22 Kaempfe
+        { 1269047, 119.9, 139.8, 0, 0, 100, sync = false },
     },
-    ["hyjal_summit/tracker_stillwind"] = {  -- 20 Kaempfe
-        { 1287976, 6.9, 16.2, 0, 0, 100, sync = false },
-        { 1293958, 10.5, 12.1, 0, 0, 100, sync = false },
-        { 1288961, 11.7, 13.3, 0, 0, 100, sync = false },
-        { 1288850, 52.1, 56.3, 0, 0, 100, sync = false },
-        { 1285990, 56.7, 57.1, 0, 0, 100, sync = false },
-        { 1288908, 61.6, 61.9, 0, 0, 100, sync = false },
+    ["hyjal_summit/time_lost_battalion"] = {  -- 30 Kaempfe
+        { 1290793, 5.7, 13.8, 0, 0, 100, sync = false },
+        { 1290729, 10.6, 19.8, 0, 0, 100, sync = false },
+        { 1291019, 30.2, 37.5, 0, 0, 100, sync = false },
+        { 1313152, 41.4, 55.9, 0, 0, 100, sync = false },
+        { 1291080, 51.9, 64.4, 0, 0, 100, sync = false },
+        { 1291107, 61.5, 77.8, 0, 0, 100, sync = false },
     },
-    ["kroldok_stronghold/bossman_toof"] = {  -- 8 Kaempfe
-        { 16856, 3.8, 6.7, 11.6, 14.6, 100 },
-        { 16244, 7.1, 11.7, 0, 0, 100 },
-        { 15548, 10.9, 15, 0, 0, 88 },
+    ["hyjal_summit/tracker_stillwind"] = {  -- 29 Kaempfe
+        { 1287976, 7.6, 16.1, 0, 0, 100, sync = false },
+        { 1293958, 10.5, 12, 0, 0, 100, sync = false },
+        { 1294274, 45.3, 46.2, 91, 92.3, 100, sync = false },
+        { 1288850, 52, 55.4, 0, 0, 100, sync = false },
+        { 1285990, 56.2, 57.1, 0, 0, 100, sync = false },
+        { 1288908, 61, 61.9, 0, 0, 100, sync = false },
     },
-    ["kroldok_stronghold/nargurk"] = {  -- 7 Kaempfe
-        { 1280356, 4.1, 7.9, 18.5, 29.6, 100 },
-        { 1280259, 10.7, 13.3, 28.7, 30.2, 71 },
+    ["kroldok_stronghold/bossman_toof"] = {  -- 19 Kaempfe
+        { 16856, 4.2, 6.9, 10.9, 14.7, 100 },
+        { 16244, 6.7, 11.9, 0, 0, 100 },
+        { 15548, 10.1, 15.1, 0, 0, 89 },
     },
-    ["kroldok_stronghold/overlord_mugg"] = {  -- 8 Kaempfe
-        { 1282394, 52.2, 71.7, 0, 0, 100 },
+    ["kroldok_stronghold/nargurk"] = {  -- 17 Kaempfe
+        { 1280356, 4.5, 8.4, 16.5, 30.1, 100 },
+        { 1280259, 11.3, 14.9, 28.4, 30.6, 88 },
     },
-    ["kroldok_stronghold/slavecrusher_grox"] = {  -- 10 Kaempfe
-        { 11428, 4, 6.8, 15.1, 17.7, 100 },
-        { 21049, 13, 19.7, 0, 0, 100 },
+    ["kroldok_stronghold/overlord_mugg"] = { n = 20 },  -- gemessen, keine feste Zeit
+    ["kroldok_stronghold/slavecrusher_grox"] = {  -- 24 Kaempfe
+        { 11428, 4, 7.1, 14.6, 18.1, 100 },
+        { 1280085, 4.2, 8.3, 16.3, 18.2, 100 },
+        { 21049, 12.5, 21.4, 0, 0, 100 },
     },
-    ["kroldok_stronghold/twilight_commander_zarmok"] = {  -- 10 Kaempfe
-        { 12057, 6.7, 10.8, 6.9, 9.2, 100 },
-        { 1280011, 7.7, 9.7, 10.7, 14, 100 },
-        { 8599, 13.4, 18.8, 0, 0, 100 },
+    ["kroldok_stronghold/twilight_commander_zarmok"] = {  -- 20 Kaempfe
+        { 12057, 6.9, 11.1, 7, 9.4, 100 },
     },
-    ["kroldok_stronghold/war_handler_ashka"] = {  -- 10 Kaempfe
-        { 9128, 0, 1.2, 0, 0, 100 },
-        { 12057, 5, 9.7, 6.9, 10, 100 },
-        { 1282076, 9.4, 12.2, 0, 0, 100 },
+    ["kroldok_stronghold/war_handler_ashka"] = {  -- 20 Kaempfe
+        { 9128, 0, 1.3, 0, 0, 100 },
+        { 12057, 5, 7.6, 6.7, 10.2, 100 },
+        { 1282076, 9.3, 12.2, 0, 0, 100 },
     },
-    ["lower_blackrock_spire/gizrul"] = {  -- 20 Kaempfe
-        { 16128, 8.9, 21.6, 14.2, 20.7, 100 },
-        { 8269, 31.1, 33.7, 0, 0, 100 },
+    ["lower_blackrock_spire/gizrul"] = {  -- 30 Kaempfe
+        { 16128, 9.6, 20.6, 13.2, 22.3, 100 },
     },
-    ["lower_blackrock_spire/halycon"] = {  -- 20 Kaempfe
-        { 3391, 3.6, 12.3, 6.1, 15.2, 100 },
-        { 13738, 7.9, 19.7, 9.7, 16.9, 100 },
+    ["lower_blackrock_spire/halycon"] = {  -- 30 Kaempfe
+        { 3391, 2.4, 14.6, 7.3, 15.5, 100 },
     },
-    ["lower_blackrock_spire/highlord_omokk"] = {  -- 20 Kaempfe
-        { 10101, 11.1, 16, 10.9, 20, 100 },
+    ["lower_blackrock_spire/highlord_omokk"] = {  -- 30 Kaempfe
+        { 10101, 9.3, 20.7, 12.6, 18.3, 100 },
     },
-    ["lower_blackrock_spire/mother_smolderweb"] = {  -- 20 Kaempfe
-        { 16104, 6.1, 17.3, 9.5, 18.3, 100 },
-        { 16468, 14.3, 22, 0, 0, 100 },
-        { 16103, 23.2, 41.4, 0, 0, 100 },
+    ["lower_blackrock_spire/mor_grayhoof"] = { n = 3 },  -- gemessen, keine feste Zeit
+    ["lower_blackrock_spire/mother_smolderweb"] = {  -- 30 Kaempfe
+        { 16104, 7.3, 16.8, 8.6, 19.1, 87 },
+        { 16468, 14.1, 28.9, 0, 0, 70 },
     },
-    ["lower_blackrock_spire/overlord_wyrmthalak"] = {  -- 20 Kaempfe
-        { 15663, 9.2, 20.8, 7.6, 14.4, 100 },
-        { 16244, 10.8, 17, 19.5, 26.9, 100 },
-        { 12887, 11.8, 24.4, 0, 0, 100 },
+    ["lower_blackrock_spire/overlord_wyrmthalak"] = {  -- 30 Kaempfe
+        { 15663, 8.2, 23.6, 8, 15.8, 80 },
+        { 12887, 9, 23.4, 0, 0, 83 },
     },
-    ["lower_blackrock_spire/quartermaster_zigris"] = {  -- 20 Kaempfe
-        { 16497, 7.2, 26.8, 13.5, 22.9, 100 },
-        { 15609, 9.6, 20.7, 0, 0, 100 },
+    ["lower_blackrock_spire/quartermaster_zigris"] = {  -- 30 Kaempfe
+        { 16497, 8.3, 20.5, 10, 20.7, 100 },
+        { 15609, 9.9, 21.8, 13.9, 27.3, 100 },
     },
-    ["lower_blackrock_spire/shadow_hunter_voshgajin"] = {  -- 20 Kaempfe
-        { 16097, 8.4, 13.2, 17.1, 22, 100 },
-        { 16098, 13.2, 23.3, 0, 0, 100 },
+    ["lower_blackrock_spire/shadow_hunter_voshgajin"] = {  -- 30 Kaempfe
+        { 16097, 6.1, 12.6, 15.8, 24.6, 100 },
+        { 16098, 12.7, 29.6, 0, 0, 100 },
     },
-    ["lower_blackrock_spire/urok_doomhowl"] = {  -- 20 Kaempfe
-        { 16509, 7.3, 21.9, 0, 0, 100 },
-        { 15580, 10.4, 18.8, 9.4, 18.4, 100 },
-        { 16508, 16.8, 27.2, 19.5, 25.8, 85 },
+    ["lower_blackrock_spire/urok_doomhowl"] = {  -- 30 Kaempfe
+        { 16509, 7, 25.1, 9.4, 22.7, 80 },
+        { 15580, 9.5, 21.9, 9.4, 21.4, 83 },
+        { 16508, 11.5, 25.9, 19.4, 27.7, 69 },
     },
-    ["lower_blackrock_spire/war_master_voone"] = {  -- 20 Kaempfe
-        { 3391, 4.8, 7.2, 4.9, 8.2, 100 },
-        { 16075, 14.4, 22.3, 5.9, 9.8, 100 },
-        { 15618, 41, 43.8, 0, 0, 100 },
+    ["lower_blackrock_spire/war_master_voone"] = {  -- 30 Kaempfe
+        { 3391, 5, 8.8, 0, 0, 83 },
+        { 16075, 8.6, 20.6, 3.7, 8.6, 100 },
     },
-    ["maraudon/celebras"] = {  -- 5 Kaempfe
-        { 21807, 0, 1.9, 0, 0, 100 },
-        { 12747, 9.7, 16.2, 0, 0, 80 },
+    ["maraudon/celebras"] = {  -- 12 Kaempfe
+        { 21807, 0, 4.3, 0, 0, 100 },
     },
-    ["maraudon/landslide"] = {  -- 20 Kaempfe
-        { 5568, 8.5, 16.1, 7.2, 21, 100 },
-        { 21808, 11.9, 22.8, 0, 0, 100 },
+    ["maraudon/landslide"] = {  -- 30 Kaempfe
+        { 5568, 8.2, 26.6, 0, 0, 100 },
+        { 21808, 11.8, 25.4, 0, 0, 100 },
     },
-    ["maraudon/lord_vyletongue"] = {  -- 5 Kaempfe
-        { 16100, 0, 8.2, 0, 0, 60 },
-        { 21655, 7, 17.5, 7.9, 11.5, 100 },
-        { 7964, 10.2, 21.9, 0, 0, 100 },
+    ["maraudon/lord_vyletongue"] = {  -- 12 Kaempfe
+        { 21390, 0, 5.2, 0, 0, 100 },
+        { 16100, 0.7, 16.3, 0, 0, 67 },
+        { 21655, 6, 12.2, 8.2, 15.5, 100 },
+        { 7964, 10.1, 17.8, 0, 0, 100 },
     },
-    ["maraudon/noxxion"] = {  -- 5 Kaempfe
-        { 21707, 7, 21.8, 0, 0, 80 },
-        { 21687, 7.1, 15.6, 7.8, 18.2, 80 },
+    ["maraudon/noxxion"] = {  -- 12 Kaempfe
+        { 21687, 7.1, 15.6, 7.3, 14.6, 100 },
     },
-    ["maraudon/princess_theradras"] = {  -- 20 Kaempfe
-        { 3391, 8.5, 17.2, 7.3, 16.1, 100 },
-        { 21909, 10.6, 18.5, 23.1, 33.5, 100 },
-        { 21869, 10.9, 20.9, 0, 0, 100 },
+    ["maraudon/princess_theradras"] = {  -- 30 Kaempfe
+        { 21832, 6.4, 22.3, 0, 0, 100 },
+        { 3391, 7.1, 15.9, 7.3, 17.1, 100 },
     },
-    ["maraudon/razorlash"] = {  -- 5 Kaempfe
-        { 11427, 10.2, 21, 0, 0, 80 },
+    ["maraudon/razorlash"] = {  -- 11 Kaempfe
+        { 11427, 9.6, 14.3, 0, 0, 100 },
     },
-    ["maraudon/tinkerer_gizlock"] = {  -- 18 Kaempfe
-        { 16100, 0, 0, 0, 0, 50 },
-        { 9143, 0, 3.4, 0, 0, 50 },
-        { 21833, 6.4, 18.7, 19.1, 31.1, 78 },
+    ["maraudon/rotgrip"] = { n = 4 },  -- gemessen, keine feste Zeit
+    ["maraudon/tinkerer_gizlock"] = {  -- 30 Kaempfe
+        { 9143, 0.6, 14.3, 0, 0, 100 },
     },
-    ["onyxias_hort/onyxia"] = {  -- 20 Kaempfe
-        { 19983, 4.9, 7.8, 0, 0, 100, sync = false },
-        { 18435, 10.9, 20.1, 0, 0, 100, sync = false },
-        { 18500, 12.9, 20.6, 18.2, 30.4, 100, sync = false },
-        { 15847, 17, 21.8, 0, 0, 100, sync = false },
+    ["onyxias_hort/onyxia"] = {  -- 30 Kaempfe
+        { 19983, 3.9, 7.2, 0, 0, 100, sync = false },
+        { 18435, 12.1, 20.4, 0, 0, 100, sync = false },
+        { 15847, 15.7, 20.6, 0, 0, 100, sync = false },
     },
-    ["ragefire_chasm/bazzalan"] = {  -- 8 Kaempfe
-        { 14873, 5.9, 13.3, 4.9, 8.6, 86 },
+    ["ragefire_chasm/bazzalan"] = {  -- 11 Kaempfe
+        { 14873, 5.5, 15.7, 5.1, 8.5, 100 },
     },
-    ["ragefire_chasm/jergosh"] = {  -- 6 Kaempfe
-        { 18267, 3.9, 11.9, 8.3, 15.7, 100 },
-        { 20800, 4.8, 13.4, 6.1, 11.7, 100 },
+    ["ragefire_chasm/jergosh"] = {  -- 7 Kaempfe
+        { 18267, 4.1, 13.8, 8.5, 15.3, 100 },
+        { 20800, 4.8, 13, 6.1, 11.5, 100 },
     },
-    ["ragefire_chasm/oggleflint"] = {  -- 8 Kaempfe
-        { 5532, 5.8, 9.9, 8, 10.7, 86 },
+    ["ragefire_chasm/oggleflint"] = {  -- 12 Kaempfe
+        { 5532, 6.3, 9.4, 8, 11.8, 100 },
     },
-    ["ragefire_chasm/taragaman"] = {  -- 8 Kaempfe
-        { 11970, 7.1, 16.9, 0, 0, 100 },
-        { 18072, 8.8, 17.6, 7.3, 9.7, 83 },
+    ["ragefire_chasm/taragaman"] = {  -- 12 Kaempfe
+        { 11970, 5.6, 16.8, 0, 0, 100 },
+        { 18072, 8, 20.9, 7, 9.7, 100 },
     },
-    ["razorfen_downs/amnennar"] = {  -- 10 Kaempfe
-        { 15531, 7.9, 20.9, 9.6, 19.9, 80 },
-        { 12642, 13, 18.1, 6.1, 17.1, 100 },
-        { 13009, 17.3, 29.2, 0, 0, 70 },
+    ["razorfen_downs/amnennar"] = {  -- 13 Kaempfe
+        { 15530, 0, 0, 0, 0, 100 },
     },
-    ["razorfen_downs/glutton"] = {  -- 10 Kaempfe
-        { 12795, 21.7, 40.7, 0, 0, 100 },
+    ["razorfen_downs/glutton"] = { n = 14 },  -- gemessen, keine feste Zeit
+    ["razorfen_downs/mordresh"] = {  -- 13 Kaempfe
+        { 12470, 7.7, 23.1, 7.3, 19.3, 100 },
     },
-    ["razorfen_downs/mordresh"] = {  -- 9 Kaempfe
-        { 12470, 6.6, 23, 8, 19.9, 89 },
+    ["razorfen_downs/plaguemaw"] = {  -- 10 Kaempfe
+        { 12946, 4.8, 8.8, 11, 20.5, 100 },
     },
-    ["razorfen_downs/plaguemaw"] = {  -- 7 Kaempfe
-        { 12946, 4.9, 8.3, 11, 21.2, 100 },
+    ["razorfen_downs/tutenkash"] = {  -- 16 Kaempfe
+        { 12252, 4.7, 13.6, 14.6, 20.9, 100 },
     },
-    ["razorfen_downs/tutenkash"] = {  -- 10 Kaempfe
-        { 12252, 4.7, 11.1, 14.9, 21.4, 100 },
+    ["razorfen_kraul/agathelos"] = {  -- 11 Kaempfe
+        { 8285, 8.2, 12.3, 0, 0, 100 },
     },
-    ["razorfen_kraul/agathelos"] = {  -- 7 Kaempfe
-        { 8285, 9, 12.4, 0, 0, 100 },
+    ["razorfen_kraul/aggem_thorncurse"] = {  -- 10 Kaempfe
+        { 8286, 3.6, 10.2, 0, 0, 100 },
+        { 14900, 4.9, 14.7, 0, 0, 50 },
     },
-    ["razorfen_kraul/aggem_thorncurse"] = {  -- 7 Kaempfe
-        { 8286, 3.8, 9.8, 0, 0, 100 },
+    ["razorfen_kraul/charlga_razorflank"] = {  -- 12 Kaempfe
+        { 8361, 7, 22.8, 0, 0, 100 },
+        { 6077, 10.6, 23, 0, 0, 100 },
     },
-    ["razorfen_kraul/charlga_razorflank"] = {  -- 7 Kaempfe
-        { 8361, 7.1, 16.7, 0, 0, 100 },
-        { 6077, 10.3, 21.8, 0, 0, 100 },
+    ["razorfen_kraul/death_speaker_jargba"] = {  -- 11 Kaempfe
+        { 14515, 7.8, 17, 0, 0, 100 },
     },
-    ["razorfen_kraul/death_speaker_jargba"] = {  -- 7 Kaempfe
-        { 14515, 8.1, 15.8, 0, 0, 86 },
+    ["razorfen_kraul/overlord_ramtusk"] = {  -- 11 Kaempfe
+        { 15548, 7.3, 15.5, 0, 0, 100 },
     },
-    ["razorfen_kraul/overlord_ramtusk"] = {  -- 7 Kaempfe
-        { 15548, 7.5, 10.6, 0, 0, 100 },
-        { 9128, 8.4, 16, 0, 0, 100 },
+    ["razorfen_kraul/roogug"] = { n = 9 },  -- gemessen, keine feste Zeit
+    ["ruins_of_lordaeron/bjork"] = {  -- 6 Kaempfe
+        { 14099, 6.3, 17.2, 5.9, 13.5, 83 },
+        { 1301635, 13, 20.2, 0, 0, 100 },
     },
-    ["razorfen_kraul/roogug"] = { n = 5 },  -- gemessen, keine feste Zeit
-    ["ruins_of_lordaeron/bjork"] = {  -- 3 Kaempfe
-        { 14099, 8.8, 12.3, 6.1, 14.6, 100 },
+    ["ruins_of_lordaeron/rathmael"] = {  -- 7 Kaempfe
+        { 18399, 12.3, 17.8, 0, 0, 83 },
     },
-    ["ruins_of_lordaeron/rathmael"] = {  -- 4 Kaempfe
-        { 18399, 12.4, 13.4, 0, 0, 75 },
+    ["ruins_of_lordaeron/the_abandoned"] = {  -- 6 Kaempfe
+        { 14907, 3.3, 9.9, 0, 0, 67 },
+        { 1266011, 5, 13.4, 9.8, 15.8, 60 },
     },
-    ["ruins_of_lordaeron/the_abandoned"] = {  -- 4 Kaempfe
-        { 14907, 3.3, 8.5, 0, 0, 75 },
-        { 1266011, 8.8, 13.4, 15.8, 15.8, 67 },
+    ["ruins_of_lordaeron/the_butcher"] = {  -- 6 Kaempfe
+        { 5568, 5.3, 19.3, 0, 0, 100 },
+        { 17307, 10.7, 14.2, 17.1, 20.6, 75 },
     },
-    ["ruins_of_lordaeron/the_butcher"] = {  -- 3 Kaempfe
-        { 5568, 5.9, 15.8, 0, 0, 100 },
+    ["ruins_of_lordaeron/viktor_the_vile"] = {  -- 6 Kaempfe
+        { 3358, 10.9, 23.2, 0, 0, 100 },
     },
-    ["ruins_of_lordaeron/viktor_the_vile"] = {  -- 4 Kaempfe
-        { 3358, 14.6, 23.2, 0, 0, 100 },
+    ["ruins_of_lordaeron/witherfang"] = {  -- 7 Kaempfe
+        { 3358, 6.3, 21.2, 0, 0, 71 },
     },
-    ["ruins_of_lordaeron/witherfang"] = { n = 4 },  -- gemessen, keine feste Zeit
-    ["scarlet_monastery/arcanist_doan"] = {  -- 7 Kaempfe
-        { 9433, 0.9, 6.9, 0, 0, 100 },
-        { 8988, 7.1, 18.5, 0, 0, 86 },
-        { 9438, 13.2, 29.3, 0, 0, 100 },
-        { 9435, 14.4, 30.5, 0, 0, 100 },
+    ["scarlet_monastery/arcanist_doan"] = {  -- 15 Kaempfe
+        { 9433, 1, 6.1, 0, 0, 100 },
+        { 9435, 14.5, 27.1, 0, 0, 100 },
     },
-    ["scarlet_monastery/bloodmage_thalnos"] = {  -- 5 Kaempfe
+    ["scarlet_monastery/bloodmage_thalnos"] = {  -- 12 Kaempfe
         { 9613, 0, 0, 0, 0, 100 },
-        { 12470, 6.5, 18.2, 0, 0, 100 },
-        { 8814, 10, 28.5, 0, 0, 100 },
+        { 8053, 4, 19.1, 0, 0, 100 },
+        { 12470, 7.5, 17.5, 8, 15.8, 100 },
+        { 8814, 9, 25.5, 0, 0, 100 },
     },
-    ["scarlet_monastery/herod"] = {  -- 8 Kaempfe
-        { 8989, 10.9, 13.7, 17.3, 22.9, 100 },
-        { 8269, 26.6, 43.3, 0, 0, 100 },
+    ["scarlet_monastery/herod"] = {  -- 19 Kaempfe
+        { 8989, 10.8, 14.7, 15.9, 23.2, 100 },
     },
-    ["scarlet_monastery/high_inquisitor_fairbanks"] = {  -- 11 Kaempfe
-        { 15090, 3.8, 17.1, 0, 0, 100 },
-        { 8282, 5.7, 23.9, 0, 0, 100 },
-        { 12039, 14.4, 20.9, 0, 0, 73 },
+    ["scarlet_monastery/high_inquisitor_fairbanks"] = {  -- 18 Kaempfe
+        { 8282, 2.6, 22.6, 0, 0, 89 },
+        { 15090, 4.2, 15.1, 0, 0, 89 },
+        { 12039, 12.4, 23.5, 0, 0, 78 },
+        { 11647, 19.6, 32.6, 0, 0, 77 },
     },
-    ["scarlet_monastery/houndmaster_loksey"] = {  -- 7 Kaempfe
-        { 6742, 14.6, 23, 0, 0, 86 },
+    ["scarlet_monastery/houndmaster_loksey"] = {  -- 13 Kaempfe
+        { 6742, 8.1, 22.8, 0, 0, 100 },
     },
-    ["scarlet_monastery/interrogator_vishas"] = {  -- 5 Kaempfe
-        { 2767, 2.4, 11.5, 6.1, 14.9, 100 },
+    ["scarlet_monastery/interrogator_vishas"] = {  -- 11 Kaempfe
+        { 2767, 2.4, 9.1, 6.4, 15.8, 100 },
     },
-    ["scarlet_monastery/whitemane"] = { n = 10 },  -- gemessen, keine feste Zeit
-    ["scholomance/blood_steward"] = {  -- 4 Kaempfe
-        { 12493, 5.8, 16.8, 5.9, 12.5, 100 },
-        { 22371, 9, 18.5, 0, 0, 75 },
+    ["scarlet_monastery/whitemane"] = { n = 19 },  -- gemessen, keine feste Zeit
+    ["scholomance/blood_steward"] = { n = 13 },  -- gemessen, keine feste Zeit
+    ["scholomance/darkmaster_gandling"] = {  -- 30 Kaempfe
+        { 17950, 8.5, 25.6, 0, 0, 100 },
     },
-    ["scholomance/darkmaster_gandling"] = {  -- 20 Kaempfe
-        { 12040, 9.8, 19.5, 7.4, 18.3, 100 },
-        { 18702, 17.4, 34.2, 36.6, 37.4, 100 },
+    ["scholomance/darkreaver"] = {  -- 17 Kaempfe
+        { 17393, 12.2, 28.6, 0, 0, 100 },
+        { 429688, 16.6, 34.6, 0, 0, 88 },
     },
-    ["scholomance/darkreaver"] = {  -- 12 Kaempfe
-        { 429688, 13.6, 26.3, 0, 0, 75 },
-        { 17393, 14, 22.1, 0, 0, 100 },
-        { 15754, 26.9, 40.2, 6.5, 17.6, 83 },
-        { 23261, 51.3, 71.1, 0, 0, 100 },
+    ["scholomance/instructor_malicia"] = {  -- 30 Kaempfe
+        { 13747, 7.3, 23.5, 13.4, 24.3, 100 },
+        { 17843, 9.6, 25, 15.9, 26.9, 100 },
+        { 18376, 13.5, 26.8, 0, 0, 100 },
     },
-    ["scholomance/instructor_malicia"] = {  -- 20 Kaempfe
-        { 17831, 14.6, 29.3, 0, 0, 100 },
-        { 13747, 15.8, 17.1, 22, 24.4, 100 },
-        { 8362, 30.5, 36.5, 21.9, 21.9, 100 },
+    ["scholomance/jandice_barov"] = {  -- 30 Kaempfe
+        { 17773, 9.7, 25.2, 0, 0, 100 },
+        { 16098, 9.8, 29.6, 0, 0, 100 },
     },
-    ["scholomance/jandice_barov"] = {  -- 20 Kaempfe
-        { 17773, 10.4, 25.7, 30.4, 35.1, 100 },
+    ["scholomance/kirtonos"] = {  -- 30 Kaempfe
+        { 8379, 8.6, 24.7, 10.1, 18.2, 100 },
+        { 12882, 9.7, 24.3, 8.6, 18.4, 100 },
     },
-    ["scholomance/kirtonos"] = {  -- 20 Kaempfe
-        { 12882, 9.8, 20.8, 6.1, 17, 100 },
-        { 8379, 10, 23.2, 8, 17.3, 100 },
-        { 16467, 17, 20.6, 0, 0, 100 },
+    ["scholomance/lady_illucia_barov"] = {  -- 30 Kaempfe
+        { 14515, 3.7, 20.6, 0, 0, 100 },
+        { 12542, 8, 27.3, 9.7, 21.4, 100 },
     },
-    ["scholomance/lady_illucia_barov"] = {  -- 20 Kaempfe
-        { 14515, 5, 20.8, 0, 0, 100 },
-        { 12542, 13.1, 24.4, 0, 0, 100 },
-        { 12528, 15.9, 19.4, 0, 0, 100 },
-        { 18671, 33, 36.7, 0, 0, 100 },
+    ["scholomance/lord_alexei_barov"] = {  -- 30 Kaempfe
+        { 17820, 7.4, 17.8, 12.1, 19.6, 100 },
     },
-    ["scholomance/lord_alexei_barov"] = {  -- 20 Kaempfe
-        { 17820, 13.6, 15.9, 17, 18.4, 100 },
+    ["scholomance/lorekeeper_polkelt"] = {  -- 30 Kaempfe
+        { 18149, 8.3, 26.4, 0, 0, 87 },
+        { 8245, 11.7, 26.2, 0, 0, 100 },
     },
-    ["scholomance/lorekeeper_polkelt"] = {  -- 20 Kaempfe
-        { 8245, 9.8, 16.2, 15.9, 21, 100 },
-        { 18149, 11.4, 13.4, 19.4, 28.4, 100 },
-        { 18151, 22.3, 40.6, 0, 0, 100 },
+    ["scholomance/marduk_blackpool"] = {  -- 30 Kaempfe
+        { 15754, 8.4, 18.9, 8.8, 15, 100 },
     },
-    ["scholomance/marduk_blackpool"] = {  -- 20 Kaempfe
-        { 18399, 2.7, 2.7, 26.9, 26.9, 100 },
-        { 17228, 7.6, 7.6, 6.1, 9.8, 100 },
-        { 15754, 9.2, 9.2, 10.1, 12.5, 100 },
-        { 12040, 14.9, 14.9, 12.3, 12.3, 100 },
-        { 16046, 14.9, 14.9, 9.8, 9.8, 100 },
+    ["scholomance/ras_frostwhisper"] = {  -- 30 Kaempfe
+        { 12096, 11.9, 31.1, 0, 0, 100 },
     },
-    ["scholomance/ras_frostwhisper"] = {  -- 20 Kaempfe
-        { 8398, 6.1, 23.3, 0, 0, 100 },
-        { 18763, 10.7, 27.6, 0, 0, 85 },
+    ["scholomance/rattlegore"] = {  -- 30 Kaempfe
+        { 10101, 7.5, 20.8, 7, 18.4, 100 },
     },
-    ["scholomance/rattlegore"] = {  -- 20 Kaempfe
-        { 10101, 8.6, 15.8, 12.9, 24.4, 100 },
-        { 16727, 10.4, 12.1, 17.7, 23.2, 100 },
-        { 18368, 13.9, 30.2, 8, 13.4, 100 },
+    ["scholomance/the_ravenian"] = {  -- 30 Kaempfe
+        { 15550, 2.7, 17.3, 0, 0, 100 },
     },
-    ["scholomance/the_ravenian"] = {  -- 20 Kaempfe
-        { 18670, 7.3, 12.4, 24.9, 29.3, 100 },
-        { 17963, 16, 20.8, 0, 0, 100 },
+    ["scholomance/theolen_krastinov"] = {  -- 30 Kaempfe
+        { 18103, 9.5, 21, 8.5, 17.1, 100 },
+        { 8269, 14.5, 25.5, 0, 0, 100 },
     },
-    ["scholomance/theolen_krastinov"] = {  -- 20 Kaempfe
-        { 16509, 7.6, 8.5, 7.4, 17, 100 },
-        { 18103, 12.5, 14.6, 12.2, 26.8, 100 },
-        { 8269, 15.8, 29.6, 0, 0, 100 },
+    ["scholomance/vectus"] = {  -- 30 Kaempfe
+        { 18399, 0, 6.3, 0, 0, 100 },
     },
-    ["scholomance/vectus"] = {  -- 20 Kaempfe
-        { 18399, 0, 6.2, 0, 0, 100 },
-        { 16046, 10.9, 23.8, 0, 0, 65 },
+    ["shadowfang_keep/archmage_arugal"] = {  -- 9 Kaempfe
+        { 7803, 3.1, 16.1, 0, 0, 89 },
+        { 7621, 18.7, 27.2, 0, 0, 75 },
     },
-    ["shadowfang_keep/archmage_arugal"] = {  -- 4 Kaempfe
-        { 7803, 2.5, 12.4, 0, 0, 100 },
-        { 7621, 18.3, 28, 23.2, 24.4, 50 },
+    ["shadowfang_keep/arugals_voidwalker"] = { n = 9 },  -- gemessen, keine feste Zeit
+    ["shadowfang_keep/baron_silverlaine"] = {  -- 9 Kaempfe
+        { 7068, 0, 5.5, 0, 0, 100 },
     },
-    ["shadowfang_keep/arugals_voidwalker"] = { n = 4 },  -- gemessen, keine feste Zeit
-    ["shadowfang_keep/baron_silverlaine"] = {  -- 4 Kaempfe
-        { 7068, 0, 5.5, 23.2, 26.8, 100 },
+    ["shadowfang_keep/commander_springvale"] = {  -- 8 Kaempfe
+        { 5588, 3.3, 10.4, 0, 0, 100 },
+        { 1026, 6.3, 24.8, 18.9, 23.7, 100 },
     },
-    ["shadowfang_keep/commander_springvale"] = {  -- 4 Kaempfe
-        { 5588, 2.8, 9.7, 0, 0, 100 },
+    ["shadowfang_keep/deathsworn_captain"] = {  -- 3 Kaempfe
+        { 5532, 2.2, 12.6, 0, 0, 100 },
+        { 9080, 3, 9.9, 0, 0, 100 },
     },
-    ["shadowfang_keep/fenrus"] = {  -- 4 Kaempfe
-        { 7125, 7.2, 11, 0, 0, 100 },
+    ["shadowfang_keep/fenrus"] = {  -- 9 Kaempfe
+        { 7125, 5.9, 11.7, 0, 0, 100 },
     },
-    ["shadowfang_keep/odo"] = {  -- 4 Kaempfe
-        { 7481, 11, 21.8, 0, 0, 100 },
-        { 7483, 22, 27.9, 0, 0, 75 },
-        { 7484, 27.9, 32.8, 0, 0, 100 },
+    ["shadowfang_keep/odo"] = {  -- 9 Kaempfe
+        { 7481, 9.9, 22.2, 0, 0, 89 },
+        { 7483, 14.1, 30.5, 0, 0, 89 },
+        { 7484, 18.2, 35.7, 0, 0, 100 },
     },
-    ["shadowfang_keep/razorclaw"] = { n = 4 },  -- gemessen, keine feste Zeit
-    ["shadowfang_keep/rethilgore"] = {  -- 4 Kaempfe
-        { 7295, 9.8, 11.9, 4.8, 11, 100 },
+    ["shadowfang_keep/razorclaw"] = { n = 9 },  -- gemessen, keine feste Zeit
+    ["shadowfang_keep/rethilgore"] = {  -- 9 Kaempfe
+        { 7295, 4.1, 14.8, 0, 0, 78 },
     },
-    ["shadowfang_keep/wolf_master_nandos"] = { n = 4 },  -- gemessen, keine feste Zeit
-    ["shapers_terrace/bolt"] = {  -- 20 Kaempfe
-        { 1310513, 3.3, 3.3, 6.1, 7.4, 100 },
-        { 15588, 5.7, 5.7, 13.1, 13.8, 100 },
+    ["shadowfang_keep/wolf_master_nandos"] = { n = 9 },  -- gemessen, keine feste Zeit
+    ["shapers_terrace/bolt"] = {  -- 30 Kaempfe
+        { 1310513, 3.6, 6.5, 6, 7.7, 100 },
     },
-    ["shapers_terrace/cinder"] = {  -- 20 Kaempfe
-        { 1310512, 11, 11, 23.2, 23.2, 100 },
+    ["shapers_terrace/cinder"] = {  -- 30 Kaempfe
+        { 1310512, 10.9, 14.5, 20.7, 24.6, 100 },
     },
-    ["shapers_terrace/direhorn_matriarch"] = {  -- 20 Kaempfe
-        { 1287886, 4.9, 7.1, 10.9, 14.7, 100 },
-        { 1287872, 11.1, 15.9, 18.2, 22.2, 100 },
-        { 1287876, 12.9, 21, 0, 0, 85 },
-        { 1287879, 15.4, 24.9, 0, 0, 80 },
+    ["shapers_terrace/direhorn_matriarch"] = {  -- 30 Kaempfe
+        { 1287886, 4.8, 7.5, 10.4, 14.9, 100 },
+        { 1287872, 11.1, 16.4, 18.2, 22.2, 100 },
+        { 1287879, 16.7, 26.1, 0, 0, 100 },
     },
-    ["shapers_terrace/izharel_and_torrel"] = {  -- 20 Kaempfe
-        { 15089, 15.8, 15.8, 19.6, 19.6, 100 },
+    ["shapers_terrace/izharel_and_torrel"] = {  -- 30 Kaempfe
+        { 1287756, 2.6, 4.1, 6.1, 9.7, 67 },
+        { 15089, 6.2, 15.6, 15.8, 20, 100 },
     },
-    ["shapers_terrace/nanaya"] = {  -- 20 Kaempfe
-        { 1290464, 7.3, 7.3, 18.4, 23.2, 100 },
-        { 1290509, 14.7, 14.7, 0, 0, 100 },
-        { 1291380, 22, 22, 0, 0, 100 },
-        { 1290507, 37.9, 37.9, 0, 0, 100 },
-        { 1291167, 45.2, 45.2, 0, 0, 100 },
-        { 1290463, 53.8, 53.8, 0, 0, 100 },
+    ["shapers_terrace/nanaya"] = {  -- 30 Kaempfe
+        { 1290464, 6.1, 22.4, 14.6, 25.7, 100 },
     },
-    ["shapers_terrace/snowtalon"] = {  -- 20 Kaempfe
-        { 1310514, 3.7, 3.7, 6, 7.4, 100 },
-        { 1310354, 7.3, 7.3, 11, 13.4, 100 },
+    ["shapers_terrace/snowtalon"] = {  -- 30 Kaempfe
+        { 1310514, 2.4, 4.8, 4.9, 8.5, 100 },
     },
-    ["shapers_terrace/thunderhoof"] = {  -- 20 Kaempfe
-        { 1310513, 7.5, 7.5, 13.5, 15.9, 100 },
-        { 8078, 10, 10, 13.4, 15.9, 100 },
-        { 12553, 12.4, 12.4, 19.6, 19.6, 100 },
-        { 6535, 13.7, 13.7, 0, 0, 100 },
-        { 1301404, 16.7, 16.7, 0, 0, 100 },
+    ["shapers_terrace/thunderhoof"] = {  -- 30 Kaempfe
+        { 8078, 5, 11, 11, 17.1, 100 },
+        { 12553, 7.4, 23.2, 16.9, 24.9, 100 },
+        { 6535, 11.9, 14.8, 0, 0, 100 },
     },
-    ["shapers_terrace/titanosaur"] = {  -- 20 Kaempfe
-        { 1294313, 17.9, 17.9, 37.8, 37.8, 100 },
-        { 1294312, 64.3, 64.3, 7.4, 7.4, 100 },
+    ["shapers_terrace/titanosaur"] = {  -- 30 Kaempfe
+        { 1294313, 16.8, 23, 0, 0, 100 },
     },
-    ["shapers_terrace/venomridge"] = {  -- 20 Kaempfe
-        { 1310365, 7.3, 7.3, 20.8, 20.8, 100 },
-        { 3604, 12.9, 12.9, 21.2, 21.2, 100 },
+    ["shapers_terrace/venomridge"] = {  -- 30 Kaempfe
+        { 1310365, 5.9, 8.7, 16.6, 20.6, 100 },
+        { 3604, 12.5, 16.1, 0, 0, 100 },
     },
-    ["shapers_terrace/vitrix"] = {  -- 20 Kaempfe
-        { 1312870, 5.8, 5.8, 10.9, 13.7, 100 },
-        { 1312869, 14.2, 14.2, 12.2, 13.4, 100 },
+    ["shapers_terrace/vitrix"] = {  -- 30 Kaempfe
+        { 1312870, 3.6, 6.1, 10.9, 14.9, 100 },
+        { 1312869, 7.4, 14.5, 10.9, 15.7, 100 },
     },
-    ["stratholme/archivist_galford"] = {  -- 20 Kaempfe
-        { 17293, 8.5, 10.2, 20.8, 20.8, 100 },
-        { 17274, 9.7, 19.5, 0, 0, 100 },
-        { 17366, 10.5, 11, 15.3, 16.4, 100 },
+    ["stratholme/archivist_galford"] = {  -- 30 Kaempfe
+        { 17366, 1.5, 13.2, 0, 0, 80 },
+        { 17274, 4.6, 16, 0, 0, 100 },
     },
-    ["stratholme/balnazzar"] = {  -- 20 Kaempfe
-        { 17281, 7.1, 7.3, 6.1, 9.8, 100 },
-        { 17287, 9.7, 11, 9.7, 20.8, 100 },
+    ["stratholme/balnazzar"] = {  -- 30 Kaempfe
+        { 17405, 20.5, 37.5, 0, 0, 100 },
+        { 13704, 46.2, 61.7, 0, 0, 65 },
     },
-    ["stratholme/baron_rivendare"] = {  -- 20 Kaempfe
-        { 15754, 9.1, 23.6, 0, 0, 100 },
-        { 15708, 10.1, 28.4, 0, 0, 85 },
+    ["stratholme/baron_rivendare"] = {  -- 30 Kaempfe
+        { 15754, 9.3, 29.1, 0, 0, 100 },
+        { 15708, 10, 29.2, 0, 0, 100 },
     },
-    ["stratholme/baroness_anastari"] = { n = 20 },  -- gemessen, keine feste Zeit
-    ["stratholme/black_guard_swordsmith"] = { n = 20 },  -- gemessen, keine feste Zeit
-    ["stratholme/cannon_master_willey"] = {  -- 20 Kaempfe
-        { 16496, 0, 0, 26.8, 26.8, 100 },
-        { 17279, 6.1, 6.1, 6.1, 6.1, 100 },
-        { 10101, 8.5, 8.8, 17.1, 17.1, 100 },
-        { 15615, 11.6, 15.8, 10.1, 15.9, 100 },
+    ["stratholme/baroness_anastari"] = { n = 30 },  -- gemessen, keine feste Zeit
+    ["stratholme/black_guard_swordsmith"] = { n = 30 },  -- gemessen, keine feste Zeit
+    ["stratholme/cannon_master_willey"] = {  -- 30 Kaempfe
+        { 16496, 0, 0, 0, 0, 80 },
+        { 17279, 5.8, 6.1, 6, 6.1, 100 },
+        { 10101, 7.4, 15.4, 12.1, 17.1, 100 },
     },
-    ["stratholme/crimson_hammersmith"] = {  -- 20 Kaempfe
-        { 17445, 12.7, 23.3, 13.4, 24, 100 },
+    ["stratholme/crimson_hammersmith"] = {  -- 30 Kaempfe
+        { 17445, 10.6, 17, 0, 0, 100 },
     },
-    ["stratholme/fras_siabi"] = {  -- 20 Kaempfe
-        { 7964, 7.4, 7.4, 17.1, 17.1, 100 },
-        { 17294, 11.1, 11.1, 0, 0, 100 },
+    ["stratholme/fras_siabi"] = {  -- 28 Kaempfe
+        { 17294, 4.8, 15.7, 6.1, 15.1, 100 },
     },
-    ["stratholme/hearthsinger_forresten"] = {  -- 20 Kaempfe
-        { 16798, 6.2, 14.5, 0, 0, 80 },
+    ["stratholme/hearthsinger_forresten"] = {  -- 30 Kaempfe
+        { 16244, 6, 16.2, 0, 0, 70 },
+        { 16798, 8.1, 16, 0, 0, 63 },
     },
-    ["stratholme/magistrate_barthilas"] = {  -- 20 Kaempfe
-        { 14099, 7.8, 16.9, 0, 0, 100 },
-        { 10887, 13.1, 24.6, 0, 0, 80 },
+    ["stratholme/jarien_and_sothos"] = {  -- 4 Kaempfe
+        { 22575, 1.8, 8.4, 7.3, 14.8, 100 },
+        { 16856, 3, 19.8, 0, 0, 100 },
+        { 12169, 5.5, 6.4, 5.3, 6.1, 100 },
+        { 15655, 5.5, 6.4, 14.6, 18.2, 100 },
+        { 27646, 10.4, 11.3, 10.9, 11, 100 },
+        { 27641, 11.2, 12.5, 0, 0, 100 },
     },
-    ["stratholme/maleki_the_pallid"] = {  -- 20 Kaempfe
-        { 16869, 9.7, 27.7, 0, 0, 75 },
-        { 17238, 14.2, 23.9, 0, 0, 60 },
+    ["stratholme/magistrate_barthilas"] = {  -- 30 Kaempfe
+        { 14099, 7.6, 19.4, 0, 0, 87 },
+        { 10887, 12.6, 25.3, 0, 0, 87 },
     },
-    ["stratholme/malor_the_zealous"] = {  -- 20 Kaempfe
-        { 12734, 9.1, 9.1, 0, 0, 100 },
-        { 15493, 19.9, 20.6, 0, 0, 100 },
+    ["stratholme/maleki_the_pallid"] = {  -- 30 Kaempfe
+        { 16869, 9.7, 26.5, 12.1, 24.5, 77 },
     },
-    ["stratholme/nerubenkan"] = {  -- 20 Kaempfe
-        { 4962, 5.2, 24, 8, 14.7, 100 },
+    ["stratholme/malor_the_zealous"] = {  -- 30 Kaempfe
+        { 12734, 6.2, 19.6, 0, 0, 83 },
+        { 15493, 11.1, 24.3, 0, 0, 83 },
+    },
+    ["stratholme/nerubenkan"] = {  -- 30 Kaempfe
+        { 4962, 5, 23.2, 7.3, 16.1, 100 },
         { 17235, 7, 10.8, 0, 0, 100 },
     },
-    ["stratholme/ramstein"] = {  -- 20 Kaempfe
-        { 5568, 8.2, 14.6, 9.6, 20.6, 100 },
-        { 17307, 8.5, 14.9, 15.5, 22.5, 100 },
+    ["stratholme/ramstein"] = {  -- 30 Kaempfe
+        { 5568, 7.1, 14.6, 10.6, 18.9, 100 },
     },
-    ["stratholme/stonespine"] = {  -- 20 Kaempfe
-        { 14331, 4.9, 12.5, 4.9, 9.5, 100 },
+    ["stratholme/skul"] = {  -- 11 Kaempfe
+        { 15230, 7, 16.9, 4.8, 11.2, 100 },
+        { 15499, 7.1, 20.5, 0, 0, 100 },
     },
-    ["stratholme/the_unforgiven"] = {  -- 20 Kaempfe
-        { 14907, 4.5, 11.4, 11, 14.6, 100 },
+    ["stratholme/stonespine"] = {  -- 30 Kaempfe
+        { 14331, 4.8, 14.4, 4.8, 11.2, 100 },
     },
-    ["stratholme/timmy_the_cruel"] = {  -- 20 Kaempfe
-        { 17470, 6.4, 13.1, 4.3, 8.5, 100 },
+    ["stratholme/the_unforgiven"] = {  -- 30 Kaempfe
+        { 14907, 5.1, 11.5, 9.7, 14.3, 100 },
     },
-    ["sunken_temple/atalalarion"] = {  -- 11 Kaempfe
-        { 12887, 7.3, 18.5, 0, 0, 100 },
-        { 6524, 10, 19.1, 0, 0, 82 },
+    ["stratholme/timmy_the_cruel"] = {  -- 30 Kaempfe
+        { 17470, 4.8, 13.9, 5.1, 10.1, 100 },
     },
-    ["sunken_temple/dreamscythe"] = {  -- 16 Kaempfe
-        { 12884, 2.2, 11.4, 10.2, 14.7, 100 },
+    ["sunken_temple/atalalarion"] = {  -- 16 Kaempfe
+        { 12887, 7.4, 18.5, 0, 0, 100 },
+        { 6524, 9.8, 19.1, 0, 0, 81 },
     },
-    ["sunken_temple/eranikus"] = {  -- 20 Kaempfe
-        { 12891, 9.2, 21.4, 19.5, 25.6, 100 },
-        { 3391, 10.3, 23.2, 7.3, 19.9, 100 },
-        { 12890, 10.5, 20.1, 0, 0, 100 },
-        { 11876, 12, 30, 0, 0, 100 },
+    ["sunken_temple/dreamscythe"] = {  -- 22 Kaempfe
+        { 12884, 2.3, 8.5, 8.2, 14.6, 100 },
     },
-    ["sunken_temple/jammalan"] = {  -- 20 Kaempfe
-        { 12468, 9.5, 15.9, 0, 0, 100 },
-        { 8376, 13.7, 23.1, 0, 0, 75 },
+    ["sunken_temple/eranikus"] = {  -- 30 Kaempfe
+        { 3391, 8.5, 19.5, 8.2, 19.9, 100 },
+        { 12891, 9.3, 24.5, 0, 0, 100 },
+        { 12890, 11.5, 24.3, 0, 0, 100 },
     },
-    ["sunken_temple/morphaz"] = {  -- 20 Kaempfe
-        { 12884, 1.6, 7.3, 7.3, 15.8, 100 },
-        { 12882, 7.8, 17.2, 0, 0, 100 },
+    ["sunken_temple/jammalan"] = {  -- 30 Kaempfe
+        { 12468, 8.4, 16.3, 0, 0, 83 },
+        { 12492, 9.1, 27.5, 0, 0, 80 },
+        { 8376, 10.4, 20.9, 0, 0, 67 },
     },
-    ["sunken_temple/weaver"] = {  -- 20 Kaempfe
-        { 12884, 1.4, 6.9, 8.5, 14.6, 100 },
-        { 12882, 5.1, 15.8, 0, 0, 55 },
+    ["sunken_temple/morphaz"] = {  -- 30 Kaempfe
+        { 12884, 1.8, 7.1, 7.3, 17.3, 100 },
+        { 12882, 7.3, 18.3, 0, 0, 100 },
     },
-    ["the_deadmines/captain_greenskin"] = {  -- 6 Kaempfe
-        { 5208, 5.8, 10.4, 0, 0, 100 },
-        { 5532, 5.9, 23, 0, 0, 100 },
+    ["sunken_temple/weaver"] = {  -- 30 Kaempfe
+        { 12884, 1.6, 7.6, 0, 0, 100 },
     },
-    ["the_deadmines/edwin_vancleef"] = {  -- 20 Kaempfe
-        { 3391, 5.9, 5.9, 11, 11, 100 },
-        { 5208, 10.8, 10.8, 0, 0, 100 },
+    ["the_deadmines/captain_greenskin"] = {  -- 14 Kaempfe
+        { 5208, 5, 13.2, 0, 0, 100 },
     },
-    ["the_deadmines/gilnid"] = {  -- 20 Kaempfe
-        { 5213, 8.6, 8.6, 0, 0, 100 },
+    ["the_deadmines/cookie"] = {  -- 4 Kaempfe
+        { 6306, 3.2, 17, 0, 0, 100 },
+        { 5174, 11.8, 31.3, 0, 0, 100 },
     },
-    ["the_deadmines/mr_smite"] = {  -- 20 Kaempfe
-        { 6432, 13, 13, 19.5, 19.5, 100 },
-        { 3391, 25.2, 25.2, 0, 0, 100 },
-        { 6435, 39.8, 39.8, 0, 0, 100 },
+    ["the_deadmines/edwin_vancleef"] = {  -- 17 Kaempfe
+        { 3391, 6.5, 11.9, 9.7, 15.8, 87 },
     },
-    ["the_deadmines/rhahkzor"] = {  -- 20 Kaempfe
-        { 6304, 1.6, 1.6, 17, 17, 100 },
+    ["the_deadmines/gilnid"] = {  -- 17 Kaempfe
+        { 5213, 3.9, 12.7, 0, 0, 100 },
     },
-    ["the_deadmines/sneeds_shredder"] = {  -- 20 Kaempfe
-        { 7399, 4.5, 4.5, 0, 0, 100 },
-        { 3603, 11.3, 11.3, 0, 0, 100 },
-        { 5141, 17.6, 17.6, 0, 0, 100 },
-        { 6713, 27.7, 27.7, 0, 0, 100 },
+    ["the_deadmines/mr_smite"] = { n = 16 },  -- gemessen, keine feste Zeit
+    ["the_deadmines/rhahkzor"] = {  -- 21 Kaempfe
+        { 6304, 0, 8.7, 17, 22.8, 100 },
     },
-    ["the_stockade/bazil_thredd"] = {  -- 10 Kaempfe
-        { 7964, 3.6, 12, 0, 0, 100 },
-        { 9128, 6.8, 15, 0, 0, 100 },
+    ["the_deadmines/sneeds_shredder"] = {  -- 23 Kaempfe
+        { 7399, 3.3, 14, 0, 0, 78 },
+        { 3603, 4.7, 18.9, 0, 0, 78 },
     },
-    ["the_stockade/dextren_ward"] = {  -- 6 Kaempfe
-        { 19134, 6.1, 9.8, 0, 0, 83 },
-        { 11976, 6.4, 14.9, 0, 0, 100 },
+    ["the_stockade/bazil_thredd"] = {  -- 18 Kaempfe
+        { 7964, 4.5, 19.5, 0, 0, 100 },
+        { 9128, 7, 15.8, 0, 0, 100 },
     },
-    ["the_stockade/hamhock"] = {  -- 10 Kaempfe
-        { 421, 3.2, 11.8, 6, 13.9, 100 },
-        { 6742, 7.6, 18.9, 0, 0, 100 },
+    ["the_stockade/bruegal"] = { n = 3 },  -- gemessen, keine feste Zeit
+    ["the_stockade/dextren_ward"] = {  -- 13 Kaempfe
+        { 11976, 4.7, 20.5, 0, 0, 100 },
+        { 19134, 5.8, 10, 0, 0, 75 },
     },
-    ["the_stockade/kam_deepfury"] = {  -- 10 Kaempfe
-        { 7164, 2.1, 6.5, 0, 0, 100 },
-        { 8242, 4.8, 14.1, 0, 0, 100 },
+    ["the_stockade/hamhock"] = {  -- 20 Kaempfe
+        { 421, 3.7, 13.8, 0, 0, 85 },
+        { 6742, 7.3, 18.7, 0, 0, 89 },
     },
-    ["the_stockade/targorr"] = {  -- 10 Kaempfe
-        { 3391, 3.5, 8.9, 0, 0, 100 },
+    ["the_stockade/kam_deepfury"] = {  -- 18 Kaempfe
+        { 7164, 1.2, 6.5, 0, 0, 100 },
+        { 8242, 2.4, 10.9, 0, 0, 100 },
     },
-    ["uldaman/ancient_stone_keeper"] = {  -- 20 Kaempfe
-        { 10132, 7.5, 12.7, 0, 0, 100 },
+    ["the_stockade/targorr"] = {  -- 18 Kaempfe
+        { 3391, 3.2, 11, 0, 0, 100 },
     },
-    ["uldaman/archaedas"] = {  -- 8 Kaempfe
-        { 10252, 25.6, 33.1, 0, 0, 100 },
-        { 10258, 49.3, 66.5, 0, 0, 100 },
+    ["uldaman/ancient_stone_keeper"] = {  -- 30 Kaempfe
+        { 10132, 7.5, 15.1, 0, 0, 100 },
     },
-    ["uldaman/galgann"] = {  -- 20 Kaempfe
-        { 11969, 5.1, 18.9, 0, 0, 100 },
+    ["uldaman/archaedas"] = {  -- 19 Kaempfe
+        { 10252, 12.9, 28.7, 0, 0, 100 },
     },
-    ["uldaman/grimlok"] = {  -- 20 Kaempfe
-        { 9532, 0, 6.3, 0, 0, 100 },
-        { 8292, 8.3, 20.2, 8.7, 23.6, 100 },
+    ["uldaman/galgann"] = {  -- 30 Kaempfe
+        { 11969, 5, 19.3, 0, 0, 100 },
+        { 8053, 5.7, 23.3, 0, 0, 100 },
     },
-    ["uldaman/ironaya"] = {  -- 20 Kaempfe
-        { 8374, 2.9, 6.8, 0, 0, 100 },
-        { 10101, 19, 30.5, 0, 0, 85 },
-        { 11876, 23, 36, 0, 0, 84 },
+    ["uldaman/grimlok"] = {  -- 30 Kaempfe
+        { 9532, 0, 5.3, 0, 0, 100 },
+        { 8292, 8.3, 19.4, 8.5, 17.8, 100 },
     },
-    ["uldaman/obsidian_sentinel"] = {  -- 20 Kaempfe
-        { 10061, 4.6, 7.5, 0, 0, 100 },
+    ["uldaman/ironaya"] = {  -- 30 Kaempfe
+        { 10101, 19.7, 29.9, 0, 0, 79 },
+        { 11876, 21.9, 35.6, 0, 0, 70 },
     },
-    ["uldaman/revelosh"] = {  -- 20 Kaempfe
-        { 15801, 0, 6.4, 0, 0, 100 },
-        { 16006, 8.4, 21, 0, 0, 58 },
+    ["uldaman/obsidian_sentinel"] = {  -- 30 Kaempfe
+        { 10061, 4.5, 7.6, 0, 0, 100 },
     },
-    ["uldaman/the_lost_dwarves"] = {  -- 20 Kaempfe
-        { 6268, 6, 9.5, 6.1, 10.9, 80 },
-        { 14516, 8, 17.3, 14, 24.2, 70 },
-        { 8242, 8.2, 25.7, 10.4, 23.3, 100 },
+    ["uldaman/revelosh"] = {  -- 30 Kaempfe
+        { 16006, 9.8, 27.1, 0, 0, 64 },
     },
-    ["upper_blackrock_spire/general_drakkisath"] = {  -- 20 Kaempfe
-        { 16789, 1.2, 4.9, 0, 0, 100 },
-        { 15588, 8.9, 24.2, 0, 0, 100 },
-        { 16805, 11, 29.4, 18.2, 32.7, 100 },
-        { 15754, 11.6, 28.4, 0, 0, 100 },
-        { 12097, 13.8, 29, 0, 0, 100 },
+    ["uldaman/the_lost_dwarves"] = {  -- 30 Kaempfe
+        { 6268, 1.1, 9.1, 6.1, 10.4, 87 },
+        { 8242, 9.3, 22.7, 9.7, 22.6, 100 },
     },
-    ["upper_blackrock_spire/goraluk_anvilcrack"] = {  -- 20 Kaempfe
-        { 15580, 10.2, 26.4, 0, 0, 100 },
+    ["upper_blackrock_spire/general_drakkisath"] = {  -- 30 Kaempfe
+        { 16789, 1.2, 9.6, 0, 0, 100 },
     },
-    ["upper_blackrock_spire/jed_runewatcher"] = { n = 20 },  -- gemessen, keine feste Zeit
-    ["upper_blackrock_spire/lord_valthalak"] = {  -- 20 Kaempfe
-        { 27286, 6, 9.8, 0, 0, 100 },
-        { 27249, 10.9, 16.4, 10.9, 17.7, 100 },
-        { 27382, 93.2, 112.3, 0, 0, 100 },
+    ["upper_blackrock_spire/goraluk_anvilcrack"] = {  -- 30 Kaempfe
+        { 6253, 4.5, 18, 0, 0, 87 },
+        { 15580, 8.1, 19.4, 0, 0, 70 },
     },
-    ["upper_blackrock_spire/pyroguard_emberseer"] = {  -- 20 Kaempfe
-        { 16536, 3.6, 10.4, 0, 0, 100 },
+    ["upper_blackrock_spire/jed_runewatcher"] = { n = 30 },  -- gemessen, keine feste Zeit
+    ["upper_blackrock_spire/lord_valthalak"] = {  -- 30 Kaempfe
+        { 27286, 6.1, 19.4, 0, 0, 100 },
+        { 27249, 10.9, 16, 10.9, 16.9, 100 },
     },
-    ["upper_blackrock_spire/solakar_flamewreath"] = { n = 20 },  -- gemessen, keine feste Zeit
-    ["upper_blackrock_spire/the_beast"] = {  -- 20 Kaempfe
-        { 16636, 0, 16.1, 7.1, 13.4, 100 },
-        { 16785, 6.4, 24.6, 8.7, 19.7, 100 },
-        { 14100, 7.7, 20.3, 16.1, 25.8, 100 },
-        { 16788, 8.4, 17.6, 9.7, 15, 100 },
+    ["upper_blackrock_spire/pyroguard_emberseer"] = {  -- 30 Kaempfe
+        { 16536, 3.6, 9.6, 4.8, 12.3, 100 },
     },
-    ["upper_blackrock_spire/warchief_rend_blackhand"] = {  -- 20 Kaempfe
-        { 16390, 6.6, 20.1, 0, 0, 65 },
-        { 16359, 7.6, 22.6, 0, 0, 70 },
-        { 16328, 15.4, 24.8, 0, 0, 100 },
-        { 15708, 26.3, 42.5, 0, 0, 65 },
-        { 13736, 29, 40.1, 0, 0, 85 },
-        { 15754, 30, 47.8, 0, 0, 65 },
+    ["upper_blackrock_spire/solakar_flamewreath"] = { n = 30 },  -- gemessen, keine feste Zeit
+    ["upper_blackrock_spire/the_beast"] = {  -- 30 Kaempfe
+        { 16788, 8.3, 14.5, 9.7, 16.4, 100 },
     },
-    ["wailing_caverns/kresh"] = { n = 6 },  -- gemessen, keine feste Zeit
-    ["wailing_caverns/lady_anacondra"] = { n = 20 },  -- gemessen, keine feste Zeit
-    ["wailing_caverns/lord_cobrahn"] = {  -- 3 Kaempfe
-        { 7965, 7.1, 20.7, 0, 0, 100 },
+    ["upper_blackrock_spire/warchief_rend_blackhand"] = {  -- 30 Kaempfe
+        { 16390, 7.3, 25, 0, 0, 70 },
+        { 16359, 7.5, 20, 0, 0, 77 },
+        { 13736, 24.8, 40.5, 0, 0, 100 },
+        { 15708, 27.6, 41.7, 0, 0, 100 },
     },
-    ["wailing_caverns/lord_pythas"] = {  -- 3 Kaempfe
-        { 9532, 0, 1, 0, 0, 100 },
-        { 8147, 3.3, 12.2, 33.4, 33.4, 67 },
-        { 700, 6.1, 6.1, 23.2, 23.2, 67 },
+    ["wailing_caverns/kresh"] = { n = 8 },  -- gemessen, keine feste Zeit
+    ["wailing_caverns/lady_anacondra"] = {  -- 6 Kaempfe
+        { 700, 0, 15.1, 0, 0, 100 },
+        { 5187, 1.6, 15.8, 0, 0, 67 },
+        { 8148, 3.8, 12.3, 0, 0, 83 },
     },
-    ["wailing_caverns/lord_serpentis"] = {  -- 3 Kaempfe
-        { 9532, 0, 5.7, 0, 0, 100 },
-        { 6778, 21.9, 31.6, 8.6, 18.3, 100 },
+    ["wailing_caverns/lord_cobrahn"] = { n = 6 },  -- gemessen, keine feste Zeit
+    ["wailing_caverns/lord_pythas"] = {  -- 5 Kaempfe
+        { 9532, 0, 1.2, 0, 0, 100 },
+        { 8147, 3.3, 12.2, 0, 0, 60 },
     },
-    ["wailing_caverns/mutanus"] = {  -- 3 Kaempfe
-        { 8150, 0, 3.7, 0, 0, 100 },
-        { 7967, 6, 14.7, 17.1, 19.5, 100 },
-        { 7399, 12, 17, 0, 0, 100 },
+    ["wailing_caverns/lord_serpentis"] = { n = 5 },  -- gemessen, keine feste Zeit
+    ["wailing_caverns/mutanus"] = {  -- 5 Kaempfe
+        { 8150, 0.5, 3.7, 0, 0, 100 },
+        { 7967, 6.6, 12.7, 17.1, 19.5, 100 },
+        { 7399, 12.6, 16.1, 0, 0, 100 },
     },
-    ["wailing_caverns/skum"] = { n = 3 },  -- gemessen, keine feste Zeit
-    ["wailing_caverns/verdan"] = {  -- 3 Kaempfe
-        { 8142, 15.6, 28.9, 23.5, 23.5, 100 },
+    ["wailing_caverns/skum"] = { n = 5 },  -- gemessen, keine feste Zeit
+    ["wailing_caverns/verdan"] = { n = 5 },  -- gemessen, keine feste Zeit
+    ["zulfarrak/antusul"] = {  -- 30 Kaempfe
+        { 11899, 9.2, 22.9, 0, 0, 100 },
+        { 11894, 9.4, 14.9, 0, 0, 100 },
+        { 8376, 10.8, 16.1, 14.1, 28.2, 100 },
+        { 17843, 14.2, 23.4, 0, 0, 100 },
+        { 15659, 16.8, 33.1, 0, 0, 100 },
+        { 11895, 36.9, 56.5, 0, 0, 89 },
     },
-    ["zulfarrak/antusul"] = {  -- 20 Kaempfe
-        { 8376, 7.1, 15.8, 0, 0, 100 },
-        { 11894, 8.5, 16.6, 0, 0, 100 },
-        { 11899, 9, 26.4, 0, 0, 100 },
-        { 15659, 15.5, 31.9, 0, 0, 75 },
-        { 17843, 16.9, 32, 0, 0, 70 },
+    ["zulfarrak/gahzrilla"] = {  -- 30 Kaempfe
+        { 11902, 12.3, 31, 0, 0, 100 },
+        { 11836, 12.5, 28.7, 0, 0, 100 },
     },
-    ["zulfarrak/hydromancer_velratha"] = {  -- 5 Kaempfe
-        { 12739, 0, 0.9, 5.5, 13.8, 100 },
-        { 15245, 7.3, 15.8, 0, 0, 80 },
+    ["zulfarrak/hydromancer_velratha"] = {  -- 30 Kaempfe
+        { 12491, 7.7, 13.7, 0, 0, 52 },
     },
-    ["zulfarrak/nekrum"] = {  -- 14 Kaempfe
-        { 15537, 0, 1.2, 0, 0, 86 },
-        { 8600, 9.1, 21.3, 0, 0, 86 },
-        { 13704, 9.9, 20.5, 0, 0, 50 },
+    ["zulfarrak/nekrum"] = {  -- 23 Kaempfe
+        { 15537, 0, 2.2, 0, 0, 74 },
+        { 8600, 10.6, 19.6, 0, 0, 83 },
     },
-    ["zulfarrak/sezzziz"] = {  -- 11 Kaempfe
-        { 15537, 0.1, 2.1, 3.6, 10.7, 100 },
-        { 8600, 9.4, 17.6, 0, 0, 64 },
-        { 12039, 11.5, 21.4, 0, 0, 55 },
-        { 8362, 11.6, 23.8, 0, 0, 55 },
+    ["zulfarrak/sezzziz"] = {  -- 13 Kaempfe
+        { 15537, 0.1, 2.3, 0, 0, 100 },
+        { 8362, 9.4, 23.6, 0, 0, 62 },
+        { 12039, 10.1, 23.8, 0, 0, 54 },
     },
-    ["zulfarrak/theka"] = {  -- 20 Kaempfe
-        { 8600, 10, 23.4, 7.3, 20.7, 100 },
+    ["zulfarrak/theka"] = {  -- 30 Kaempfe
+        { 8600, 8.7, 20.8, 0, 0, 100 },
     },
-    ["zulfarrak/ukorz"] = {  -- 20 Kaempfe
-        { 7366, 0.7, 3, 0, 0, 100 },
-        { 15623, 7.4, 15.5, 7.8, 15.6, 100 },
-        { 11837, 9, 22.5, 9.7, 20.1, 100 },
+    ["zulfarrak/ukorz"] = {  -- 30 Kaempfe
+        { 7366, 0.8, 4.6, 0, 0, 100 },
+        { 15623, 8.8, 16.9, 7.8, 18.2, 100 },
     },
-    ["zulfarrak/zumrah"] = {  -- 20 Kaempfe
-        { 12739, 0, 4.7, 0, 0, 100 },
-        { 15245, 9.9, 27.8, 0, 0, 85 },
-        { 11086, 13, 28.9, 0, 0, 100 },
-        { 12491, 17, 32, 0, 0, 100 },
+    ["zulfarrak/zumrah"] = {  -- 30 Kaempfe
+        { 12739, 0, 4.6, 0, 0, 100 },
+        { 12491, 15.1, 26.1, 0, 0, 100 },
     },
 }

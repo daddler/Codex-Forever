@@ -27,6 +27,7 @@ WeintCodex_ChangelogData = {
         notes   = {
             "|cff7C6CFFBosskämpfe: die Vorhersage bleibt dran|r: Fähigkeiten, die zu einem festen Zeitpunkt kommen, hörten nach der ersten Leiste auf – danach kam nichts mehr, wenn das Spiel den Zauber nicht beim Namen nannte. Jetzt steht so eine Fähigkeit kurz auf „jetzt“, und die nächste Leiste folgt.",
             "|cff7C6CFFNeue Daten von Spielern|r: Quests mit Gebern und Zielen, Herkunft der Rezepte, Beute aus Barrow Deeps und Onyxias Hort, zwei weitere Fähigkeiten von Onyxia und die Bosspunkte auf der Karte von Hyjal Summit sind auf dem neuesten Stand.",
+            "|cff7C6CFFBosszeiten neu gemessen|r: die Zeiten der Bossfähigkeiten in Dungeons und Raids kommen jetzt aus bis zu 30 echten Kämpfen je Boss. Manche Zeiten beruhten bisher auf einem einzigen, vielfach hochgeladenen Kampf und wirkten genauer, als sie sind – die Fenster sind jetzt ehrlicher, und Bosse wie Minloth haben ihre Zeiten wieder.",
             "|cff7C6CFFKeine Mahnung mehr zur Interaktionstaste|r: das Glitzern an Kräutern und Erzen und das Angeln mit einer Taste ließen das Spiel ständig daran erinnern, der Interaktionstaste eine Taste zuzuweisen. Dieser Hinweis schließt sich jetzt sofort – alle anderen Hinweise des Spiels bleiben.",
             "|cff7C6CFFHyjal Summit als gezeichnete Karte|r: alle vier Bereiche des Schlachtzugs gibt es jetzt auch als Zeichnung von Santiago Reyes, mit den Bossen darauf – wie bei den neuen Dungeons. Blätterst du weiter, kommt wie bisher das Gelände aus den Kartenbildern des Spiels.",
         },

@@ -1295,8 +1295,9 @@ Punkt hätte die Luft für den nächsten Bereich aufgebraucht. Siehe
   Besitzers („IDs und Zeiten übernehmen“) **nur Nummern**: Encounter-, NPC- und
   Zaubernummern sowie gemessene Sekunden der Raidkämpfe
   (`data/boss_timers_live.lua`, `data/raids.lua`), nie Code, Text oder Ton.
-  Seit 1.1.3.0 Zeiten der Bossfähigkeiten für 205 von 264 Dungeonbossen (21 weitere
-  gemessen ohne feste Zeit) aus
+  Seit 1.1.3.0 Zeiten der Bossfähigkeiten aus (Stand 13.12.2026, doppelt
+  hochgeladene Kämpfe nur einmal gezählt: 206 Dungeonbosse mit Zeiten, 33
+  gemessen ohne feste Zeit)
   öffentlichen Kampfaufzeichnungen (Warcraft Logs Forever, nur Zahlen,
   `data/boss_timers_logs.lua`, erzeugt) – siehe `docs/systems/ui.md`,
   Abschnitt *Bosskämpfe*.
