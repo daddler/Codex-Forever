@@ -15,14 +15,22 @@
 -- dem Boss zugeordnet; Lage `community`, im Spiel nicht geprueft):
 --   WeintCodex.RaidPins[Instanz] = { { Schlachtzug, Boss, Ebene, x, y, "n" }, ... }
 -- Getrennt von WeintCodex.DungeonPins: dort ist Feld 1 ein Dungeon.
+-- Ebenen mit `files`: Zeichnungen von Santiago Reyes (media/dungeonmaps/,
+-- seine Erlaubnis und Bedingungen in data/dungeonmaps_forever.lua; Nennung
+-- unter der Karte, Wasserzeichen unveraendert), vor den Kacheln des Clients.
 --------------------------------------------------
 
 WeintCodex = WeintCodex or {}
+local PATH = "Interface\\AddOns\\WeintCodex\\media\\dungeonmaps\\"
 WeintCodex.RaidMapData = {
     SOURCE = { kind = "community", label = "Kartenkacheln des Spiels, von Spielern zusammengestellt" },
     MAPS = {
         [2981] = { name = "Hyjal Summit", raid = true, floors = {
-            { name = "Hyjal Summit", w = 1280, h = 1024, place = {
+            { name = "Hyjal Summit", files = { PATH .. "2981_a", PATH .. "2981_b" }, h = 683, credit = "Karte: Santiago Reyes – Atlas de Azeroth: Forever" },
+            { name = "The Undergrove", files = { PATH .. "2981_3_a", PATH .. "2981_3_b" }, h = 683, credit = "Karte: Santiago Reyes – Atlas de Azeroth: Forever" },
+            { name = "Emerald Antechamber", files = { PATH .. "2981_4_a", PATH .. "2981_4_b" }, h = 683, credit = "Karte: Santiago Reyes – Atlas de Azeroth: Forever" },
+            { name = "Dreambound Pinnacle", files = { PATH .. "2981_2_a", PATH .. "2981_2_b" }, h = 683, credit = "Karte: Santiago Reyes – Atlas de Azeroth: Forever" },
+            { name = "Hyjal Summit", w = 1280, h = 1024, credit = "Gelände aus den Kartenbildern des Spiels", place = {
                 { 7268890, 0, 0, 256, 256 },
                 { 7268892, 256, 0, 256, 256 },
                 { 7268950, 512, 0, 256, 256 },
@@ -44,7 +52,7 @@ WeintCodex.RaidMapData = {
                 { 7268970, 768, 768, 256, 256 },
                 { 7268972, 1024, 768, 256, 256 },
             } },
-            { name = "The Undergrove", w = 2752, h = 1230, place = {
+            { name = "The Undergrove", w = 2752, h = 1230, credit = "Gelände aus den Kartenbildern des Spiels", place = {
                 { 8415710, 0, 768, 256, 256 },
                 { 8415714, 256, 768, 256, 256 },
                 { 8415717, 512, 768, 256, 256 },
@@ -86,7 +94,7 @@ WeintCodex.RaidMapData = {
                 { 8111132, 1213, 283, 256, 256 },
                 { 8111134, 1469, 283, 256, 256 },
             } },
-            { name = "Emerald Antechamber", w = 843, h = 768, flip = true, place = {
+            { name = "Emerald Antechamber", w = 843, h = 768, flip = true, credit = "Gelände aus den Kartenbildern des Spiels", place = {
                 { 8112652, 512, 0, 256, 256 },
                 { 8112657, 256, 0, 256, 256 },
                 { 8415383, 0, 0, 256, 256 },
@@ -97,7 +105,7 @@ WeintCodex.RaidMapData = {
                 { 8415389, 256, 512, 256, 256 },
                 { 8112669, 586, 159, 256, 256 },
             } },
-            { name = "Dreambound Pinnacle", w = 1280, h = 1280, place = {
+            { name = "Dreambound Pinnacle", w = 1280, h = 1280, credit = "Gelände aus den Kartenbildern des Spiels", place = {
                 { 7303510, 0, 0, 256, 256 },
                 { 7303512, 256, 0, 256, 256 },
                 { 7303570, 512, 0, 256, 256 },
@@ -126,7 +134,7 @@ WeintCodex.RaidMapData = {
             } },
         } },
         [3052] = { name = "The Barrow Deeps", raid = true, floors = {
-            { name = "The Barrow Deeps", w = 1024, h = 768, place = {
+            { name = "The Barrow Deeps", w = 1024, h = 768, credit = "Gelände aus den Kartenbildern des Spiels", place = {
                 { 7642971, 0, 0, 256, 256 },
                 { 7642973, 256, 0, 256, 256 },
                 { 7643021, 512, 0, 256, 256 },
@@ -146,19 +154,32 @@ WeintCodex.RaidMapData = {
 
 WeintCodex.RaidPins = {
     [2981] = {
-        { "hyjal_summit", "tracker_stillwind", 1, 0.195, 0.603, "n" },
-        { "hyjal_summit", "elder_minderel", 1, 0.271, 0.631, "n" },
-        { "hyjal_summit", "anara_chillwind", 1, 0.322, 0.492, "n" },
-        { "hyjal_summit", "bandalar", 1, 0.374, 0.368, "n" },
-        { "hyjal_summit", "old_gloomlurker", 1, 0.465, 0.227, "n" },
-        { "hyjal_summit", "ancient_of_decay", 1, 0.514, 0.370, "n" },
-        { "hyjal_summit", "time_lost_battalion", 1, 0.646, 0.368, "n" },
-        { "hyjal_summit", "sylvesteris_dusksong", 1, 0.749, 0.364, "n" },
-        { "hyjal_summit", "gharalis_the_abyssal", 2, 0.277, 0.454, "n" },
-        { "hyjal_summit", "kathris_the_haunted", 2, 0.889, 0.471, "n" },
-        { "hyjal_summit", "nythus_the_dreambound", 3, 0.480, 0.303, "n" },
-        { "hyjal_summit", "council_of_thorns", 3, 0.548, 0.307, "n" },
-        { "hyjal_summit", "the_wild_king", 4, 0.447, 0.597, "n" },
+        { "hyjal_summit", "tracker_stillwind", 1, 0.151, 0.869, "n" },
+        { "hyjal_summit", "elder_minderel", 1, 0.261, 0.934, "n" },
+        { "hyjal_summit", "anara_chillwind", 1, 0.333, 0.703, "n" },
+        { "hyjal_summit", "bandalar", 1, 0.401, 0.503, "n" },
+        { "hyjal_summit", "old_gloomlurker", 1, 0.519, 0.272, "n" },
+        { "hyjal_summit", "ancient_of_decay", 1, 0.586, 0.506, "n" },
+        { "hyjal_summit", "time_lost_battalion", 1, 0.765, 0.503, "n" },
+        { "hyjal_summit", "sylvesteris_dusksong", 1, 0.909, 0.501, "n" },
+        { "hyjal_summit", "gharalis_the_abyssal", 2, 0.410, 0.395, "n" },
+        { "hyjal_summit", "kathris_the_haunted", 2, 0.789, 0.760, "n" },
+        { "hyjal_summit", "nythus_the_dreambound", 3, 0.579, 0.635, "n" },
+        { "hyjal_summit", "council_of_thorns", 3, 0.632, 0.640, "n" },
+        { "hyjal_summit", "the_wild_king", 4, 0.513, 0.535, "n" },
+        { "hyjal_summit", "tracker_stillwind", 5, 0.195, 0.603, "n" },
+        { "hyjal_summit", "elder_minderel", 5, 0.271, 0.631, "n" },
+        { "hyjal_summit", "anara_chillwind", 5, 0.322, 0.492, "n" },
+        { "hyjal_summit", "bandalar", 5, 0.374, 0.368, "n" },
+        { "hyjal_summit", "old_gloomlurker", 5, 0.465, 0.227, "n" },
+        { "hyjal_summit", "ancient_of_decay", 5, 0.514, 0.370, "n" },
+        { "hyjal_summit", "time_lost_battalion", 5, 0.646, 0.368, "n" },
+        { "hyjal_summit", "sylvesteris_dusksong", 5, 0.749, 0.364, "n" },
+        { "hyjal_summit", "gharalis_the_abyssal", 6, 0.277, 0.454, "n" },
+        { "hyjal_summit", "kathris_the_haunted", 6, 0.889, 0.471, "n" },
+        { "hyjal_summit", "nythus_the_dreambound", 7, 0.480, 0.303, "n" },
+        { "hyjal_summit", "council_of_thorns", 7, 0.548, 0.307, "n" },
+        { "hyjal_summit", "the_wild_king", 8, 0.447, 0.597, "n" },
     },
     [3052] = {
         { "barrow_deeps", "well_of_sorrow", 1, 0.225, 0.373, "n" },

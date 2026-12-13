@@ -25642,7 +25642,8 @@ do
         -- data/raids.lua.
         local RD = WeintCodex.RaidData
         for _, r in ipairs(RD.All()) do
-            if r.id == "hyjal_summit" then assert(D.MAPS[r.instance] and #D.MAPS[r.instance].floors == 4, "Hyjal: Karte fehlt") end
+            -- 1.1.13.1: vier Zeichnungen von Santiago Reyes vor den vier Ebenen aus Kacheln.
+            if r.id == "hyjal_summit" then assert(D.MAPS[r.instance] and #D.MAPS[r.instance].floors == 8, "Hyjal: Karte fehlt") end
             if r.id == "barrow_deeps" then assert(D.MAPS[r.instance] and #D.MAPS[r.instance].floors == 1, "Barrow Deeps: Karte fehlt") end
         end
         local oII, oGI, oWM = _G.IsInInstance, _G.GetInstanceInfo, _G.WorldMapFrame
@@ -25664,12 +25665,30 @@ do
         -- 1.1.10.0: Hyjal - die Hoehlen haben 40 Kacheln, mehr als die zwoelf Plaetze.
         _G.GetInstanceInfo = function() return "Hyjal", "raid", 1, "", 20, 0, false, 2981 end
         assert(DM.Refresh() == true and DM.view:IsShown(), "Raidkarte nicht gezeigt")
-        DM.ShowFloor(2)
-        local cav = D.MAPS[2981].floors[2]
-        assert(#DM.view.tiles >= #cav.place and DM.view.tiles[#cav.place]:IsShown(), "Hoehlen: Kacheln fehlen")
+        DM.ShowFloor(6)
+        local cav = D.MAPS[2981].floors[6]
+        assert(cav.place and #DM.view.tiles >= #cav.place and DM.view.tiles[#cav.place]:IsShown(), "Hoehlen: Kacheln fehlen")
+        assert(DM.view.credit:IsShown() and DM.view.credit:GetText():find("Kartenbildern des Spiels", 1, true), "Kacheln ohne Herkunft")
         DM.Layout()
         DM.ShowFloor(1)
         assert(not DM.view.tiles[#cav.place]:IsShown(), "Kacheln der vorigen Ebene bleiben stehen")
+        -- 1.1.13.1: Ebene 1 ist die Zeichnung, mit Nennung des Zeichners, zwei Bilder.
+        local drawn = 0
+        for i, f in ipairs(D.MAPS[2981].floors) do
+            if f.files then
+                drawn = drawn + 1
+                assert(i <= 4 and f.h == 683 and f.credit:find("Santiago Reyes", 1, true), "Zeichnung falsch: " .. i)
+                for _, file in ipairs(f.files) do
+                    local disk = file:gsub("^Interface\\AddOns\\WeintCodex\\", ""):gsub("\\", "/") .. ".blp"
+                    local fh = io.open(ROOT .. "/" .. disk, "rb")
+                    assert(fh, "Bild fehlt: " .. disk)
+                    fh:close()
+                end
+            end
+        end
+        assert(drawn == 4, "Zeichnungen von Hyjal: " .. drawn)
+        assert(DM.view.credit:GetText():find("Santiago Reyes", 1, true) and DM.view.tiles[1]:IsShown()
+            and DM.view.tiles[2]:IsShown() and not DM.view.tiles[3]:IsShown(), "Zeichnung von Hyjal nicht gezeigt")
         -- Bosspunkte der Raids: jeder kennt seinen Boss, liegt auf einer Ebene der Karte.
         local RP, rn = WeintCodex.RaidPins, 0
         for inst, list in pairs(RP or {}) do
@@ -25680,7 +25699,7 @@ do
                 assert(p[4] > 0 and p[4] < 1 and p[5] > 0 and p[5] < 1 and p[6] == "n", "Raidpunkt falsch: " .. p[2])
             end
         end
-        assert(rn == 21, "Raidpunkte: " .. rn)
+        assert(rn == 34, "Raidpunkte: " .. rn)
         local seen1 = 0
         for _, p in ipairs(RP[2981]) do if p[3] == 1 then seen1 = seen1 + 1 end end
         DM.view.page:SetSize(640, 512)

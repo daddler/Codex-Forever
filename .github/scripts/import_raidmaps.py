@@ -28,6 +28,15 @@ wird er wie in MapUtils umgerechnet: Zeichnung -> Welt ueber die Grenzen in
 shared/InstanceMap/instance_pos_data.lua, Welt -> Kachelbild ueber wx/wy/ps
 bzw. affine. Nur Zahlen, kein Code.
 
+1.1.13.1 (Wunsch: die Zeichnungen von Santiago Reyes fuer Hyjal Summit, auf
+https://www.sreyesmaps.com/mapas/la-cima-hyjal veroeffentlicht): liegt eine
+Ebene der Zeichnung gepackt in media/dungeonmaps/<Schluessel>_a/_b.blp
+(make_dungeonmaps.py, Bilder unveraendert aus MapUtils' media/, dort mit
+Nennung des Zeichners - wie Atal'Hakkar 1.0.10.8), kommt sie als Ebene VOR
+die Kacheln, mit den Bosspunkten so, wie MapUtils sie fuer die Zeichnung
+fuehrt (ohne Umrechnung). Ohne gepackte Datei keine Ebene - nie ein Bild,
+das der Client nicht findet.
+
 Aufruf:
     python3 -I .github/scripts/import_raidmaps.py <MapUtils-Ordner>
 """
@@ -37,6 +46,14 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "data", "raidmaps.lua")
+DRAWN_DIR = os.path.join(ROOT, "media", "dungeonmaps")
+DRAWN_H = 683
+CREDIT_DRAWN = "Karte: Santiago Reyes – Atlas de Azeroth: Forever"
+CREDIT_TILES = "Gelände aus den Kartenbildern des Spiels"
+
+
+def has_drawn(key):
+    return all(os.path.exists(os.path.join(DRAWN_DIR, "%s_%s.blp" % (key, part))) for part in ("a", "b"))
 
 
 def lua_str(s):
@@ -132,9 +149,12 @@ def main():
         if inst not in raid_insts:
             continue
         floors = []
+        drawn = []
         for fm in re.finditer(r'\{(\d+|"\d+_\d+"), "([^"]*)", [A-Z_]+\}', body):
             key = fm.group(1).strip('"')
             pkey = art_key(key)
+            if has_drawn(key):
+                drawn.append((fm.group(2), 1024, DRAWN_H, False, None, pkey, key))
             mm = mini.get(pkey)
             if not mm or mm["kind"] not in ("adt", "adt180") or not mm["place"]:
                 print("Ebene ohne Kacheln des Clients:", key)
@@ -142,9 +162,9 @@ def main():
             b = bounds.get(key)
             if b:
                 proj[pkey] = (b, mm)
-            floors.append((fm.group(2), mm["w"], mm["h"], mm["kind"] == "adt180", mm["place"], pkey))
-        if floors:
-            maps.append((inst, iname, floors))
+            floors.append((fm.group(2), mm["w"], mm["h"], mm["kind"] == "adt180", mm["place"], pkey, None))
+        if floors or drawn:
+            maps.append((inst, iname, drawn + floors))
     for m in re.finditer(r'data\.art\[(\d+)\] = \{\n\t"([^"]+)",\n\t\{\n(.*?)\n\t\},\n\}', text, re.S):
         inst, iname, body = int(m.group(1)), m.group(2), m.group(3)
         floors = []
@@ -166,7 +186,7 @@ def main():
                     pkey = int(a) * 1000 + int(b)
                 else:
                     pkey = int(key)
-                floors.append((fname, w, h, kind == "adt180", place, pkey))
+                floors.append((fname, w, h, kind == "adt180", place, pkey, None))
         if floors:
             maps.append((inst, iname, floors))
     if not maps:
@@ -193,21 +213,25 @@ def main():
         rows = []
         key = int(m.group(1))
         for b in re.finditer(r'\{"boss", ([0-9.]+), ([0-9.]+), (\d+)(?:, minimap = \{([0-9.]+), ([0-9.]+)\})?\}', m.group(2)):
-            x, y = float(b.group(1)), float(b.group(2))
+            u, v = float(b.group(1)), float(b.group(2))
+            x, y = u, v
             if b.group(4):
                 x, y = float(b.group(4)), float(b.group(5))
             elif key in proj:
                 x, y = project(proj[key], x, y)
-            rows.append((x, y, int(b.group(3))))
+            rows.append((x, y, int(b.group(3)), u, v))
         pins_by_key[key] = rows
     pins = {}
     unknown = []
     for inst, _, floors in maps:
         for fi, fl in enumerate(floors, 1):
-            for x, y, npc in pins_by_key.get(fl[5], []):
+            for x, y, npc, u, v in pins_by_key.get(fl[5], []):
                 if npc not in npc_of:
                     unknown.append((inst, npc))
                     continue
+                # Zeichnung: Lage so, wie MapUtils sie fuer das Bild fuehrt.
+                if fl[6]:
+                    x, y = u, v
                 pins.setdefault(inst, []).append((npc_of[npc][0], npc_of[npc][1], fi, x, y))
     if unknown:
         print("Bosspunkte ohne Boss in data/raids.lua (weggelassen):", unknown)
@@ -230,17 +254,25 @@ def main():
     out.append("-- dem Boss zugeordnet; Lage `community`, im Spiel nicht geprueft):")
     out.append("--   WeintCodex.RaidPins[Instanz] = { { Schlachtzug, Boss, Ebene, x, y, \"n\" }, ... }")
     out.append("-- Getrennt von WeintCodex.DungeonPins: dort ist Feld 1 ein Dungeon.")
+    out.append("-- Ebenen mit `files`: Zeichnungen von Santiago Reyes (media/dungeonmaps/,")
+    out.append("-- seine Erlaubnis und Bedingungen in data/dungeonmaps_forever.lua; Nennung")
+    out.append("-- unter der Karte, Wasserzeichen unveraendert), vor den Kacheln des Clients.")
     out.append("--------------------------------------------------")
     out.append("")
     out.append("WeintCodex = WeintCodex or {}")
+    out.append('local PATH = "Interface\\\\AddOns\\\\WeintCodex\\\\media\\\\dungeonmaps\\\\"')
     out.append("WeintCodex.RaidMapData = {")
     out.append('    SOURCE = { kind = "community", label = "Kartenkacheln des Spiels, von Spielern zusammengestellt" },')
     out.append("    MAPS = {")
     for inst, iname, floors in maps:
         out.append("        [%d] = { name = %s, raid = true, floors = {" % (inst, lua_str(iname)))
-        for fname, w, h, flip, place, _ in floors:
-            head = "            { name = %s, w = %d, h = %d%s, place = {" % (
-                lua_str(fname or iname), w, h, ", flip = true" if flip else "")
+        for fname, w, h, flip, place, _, dkey in floors:
+            if dkey:
+                out.append('            { name = %s, files = { PATH .. "%s_a", PATH .. "%s_b" }, h = %d, credit = %s },' % (
+                    lua_str(fname or iname), dkey, dkey, h, lua_str(CREDIT_DRAWN)))
+                continue
+            head = "            { name = %s, w = %d, h = %d%s, credit = %s, place = {" % (
+                lua_str(fname or iname), w, h, ", flip = true" if flip else "", lua_str(CREDIT_TILES))
             out.append(head)
             for fid, x, y, tw, th in place:
                 out.append("                { %d, %d, %d, %d, %d }," % (fid, x, y, tw, th))
