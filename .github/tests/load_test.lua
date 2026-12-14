@@ -25759,7 +25759,8 @@ do
         for _, r in ipairs(RD.All()) do
             -- 1.1.13.0: vier Zeichnungen von Santiago Reyes vor den vier Ebenen aus Kacheln.
             if r.id == "hyjal_summit" then assert(D.MAPS[r.instance] and #D.MAPS[r.instance].floors == 8, "Hyjal: Karte fehlt") end
-            if r.id == "barrow_deeps" then assert(D.MAPS[r.instance] and #D.MAPS[r.instance].floors == 1, "Barrow Deeps: Karte fehlt") end
+            -- 1.1.17.0: drei Zeichnungen von Santiago Reyes vor der Ebene aus Kacheln.
+            if r.id == "barrow_deeps" then assert(D.MAPS[r.instance] and #D.MAPS[r.instance].floors == 4, "Barrow Deeps: Karte fehlt") end
         end
         local oII, oGI, oWM = _G.IsInInstance, _G.GetInstanceInfo, _G.WorldMapFrame
         -- Ebenen des Spiels und Zeichnungen allein (ohne Lageplan, 1.0.11.0 eigener Test).
@@ -25802,6 +25803,26 @@ do
             end
         end
         assert(drawn == 4, "Zeichnungen von Hyjal: " .. drawn)
+        -- 1.1.17.0: Barrow Deeps - drei Zeichnungen, dann die Kacheln; die Bosse der
+        -- Gefaengnisebenen (ohne eigene Kacheln) stehen auch auf dem Gelaende.
+        local bd = 0
+        for i, f in ipairs(D.MAPS[3052].floors) do
+            if f.files then
+                bd = bd + 1
+                assert(i <= 3 and f.credit:find("Santiago Reyes", 1, true), "Zeichnung Barrow Deeps falsch: " .. i)
+                for _, file in ipairs(f.files) do
+                    local disk = file:gsub("^Interface\\AddOns\\WeintCodex\\", ""):gsub("\\", "/") .. ".blp"
+                    local fh = io.open(ROOT .. "/" .. disk, "rb")
+                    assert(fh, "Bild fehlt: " .. disk)
+                    fh:close()
+                end
+            end
+        end
+        assert(bd == 3 and D.MAPS[3052].floors[4].place, "Zeichnungen von Barrow Deeps: " .. bd)
+        local onFloor = {}
+        for _, p in ipairs(WeintCodex.RaidPins[3052]) do onFloor[p[3]] = (onFloor[p[3]] or 0) + 1 end
+        assert(onFloor[1] == 5 and onFloor[2] == 2 and onFloor[3] == 1 and onFloor[4] == 8,
+            "Bosse Barrow Deeps je Ebene: " .. tostring(onFloor[1]) .. "/" .. tostring(onFloor[2]) .. "/" .. tostring(onFloor[3]) .. "/" .. tostring(onFloor[4]))
         assert(DM.view.credit:GetText():find("Santiago Reyes", 1, true) and DM.view.tiles[1]:IsShown()
             and DM.view.tiles[2]:IsShown() and not DM.view.tiles[3]:IsShown(), "Zeichnung von Hyjal nicht gezeigt")
         -- Bosspunkte der Raids: jeder kennt seinen Boss, liegt auf einer Ebene der Karte.
@@ -25814,7 +25835,7 @@ do
                 assert(p[4] > 0 and p[4] < 1 and p[5] > 0 and p[5] < 1 and p[6] == "n", "Raidpunkt falsch: " .. p[2])
             end
         end
-        assert(rn == 34, "Raidpunkte: " .. rn)
+        assert(rn == 42, "Raidpunkte: " .. rn)
         local seen1 = 0
         for _, p in ipairs(RP[2981]) do if p[3] == 1 then seen1 = seen1 + 1 end end
         DM.view.page:SetSize(640, 512)

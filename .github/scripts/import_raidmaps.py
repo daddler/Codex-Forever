@@ -142,6 +142,12 @@ def main():
     mini = read_minimap(src)
     bounds = read_bounds(src)
     proj = {}
+    alias = {}
+    art_of = {}
+    mmtext_path = os.path.join(src, "data", "classic", "instanceminimap.lua")
+    if os.path.exists(mmtext_path):
+        for am in re.finditer(r'MM\.art\["(\d+(?:_\d+)?)"\] = \{(\d+), 0\}', open(mmtext_path, encoding="utf-8").read()):
+            art_of[am.group(1)] = int(am.group(2))
     maps = []
     # 1.1.13.0: Zeichnungen (ohne Kacheln) -> Kacheln aus der Minikarte.
     for m in re.finditer(r'data\.art\[(\d+)\] = \{"([^"]+)", \{(.*?)\}\}\n', text):
@@ -157,7 +163,18 @@ def main():
                 drawn.append((fm.group(2), 1024, DRAWN_H, False, None, pkey, key))
             mm = mini.get(pkey)
             if not mm or mm["kind"] not in ("adt", "adt180") or not mm["place"]:
-                print("Ebene ohne Kacheln des Clients:", key)
+                # 1.1.17.0: MapUtils legt manche Ebene nur als Zeichnung an und zeigt
+                # als Gelaende die Kacheln einer anderen (MM.art["3052_2"] = {3052, 0}).
+                # Dann landen ihre Bosse ueber ihre eigenen Grenzen auf jenen Kacheln.
+                tgt = art_of.get(key)
+                tmm = mini.get(tgt) if tgt else None
+                b = bounds.get(key)
+                if tgt and tgt != pkey and tmm and tmm["kind"] in ("adt", "adt180") and tmm["place"] and b:
+                    proj[pkey] = (b, tmm)
+                    alias.setdefault(tgt, []).append(pkey)
+                    print("Ebene ohne eigene Kacheln, Bosse auf %s:" % tgt, key)
+                else:
+                    print("Ebene ohne Kacheln des Clients:", key)
                 continue
             b = bounds.get(key)
             if b:
@@ -225,7 +242,11 @@ def main():
     unknown = []
     for inst, _, floors in maps:
         for fi, fl in enumerate(floors, 1):
-            for x, y, npc, u, v in pins_by_key.get(fl[5], []):
+            rows = list(pins_by_key.get(fl[5], []))
+            if not fl[6]:
+                for other in alias.get(fl[5], []):
+                    rows += pins_by_key.get(other, [])
+            for x, y, npc, u, v in rows:
                 if npc not in npc_of:
                     unknown.append((inst, npc))
                     continue

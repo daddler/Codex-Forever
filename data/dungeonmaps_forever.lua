@@ -25,6 +25,8 @@
 -- unveraendert. Die beiden Schlachtzuege fehlten dort noch; seit 1.1.13.0
 -- stehen seine vier Zeichnungen von Hyjal Summit in data/raidmaps.lua
 -- (erzeugt, vor den Kacheln des Clients, dieselben Bedingungen).
+-- Seit 1.1.17.0 ebenso seine drei Zeichnungen von Barrow Deeps
+-- (veroeffentlicht unter /mapas/las-cavernas-del-tumulo, geprueft 14.12.2026).
 --
 -- Bilder: media/dungeonmaps/<name>_a.blp (Zeilen 0-511) und _b.blp
 -- (512-767), DXT1, gebaut mit .github/scripts/make_dungeonmaps.py aus den

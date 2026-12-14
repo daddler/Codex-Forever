@@ -2,7 +2,7 @@
 -- WeintCodex :: Karten der Forever-Schlachtzuege (Bildnummern des Clients)
 --------------------------------------------------
 -- ERZEUGT von .github/scripts/import_raidmaps.py - nicht von Hand aendern.
--- HERKUNFT (nur fuer Betreuer): MapUtils 1.10.43 (GPL-3.0),
+-- HERKUNFT (nur fuer Betreuer): MapUtils 1.10.49 (GPL-3.0),
 -- data/forever/instances.lua - nur Zahlen: welche Kachel des Clients an
 -- welcher Stelle einer Ebene liegt. Art `community`. Die Bilder liegen im
 -- Client; WeintCodex liefert keines aus. Laesst sich eine Kachel nicht
@@ -134,6 +134,9 @@ WeintCodex.RaidMapData = {
             } },
         } },
         [3052] = { name = "The Barrow Deeps", raid = true, floors = {
+            { name = "The Barrow Deeps", files = { PATH .. "3052_a", PATH .. "3052_b" }, h = 683, credit = "Karte: Santiago Reyes – Atlas de Azeroth: Forever" },
+            { name = "Vor'danaar Prison", files = { PATH .. "3052_2_a", PATH .. "3052_2_b" }, h = 683, credit = "Karte: Santiago Reyes – Atlas de Azeroth: Forever" },
+            { name = "The Shadow Expanse", files = { PATH .. "3052_3_a", PATH .. "3052_3_b" }, h = 683, credit = "Karte: Santiago Reyes – Atlas de Azeroth: Forever" },
             { name = "The Barrow Deeps", w = 1024, h = 768, credit = "Gelände aus den Kartenbildern des Spiels", place = {
                 { 7642971, 0, 0, 256, 256 },
                 { 7642973, 256, 0, 256, 256 },
@@ -182,14 +185,22 @@ WeintCodex.RaidPins = {
         { "hyjal_summit", "the_wild_king", 8, 0.447, 0.597, "n" },
     },
     [3052] = {
-        { "barrow_deeps", "well_of_sorrow", 1, 0.225, 0.373, "n" },
-        { "barrow_deeps", "khalith_dreadspinner", 1, 0.363, 0.240, "n" },
-        { "barrow_deeps", "deepscar_matriarch", 1, 0.388, 0.510, "n" },
-        { "barrow_deeps", "amethrax", 1, 0.490, 0.510, "n" },
-        { "barrow_deeps", "elder_tangleclaw", 1, 0.510, 0.749, "n" },
-        { "barrow_deeps", "dellynar_songwood", 1, 0.543, 0.386, "n" },
-        { "barrow_deeps", "ravus_and_darlissa", 1, 0.553, 0.640, "n" },
-        { "barrow_deeps", "sonya_darkhallow", 1, 0.710, 0.346, "n" },
+        { "barrow_deeps", "well_of_sorrow", 1, 0.429, 0.294, "n" },
+        { "barrow_deeps", "khalith_dreadspinner", 1, 0.598, 0.109, "n" },
+        { "barrow_deeps", "deepscar_matriarch", 1, 0.601, 0.497, "n" },
+        { "barrow_deeps", "amethrax", 1, 0.752, 0.478, "n" },
+        { "barrow_deeps", "elder_tangleclaw", 1, 0.763, 0.787, "n" },
+        { "barrow_deeps", "dellynar_songwood", 2, 0.379, 0.270, "n" },
+        { "barrow_deeps", "ravus_and_darlissa", 2, 0.398, 0.840, "n" },
+        { "barrow_deeps", "sonya_darkhallow", 3, 0.491, 0.591, "n" },
+        { "barrow_deeps", "well_of_sorrow", 4, 0.228, 0.373, "n" },
+        { "barrow_deeps", "khalith_dreadspinner", 4, 0.370, 0.235, "n" },
+        { "barrow_deeps", "deepscar_matriarch", 4, 0.388, 0.510, "n" },
+        { "barrow_deeps", "amethrax", 4, 0.499, 0.510, "n" },
+        { "barrow_deeps", "elder_tangleclaw", 4, 0.508, 0.740, "n" },
+        { "barrow_deeps", "dellynar_songwood", 4, 0.543, 0.386, "n" },
+        { "barrow_deeps", "ravus_and_darlissa", 4, 0.553, 0.640, "n" },
+        { "barrow_deeps", "sonya_darkhallow", 4, 0.710, 0.346, "n" },
     },
 }
 

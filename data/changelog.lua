@@ -22,6 +22,16 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.17.0",
+        date    = "14.12.2026",
+        notes   = {
+            "|cff7C6CFFBarrow Deeps als gezeichnete Karte|r: die drei Bereiche des Schlachtzugs – die Höhlen, „Vor'danaar Prison“ und „The Shadow Expanse“ – gibt es jetzt als Zeichnung von Santiago Reyes, jeder Boss auf seiner Ebene. Blätterst du weiter, kommt wie bisher das Gelände aus den Kartenbildern des Spiels, mit allen acht Bossen.",
+            "|cff7C6CFFMehr Fähigkeiten der Raidbosse|r: auf der Seite „Bosse“ stehen bei dreizehn Kämpfen in Hyjal Summit, Barrow Deeps und Onyxias Hort weitere Fähigkeiten, die du mit Ton, Warnung oder Herunterzählen belegen kannst – am meisten neu bei Kathris und Elder Minderel.",
+            "|cff7C6CFFKhalith kündigt sich an|r: für zwei seiner Fähigkeiten sagt die Bossvorhersage jetzt die Zeit voraus, nicht erst nach einer eigenen Messung.",
+            "|cff7C6CFFRezepte mit weniger Material|r: rund 190 Rezepte zeigen die Mengen, die Forever mit einem Hotfix gesenkt hat.",
+        },
+    },
+    {
         version = "1.1.16.0",
         date    = "14.12.2026",
         notes   = {

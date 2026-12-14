@@ -1322,6 +1322,22 @@ Punkt hätte die Luft für den nächsten Bereich aufgebraucht. Siehe
   Quest Item Cleaner (All Rights Reserved), ForeverDungeonJournal (keine
   Lizenz), Crafter's Journal (keine Lizenz); Naowhs Auktionspreis-Feed
   (`NaowhForever_AuctionData`, All Rights Reserved) bewusst nicht.
+- **Update_14_12 (1.1.17.0):** OneForAll 6.16.0 (neu `Data/BossAbilities.lua`:
+  Zaubernummern der Raidbosse aus ForeverDungeons, MIT – 42 Nummern bei 13
+  Bossen als Vereinigung in `data/raids.lua`, vier gleichnamige Doppel bei
+  demselben Boss weggelassen; Materialmengen nach dem Hotfix von Forever,
+  189 Rezepte in `P.OFA_REAG`), MapUtils 1.10.49 (drei Zeichnungen von
+  Santiago Reyes für Barrow Deeps, auf sreyesmaps.com unter
+  `/mapas/las-cavernas-del-tumulo` veröffentlicht; Bosse jetzt auf drei Ebenen,
+  `import_raidmaps.py` legt die Bosse der Ebenen ohne eigene Kacheln über ihre
+  Grenzen auf die geteilten Kacheln), BigWigs_Forever 12.1.6 (Khalith: zwei
+  Zeiten in `data/boss_timers_live.lua`, sonst nur Umbauten im Code), QuestieDB
+  52ebcc9 (verpassbare Quests, nur Stand). Naowh 2.1.4: Dungeon Journal,
+  Berufe- und Trainerdaten unverändert; neue Buff-Erinnerungen (Windzorn,
+  Seelenstein, Begleiter füttern) sind Funktionen, keine Daten – nicht
+  übernommen. AtlasLoot 1.6.9 nur die Fassungsnummer. ShortestPath 1.59.4 nur
+  Code. DungeonNav 2.6.1 und ForeverDungeonJournal 3.0.9 (beide mit neuen
+  Barrow-Deeps-Bildern) ohne Lizenz – nichts übernommen.
 
 ## Wege und NPCs auf dem Lageplan (1.0.12.2)
 

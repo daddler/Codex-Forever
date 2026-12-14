@@ -9,6 +9,22 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.17.0] – 2026-12-14
+
+Neuer Addon-Schwung (Update_14_12): Barrow Deeps als Zeichnung, mehr Raidfähigkeiten, Khalith-Zeiten, Materialmengen nach dem Hotfix.
+
+### Neu
+- Wunsch: „Hier ist der neuen Schwung an Updates der verschiedensten Addons. Aktualisiere Codex danach.“
+- **Barrow Deeps gezeichnet:** MapUtils 1.10.49 liefert die drei Zeichnungen von Santiago Reyes (Barrow Deeps, Vor'danaar Prison, The Shadow Expanse; veröffentlicht auf sreyesmaps.com unter `/mapas/las-cavernas-del-tumulo`, geprüft 14.12.2026). Bilder unverändert aus MapUtils' `media/3052*.blp`, gepackt mit `make_dungeonmaps.py` (+1,2 MB), als Ebenen 1–3 vor der Kachel-Ebene. MapUtils verteilt die acht Bosse jetzt auf die drei Ebenen; die Gefängnisebenen haben keine eigenen Kacheln. `import_raidmaps.py` legt ihre Bosse über ihre eigenen Grenzen auf die geteilten Kacheln (`MM.art`), sonst hätte die Geländeebene drei Bosse verloren. Gegenprobe mit eingezeichneten Punkten: alle acht auf den Räumen der Zeichnungen.
+- **Raidfähigkeiten:** OneForAll 6.16.0 führt neu `Data/BossAbilities.lua` (Zaubernummern aus ForeverDungeons, MIT; Namen im Client geprüft). Als Vereinigung 42 Nummern bei 13 Bossen in `data/raids.lua`; vier Nummern, die beim selben Boss denselben Namen tragen wie eine schon geführte (Zauber und Wirkung), weggelassen.
+- **Khalith:** BigWigs_Forever 12.1.6 („Improve timers“) – Dreadful Pierce (zuerst 10 s, dann 12,1 s) und Ruinous Blight (20,55 s, dann 25,54 s, bis ~2,4 s später, wenn er in ein Dreadful Pierce fällt) in `data/boss_timers_live.lua`, nur Zahlen. Die übrigen BigWigs-Änderungen sind Umbauten im Code ohne neue Zeiten.
+
+### Geändert (Update_14_12)
+- OneForAll 6.16.0: Materialmengen nach dem Hotfix von Forever, 189 Rezepte in `P.OFA_REAG` (`data/professions_ofa.lua`, erzeugt).
+- QuestieDB 52ebcc9 (über OneForAll): `data/questmissable.lua` nur Stand.
+- Ohne Änderung an erzeugten Dateien: Naowh 2.1.4 (Dungeon Journal, Berufe, Trainer, Debuffs unverändert; neue Buff-Erinnerungen sind Funktionen, keine Daten), AtlasLoot 1.6.9 (nur Fassungsnummer), ShortestPath 1.59.4 (nur Code).
+- Nicht übernommen (keine Lizenz): DungeonNav 2.6.1, ForeverDungeonJournal 3.0.9 – beide mit neuen Barrow-Deeps-Bildern.
+
 ## [1.1.16.0] – 2026-12-14
 
 Solitär als siebtes Flugspiel; Autorennen ohne Flackern; Mahjong, Hühnerjagd, Paare und Runenfolge erweitert und neu gestaltet.
