@@ -9,6 +9,19 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.14.2] – 2026-12-14
+
+Juwelen hängen nicht mehr, Tipp nach acht Sekunden; Bestenliste mit Strecke und Flugdauer; Beliebtheit der Spiele.
+
+### Behoben
+- Meldung eines Spielers über den Inhaber: bei Juwelen „kann er nichts mehr drücken“. Ein möglicher Zug war immer da (`J.Fill`/`TryPop` mischen neu); was hängen konnte, ist die Animation: während einer Animation nimmt das Brett keinen Klick (`J.Busy`), und ein Fehler im Takt ließ sie für immer „laufen“ – ohne Hinweis. Jetzt läuft der Takt geschützt (`J.Tick` → `pcall(J.Step)`), ein Wächter auf der Ansicht (`J.Watch`) gibt eine Animation frei, deren Takt über viele Bilder steht (ein Ruckler zählt nicht), räumt dabei stehende Treffer ab (`J.Unstick` → `J.Resolve`), und ein Klick auf ein hängendes Brett tut dasselbe. Geht wirklich nichts mehr (Fehler im Takt, kein Zug nach dem Mischen), liegt ein Hinweis über dem Brett mit „Neu starten“ (`J.ShowStuck`).
+- Prüflauf: „Dauerlauf: keine Fahrt“ im Autorennen hing vom Zufall ab – niemand lenkte, zufällige Kurven trieben den Wagen von der Straße (Geschwindigkeit 8), und ein Zusammenstoß kurz vor Schluss setzt auf die Startgeschwindigkeit. Sichtbar wurde das, weil die Juwelen jetzt mehr Zufallszahlen ziehen. Im Test steht die Maus jetzt in der Mitte, geprüft wird `>=` Start.
+
+### Neu
+- Wunsch: „nach gewissen Sekunden ein Hinweis, was man machen kann“. Nach `J.HINT_AFTER` = 8 s ohne Zug leuchten zwei tauschbare Steine (`J.FindMove`), unten der Text – beim ersten Tipp eines Spiels die Erklärung, danach kurz. Klick löscht den Tipp.
+- Wunsch: „Bestenlisten sollten auch die Route anzeigen und wie lange man geflogen ist“. Einträge der Bestenliste tragen jetzt Strecke und Flugdauer (`{ Punkte, Zeit, Strecke, Sekunden }`), aus dem eigenen Ergebnis und aus den Ergebnissen der Gilde (`s`-Zeile, enthielt die Dauer schon). Antworten auf „q“ (`b`/`r`) kennen keine Dauer – dann steht nur, was bekannt ist; gleiche Punkte mit Dauer ergänzen sie. Zweite Zeile unter dem Namen: „Strecke · Dauer“, auf „Dieser Flug“ nur die Dauer. Nie gesehene Flugpunkte heißen wie in den Reisedaten (`data/travel.lua`, englisch) statt Nummer. **Nichts Neues nach außen.**
+- Wunsch: „einsehen, welches Spiel am beliebtesten ist“. Dritter Reiter „Beliebt“: Runden mit Punkten je Spiel, Spieler, eigene Runden, Balken (`FG.CountPlay`, `FG.Popularity`, `SavedData.flightGames.board.plays`). Gezählt aus dem eigenen Landen und den `s`-Zeilen der Gilde – also nur, was dieser Client gesehen hat, ab dieser Fassung. Eine Zählung der Gilde über alle Zeiten bräuchte eine neue Zeile nach außen (eigene Rundenzahl je Spiel) – nicht gebaut, weil nicht ausdrücklich gewünscht.
+
 ## [1.1.14.1] – 2026-12-13
 
 Auswahl der Flugspiele neu gestaltet.

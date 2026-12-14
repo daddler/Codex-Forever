@@ -231,23 +231,26 @@ local function Swap(r1, c1, r2, c2)
     J.grid[r1][c1], J.grid[r2][c2] = J.grid[r2][c2], J.grid[r1][c1]
 end
 
--- Gibt es noch einen Zug?
-function J.HasMove()
+-- Ein moeglicher Zug: r, c, r2, c2 - oder nil.
+function J.FindMove()
     for r = 1, J.N do
         for c = 1, J.N do
-            for _, d in ipairs({ { 0, 1 }, { 1, 0 } }) do
-                local r2, c2 = r + d[1], c + d[2]
+            for d = 1, 2 do
+                local r2, c2 = r + (d == 2 and 1 or 0), c + (d == 1 and 1 or 0)
                 if r2 <= J.N and c2 <= J.N then
                     Swap(r, c, r2, c2)
                     local _, n = J.Matches()
                     Swap(r, c, r2, c2)
-                    if n > 0 then return true end
+                    if n > 0 then return r, c, r2, c2 end
                 end
             end
         end
     end
-    return false
+    return nil
 end
+
+-- Gibt es noch einen Zug?
+function J.HasMove() return J.FindMove() ~= nil end
 
 function J.Fill()
     for r = 1, J.N do
@@ -311,9 +314,12 @@ function J.PopText(text)
     J.board:SetScript("OnUpdate", J.Tick)
 end
 
+local function JNow() return _G.GetTime and K.Plain(_G.GetTime()) or 0 end
+
 local function StartPhase(phase, dur)
     local a = J.anim
-    a.phase, a.t, a.dur = phase, 0, dur
+    a.phase, a.t, a.dur, a.since = phase, 0, dur, JNow()
+    J.idle = 0
     J.board:SetScript("OnUpdate", J.Tick)
 end
 
@@ -370,7 +376,21 @@ local function Collapse()
     StartPhase("fall", J.FALL)
 end
 
+-- 1.1.14.2 (Meldung: "er kann nichts mehr druecken"): ein Fehler im Takt
+-- liess die Animation fuer immer "laufen" - und waehrend einer Animation
+-- nimmt das Brett keinen Klick. Der Takt laeuft jetzt geschuetzt; scheitert
+-- er, steht das Brett still und sagt, dass man neu starten kann.
 function J.Tick(self, el)
+    local ok, err = pcall(J.Step, self, el)
+    if not ok then
+        J.lastError = tostring(err)
+        J.anim.phase = nil
+        if self and self.SetScript then self:SetScript("OnUpdate", nil) end
+        J.ShowStuck()
+    end
+end
+
+function J.Step(self, el)
     el = el or 0
     if pop.t < pop.dur then
         pop.t = pop.t + el
@@ -439,7 +459,13 @@ end
 function J.Busy() return J.anim.phase ~= nil end
 
 function J.Click(r, c)
-    if J.Busy() then return end
+    if J.Busy() then
+        -- Haengt die Animation (Takt stand still), gibt der Klick sie frei.
+        if JNow() - (J.anim.since or 0) > J.STUCK_AFTER then J.Unstick() end
+        if J.Busy() then return end
+    end
+    J.idle = 0
+    J.ClearHint()
     local s = J.sel
     if not s then J.sel = { r, c } JPaint() return end
     J.sel = nil
@@ -484,6 +510,14 @@ local function BuildJewels()
             b.sel:SetAllPoints(b)
             b.sel:SetColorTexture(1, 1, 1, 0.22)
             b.sel:Hide()
+            -- Tipp: leuchtendes Feld unter dem Stein (1.1.14.2)
+            b.hint = b:CreateTexture(nil, "BORDER")
+            b.hint:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
+            b.hint:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+            local hg = C.goldBright or C.gold
+            b.hint:SetColorTexture(hg[1], hg[2], hg[3], 1)
+            b.hint:SetAlpha(0)
+            b.hint:Hide()
             local rr, cc = r, c
             b:SetScript("OnClick", function() J.Click(rr, cc) end)
             J.cells[r][c] = b
@@ -497,11 +531,128 @@ local function BuildJewels()
     local g = C.textBright
     J.popText:SetTextColor(g[1], g[2], g[3])
     J.popText:Hide()
+    -- Wenn gar nichts mehr geht: Hinweis ueber dem Brett, ein Knopf.
+    local stuck = CreateFrame("Frame", nil, board)
+    stuck:SetAllPoints(board)
+    stuck:SetFrameLevel(board:GetFrameLevel() + 30)
+    stuck:EnableMouse(true)
+    local sbg = stuck:CreateTexture(nil, "BACKGROUND")
+    sbg:SetAllPoints(stuck)
+    local p = C.bgPanel
+    sbg:SetColorTexture(p[1], p[2], p[3], 0.88)
+    stuck.text = K.NewText(stuck, 14)
+    stuck.text:SetPoint("CENTER", stuck, "CENTER", 0, 24)
+    stuck.text:SetWidth(FG.BOARD - 60)
+    stuck.text:SetText("Hier geht gerade nichts mehr weiter.\nStarte das Spiel neu – deine Punkte dieses Flugs bleiben gezählt.")
+    stuck.again = Button(stuck, "Neu starten", 140, 30, function() FG.Play("jewels") end)
+    stuck.again:SetPoint("TOP", stuck.text, "BOTTOM", 0, -16)
+    stuck:Hide()
+    J.stuck = stuck
+    -- Waechter und Tipp: laeuft nur, solange die Juwelen zu sehen sind.
+    v:SetScript("OnUpdate", J.Watch)
+end
+
+-- 1.1.14.2 (Wunsch: "nach gewissen Sekunden ein Hinweis, was man machen
+-- kann"): steht das Brett J.HINT_AFTER Sekunden ohne Zug, leuchten zwei
+-- Steine, die man tauschen kann, und unten steht, was zu tun ist. Der
+-- erste Tipp eines Spiels erklaert das Spiel, die weiteren sind kurz.
+J.HINT_AFTER = 8
+J.STUCK_AFTER = 2.5     -- so lange darf eine Animation hoechstens dauern
+J.idle, J.hints, J.stall, J.stallN = 0, 0, 0, 0
+J.hint = { on = false, r1 = 0, c1 = 0, r2 = 0, c2 = 0, t = 0 }
+J.TIP_FIRST = "Tipp: Klick einen Stein und dann einen Nachbarn daneben – liegen danach drei gleiche in einer Reihe, verschwinden sie. Die beiden leuchtenden gehen."
+J.TIP = "Tipp: Die beiden leuchtenden Steine kannst du tauschen."
+
+local function Note(text)
+    if win and win.note then win.note:SetText(text or "") end
+end
+
+function J.ClearHint()
+    local h = J.hint
+    if not h.on then return end
+    h.on = false
+    J.cells[h.r1][h.c1].hint:Hide()
+    J.cells[h.r2][h.c2].hint:Hide()
+    Note("")
+end
+
+function J.ShowHint()
+    local r1, c1, r2, c2 = J.FindMove()
+    if not r1 then
+        -- Kein Zug (darf nach jedem Zug nicht sein): neu mischen.
+        J.Fill()
+        JPaint()
+        J.PopText("Neu gemischt")
+        r1, c1, r2, c2 = J.FindMove()
+        if not r1 then J.ShowStuck() return false end
+    end
+    local h = J.hint
+    h.on, h.r1, h.c1, h.r2, h.c2, h.t = true, r1, c1, r2, c2, 0
+    J.cells[r1][c1].hint:Show()
+    J.cells[r2][c2].hint:Show()
+    J.hints = J.hints + 1
+    Note(J.hints == 1 and J.TIP_FIRST or J.TIP)
+    return true
+end
+
+-- Eine Animation, deren Takt stehen blieb: Brett in Ruhe zuruecksetzen.
+function J.Unstick()
+    J.anim.phase = nil
+    J.unsticks = (J.unsticks or 0) + 1
+    for r = 1, J.N do for c = 1, J.N do J.cells[r][c].fall = 0 end end
+    if J.board then J.board:SetScript("OnUpdate", nil) end
+    J.sel = nil
+    J.stall, J.stallN = 0, 0
+    -- Mitten im Aufblaehen stehen die Treffer noch: sofort abraeumen
+    -- (zaehlt, fuellt nach, mischt notfalls).
+    J.Resolve()
+    JPaint()
+    if not J.HasMove() then J.ShowStuck() end
+end
+
+function J.ShowStuck()
+    J.ClearHint()
+    if J.stuck then J.stuck:Show() end
+end
+
+-- Je Bild, nur mit sichtbaren Juwelen: keine Tabelle, keine Funktion.
+function J.Watch(_, el)
+    el = el or 0
+    if J.stuck and J.stuck:IsShown() then return end
+    local a = J.anim
+    if a.phase then
+        -- Steht der Takt (a.t waechst nicht) ueber viele Bilder, haengt es.
+        -- Viele Bilder, nicht nur Zeit: ein Ruckler ist kein Haenger.
+        if a.t == J.lastT then
+            J.stall, J.stallN = J.stall + el, J.stallN + 1
+            if J.stallN >= 10 and J.stall > 1 then J.Unstick() end
+        else
+            J.lastT, J.stall, J.stallN = a.t, 0, 0
+        end
+        return
+    end
+    J.stall, J.stallN = 0, 0
+    local h = J.hint
+    if h.on then
+        h.t = h.t + el
+        local al = 0.18 + 0.22 * (0.5 + 0.5 * math.sin(h.t * 5))
+        J.cells[h.r1][h.c1].hint:SetAlpha(al)
+        J.cells[h.r2][h.c2].hint:SetAlpha(al)
+        return
+    end
+    J.idle = J.idle + el
+    if J.idle >= J.HINT_AFTER then J.ShowHint() end
 end
 
 function J.Start()
     J.sel = nil
     J.anim.phase = nil
+    J.idle, J.hints, J.stall, J.stallN = 0, 0, 0, 0
+    J.ClearHint()
+    if J.stuck then J.stuck:Hide() end
+    if J.popText then J.popText:Hide() end
+    pop.t = pop.dur
+    if J.board then J.board:SetScript("OnUpdate", nil) end
     J.Fill()
     JPaint()
 end
@@ -1722,11 +1873,18 @@ function FG.RouteKey(from, to)
 end
 
 -- Ein Eintrag je Name und Spiel: nur Besseres ersetzt. Voll -> der aelteste geht.
-local function Put(list, name, score, t)
+-- 1.1.14.2 (Wunsch: "Bestenlisten sollten auch die Route anzeigen und wie
+-- lange man geflogen ist"): { Punkte, Zeit, Strecke "von>nach", Flugdauer s }
+-- - Strecke und Dauer nur, wenn sie zu DIESEN Punkten bekannt sind.
+local function Put(list, name, score, t, rk, secs)
     local e = list[name]
     if e then
+        if e[1] == score and not e[3] and not e[4] and (rk or secs) then
+            e[3], e[4] = rk, secs
+            return true
+        end
         if e[1] >= score then return false end
-        e[1], e[2] = score, t
+        e[1], e[2], e[3], e[4] = score, t, rk, secs
         return true
     end
     local n, oldK, oldT = 0, nil, nil
@@ -1735,7 +1893,7 @@ local function Put(list, name, score, t)
         if not oldT or (v[2] or 0) < oldT then oldK, oldT = k, v[2] or 0 end
     end
     if n >= FG.NAMES_MAX and oldK then list[oldK] = nil end
-    list[name] = { score, t }
+    list[name] = { score, t, rk, secs }
     return true
 end
 
@@ -1745,12 +1903,13 @@ local function Newest(r)
     return m
 end
 
-function FG.Enter(game, name, score, routeKey, t)
+function FG.Enter(game, name, score, routeKey, t, secs)
     local b = FG.Board(true)
     if not (b and FG.CODE[game] and type(name) == "string" and type(score) == "number" and score > 0) then return false end
     t = t or Epoch()
+    if type(secs) ~= "number" or secs <= 0 then secs = nil end
     b.all[game] = b.all[game] or {}
-    local changed = Put(b.all[game], name, score, t)
+    local changed = Put(b.all[game], name, score, t, routeKey, secs)
     if routeKey then
         local r = b.route[routeKey]
         if not r then
@@ -1765,9 +1924,50 @@ function FG.Enter(game, name, score, routeKey, t)
             b.route[routeKey] = r
         end
         r[game] = r[game] or {}
-        changed = Put(r[game], name, score, t) or changed
+        changed = Put(r[game], name, score, t, routeKey, secs) or changed
     end
     return changed
+end
+
+-- 1.1.14.2 (Wunsch: "einsehen, welches Spiel am beliebtesten ist"): jede
+-- Runde mit Punkten zaehlt einmal - die eigenen beim Landen, die der Gilde
+-- aus den Ergebnissen, die sie ohnehin schickt (WCFG "s"). Es geht dafuer
+-- nichts Neues hinaus; gezaehlt wird also nur, was dieser Client gesehen
+-- hat. plays[Spiel][Name] = Runden.
+function FG.CountPlay(game, name)
+    local b = FG.Board(true)
+    if not (b and FG.CODE[game] and type(name) == "string") then return false end
+    if type(b.plays) ~= "table" then b.plays = {} end
+    local list = b.plays[game]
+    if not list then list = {} b.plays[game] = list end
+    if not list[name] then
+        local n = 0
+        for _ in pairs(list) do n = n + 1 end
+        if n >= FG.NAMES_MAX then return false end
+    end
+    list[name] = (list[name] or 0) + 1
+    return true
+end
+
+-- Spiele nach Runden: { {key, name, rounds, players, mine}, ... }, alle sechs,
+-- auch ungespielte (0 Runden gesehen ist hier eine Zaehlung, keine Luecke).
+function FG.Popularity()
+    local b, me = FG.Board(), FG.Me()
+    local plays = b and type(b.plays) == "table" and b.plays or {}
+    local out = {}
+    for i, g in ipairs(FG.GAMES) do
+        local rounds, players, mine = 0, 0, 0
+        for name, n in pairs(plays[g.key] or {}) do
+            rounds, players = rounds + n, players + 1
+            if name == me then mine = n end
+        end
+        out[#out + 1] = { key = g.key, name = g.name, rounds = rounds, players = players, mine = mine, i = i }
+    end
+    table.sort(out, function(x, y)
+        if x.rounds ~= y.rounds then return x.rounds > y.rounds end
+        return x.i < y.i
+    end)
+    return out
 end
 
 function FG.NoteNode(id, name)
@@ -1788,6 +1988,14 @@ function FG.RouteName(key)
     if not a then return nil end
     local b = FG.Board()
     local na, nz = b and b.nodes[tonumber(a)], b and b.nodes[tonumber(z)]
+    -- Nie auf der eigenen Flugkarte gesehen: Name aus den Reisedaten
+    -- (classic, englisch) statt einer Nummer.
+    local td = WeintCodex.TravelData and WeintCodex.TravelData.taxi
+    local function Data(id)
+        local e = td and td[tonumber(id)]
+        return e and type(e[5]) == "string" and (e[5]:match("^([^,]+)") or e[5]) or nil
+    end
+    na, nz = na or Data(a), nz or Data(z)
     if na and nz then return na .. " → " .. nz end
     return "Strecke " .. (na or a) .. " → " .. (nz or z)
 end
@@ -1808,7 +2016,7 @@ function FG.Ranking(game, routeKey)
     end
     local out, me = {}, FG.Me()
     for name, v in pairs(list or {}) do
-        out[#out + 1] = { name = name, score = v[1], t = v[2] or 0, own = (name == me) }
+        out[#out + 1] = { name = name, score = v[1], t = v[2] or 0, own = (name == me), route = v[3], secs = v[4] }
     end
     table.sort(out, function(x, y)
         if x.score ~= y.score then return x.score > y.score end
@@ -1887,7 +2095,10 @@ end
 function FG.Submit(game, score, from, to, secs)
     local me = FG.Me()
     local rk = FG.RouteKey(from, to)
-    if me then FG.Enter(game, me, score, rk, nil) end
+    if me then
+        FG.Enter(game, me, score, rk, nil, secs)
+        FG.CountPlay(game, me)
+    end
     if not rk then from, to = 0, 0 end
     if type(secs) ~= "number" or secs < 0 then secs = 0 end
     if secs > FG.SECS_MAX then secs = FG.SECS_MAX end
@@ -1997,11 +2208,14 @@ function FG.OnAddonMessage(prefix, text, channel, sender, now)
     if name == FG.Me() then return false end
     now = type(now) == "number" and now or Clock()
     if not FG.Allow(name, now) then FG.stats.rejected = FG.stats.rejected + 1 return false end
-    local kind, game, score, a, z = FG.Parse(text)
+    local kind, game, score, a, z, d = FG.Parse(text)
     if not kind then FG.stats.rejected = FG.stats.rejected + 1 return false end
     FG.stats.received = FG.stats.received + 1
     if kind == "q" then return FG.OnQuery(now) or true end
     if kind == "b" then FG.Enter(game, name, score, nil, nil)
+    elseif kind == "s" then
+        FG.Enter(game, name, score, FG.RouteKey(a, z), nil, d)
+        FG.CountPlay(game, name)
     else FG.Enter(game, name, score, FG.RouteKey(a, z), nil) end
     if FG.views and FG.views.board and FG.views.board:IsShown() then FG.PaintBoard() end
     return true
@@ -2098,12 +2312,14 @@ FG.Pill = Pill
 -- Name, Punkte, Datum - nichts reicht ueber die Ansicht hinaus.
 FG.BL = {
     -- 1.1.11.0: sechs Spiele in zwei Reihen a drei (wie die Auswahl).
-    GAME_W = 124, GAME_COLS = 3, SCOPE_W = 130, GAP = 10,
+    GAME_W = 124, GAME_COLS = 3, SCOPE_W = 120, SCOPES = 3, GAP = 10,
     Y_GAMES = -4, Y_GAMES2 = -36, Y_SCOPE = -68, Y_LABEL = -100, Y_HEAD = -124, Y_ROWS = -144, ROW_H = 28, ROWS = 10,
     COLS = { { x = 8, w = 28 }, { x = 42, w = 176 }, { x = 224, w = 84 }, { x = 314, w = 78 } },
     BACK_W = 140, BACK_H = 28,
 }
 FG.bstate = { game = "jewels", scope = "all", from = "ask" }
+FG.HEAD_BEST = { "#", "Name", "Punkte", "Datum" }
+FG.HEAD_POP = { "#", "Spiel", "Runden", "Spieler" }
 
 local function DateText(t)
     if type(t) ~= "number" or t <= 0 or not _G.date then return "" end
@@ -2119,17 +2335,24 @@ local function BuildBoardView()
     local gx = (vw - (cols * L.GAME_W + (cols - 1) * L.GAP)) / 2
     for i, g in ipairs(FG.GAMES) do
         local key = g.key
-        local p = Pill(v, g.name, L.GAME_W, function() FG.bstate.game = key FG.PaintBoard() end)
+        local p = Pill(v, g.name, L.GAME_W, function()
+            FG.bstate.game = key
+            if FG.bstate.scope == "pop" then FG.bstate.scope = "all" end
+            FG.PaintBoard()
+        end)
         p:SetPoint("TOPLEFT", v, "TOPLEFT", gx + ((i - 1) % cols) * (L.GAME_W + L.GAP),
             math.floor((i - 1) / cols) == 0 and L.Y_GAMES or L.Y_GAMES2)
         p.key = key
         v.games[i] = p
     end
-    local sx = (vw - (2 * L.SCOPE_W + L.GAP)) / 2
+    local sx = (vw - (L.SCOPES * L.SCOPE_W + (L.SCOPES - 1) * L.GAP)) / 2
     v.scopeAll = Pill(v, "Alle Zeiten", L.SCOPE_W, function() FG.bstate.scope = "all" FG.PaintBoard() end)
     v.scopeAll:SetPoint("TOPLEFT", v, "TOPLEFT", sx, L.Y_SCOPE)
     v.scopeRoute = Pill(v, "Dieser Flug", L.SCOPE_W, function() FG.bstate.scope = "route" FG.PaintBoard() end)
     v.scopeRoute:SetPoint("TOPLEFT", v, "TOPLEFT", sx + L.SCOPE_W + L.GAP, L.Y_SCOPE)
+    -- 1.1.14.2: welches Spiel am meisten gespielt wird
+    v.scopePop = Pill(v, "Beliebt", L.SCOPE_W, function() FG.bstate.scope = "pop" FG.PaintBoard() end)
+    v.scopePop:SetPoint("TOPLEFT", v, "TOPLEFT", sx + 2 * (L.SCOPE_W + L.GAP), L.Y_SCOPE)
     local m, tb = C.textMuted, C.textBright
     v.label = K.NewText(v, 12)
     v.label:SetPoint("TOPLEFT", v, "TOPLEFT", 0, L.Y_LABEL)
@@ -2147,7 +2370,7 @@ local function BuildBoardView()
         return t
     end
     v.head = {}
-    for i, h in ipairs({ "#", "Name", "Punkte", "Datum" }) do
+    for i, h in ipairs(FG.HEAD_BEST) do
         local t = Cell(v, i, 11, L.Y_HEAD, i >= 3)
         t:SetText(h)
         t:SetTextColor(m[1], m[2], m[3])
@@ -2171,12 +2394,22 @@ local function BuildBoardView()
         r.strip:SetWidth(3)
         r.strip:SetColorTexture(acc[1], acc[2], acc[3], 1)
         r.strip:Hide()
+        -- Beliebtheit: Balken hinter der Zeile, so lang wie die Runden
+        r.bar = r:CreateTexture(nil, "BORDER", nil, 1)
+        r.bar:SetPoint("TOPLEFT", r, "TOPLEFT", 0, 0)
+        r.bar:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+        r.bar:SetColorTexture(acc[1], acc[2], acc[3], 0.22)
+        r.bar:Hide()
         r.cells = {}
         for c = 1, 4 do
             local t = Cell(r, c, 12, -7, c >= 3)
             t:SetTextColor(tb[1], tb[2], tb[3])
             r.cells[c] = t
         end
+        -- Zweite Zeile unter dem Namen: Strecke und Flugdauer (1.1.14.2)
+        r.sub = Cell(r, 2, 9, -16, false)
+        r.sub:SetTextColor(m[1], m[2], m[3])
+        r.sub:Hide()
         r:Hide()
         v.rows[i] = r
     end
@@ -2197,6 +2430,11 @@ function FG.PaintBoard()
     local rk = FG.CurrentRouteKey()
     PaintPill(v.scopeAll, st.scope == "all", v.scopeAll._hot)
     PaintPill(v.scopeRoute, st.scope == "route", v.scopeRoute._hot)
+    PaintPill(v.scopePop, st.scope == "pop", v.scopePop._hot)
+    local heads = st.scope == "pop" and FG.HEAD_POP or FG.HEAD_BEST
+    for i, h in ipairs(v.head) do h:SetText(heads[i]) end
+    if st.scope == "pop" then return FG.PaintPopular(v) end
+    for _, p in ipairs(v.games) do p:SetAlpha(1) end
     local list, empty = {}, nil
     if st.scope == "route" then
         if rk then
@@ -2222,6 +2460,12 @@ function FG.PaintBoard()
             r.cells[2]:SetText(WeintCodex.Truncate and WeintCodex.Truncate(e.name, 24) or e.name)
             r.cells[3]:SetText(tostring(e.score))
             r.cells[4]:SetText(DateText(e.t))
+            r.bar:Hide()
+            local extra = FG.EntryLine(e, st.scope == "route")
+            r.sub:SetText(extra or "")
+            r.sub:SetShown(extra ~= nil)
+            r.cells[2]:ClearAllPoints()
+            r.cells[2]:SetPoint("TOPLEFT", r, "TOPLEFT", FG.BL.COLS[2].x, extra and -3 or -7)
             local cc = (not e.own) and FG.ClassColor(e.name)
             if e.own then r.cells[2]:SetTextColor(acc[1], acc[2], acc[3])
             elseif cc then r.cells[2]:SetTextColor(cc.r, cc.g, cc.b)
@@ -2239,6 +2483,57 @@ function FG.PaintBoard()
     v.empty:SetText(empty or "")
     v.empty:SetShown(empty ~= nil)
     v.list = list
+end
+
+-- Zweite Zeile eines Eintrags: "Orgrimmar → Ratchet · 2:10 min". Auf der
+-- Ansicht "Dieser Flug" steht die Strecke schon oben - dann nur die Dauer.
+-- Unbekanntes faellt weg; nichts bekannt: nil.
+function FG.EntryLine(e, routeShown)
+    local route = (not routeShown) and e.route and FG.RouteName(e.route) or nil
+    local dur = e.secs and FG.Duration(e.secs) or nil
+    if route and dur then return route .. " · " .. dur end
+    if dur then return (routeShown and "geflogen " or "Flug ") .. dur end
+    return route
+end
+
+-- Beliebtheit: Spiele nach gezaehlten Runden, Balken je Zeile.
+function FG.PaintPopular(v)
+    local list = FG.Popularity()
+    local top = list[1] and list[1].rounds or 0
+    for _, p in ipairs(v.games) do PaintPill(p, false, p._hot) p:SetAlpha(0.5) end
+    v.label:SetText("Gespielte Runden mit Punkten – deine und die der Gilde, soweit gesehen")
+    local empty = (top == 0) and ("Noch keine Runden gezählt. Ab jetzt zählt jede Runde mit Punkten – deine beim Landen, die der Gilde, wenn sie ihre Ergebnisse teilt."
+        .. (FG.Sharing() and "" or "\nTeilen ist aus (Welt & Karte → Flugspiele).")) or nil
+    local tb = C.textBright
+    local vw = FG.W - 40
+    for i, r in ipairs(v.rows) do
+        local e = list[i]
+        if e and not empty then
+            r.cells[1]:SetText(tostring(i))
+            r.cells[2]:ClearAllPoints()
+            r.cells[2]:SetPoint("TOPLEFT", r, "TOPLEFT", FG.BL.COLS[2].x, e.mine > 0 and -3 or -7)
+            r.cells[2]:SetText(e.name)
+            r.cells[2]:SetTextColor(tb[1], tb[2], tb[3])
+            r.cells[3]:SetText(tostring(e.rounds))
+            r.cells[4]:SetText(e.players > 0 and tostring(e.players) or "–")
+            r.sub:SetText(e.mine > 0 and ("davon du: " .. e.mine) or "")
+            r.sub:SetShown(e.mine > 0)
+            r.bar:SetWidth(math.max(1, vw * e.rounds / top))
+            r.bar:SetShown(e.rounds > 0)
+            r.mark:SetShown(i == 1 and e.rounds > 0)
+            r.strip:SetShown(i == 1 and e.rounds > 0)
+            r.own = nil
+            r:Show()
+        else
+            r.own = nil
+            r:Hide()
+        end
+    end
+    for _, h in ipairs(v.head) do h:SetShown(not empty) end
+    v.empty:SetText(empty or "")
+    v.empty:SetShown(empty ~= nil)
+    v.list = list
+    v.popular = list
 end
 
 function FG.ShowBoard(from, game)

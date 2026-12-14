@@ -22,6 +22,16 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.14.2",
+        date    = "14.12.2026",
+        notes   = {
+            "|cff7C6CFFJuwelen bleiben nie mehr hängen|r: blieb eine Animation stehen, nahm das Brett keinen Klick mehr an. Jetzt gibt das Spiel das Brett von selbst wieder frei – und wenn wirklich nichts mehr geht, steht da, dass du neu starten kannst, mit einem Knopf dafür. Einen möglichen Zug gibt es immer.",
+            "|cff7C6CFFTipp, wenn du nicht weiterweißt|r: nach acht Sekunden ohne Zug leuchten bei den Juwelen zwei Steine, die du tauschen kannst, und unten steht, wie das Spiel geht.",
+            "|cff7C6CFFBestenliste mit Strecke und Flugdauer|r: unter jedem Namen steht, auf welcher Strecke die Punkte geholt wurden und wie lange der Flug dauerte – soweit bekannt.",
+            "|cff7C6CFFWelches Flugspiel ist am beliebtesten?|r: der neue Reiter „Beliebt“ in der Bestenliste zählt die gespielten Runden je Spiel, deine und die der Gilde, mit Balken und der Zahl der Spieler.",
+        },
+    },
+    {
         version = "1.1.14.1",
         date    = "13.12.2026",
         notes   = {

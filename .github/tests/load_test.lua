@@ -26519,6 +26519,37 @@ do
         Check(J.Busy(), "Juwelen: Tausch laeuft als Animation")
         for _ = 1, 60 do J.Tick(J.board, 0.1) end
         Check(not J.Busy(), "Juwelen: Animation kommt zur Ruhe")
+        -- 1.1.14.2 ("er kann nichts mehr druecken"): Tipp nach ein paar
+        -- Sekunden, haengende Animation wird frei, Fehler im Takt -> Neustart.
+        FG.Play("jewels")
+        J.Watch(nil, J.HINT_AFTER - 1)
+        Check(not J.hint.on, "Juwelen: kein Tipp vor der Zeit")
+        J.Watch(nil, 1.5)
+        local h = J.hint
+        local adj = h.on and math.abs(h.r1 - h.r2) + math.abs(h.c1 - h.c2) == 1
+        local r1, c1, r2, c2 = h.r1, h.c1, h.r2, h.c2
+        J.grid[r1][c1], J.grid[r2][c2] = J.grid[r2][c2], J.grid[r1][c1]
+        local _, hitN = J.Matches()
+        J.grid[r1][c1], J.grid[r2][c2] = J.grid[r2][c2], J.grid[r1][c1]
+        Check(adj and hitN > 0 and J.cells[r1][c1].hint:IsShown() and FG.win.note:GetText() == J.TIP_FIRST,
+            "Juwelen: Tipp zeigt einen gueltigen Zug")
+        J.Click(r1, c1)
+        Check(not J.hint.on and FG.win.note:GetText() == "", "Juwelen: Tipp verschwindet beim Klick")
+        J.Click(r2, c2)
+        Check(J.Busy(), "Juwelen: getippter Zug laeuft")
+        -- Takt steht (kein J.Tick): der Waechter gibt das Brett frei.
+        for _ = 1, 12 do J.Watch(nil, 0.2) end
+        local _, left = J.Matches()
+        Check(not J.Busy() and left == 0 and J.HasMove(), "Juwelen: haengende Animation wird freigegeben")
+        -- Fehler im Takt: Brett steht, Hinweis auf Neustart, Neustart hilft.
+        local oStep = J.Step
+        J.Step = function() error("Testfehler") end
+        J.Click(r1, c1) J.Click(r2, c2)
+        J.Tick(J.board, 0.1)
+        J.Step = oStep
+        Check(not J.Busy() and J.stuck:IsShown(), "Juwelen: Fehler im Takt zeigt Neustart")
+        J.stuck.again:GetScript("OnClick")()
+        Check(not J.stuck:IsShown() and J.HasMove() and not J.Busy(), "Juwelen: Neu starten hilft")
         _G.WeintCodex_SavedData = _G.WeintCodex_SavedData or {}
         FG.flight.scores = { hunt = 120 }
         local res = FG.Record()
@@ -27527,7 +27558,7 @@ do
         local perRow = math.min(#FG.GAMES, L.GAME_COLS or #FG.GAMES)
         local gamesW = perRow * L.GAME_W + (perRow - 1) * L.GAP
         local last = L.COLS[#L.COLS]
-        local fits = gamesW <= vw and 2 * L.SCOPE_W + L.GAP <= vw and last.x + last.w <= vw
+        local fits = gamesW <= vw and L.SCOPES * L.SCOPE_W + (L.SCOPES - 1) * L.GAP <= vw and last.x + last.w <= vw
         for i = 2, #L.COLS do if L.COLS[i - 1].x + L.COLS[i - 1].w > L.COLS[i].x then fits = false end end
         local viewH = FG.WIN_H - 68 - 20
         local rowsEnd = -L.Y_ROWS + L.ROWS * L.ROW_H
@@ -27548,9 +27579,47 @@ do
         FG.Board().all.hunt = {}
         FG.PaintBoard()
         Check(v.empty:GetText():find("Noch keine Ergebnisse aus der Gilde", 1, true) ~= nil, "Bestenliste: leerer Zustand")
-        Check(FG.RouteName("12>34") == "Strecke 12 → 34", "Bestenliste: unbekannte Knoten als Strecke")
+        Check(FG.RouteName("99998>99997") == "Strecke 99998 → 99997", "Bestenliste: unbekannte Knoten als Strecke")
+        -- 1.1.14.2: nie auf der eigenen Flugkarte gesehen -> Name aus den Reisedaten
+        local td = WeintCodex.TravelData and WeintCodex.TravelData.taxi
+        if td and td[2] and td[6] then
+            Check(FG.RouteName("2>6") == "Stormwind → Ironforge", "Bestenliste: Knoten aus den Reisedaten: " .. tostring(FG.RouteName("2>6")))
+        end
         FG.NoteNode(12, "Sturmwind") FG.NoteNode(34, "Eisenschmiede")
         Check(FG.RouteName("12>34") == "Sturmwind → Eisenschmiede", "Bestenliste: Namen der Knoten")
+        -- 1.1.14.2: Strecke und Flugdauer am Eintrag, Beliebtheit
+        FG.Board().all.hunt = {}
+        Check(FG.OnAddonMessage("WCFG", "s,h,700,12,34,95", "GUILD", "Dora-Testrealm", 2000), "Bestenliste: Ergebnis mit Dauer angenommen")
+        FG.OnAddonMessage("WCFG", "s,h,200,12,34,60", "GUILD", "Dora-Testrealm", 2001)
+        FG.OnAddonMessage("WCFG", "b,h,650", "GUILD", "Emil-Testrealm", 2002)
+        FG.bstate.scope, FG.bstate.game = "all", "hunt"
+        FG.PaintBoard()
+        Check(v.rows[1].cells[2]:GetText() == "Dora-Testrealm" and v.rows[1].sub:IsShown()
+            and v.rows[1].sub:GetText() == "Sturmwind → Eisenschmiede · 1:35 min",
+            "Bestenliste: Strecke und Flugdauer am Eintrag: " .. tostring(v.rows[1].sub:GetText()))
+        Check(v.rows[2].cells[2]:GetText() == "Emil-Testrealm" and not v.rows[2].sub:IsShown(), "Bestenliste: ohne Strecke keine erfundene")
+        FG.OnAddonMessage("WCFG", "s,h,650,0,0,80", "GUILD", "Emil-Testrealm", 2003)
+        FG.PaintBoard()
+        Check(v.rows[2].sub:GetText() == "Flug 1:20 min", "Bestenliste: gleiche Punkte ergaenzen die Dauer: " .. tostring(v.rows[2].sub:GetText()))
+        FG.lastRouteKey = "12>34"
+        FG.bstate.scope = "route"
+        FG.PaintBoard()
+        Check(v.rows[1].sub:GetText() == "geflogen 1:35 min", "Dieser Flug: nur die Dauer: " .. tostring(v.rows[1].sub:GetText()))
+        FG.bstate.scope = "pop"
+        FG.PaintBoard()
+        local pop = v.popular
+        Check(pop and #pop == #FG.GAMES and pop[1].key == "hunt" and pop[1].rounds == 3 and pop[1].players == 2
+            and v.rows[1].cells[2]:GetText() == FG.NameOf("hunt") and v.rows[1].cells[3]:GetText() == "3"
+            and v.rows[1].bar:IsShown() and v.head[3]:GetText() == "Runden",
+            "Beliebt: Spiel mit den meisten Runden vorn")
+        Check(pop[#pop].rounds == 0 and not v.rows[#pop].bar:IsShown(), "Beliebt: ungespielt ohne Balken")
+        v.games[1]:GetScript("OnClick")()
+        Check(FG.bstate.scope == "all" and v.head[3]:GetText() == "Punkte", "Beliebt: Spiel waehlen zeigt wieder die Punkte")
+        FG.Board().plays = nil
+        FG.bstate.scope = "pop"
+        FG.PaintBoard()
+        Check(v.empty:IsShown() and v.empty:GetText():find("Noch keine Runden", 1, true), "Beliebt: leer ehrlich")
+        FG.bstate.scope, FG.lastRouteKey = "all", nil
         FG.BoardBack()
         Check(FG.views.ask:IsShown(), "Bestenliste: zurueck zur Frage")
         Check(#FG.StatusLines() == 2, "Bestenliste: Zeilen fuer /wcui pruefen")
@@ -32598,11 +32667,17 @@ do
         A.cars[2].live, A.cars[2].lane, A.cars[2].z = true, 3, A.ZFAR
         assert(A.FreeLane() == nil and not A.SpawnCar(), "dritte Spur zugemacht")
         A.cars[1].live, A.cars[2].live = false, false
-        -- Dauerlauf: eine Minute Fahrt mit Verkehr ohne Fehler.
+        -- Dauerlauf: eine Minute Fahrt mit Verkehr ohne Fehler. Die Maus steht
+        -- in der Mitte - ohne Lenken trieben zufaellige Kurven den Wagen von der
+        -- Strasse (Geschwindigkeit 8), ein Wackeltest bis 1.1.14.2.
         A.Start()
         A.lives = 1e9
+        local oMouse = A.MouseX
+        A.MouseX = function() return 200 end
         for _ = 1, 1200 do A.Tick(nil, 0.05) end
-        assert(A.dist > 100 and A.speed > A.START, "Dauerlauf: keine Fahrt")
+        A.MouseX = oMouse
+        -- >=: ein Zusammenstoss kurz vor Schluss setzt auf den Start zurueck
+        assert(A.dist > 100 and A.speed >= A.START, "Dauerlauf: keine Fahrt (" .. tostring(A.dist) .. ", " .. tostring(A.speed) .. ")")
         A.Start()
         -- Ohne Leben: aus, "Neues Rennen"
         A.lives, A.safe = 1, 0

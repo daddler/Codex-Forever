@@ -2113,6 +2113,18 @@ aus der Gildenliste), erreichbar aus Frage und Ergebnis; das Ergebnis nennt
 „Platz X in der Gilde (alle Zeiten) · Platz Y auf dieser Strecke“, wenn es
 mehr als einen Eintrag gibt. `/wcui prüfen`: „Flugspiele: Bestenliste“.
 
+**Juwelen: Wächter und Tipp, Bestenliste mit Strecke/Dauer, Beliebt
+(1.1.14.2).** Takt der Juwelen geschützt (`J.Tick` = `pcall(J.Step)`; Fehler →
+`J.ShowStuck`, Hinweis mit „Neu starten“ über dem Brett); `J.Watch` als
+`OnUpdate` der Ansicht: steht `J.anim.t` über ≥ 10 Bilder und > 1 s, gibt
+`J.Unstick` frei (Treffer sofort über `J.Resolve`); nach `J.HINT_AFTER` s ohne
+Zug leuchten zwei Steine aus `J.FindMove` (Feld `hint` je Zelle, pulsiert),
+Text in `win.note`. Bestenliste: Einträge `{ Punkte, Zeit, Strecke, Sekunden }`
+(`Put`, `FG.Enter(…, secs)`), zweite Zeile `FG.EntryLine`; Reiter „Beliebt“
+(`FG.PaintPopular`, `FG.Popularity`, `board.plays[Spiel][Name]`, gezählt in
+`FG.Submit` und bei `s` aus der Gilde – keine neue Zeile nach außen).
+`FG.RouteName` fällt auf `TravelData.taxi` zurück.
+
 **Auswahl neu gestaltet (1.1.14.1).** Wunsch mit Bild: „Mach auch das etwas
 schöner – das sieht noch sehr amateurhaft aus“. Was störte: grüner Streifen
 links an jeder Karte, Bestwerte als umbrechende Textzeile, gut 130 px Leere,
