@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.16.3",
+        date    = "14.12.2026",
+        notes   = {
+            "|cff7C6CFFDie Taste „Antworten“ (R) bricht nicht mehr mit einem Fehler ab|r: nach Flüstern im Kampf konnte das Antworten später scheitern. „Nur im Fenster“ ruht dafür im Kampf – Geflüstertes steht dort auch im Chat, das Fenster bekommt es weiterhin.",
+        },
+    },
+    {
         version = "1.1.16.2",
         date    = "14.12.2026",
         notes   = {

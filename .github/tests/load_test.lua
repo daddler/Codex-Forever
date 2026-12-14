@@ -10625,6 +10625,33 @@ do
         MS.filterApi = false
         assert(Filter("CHAT_MSG_WHISPER", "hi", "Mara") == false, "ohne Chatfilter nicht Hiding")
         MS.filterApi = api
+        -- 1.1.16.3 (R scheiterte an einem geheimen Namen "tainted by
+        -- WeintCodex"): der Filter ist nur angemeldet, solange nichts
+        -- Geheimes kommen kann - nicht im Kampf, nicht nach Geheimem draussen.
+        assert(MS.secretOutside == true, "Geheimes ausserhalb des Kampfes nicht bemerkt")
+        MS.secretOutside = nil
+        local removed = 0
+        G.ChatFrame_RemoveMessageEventFilter = function(e, f)
+            if filters[e] == f then filters[e] = nil removed = removed + 1 end
+        end
+        MS.OnEvent(nil, "PLAYER_REGEN_DISABLED")
+        assert(not MS.filterOn and removed == #MS.FILTER_EVENTS and not MS.Hiding(), "Chatfilter im Kampf angemeldet")
+        MS.OnEvent(nil, "PLAYER_REGEN_ENABLED")
+        assert(MS.filterOn and filters.CHAT_MSG_WHISPER == MS.ChatFilter and MS.Hiding(), "Chatfilter nach dem Kampf nicht zurueck")
+        K.Set("comfort", "msgHideChat", false)
+        assert(not MS.filterOn and filters.CHAT_MSG_WHISPER == nil, "Chatfilter angemeldet, obwohl nichts zu verbergen ist")
+        K.Set("comfort", "msgHideChat", true)
+        assert(MS.filterOn and filters.CHAT_MSG_WHISPER == MS.ChatFilter, "Chatfilter nach dem Einschalten fehlt")
+        secret[hidden] = true
+        Filter("CHAT_MSG_WHISPER", "hi", hidden)
+        secret[hidden] = nil
+        MS.SyncFilter()
+        assert(MS.secretOutside and not MS.filterOn and not MS.Hiding(), "nach Geheimem ausserhalb des Kampfes weiter gefiltert")
+        assert(table.concat(MS.StatusLines(), "\n"):find("Geheimes außerhalb des Kampfes", 1, true), "Selbstpruefung nennt den Grund nicht")
+        MS.secretOutside = nil
+        MS.SyncFilter()
+        assert(MS.filterOn, "Chatfilter kommt nicht zurueck")
+        G.ChatFrame_RemoveMessageEventFilter = nil
         K.Set("comfort", "msgOn", false)
         assert(Filter("CHAT_MSG_WHISPER", "hi", "Mara") == false, "verborgen, obwohl der Helfer aus ist")
         K.Set("comfort", "msgOn", true)

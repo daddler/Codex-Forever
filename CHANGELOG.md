@@ -9,6 +9,16 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.16.3] – 2026-12-14
+
+Taste „Antworten“ ohne Fehler: der Chatfilter des Messengers ruht, wo Geheimes kommen kann.
+
+### Behoben
+- Fehlerbericht (1.1.16.0, Sturmwind, außerhalb des Kampfes): `ChatFrameUtil.lua:638: attempt to compare local 'value' (a secret string value, while execution tainted by 'WeintCodex')` in `GetLastTellTarget` nach der Taste R. Der Chat ruft den Filter mitten in seiner Behandlung des Flüsterns; bleibt eine geheime Zeile im Chat, merkt sich das Spiel ihren Absender mit dem Makel von WeintCodex. `MS.SyncFilter` meldet den Filter nur an, solange er etwas verbergen soll und nichts Geheimes kommen kann: nicht im Kampf, nicht mehr nach Geheimem außerhalb des Kampfes (bis zum Neuladen), nie mit „Nur im Fenster“ aus. `/wcui prüfen` nennt den Zustand.
+
+### Geändert
+- Im Kampf steht Geflüstertes auch im Chat (das Fenster bekommt es weiterhin).
+
 ## [1.1.16.2] – 2026-12-14
 
 Autorennen: Straße ohne Treppenkanten.

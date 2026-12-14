@@ -1710,6 +1710,27 @@ erst im nächsten Bild (`C_Timer.After(0, …)`): sofort geöffnet, fing die
 Zeile das Zeichen der Taste („r“) auf – „/w Name“ ersetzt jetzt, was darin
 steht. Ungemessen: ob ein Bild reicht.
 
+**Chatfilter nur, wenn nichts Geheimes kommen kann (1.1.16.3).**
+Fehlerbericht: „ChatFrameUtil.lua:638: attempt to compare local 'value' (a
+secret string value, while execution tainted by 'WeintCodex')“ in
+`GetLastTellTarget`, ausgelöst von der Taste R, außerhalb des Kampfes. Ursache
+(abgeleitet, nicht im Client nachgelesen): der Chat ruft `MS.ChatFilter`
+mitten in seiner Behandlung des Flüsterns auf; der Rest dieser Behandlung
+läuft danach „von WeintCodex“ – auch das Merken des Absenders für R. Bleibt
+die Zeile im Chat (Filter gibt `false`, weil der Absender geheim ist – im
+Kampf), liegt ein geheimer Name mit unserem Makel im Speicher des Spiels, und
+der Vergleich bei R scheitert später, auch draußen. Seither meldet
+`MS.SyncFilter` den Filter nur an, solange `MS.WantFilter()`: Helfer an,
+„Nur im Fenster“ an, nicht im Kampf (`MS.fighting` ab
+`PLAYER_REGEN_DISABLED` – `InCombatLockdown` ist dort noch falsch), und kein
+Geheimes außerhalb des Kampfes gesehen (`MS.SecretInFilter` →
+`MS.secretOutside` bis zum Neuladen, ausgetragen einen Takt später, nie in
+der Schleife des Chats). Im Kampf steht Geflüstertes deshalb auch im Chat;
+das Fenster bekommt es trotzdem. `MS.Hiding()` verlangt `MS.filterOn`.
+Grenzen: ob das Austragen (`RemoveMessageEventFilter`, selbst von uns
+aufgerufen) im Spiel jede Spur entfernt, ist ungemessen; ein schon gemerkter
+geheimer Name bleibt bis zum Neuladen.
+
 **„/w Name“ und Klick auf einen Namen** (6.19.1.0). WeintCodex hängt sich
 an die Eingabezeilen des Spiels (`HookScript` auf `OnShow`/`OnTextChanged`,
 dazu `hooksecurefunc("ChatEdit_UpdateHeader")`) und **liest nur** deren

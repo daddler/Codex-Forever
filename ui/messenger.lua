@@ -1739,7 +1739,7 @@ end
 
 -- Verbirgt der Chat gerade Gefluestertes?
 function MS.Hiding()
-    return MS.Active() and Get("hide") and MS.filterApi and true or false
+    return MS.Active() and Get("hide") and MS.filterApi and MS.filterOn and true or false
 end
 
 -- Der Ton des Spiels kommt aus der Chatzeile, die jetzt nicht gezeigt
@@ -1923,28 +1923,71 @@ function MS.ChatFilter(_, event, text, sender, ...)
     if WHISPER_EVENT[event] then
         -- an 13. Stelle die Nummer des Battle.net-Kontos (wie OnEvent)
         local bnID = BN_EVENT[event] and select(11, ...) or nil
+        if K.IsSecret(text) or K.IsSecret(sender) then MS.SecretInFilter() end
         return MS.Capturable(event, text, sender, bnID)
     end
     return MS.SystemTarget(event, text, sender) and true or false
 end
 
-local function AddFilter()
-    if MS.filterApi then return end
+-- 1.1.16.3 (Fehlerbericht: "ChatFrameUtil.lua:638: attempt to compare
+-- local 'value' (a secret string value, while execution tainted by
+-- 'WeintCodex')" in GetLastTellTarget nach der Taste R): der Chat ruft
+-- unseren Filter mitten in seiner Behandlung des Fluesterns auf. Danach ist
+-- der Rest dieser Behandlung "von WeintCodex" - auch das Merken, wem R
+-- antwortet. Bleibt die Zeile im Chat (der Filter gibt false: geheimer
+-- Absender, im Kampf), merkt sich das Spiel einen geheimen Namen unter
+-- unserem Namen, und R scheitert spaeter beim Vergleich. Darum ist der
+-- Filter nur angemeldet, solange er etwas verbergen soll UND kein Geheimes
+-- kommen kann: nicht im Kampf (Chat ist dort geheim), nicht mehr, nachdem
+-- einmal ausserhalb des Kampfes Geheimes kam (bis zum Neuladen), nie bei
+-- "Nur im Fenster" aus. Ohne Filter steht das Fluestern auch im Chat -
+-- das Fenster bekommt es trotzdem.
+MS.FILTER_EVENTS = FILTER_EVENTS
+
+local function FilterApi()
     local util = _G.ChatFrameUtil
-    local add, api
     if type(util) == "table" and type(util.AddMessageEventFilter) == "function" then
-        add, api = util.AddMessageEventFilter, "ChatFrameUtil.AddMessageEventFilter"
+        return util.AddMessageEventFilter, util.RemoveMessageEventFilter, "ChatFrameUtil.AddMessageEventFilter"
     elseif type(_G.ChatFrame_AddMessageEventFilter) == "function" then
-        add, api = _G.ChatFrame_AddMessageEventFilter, "ChatFrame_AddMessageEventFilter"
+        return _G.ChatFrame_AddMessageEventFilter, _G.ChatFrame_RemoveMessageEventFilter, "ChatFrame_AddMessageEventFilter"
     end
-    if not add then
-        MS.filterApi = false
-        return
-    end
-    for _, e in ipairs(FILTER_EVENTS) do pcall(add, e, MS.ChatFilter) end
-    MS.filterApi = api
+    return nil
 end
-MS.AddFilter = AddFilter
+
+function MS.WantFilter()
+    return MS.Active() and Get("hide") and not MS.fighting and not Fighting() and not MS.secretOutside and true or false
+end
+
+local function SyncFilter()
+    local add, remove, api = FilterApi()
+    if not add then
+        MS.filterApi, MS.filterOn = false, false
+        return false
+    end
+    MS.filterApi = api
+    local want = MS.WantFilter()
+    if want and not MS.filterOn then
+        for _, e in ipairs(FILTER_EVENTS) do pcall(add, e, MS.ChatFilter) end
+        MS.filterOn = true
+    elseif not want and MS.filterOn and type(remove) == "function" then
+        for _, e in ipairs(FILTER_EVENTS) do pcall(remove, e, MS.ChatFilter) end
+        MS.filterOn = false
+    end
+    return MS.filterOn
+end
+MS.SyncFilter = SyncFilter
+MS.AddFilter = SyncFilter
+
+-- Geheimes im Filter: ausserhalb des Kampfes heisst das, die Sperre kommt
+-- auch dort - Filter bis zum Neuladen ab. Nie in der Schleife des Chats
+-- austragen (sie laeuft gerade ueber genau diese Liste): einen Takt spaeter.
+function MS.SecretInFilter()
+    if MS.fighting or Fighting() or MS.secretOutside then return end
+    MS.secretOutside = true
+    MS.Log("Geheimes Flüstern außerhalb des Kampfes – „Nur im Fenster“ bis zum Neuladen aus")
+    local after = _G.C_Timer and _G.C_Timer.After
+    if type(after) == "function" then pcall(after, 0, SyncFilter) end
+end
 
 --------------------------------------------------
 -- "/w Name" und Klick auf einen Namen (6.19.1.0)
@@ -2189,8 +2232,13 @@ local function OnEvent(_, event, a1, a2, ...)
         local bnID = select(11, ...)
         MS.OnWhisper(event, a1, a2, nil, bnID)
     elseif event == "PLAYER_REGEN_DISABLED" then
+        -- vor der Sperre: InCombatLockdown ist hier noch falsch
+        MS.fighting = true
+        SyncFilter()
         MS.OnCombat(true)
     elseif event == "PLAYER_REGEN_ENABLED" then
+        MS.fighting = false
+        SyncFilter()
         MS.ResetNote()
         MS.OnCombat(false)
     elseif event == "GUILD_ROSTER_UPDATE" then
@@ -2210,10 +2258,8 @@ local function Apply()
     for _, e in ipairs(EVENTS) do
         if on then pcall(ev.RegisterEvent, ev, e) else pcall(ev.UnregisterEvent, ev, e) end
     end
-    if on then
-        AddFilter()
-        HookChatEdit()
-    end
+    SyncFilter()
+    if on then HookChatEdit() end
     if K.SetMoverEnabled and win then K.SetMoverEnabled("messenger", on) end
     if K.SetMoverEnabled and icon then K.SetMoverEnabled("messengerIcon", on and Get("icon")) end
     if not on then
@@ -2252,6 +2298,8 @@ function MS.StatusLines()
     local api = MS.filterApi
     out[#out + 1] = "Nur im Fenster: " .. (Get("hide") and "an" or "aus") .. " · Chatfilter: "
         .. (api and api or (api == false and "fehlt – Flüstern bleibt im Chat" or "noch nicht angemeldet"))
+        .. (api and (MS.filterOn and " · angemeldet" or (MS.secretOutside and " · aus (Geheimes außerhalb des Kampfes)"
+            or (MS.fighting and " · im Kampf aus" or " · nicht angemeldet"))) or "")
     return out
 end
 
@@ -2265,7 +2313,7 @@ local function BuildPage(B)
     B:Row({ type = "toggle", label = "Flüstern im eigenen Fenster", key = "msgOn",
             description = "Auch Battle.net-Flüstern. Das Symbol oder /wcui flüstern öffnet es jederzeit." },
           { type = "toggle", label = "Nur im Fenster, nicht im Chat", key = "msgHideChat", disabled = off,
-            description = "Was das Fenster nicht lesen darf (Sperre des Spiels), bleibt im Chat. Die Taste „Antworten“ (R) öffnet das Fenster beim Letzten, der dir geflüstert hat, und richtet die Chatzeile auf ihn." })
+            description = "Was das Fenster nicht lesen darf (Sperre des Spiels), bleibt im Chat; im Kampf steht Geflüstertes auch dort. Die Taste „Antworten“ (R) öffnet das Fenster beim Letzten, der dir geflüstert hat, und richtet die Chatzeile auf ihn." })
     B:Row({ type = "toggle", label = "Verlauf 7 Tage behalten", key = "msgKeep", disabled = off,
             description = "Wer dir geschrieben hat und was – für alle Charaktere des Kontos, mit dem Namen des Empfängers. Liegt in der Datei von WeintCodex im Konto-Ordner. Aus: alles Gespeicherte wird beim Ausloggen gelöscht." })
     B:Row({ type = "toggle", label = "Im Kampf offen lassen", key = "msgCombat", disabled = off,
