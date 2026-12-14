@@ -2113,6 +2113,21 @@ aus der Gildenliste), erreichbar aus Frage und Ergebnis; das Ergebnis nennt
 „Platz X in der Gilde (alle Zeiten) · Platz Y auf dieser Strecke“, wenn es
 mehr als einen Eintrag gibt. `/wcui prüfen`: „Flugspiele: Bestenliste“.
 
+**Juwelen: Sondersteine (1.1.15.0).** Wunsch: „Boni für 4er oder 5 … alles,
+was CandyCrush macht“ – gebaut sind die Regeln des Genres mit eigenen Namen und
+eigenem Bild, keine Nachbildung. `J.spec[r][c]` neben `J.grid`: `h`/`v`
+Blitzstein (aus 4), `b` Sprengstein (aus L/T), `p` Prisma (aus 5, Art
+`J.PRISM` = 7, passt zu nichts). `J.Runs` liefert alle Reihen ≥ 3, `J.Plan(a1,
+a2)` fasst Reihen gleicher Farbe mit gemeinsamem Feld zu Gruppen, legt je
+Gruppe den Sonderstein (auf das getauschte Feld, sonst Kreuzung oder Mitte),
+zündet mitgerissene Sondersteine über eine Schlange (`J.Fire`, jeder einmal)
+und gibt `{ hit, n, spawns, fx, made }`. `J.PlanSwap` behandelt getauschte
+Sondersteine (Kombinationen, `label`). `J.Apply` räumt, setzt, lässt fallen
+(mit `spec`). Lichter: fester Vorrat `J.fx` (`J.FX_N` = 14) auf der oberen
+Ebene, `J.FXTick`/`J.DecoTick` aus `J.Watch`, ohne Tabellen je Bild.
+Schlussbonus `J.Leftover` aus `FG.Record`, Ergebnis „(Schlussbonus +N)“.
+Bewusst nicht: Levels, Leben, Laden, Hindernisse.
+
 **Juwelen: Wächter und Tipp, Bestenliste mit Strecke/Dauer, Beliebt
 (1.1.14.2).** Takt der Juwelen geschützt (`J.Tick` = `pcall(J.Step)`; Fehler →
 `J.ShowStuck`, Hinweis mit „Neu starten“ über dem Brett); `J.Watch` als

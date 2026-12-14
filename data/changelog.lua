@@ -22,6 +22,16 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.15.0",
+        date    = "14.12.2026",
+        notes   = {
+            "|cff7C6CFFSondersteine bei den Juwelen|r: vier in einer Reihe ergeben einen Blitzstein, der seine Reihe oder Spalte räumt; eine L- oder T-Form einen Sprengstein, der alles um sich herum räumt; fünf in einer Reihe ein Prisma, das mit einem Stein getauscht dessen ganze Farbe vom Brett holt. Wird ein Sonderstein mit abgeräumt, zündet er – Ketten inklusive.",
+            "|cff7C6CFFZwei Sondersteine miteinander tauschen|r: Kreuzblitz, Feuerkreuz, Großsprengung, Blitzgewitter, Sprengregen – und zwei Prismen räumen das ganze Brett. Lange Ketten bringen ein „Stark!“, „Großartig!“ oder „Unglaublich!“.",
+            "|cff7C6CFFSchlussbonus beim Landen|r: jeder Sonderstein, der noch auf dem Brett liegt, zählt am Ende extra – das Ergebnis nennt den Bonus.",
+            "|cff7C6CFFLange Tipps passen ins Fenster|r: der Hinweis unter dem Spiel bricht jetzt um, statt über den Rand zu laufen.",
+        },
+    },
+    {
         version = "1.1.14.2",
         date    = "14.12.2026",
         notes   = {

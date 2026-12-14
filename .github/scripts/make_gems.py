@@ -9,8 +9,10 @@ Funkeln und dunkle Kante. 4-fach gezeichnet, dann verkleinert.
     pip install pillow
     python3 .github/scripts/make_gems.py
 
-schreibt media/ui/gem1..6.tga (64x64, RGBA).
+schreibt media/ui/gem1..6.tga (64x64, RGBA) und seit 1.1.15.0 gem7.tga,
+das Prisma: zwoelf Facetten in den Farben des Regenbogens, Tafel fast weiss.
 """
+import colorsys
 import math
 import os
 
@@ -48,6 +50,8 @@ def poly(kind, r):
         return [(C + r * math.cos(a), C + 0.12 * r + r * math.sin(a)) for a in [-math.pi / 2 + 2 * math.pi * i / 3 for i in range(3)]]
     if kind == "raute":
         return [(C, C - r), (C + r * 0.72, C), (C, C + r), (C - r * 0.72, C)]
+    if kind == "prisma":
+        return [(C + r * math.cos(a), C + r * math.sin(a)) for a in [2 * math.pi * i / 12 - math.pi / 2 for i in range(12)]]
 
 
 def shade(col, f):
@@ -56,7 +60,13 @@ def shade(col, f):
     return tuple(int(c * (1 + f)) for c in col)
 
 
+def hue(i, n):
+    r, g, b = colorsys.hsv_to_rgb(i / n, 0.75, 1.0)
+    return (int(r * 255), int(g * 255), int(b * 255))
+
+
 def make(kind, col):
+    rainbow = kind == "prisma"
     img = Image.new("RGBA", (N, N), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     R = N * (0.5 if kind == "dreieck" else 0.47 if kind == "raute" else 0.44)
@@ -77,10 +87,11 @@ def make(kind, col):
         L = math.hypot(mx, my) or 1
         dot = (mx * LIGHT[0] + my * LIGHT[1]) / L
         f = 0.45 * dot + (0.08 if i % 2 else -0.08)
-        d.polygon([a, b, ib, ia], fill=shade(col, f) + (255,))
+        fc = hue(i, n) if rainbow else col
+        d.polygon([a, b, ib, ia], fill=shade(fc, f) + (255,))
         # Teilung jeder Facette in zwei Dreiecke - der Schliff
         m = ((ia[0] + ib[0]) / 2, (ia[1] + ib[1]) / 2)
-        d.polygon([a, b, m], fill=shade(col, f - 0.12) + (255,))
+        d.polygon([a, b, m], fill=shade(fc, f - 0.12) + (255,))
     # Tafel mit Verlauf
     tab = Image.new("RGBA", (N, N), (0, 0, 0, 0))
     td = ImageDraw.Draw(tab)
@@ -125,6 +136,7 @@ def main():
     os.makedirs(OUT, exist_ok=True)
     for i, (kind, col) in enumerate(GEMS, 1):
         make(kind, col).save(os.path.join(OUT, "gem%d.tga" % i))
+    make("prisma", (235, 235, 245)).save(os.path.join(OUT, "gem7.tga"))
 
 
 if __name__ == "__main__":

@@ -26550,6 +26550,120 @@ do
         Check(not J.Busy() and J.stuck:IsShown(), "Juwelen: Fehler im Takt zeigt Neustart")
         J.stuck.again:GetScript("OnClick")()
         Check(not J.stuck:IsShown() and J.HasMove() and not J.Busy(), "Juwelen: Neu starten hilft")
+        -- 1.1.15.0 (Wunsch: "Boni fuer 4er oder 5er"): Sondersteine.
+        local function Plain()
+            for r = 1, J.N do
+                J.spec[r] = {}
+                for c = 1, J.N do J.grid[r][c] = ((r + 2 * c) % 6) + 1 end
+            end
+        end
+        Plain()
+        local _, none = J.Matches()
+        Check(none == 0, "Juwelen-Test: Musterbrett ohne Dreier")
+        for c = 1, 4 do J.grid[1][c] = 1 end
+        local st = J.Plan(101)
+        Check(st and st.n == 3 and st.spawns[101] and st.spawns[101].spec == "h" and st.made == "h",
+            "Juwelen: vier in einer Reihe ergeben einen Blitzstein")
+        J.Apply(st)
+        Check(J.Spec(1, 1) == "h" and J.grid[1][1] == 1, "Juwelen: Blitzstein liegt nach dem Abraeumen")
+        Plain()
+        J.grid[1][1], J.grid[1][2], J.grid[1][3], J.grid[2][1], J.grid[3][1] = 3, 3, 3, 3, 3
+        st = J.Plan()
+        Check(st and st.n == 4 and st.spawns[101] and st.spawns[101].spec == "b", "Juwelen: L-Form ergibt einen Sprengstein an der Ecke")
+        Plain()
+        for c = 1, 5 do J.grid[1][c] = 1 end
+        st = J.Plan()
+        Check(st and st.spawns[103] and st.spawns[103].spec == "p" and st.spawns[103].kind == J.PRISM and st.n == 4,
+            "Juwelen: fuenf in einer Reihe ergeben ein Prisma")
+        -- Zuenden: Sprengstein 3 x 3, Blitzstein eine Reihe, Kette
+        Plain()
+        J.SetSpec(4, 4, "b")
+        J.grid[4][2], J.grid[4][3], J.grid[4][4] = 5, 5, 5
+        st = J.Plan()
+        Check(st and st.n == 10, "Juwelen: Sprengstein in einer Reihe raeumt 3 x 3 (" .. tostring(st and st.n) .. ")")
+        Plain()
+        J.SetSpec(4, 4, "h")
+        J.grid[4][2], J.grid[4][3], J.grid[4][4] = 5, 5, 5
+        st = J.Plan()
+        Check(st and st.n == 8, "Juwelen: Blitzstein raeumt seine Reihe")
+        Plain()
+        J.SetSpec(4, 4, "h") J.SetSpec(4, 7, "v")
+        J.grid[4][2], J.grid[4][3], J.grid[4][4] = 5, 5, 5
+        st = J.Plan()
+        Check(st and st.n == 15, "Juwelen: Blitz zuendet Blitz (Kette)")
+        -- Getauschte Sondersteine
+        Plain()
+        J.grid[5][5] = J.PRISM J.SetSpec(5, 5, "p")
+        local colour = J.grid[5][6]
+        local count = 0
+        for r = 1, J.N do for c = 1, J.N do if J.grid[r][c] == colour then count = count + 1 end end end
+        st = J.PlanSwap(5, 5, 5, 6)
+        Check(st and st.special and st.n == count + 1, "Juwelen: Prisma raeumt eine ganze Farbe")
+        Plain()
+        J.SetSpec(5, 5, "h") J.SetSpec(5, 6, "v")
+        st = J.PlanSwap(5, 5, 5, 6)
+        Check(st and st.n == 15 and st.label == "Kreuzblitz!", "Juwelen: zwei Blitzsteine raeumen ein Kreuz")
+        Plain()
+        J.SetSpec(5, 5, "b") J.SetSpec(5, 6, "b")
+        st = J.PlanSwap(5, 5, 5, 6)
+        Check(st and st.n == 25 and st.label == "Großsprengung!", "Juwelen: zwei Sprengsteine raeumen 5 x 5")
+        Plain()
+        J.grid[5][5] = J.PRISM J.SetSpec(5, 5, "p")
+        J.grid[5][6] = J.PRISM J.SetSpec(5, 6, "p")
+        st = J.PlanSwap(5, 5, 5, 6)
+        Check(st and st.n == J.N * J.N, "Juwelen: zwei Prismen raeumen das ganze Brett")
+        Check(J.PlanSwap(1, 1, 1, 2) == nil, "Juwelen: gewoehnlicher Tausch ist kein Sondertausch")
+        -- Ein Prisma ist immer ein Zug
+        Plain()
+        J.grid[8][8] = J.PRISM J.SetSpec(8, 8, "p")
+        local fr, fc, fr2, fc2 = J.FindMove()
+        Check(fr and ((fr == 8 and fc == 8) or (fr2 == 8 and fc2 == 8)), "Juwelen: Prisma gilt als Zug")
+        -- Tausch mit dem Prisma als Animation bis zur Ruhe, mit Punkten
+        local before = FG.flight.points or 0
+        J.Click(8, 8) J.Click(8, 7)
+        for _ = 1, 80 do J.Tick(J.board, 0.1) end
+        Check(not J.Busy() and (FG.flight.points or 0) > before and J.Spec(8, 8) ~= "p",
+            "Juwelen: Prisma-Tausch laeuft durch und zaehlt")
+        -- Lichter je Bild ohne neue Tabellen
+        J.StartFX({ { "row", 2 }, { "col", 3 }, { "area", 4, 4, 1 }, { "board" } })
+        J.SetSpec(2, 2, "b")
+        J.Paint()
+        collectgarbage("collect")
+        local oSP = stub.Methods.SetPoint
+        stub.Methods.SetPoint = function() end
+        local kb = collectgarbage("count")
+        for _ = 1, 200 do J.Watch(nil, 0.01) end
+        local grew = collectgarbage("count") - kb
+        stub.Methods.SetPoint = oSP
+        Check(grew < 20, "Juwelen: Lichter und Sondersteine je Bild ohne Muell (" .. math.floor(grew) .. " KB)")
+        -- Dauerlauf: 150 Zuege hintereinander (auch Sondertausch), nie haengen
+        FG.Play("jewels")
+        J.lastError = nil
+        local moves, specials, stuckOnce = 0, 0, false
+        for _ = 1, 150 do
+            local a1, b1, a2, b2 = J.FindMove()
+            if not a1 then break end
+            if J.Spec(a1, b1) or J.Spec(a2, b2) then specials = specials + 1 end
+            J.Click(a1, b1) J.Click(a2, b2)
+            for _ = 1, 120 do
+                if not J.Busy() then break end
+                J.Tick(J.board, 0.05)
+            end
+            if J.Busy() or J.stuck:IsShown() then stuckOnce = true break end
+            moves = moves + 1
+        end
+        Check(moves == 150 and not stuckOnce and J.lastError == nil and J.HasMove(),
+            "Juwelen: Dauerlauf 150 Zuege ohne Haenger (" .. moves .. " Zuege, " .. specials .. " mit Sonderstein, "
+            .. tostring(J.lastError) .. ")")
+        -- Schlussbonus beim Landen
+        Plain()
+        J.SetSpec(1, 1, "h") J.SetSpec(2, 2, "b") J.grid[3][3] = J.PRISM J.SetSpec(3, 3, "p")
+        FG.flight.game = "jewels"
+        local fp = FG.flight.points or 0
+        local bonus = J.Leftover()
+        Check(bonus == 50 + 80 + 150 and (FG.flight.points or 0) == fp + bonus and J.Spec(1, 1) == nil and J.Leftover() == 0,
+            "Juwelen: Schlussbonus fuer uebrige Sondersteine")
+        FG.Play("jewels")
         _G.WeintCodex_SavedData = _G.WeintCodex_SavedData or {}
         FG.flight.scores = { hunt = 120 }
         local res = FG.Record()

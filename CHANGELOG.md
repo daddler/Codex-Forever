@@ -9,6 +9,16 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.15.0] – 2026-12-14
+
+Juwelen mit Sondersteinen, Tauschkombinationen und Schlussbonus.
+
+### Neu
+- Wunsch: „In Juwelen möchte ich gerne noch einen Zusatz haben. Boni für 4er oder 5, vielleicht auch andere Sachen. Das, was CandyCrush zum Beispiel auch macht. Alles, was CandyCrush macht“. Gebaut sind die **Regeln des Genres** mit eigenen Namen und eigenem Bild, keine Nachbildung eines bestimmten Spiels: Blitzstein aus vier in einer Reihe (`h`/`v`, räumt Reihe bzw. Spalte), Sprengstein aus L-/T-Form (`b`, 3 × 3), Prisma aus fünf (`p`, Art 7, `media/ui/gem7.tga` aus `make_gems.py`, räumt beim Tausch die Farbe des Partners). Mitgerissene Sondersteine zünden (`J.Plan` → Schlange in `Chain`); ein mitgerissenes Prisma nimmt die häufigste Farbe. Sondertausch ohne Dreierreihe (`J.PlanSwap`): Kreuzblitz, Feuerkreuz (3 Reihen + 3 Spalten), Großsprengung (5 × 5), Blitzgewitter/Sprengregen (jeder Stein der Farbe wird Blitz- bzw. Sprengstein und zündet), zwei Prismen = ganzes Brett. Punkte: 10 je Stein × Kette, +60/+100/+200 fürs Erschaffen, +100 für einen Sondertausch; Lob ab Kette 3. Ein Prisma oder zwei benachbarte Sondersteine gelten als Zug (`J.FindMove`). Schlussbonus beim Landen (`J.Leftover` in `FG.Record`: 50/80/150 je übrigem Stein, im Ergebnis genannt). Lichter über dem Brett aus einem festen Vorrat (`J.StartFX`/`J.FXTick`), Sondersteine pulsieren (`J.DecoTick`) – je Bild ohne neue Tabellen (Prüflauf). **Nicht gebaut**, weil es zu einem Spiel für die Dauer eines Flugs nicht passt: Levels mit Zielen, Leben, Laden, Hindernisse.
+
+### Behoben
+- Der Hinweis unter den Flugspielen (`win.note`) hatte keine Breite – der lange erste Tipp der Juwelen lief über den Fensterrand. Jetzt `FG.W - 32` mit Umbruch.
+
 ## [1.1.14.2] – 2026-12-14
 
 Juwelen hängen nicht mehr, Tipp nach acht Sekunden; Bestenliste mit Strecke und Flugdauer; Beliebtheit der Spiele.

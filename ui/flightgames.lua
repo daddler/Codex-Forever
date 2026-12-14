@@ -37,7 +37,7 @@ local KEY = "comfort"
 
 FG.DEFAULTS = { flightGames = true, flightGamesShare = true }
 FG.GAMES = {
-    { key = "jewels",  name = "Juwelen",     hint = "Zwei Nachbarn tauschen – drei Gleiche in einer Reihe verschwinden." },
+    { key = "jewels",  name = "Juwelen",     hint = "Zwei Nachbarn tauschen – drei Gleiche in einer Reihe verschwinden. Vier ergeben einen Blitzstein (räumt Reihe oder Spalte), L oder T einen Sprengstein (räumt 3 × 3), fünf ein Prisma (räumt eine ganze Farbe). Zwei Sondersteine miteinander tauschen – das gibt Extras. Übrige Sondersteine zählen beim Landen als Schlussbonus." },
     { key = "mahjong", name = "Mahjong",     hint = "Zwei gleiche freie Steine anklicken. Frei ist ein Stein ohne Stein darauf und mit freier linker oder rechter Seite." },
     { key = "hunt",    name = "Hühnerjagd",  hint = "Hühner anklicken: Küken und Goldhuhn bringen viel, Zombiehühner brauchen zwei Treffer – Finger weg vom roten Bombenhuhn!" },
     -- 1.0.8.0 (Wunsch: "zwei neue Flugspiele"): Gedaechtnis und Folge.
@@ -170,33 +170,97 @@ FG.ShowView = Show
 -- Juwelen (Match-3)
 --------------------------------------------------
 
-local J = { N = 8, KINDS = 6, grid = {}, cells = {}, sel = nil }
-J.GEMS = { "gem1", "gem2", "gem3", "gem4", "gem5", "gem6" }
+local J = { N = 8, KINDS = 6, PRISM = 7, grid = {}, spec = {}, cells = {}, sel = nil }
+J.GEMS = { "gem1", "gem2", "gem3", "gem4", "gem5", "gem6", "gem7" }
 FG.J = J
 
+--------------------------------------------------
+-- Sondersteine (1.1.15.0, Wunsch: "Boni fuer 4er oder 5er, alles, was
+-- Candy Crush macht"). Die Regeln des Genres, eigene Namen, eigenes Bild:
+--   4 in einer Reihe  -> Blitzstein ("h"/"v"): raeumt seine Reihe bzw. Spalte
+--   L- oder T-Form    -> Sprengstein ("b"): raeumt 3 x 3 um sich
+--   5 in einer Reihe  -> Prisma ("p", Art 7, media/ui/gem7.tga): mit einem
+--                        Stein getauscht verschwindet dessen ganze Farbe
+-- Zwei Sondersteine getauscht: Kreuzblitz (Reihe + Spalte), Feuerkreuz
+-- (drei Reihen + drei Spalten), Grosssprengung (5 x 5), Prisma mit
+-- Blitz-/Sprengstein (jeder Stein der Farbe wird dazu und zuendet), zwei
+-- Prismen (das ganze Brett). Wird ein Sonderstein mit abgeraeumt, zuendet
+-- er - Ketten zaehlen weiter. Beim Landen gibt jeder uebrige Sonderstein
+-- einen Schlussbonus. Keine Levels, keine Leben, kein Laden: es ist ein
+-- Spiel fuer die Dauer eines Flugs.
+--------------------------------------------------
+J.BONUS = { h = 60, v = 60, b = 100, p = 200 }      -- fuers Erschaffen
+J.SWAP_BONUS = 100                                  -- zwei Sondersteine getauscht
+J.LEFT_BONUS = { h = 50, v = 50, b = 80, p = 150 }  -- Schlussbonus je Stein
+J.NAMES = { h = "Blitzstein", v = "Blitzstein", b = "Sprengstein", p = "Prisma" }
+J.PRAISE = { [3] = "Stark!", [4] = "Großartig!", [5] = "Unglaublich!" }
+J.RANK = { h = 1, v = 1, b = 2, p = 3 }
+
+local function Spec(r, c)
+    local row = J.spec[r]
+    return row and row[c] or nil
+end
+local function SetSpec(r, c, v)
+    local row = J.spec[r]
+    if not row then row = {} J.spec[r] = row end
+    row[c] = v
+end
+J.Spec, J.SetSpec = Spec, SetSpec
 
 -- Darstellung je Feld: Versatz (dx, dy), Groesse und Deckkraft des Steins
 -- - nur die Animation aendert sie, JPaint setzt sie auf Ruhe zurueck.
+-- Die Zeichen der Sondersteine haengen am Stein und wandern mit.
 local function JPlace(cell)
     cell.gem:ClearAllPoints()
     cell.gem:SetPoint("CENTER", cell, "CENTER", cell.dx or 0, cell.dy or 0)
     local s = (J.GEM or 38) * (cell.scale or 1)
     cell.gem:SetSize(s, s)
-    cell.gem:SetAlpha(cell.alpha or 1)
+    local a = cell.alpha or 1
+    cell.gem:SetAlpha(a)
+    cell.l1:SetAlpha(a)
+    cell.l2:SetAlpha(a)
+end
+
+-- Zeichen eines Sondersteins: Blitzstein zwei helle Streifen in seiner
+-- Richtung, Sprengstein ein goldener Ring mit Schein, Prisma ein weisser
+-- Schein. Nur beim Wechsel neu verankert.
+local function JDeco(cell, sp)
+    if cell.sp == sp then return end
+    cell.sp = sp
+    local g = cell.gem
+    cell.l1:ClearAllPoints()
+    cell.l2:ClearAllPoints()
+    if sp == "h" then
+        cell.l1:SetPoint("LEFT", g, "LEFT", 4, 4) cell.l1:SetPoint("RIGHT", g, "RIGHT", -4, 4) cell.l1:SetHeight(3)
+        cell.l2:SetPoint("LEFT", g, "LEFT", 4, -4) cell.l2:SetPoint("RIGHT", g, "RIGHT", -4, -4) cell.l2:SetHeight(3)
+    elseif sp == "v" then
+        cell.l1:SetPoint("TOP", g, "TOP", -4, -4) cell.l1:SetPoint("BOTTOM", g, "BOTTOM", -4, 4) cell.l1:SetWidth(3)
+        cell.l2:SetPoint("TOP", g, "TOP", 4, -4) cell.l2:SetPoint("BOTTOM", g, "BOTTOM", 4, 4) cell.l2:SetWidth(3)
+    end
+    cell.l1:SetShown(sp == "h" or sp == "v")
+    cell.l2:SetShown(sp == "h" or sp == "v")
+    cell.ring:SetShown(sp == "b")
+    cell.aura:SetShown(sp == "b" or sp == "p")
+    local c = (sp == "b") and (C.goldBright or C.gold) or C.textBright
+    cell.aura:SetVertexColor(c[1], c[2], c[3], 1)
 end
 
 local function JPaint()
+    J.nSpecial = 0
     for r = 1, J.N do
         for c = 1, J.N do
             local cell, kind = J.cells[r][c], J.grid[r][c]
             -- 6.81.0.0 (Wunsch: "sollen nach Kristallen aussehen"): je Art ein
-            -- eigener geschliffener Stein (media/ui/gem1..6.tga, gebaut mit
+            -- eigener geschliffener Stein (media/ui/gem1..7.tga, gebaut mit
             -- .github/scripts/make_gems.py), Farbe im Bild - kein Einfaerben.
             if kind ~= 0 and cell.kind ~= kind then
                 cell.gem:SetTexture(K.MEDIA .. J.GEMS[kind])
                 cell.kind = kind
             end
             cell.gem:SetShown(kind ~= 0)
+            local sp = kind ~= 0 and Spec(r, c) or nil
+            if sp then J.nSpecial = J.nSpecial + 1 end
+            JDeco(cell, sp)
             cell.sel:SetShown(J.sel ~= nil and J.sel[1] == r and J.sel[2] == c)
             cell.dx, cell.dy, cell.scale, cell.alpha = 0, 0, 1, 1
             JPlace(cell)
@@ -204,40 +268,287 @@ local function JPaint()
     end
 end
 
--- Alle Steine, die in einer Dreierreihe (oder laenger) liegen.
-function J.Matches(g)
+J.Paint = JPaint
+
+local function Key(r, c) return r * 100 + c end
+local function RC(k) return math.floor(k / 100), k % 100 end
+
+-- Alle Reihen von drei oder mehr gleichen Steinen (Prismen passen zu nichts).
+function J.Runs(g)
     g = g or J.grid
-    local hit, n = {}, 0
-    local function Mark(r, c)
-        local k = r * 100 + c
-        if not hit[k] then hit[k] = true n = n + 1 end
-    end
-    for r = 1, J.N do
-        for c = 1, J.N - 2 do
-            local k = g[r][c]
-            if k ~= 0 and g[r][c + 1] == k and g[r][c + 2] == k then Mark(r, c) Mark(r, c + 1) Mark(r, c + 2) end
+    local runs, N, P = {}, J.N, J.PRISM
+    for r = 1, N do
+        local c = 1
+        while c <= N do
+            local k, e = g[r][c], c
+            while e < N and g[r][e + 1] == k do e = e + 1 end
+            if k ~= 0 and k ~= P and e - c >= 2 then runs[#runs + 1] = { k = k, r = r, c = c, len = e - c + 1, dir = "h" } end
+            c = e + 1
         end
     end
-    for c = 1, J.N do
-        for r = 1, J.N - 2 do
-            local k = g[r][c]
-            if k ~= 0 and g[r + 1][c] == k and g[r + 2][c] == k then Mark(r, c) Mark(r + 1, c) Mark(r + 2, c) end
+    for c = 1, N do
+        local r = 1
+        while r <= N do
+            local k, e = g[r][c], r
+            while e < N and g[e + 1][c] == k do e = e + 1 end
+            if k ~= 0 and k ~= P and e - r >= 2 then runs[#runs + 1] = { k = k, r = r, c = c, len = e - r + 1, dir = "v" } end
+            r = e + 1
+        end
+    end
+    return runs
+end
+
+local function RunKey(run, i)
+    if run.dir == "h" then return Key(run.r, run.c + i) end
+    return Key(run.r + i, run.c)
+end
+
+-- Alle Steine, die in einer Dreierreihe (oder laenger) liegen.
+function J.Matches(g)
+    local hit, n = {}, 0
+    for _, run in ipairs(J.Runs(g)) do
+        for i = 0, run.len - 1 do
+            local k = RunKey(run, i)
+            if not hit[k] then hit[k] = true n = n + 1 end
         end
     end
     return hit, n
 end
 
-local function Swap(r1, c1, r2, c2)
-    J.grid[r1][c1], J.grid[r2][c2] = J.grid[r2][c2], J.grid[r1][c1]
-end
-
--- Ein moeglicher Zug: r, c, r2, c2 - oder nil.
-function J.FindMove()
+-- Haeufigste Farbe auf dem Brett (ein Prisma, das mitgerissen wird, nimmt sie).
+function J.MostColour()
+    local cnt, best, bk = {}, 0, nil
     for r = 1, J.N do
         for c = 1, J.N do
+            local k = J.grid[r][c]
+            if k >= 1 and k <= J.KINDS then
+                cnt[k] = (cnt[k] or 0) + 1
+                if cnt[k] > best or (cnt[k] == best and k < bk) then best, bk = cnt[k], k end
+            end
+        end
+    end
+    return bk
+end
+
+-- Ein Feld dazu; ein Sonderstein darin, der noch nicht gezuendet hat, kommt
+-- in die Schlange.
+local function Add(st, r, c)
+    if r < 1 or c < 1 or r > J.N or c > J.N or J.grid[r][c] == 0 then return end
+    local k = Key(r, c)
+    if st.hit[k] then return end
+    st.hit[k] = true
+    if Spec(r, c) and not st.fired[k] then st.queue[#st.queue + 1] = k end
+end
+
+-- Wirkung eines Sondersteins: Felder in st.hit, Bild in st.fx.
+function J.Fire(st, r, c, sp)
+    local fx = st.fx
+    if sp == "h" then
+        for x = 1, J.N do Add(st, r, x) end
+        fx[#fx + 1] = { "row", r }
+    elseif sp == "v" then
+        for y = 1, J.N do Add(st, y, c) end
+        fx[#fx + 1] = { "col", c }
+    elseif sp == "b" then
+        for y = r - 1, r + 1 do for x = c - 1, c + 1 do Add(st, y, x) end end
+        fx[#fx + 1] = { "area", r, c, 1 }
+    elseif sp == "p" then
+        local k = J.MostColour()
+        if k then
+            for y = 1, J.N do for x = 1, J.N do if J.grid[y][x] == k then Add(st, y, x) end end end
+        end
+        fx[#fx + 1] = { "board" }
+    end
+end
+
+-- Schlange abarbeiten: jeder getroffene Sonderstein zuendet einmal.
+local function Chain(st)
+    local qi = 1
+    while qi <= #st.queue do
+        local k = st.queue[qi]
+        qi = qi + 1
+        if not st.fired[k] then
+            st.fired[k] = true
+            local r, c = RC(k)
+            J.Fire(st, r, c, Spec(r, c))
+        end
+    end
+end
+
+local function Finish(st)
+    local n = 0
+    for _ in pairs(st.hit) do n = n + 1 end
+    st.n = n
+    return st
+end
+
+local function NewState()
+    return { hit = {}, fired = {}, queue = {}, fx = {}, spawns = {} }
+end
+
+-- Was nach einem Zug (a1/a2: die getauschten Felder) oder einem Nachrutschen
+-- abgeraeumt wird und welche Sondersteine dabei entstehen. nil: nichts.
+function J.Plan(a1, a2)
+    local runs = J.Runs()
+    if #runs == 0 then return nil end
+    -- Gruppen: Reihen derselben Farbe, die sich ein Feld teilen (L, T, +).
+    local owner, groups = {}, {}
+    for _, run in ipairs(runs) do
+        local g
+        for i = 0, run.len - 1 do
+            local og = owner[RunKey(run, i)]
+            if og and not og.dead and og ~= g then
+                if g then
+                    for kk in pairs(og.cells) do g.cells[kk] = true owner[kk] = g end
+                    for _, rr in ipairs(og.runs) do g.runs[#g.runs + 1] = rr end
+                    og.dead = true
+                else
+                    g = og
+                end
+            end
+        end
+        if not g then
+            g = { k = run.k, cells = {}, runs = {} }
+            groups[#groups + 1] = g
+        end
+        g.runs[#g.runs + 1] = run
+        for i = 0, run.len - 1 do
+            local k = RunKey(run, i)
+            g.cells[k] = true
+            owner[k] = g
+        end
+    end
+    local st = NewState()
+    for _, g in ipairs(groups) do
+        if not g.dead then
+            local maxLen, long, hasH, hasV = 0, nil, false, false
+            for _, run in ipairs(g.runs) do
+                if run.len > maxLen then maxLen, long = run.len, run end
+                if run.dir == "h" then hasH = true else hasV = true end
+            end
+            local sp
+            if maxLen >= 5 then sp = "p" elseif hasH and hasV then sp = "b" elseif maxLen == 4 then sp = long.dir end
+            for k in pairs(g.cells) do st.hit[k] = true end
+            if sp then
+                local at
+                if a1 and g.cells[a1] then at = a1 elseif a2 and g.cells[a2] then at = a2 end
+                if not at and sp == "b" then
+                    -- wo sich die Reihen kreuzen
+                    local seen = {}
+                    for _, run in ipairs(g.runs) do
+                        for i = 0, run.len - 1 do
+                            local k = RunKey(run, i)
+                            if seen[k] then at = k end
+                            seen[k] = true
+                        end
+                    end
+                end
+                at = at or RunKey(long, math.floor((long.len - 1) / 2))
+                st.spawns[at] = { kind = (sp == "p") and J.PRISM or g.k, spec = sp }
+                if not st.made or J.RANK[sp] > J.RANK[st.made] then st.made = sp end
+            end
+        end
+    end
+    -- Mitgerissene Sondersteine zuenden.
+    for k in pairs(st.hit) do
+        local r, c = RC(k)
+        if Spec(r, c) then st.queue[#st.queue + 1] = k end
+    end
+    Chain(st)
+    -- Wo ein neuer Sonderstein entsteht, bleibt ein Stein liegen.
+    for k in pairs(st.spawns) do st.hit[k] = nil end
+    return Finish(st)
+end
+
+-- Zwei Sondersteine (oder ein Prisma mit irgendeinem Stein) getauscht.
+-- Nach dem Tausch stehen sie auf (r1, c1) und (r2, c2). nil: kein solcher Tausch.
+function J.PlanSwap(r1, c1, r2, c2)
+    local s1, s2 = Spec(r1, c1), Spec(r2, c2)
+    if not (s1 == "p" or s2 == "p" or (s1 and s2)) then return nil end
+    local st = NewState()
+    local k1, k2 = Key(r1, c1), Key(r2, c2)
+    st.hit[k1], st.hit[k2], st.fired[k1], st.fired[k2] = true, true, true, true
+    st.special = true
+    if s1 == "p" and s2 == "p" then
+        for y = 1, J.N do for x = 1, J.N do Add(st, y, x) end end
+        st.fx[#st.fx + 1] = { "board" }
+        st.label = "Alles abgeräumt!"
+    elseif s1 == "p" or s2 == "p" then
+        local orow, ocol, os = r2, c2, s2
+        if s2 == "p" then orow, ocol, os = r1, c1, s1 end
+        local kind = J.grid[orow][ocol]
+        for y = 1, J.N do
+            for x = 1, J.N do
+                if J.grid[y][x] == kind and not (y == orow and x == ocol) then
+                    if os == "h" or os == "v" then SetSpec(y, x, (Rand(2) == 1) and "h" or "v")
+                    elseif os == "b" then SetSpec(y, x, "b") end
+                    Add(st, y, x)
+                end
+            end
+        end
+        if os == "h" or os == "v" or os == "b" then
+            st.fired[Key(orow, ocol)] = nil
+            st.queue[#st.queue + 1] = Key(orow, ocol)
+        end
+        st.fx[#st.fx + 1] = { "board" }
+        st.label = (os == "b" and "Sprengregen!") or ((os == "h" or os == "v") and "Blitzgewitter!") or "Prisma!"
+    else
+        local bombs = ((s1 == "b") and 1 or 0) + ((s2 == "b") and 1 or 0)
+        if bombs == 2 then
+            for y = r2 - 2, r2 + 2 do for x = c2 - 2, c2 + 2 do Add(st, y, x) end end
+            st.fx[#st.fx + 1] = { "area", r2, c2, 2 }
+            st.label = "Großsprengung!"
+        elseif bombs == 1 then
+            for d = -1, 1 do
+                for i = 1, J.N do Add(st, r2 + d, i) Add(st, i, c2 + d) end
+                if r2 + d >= 1 and r2 + d <= J.N then st.fx[#st.fx + 1] = { "row", r2 + d } end
+                if c2 + d >= 1 and c2 + d <= J.N then st.fx[#st.fx + 1] = { "col", c2 + d } end
+            end
+            st.label = "Feuerkreuz!"
+        else
+            for i = 1, J.N do Add(st, r2, i) Add(st, i, c2) end
+            st.fx[#st.fx + 1] = { "row", r2 }
+            st.fx[#st.fx + 1] = { "col", c2 }
+            st.label = "Kreuzblitz!"
+        end
+    end
+    Chain(st)
+    return Finish(st)
+end
+
+-- Punkte eines Abraeumens.
+function J.Points(st, combo)
+    local p = st.n * 10 * (combo or 1)
+    if st.made then p = p + J.BONUS[st.made] end
+    if st.special then p = p + J.SWAP_BONUS end
+    return p
+end
+
+local function Swap(r1, c1, r2, c2)
+    J.grid[r1][c1], J.grid[r2][c2] = J.grid[r2][c2], J.grid[r1][c1]
+    local s1, s2 = Spec(r1, c1), Spec(r2, c2)
+    SetSpec(r1, c1, s2)
+    SetSpec(r2, c2, s1)
+end
+
+-- Ein moeglicher Zug: r, c, r2, c2 - oder nil. Ein Prisma geht immer, zwei
+-- benachbarte Sondersteine auch.
+function J.FindMove()
+    local N = J.N
+    for r = 1, N do
+        for c = 1, N do
+            if Spec(r, c) == "p" and J.grid[r][c] ~= 0 then
+                if c < N then return r, c, r, c + 1 end
+                return r, c - 1, r, c
+            end
+        end
+    end
+    for r = 1, N do
+        for c = 1, N do
             for d = 1, 2 do
                 local r2, c2 = r + (d == 2 and 1 or 0), c + (d == 1 and 1 or 0)
-                if r2 <= J.N and c2 <= J.N then
+                if r2 <= N and c2 <= N then
+                    if Spec(r, c) and Spec(r2, c2) then return r, c, r2, c2 end
                     Swap(r, c, r2, c2)
                     local _, n = J.Matches()
                     Swap(r, c, r2, c2)
@@ -255,6 +566,7 @@ function J.HasMove() return J.FindMove() ~= nil end
 function J.Fill()
     for r = 1, J.N do
         J.grid[r] = J.grid[r] or {}
+        J.spec[r] = {}
         for c = 1, J.N do
             local k
             repeat
@@ -267,30 +579,77 @@ function J.Fill()
     if not J.HasMove() then return J.Fill() end
 end
 
--- Abraeumen, nachrutschen, auffuellen - bis nichts mehr passt.
+local function Fall(r, c, n)
+    local row = J.cells[r]
+    if row and row[c] then row[c].fall = n end
+end
+
+-- Abraeumen, neue Sondersteine setzen, nachrutschen, oben auffuellen. Jede
+-- Zelle merkt sich, wie weit ihr Stein faellt (fuer die Animation).
+function J.Apply(st)
+    for k in pairs(st.hit) do
+        local r, c = RC(k)
+        J.grid[r][c] = 0
+        SetSpec(r, c, nil)
+    end
+    for k, s in pairs(st.spawns) do
+        local r, c = RC(k)
+        J.grid[r][c] = s.kind
+        SetSpec(r, c, s.spec)
+    end
+    for c = 1, J.N do
+        local w = J.N
+        for r = J.N, 1, -1 do
+            if J.grid[r][c] ~= 0 then
+                if w ~= r then
+                    J.grid[w][c] = J.grid[r][c]
+                    SetSpec(w, c, Spec(r, c))
+                    J.grid[r][c] = 0
+                    SetSpec(r, c, nil)
+                end
+                Fall(w, c, w - r)
+                w = w - 1
+            end
+        end
+        for r = w, 1, -1 do
+            J.grid[r][c] = Rand(J.KINDS)
+            SetSpec(r, c, nil)
+            Fall(r, c, w)
+        end
+    end
+end
+
+-- Abraeumen, nachrutschen, auffuellen - bis nichts mehr passt (ohne Bild).
 function J.Resolve()
     local combo, total = 0, 0
     while true do
-        local hit, n = J.Matches()
-        if n == 0 then break end
+        local st = J.Plan()
+        if not st then break end
         combo = combo + 1
-        total = total + n * 10 * combo
-        for k in pairs(hit) do J.grid[math.floor(k / 100)][k % 100] = 0 end
-        for c = 1, J.N do
-            local w = J.N
-            for r = J.N, 1, -1 do
-                if J.grid[r][c] ~= 0 then
-                    J.grid[w][c] = J.grid[r][c]
-                    if w ~= r then J.grid[r][c] = 0 end
-                    w = w - 1
-                end
-            end
-            for r = w, 1, -1 do J.grid[r][c] = Rand(J.KINDS) end
-        end
+        total = total + J.Points(st, combo)
+        J.Apply(st)
     end
+    for r = 1, J.N do for c = 1, J.N do Fall(r, c, 0) end end
     if total > 0 then FG.AddScore(total) end
     if not J.HasMove() then J.Fill() end
     return total
+end
+
+-- Schlussbonus beim Landen: jeder uebrige Sonderstein zaehlt (und ist dann weg).
+function J.Leftover()
+    local sum = 0
+    for r = 1, J.N do
+        for c = 1, J.N do
+            local sp = Spec(r, c)
+            if sp and J.grid[r] and J.grid[r][c] ~= 0 then
+                sum = sum + (J.LEFT_BONUS[sp] or 0)
+                SetSpec(r, c, nil)
+            end
+        end
+    end
+    J.lastBonus = sum > 0 and sum or nil
+    if sum > 0 then FG.AddScore(sum) end
+    return sum
 end
 
 --------------------------------------------------
@@ -323,10 +682,117 @@ local function StartPhase(phase, dur)
     J.board:SetScript("OnUpdate", J.Tick)
 end
 
+--------------------------------------------------
+-- Juwelen: Lichter der Sondersteine (1.1.15.0). Ein fester Vorrat an
+-- Flaechen - Strahl ueber Reihe oder Spalte, Blitz ueber einer Flaeche, ein
+-- Aufleuchten des Bretts -, je Bild nur Deckkraft und Groesse.
+--------------------------------------------------
+J.FX_N, J.FX_DUR = 14, 0.4
+J.fx = {}
+
+function J.StartFX(list)
+    if not J.fxTop then return end
+    local size, N = J.SIZE, J.N
+    for _, e in ipairs(list or {}) do
+        local slot
+        for i = 1, J.FX_N do
+            local s = J.fx[i]
+            if s.t >= J.FX_DUR then slot = s break end
+        end
+        if not slot then return end
+        local t = slot.tex
+        t:ClearAllPoints()
+        local col = C.textBright
+        if e[1] == "row" then
+            t:SetPoint("LEFT", J.board, "TOPLEFT", 0, -(e[2] - 0.5) * size)
+            t:SetPoint("RIGHT", J.board, "TOPRIGHT", 0, -(e[2] - 0.5) * size)
+            slot.kind, slot.full = "row", size * 0.8
+            t:SetHeight(2)
+        elseif e[1] == "col" then
+            t:SetPoint("TOP", J.board, "TOPLEFT", (e[2] - 0.5) * size, 0)
+            t:SetPoint("BOTTOM", J.board, "BOTTOMLEFT", (e[2] - 0.5) * size, 0)
+            slot.kind, slot.full = "col", size * 0.8
+            t:SetWidth(2)
+        elseif e[1] == "area" then
+            local w = (2 * e[4] + 1) * size
+            t:SetPoint("CENTER", J.board, "TOPLEFT", (e[3] - 0.5) * size, -(e[2] - 0.5) * size)
+            t:SetSize(w, w)
+            slot.kind, slot.full = "area", w
+            col = C.goldBright or C.gold
+        else
+            t:SetAllPoints(J.board)
+            slot.kind, slot.full = "board", 0
+        end
+        t:SetVertexColor(col[1], col[2], col[3], 1)
+        t:SetAlpha(slot.kind == "board" and 0.35 or 0.9)
+        t:Show()
+        slot.t = 0
+    end
+end
+
+function J.FXTick(el)
+    for i = 1, J.FX_N do
+        local s = J.fx[i]
+        if s and s.t < J.FX_DUR then
+            s.t = s.t + el
+            local p = math.min(1, s.t / J.FX_DUR)
+            local fade = (1 - p) * (1 - p)
+            if s.kind == "row" then
+                s.tex:SetHeight(2 + s.full * math.min(1, p * 3))
+                s.tex:SetAlpha(0.9 * fade)
+            elseif s.kind == "col" then
+                s.tex:SetWidth(2 + s.full * math.min(1, p * 3))
+                s.tex:SetAlpha(0.9 * fade)
+            elseif s.kind == "area" then
+                local w = s.full * (0.6 + 0.4 * math.min(1, p * 2))
+                s.tex:SetSize(w, w)
+                s.tex:SetAlpha(0.8 * fade)
+            else
+                s.tex:SetAlpha(0.35 * fade)
+            end
+            if p >= 1 then s.tex:Hide() end
+        end
+    end
+end
+
+-- Sondersteine pulsieren leicht (Ring und Schein), nur wenn welche da sind.
+J.glowT = 0
+function J.DecoTick(el)
+    if (J.nSpecial or 0) == 0 then return end
+    J.glowT = J.glowT + el
+    local pulse = 0.55 + 0.45 * math.sin(J.glowT * 4)
+    for r = 1, J.N do
+        for c = 1, J.N do
+            local cell = J.cells[r][c]
+            local sp = cell.sp
+            if sp then
+                local a = cell.alpha or 1
+                if sp == "b" then
+                    cell.ring:SetAlpha(a * (0.6 + 0.4 * pulse))
+                    cell.aura:SetAlpha(a * 0.55 * pulse)
+                elseif sp == "p" then
+                    cell.aura:SetAlpha(a * (0.35 + 0.5 * pulse))
+                else
+                    cell.l1:SetAlpha(a * (0.7 + 0.3 * pulse))
+                    cell.l2:SetAlpha(a * (0.7 + 0.3 * pulse))
+                end
+            end
+        end
+    end
+end
+
 -- Treffer suchen und, wenn welche da sind, aufblaehen lassen.
-local function TryPop()
-    local hit, n = J.Matches()
-    if n == 0 then
+local function StartPop(st)
+    local a = J.anim
+    a.combo = (a.combo or 0) + 1
+    a.plan, a.hit, a.n = st, st.hit, st.n
+    J.StartFX(st.fx)
+    StartPhase("pop", J.POP)
+end
+
+local function TryPop(a1, a2)
+    local st = J.Plan(a1, a2)
+    if not st then
         J.anim.phase = nil
         if not J.HasMove() then
             J.Fill()
@@ -335,37 +801,24 @@ local function TryPop()
         end
         return false
     end
-    local a = J.anim
-    a.combo = (a.combo or 0) + 1
-    a.hit, a.n = hit, n
-    StartPhase("pop", J.POP)
+    StartPop(st)
     return true
 end
 
--- Treffer weg, Punkte, nachrutschen: jede Zelle weiss, wie weit ihr Stein faellt.
+-- Treffer weg, Punkte, neue Sondersteine, nachrutschen.
 local function Collapse()
     local a = J.anim
-    local pts = a.n * 10 * a.combo
+    local st = a.plan
+    local pts = J.Points(st, a.combo)
     FG.AddScore(pts)
-    J.PopText((a.combo > 1) and ("+" .. pts .. "   Kette x" .. a.combo .. "!") or ("+" .. pts))
-    for k in pairs(a.hit) do J.grid[math.floor(k / 100)][k % 100] = 0 end
-    local size = J.SIZE
-    for c = 1, J.N do
-        local w = J.N
-        for r = J.N, 1, -1 do
-            if J.grid[r][c] ~= 0 then
-                J.grid[w][c] = J.grid[r][c]
-                J.cells[w][c].fall = w - r
-                if w ~= r then J.grid[r][c] = 0 end
-                w = w - 1
-            end
-        end
-        for r = w, 1, -1 do
-            J.grid[r][c] = Rand(J.KINDS)
-            J.cells[r][c].fall = w
-        end
-    end
+    local word = st.label or (st.made and (J.NAMES[st.made] .. "!")) or J.PRAISE[math.min(a.combo, 5)]
+    local text = "+" .. pts
+    if word then text = text .. "   " .. word end
+    if a.combo > 1 then text = text .. "   Kette x" .. a.combo end
+    J.PopText(text)
+    J.Apply(st)
     JPaint()
+    local size = J.SIZE
     for r = 1, J.N do
         for c = 1, J.N do
             local cell = J.cells[r][c]
@@ -434,7 +887,11 @@ function J.Step(self, el)
                 Swap(a.r1, a.c1r, a.r2, a.c2r)
                 JPaint()
                 a.combo = 0
-                if not TryPop() then
+                -- Sondersteine getauscht: wirken ohne Dreierreihe.
+                local sp = J.PlanSwap(a.r1, a.c1r, a.r2, a.c2r)
+                if sp then
+                    StartPop(sp)
+                elseif not TryPop(Key(a.r2, a.c2r), Key(a.r1, a.c1r)) then
                     -- Kein Treffer: zurueck tauschen, sichtbar zurueckgleiten.
                     Swap(a.r1, a.c1r, a.r2, a.c2r)
                     JPaint()
@@ -492,6 +949,7 @@ local function BuildJewels()
     board:SetPoint("TOP", v, "TOP", 0, -30)
     if board.SetClipsChildren then board:SetClipsChildren(true) end
     J.board = board
+    local tb, gold = C.textBright, C.goldBright or C.gold
     for r = 1, J.N do
         J.cells[r] = {}
         for c = 1, J.N do
@@ -502,10 +960,29 @@ local function BuildJewels()
             bg:SetAllPoints(b)
             local s = ((r + c) % 2 == 0) and (C.surface1 or C.bgPanel) or (C.surface2 or C.bgPanel)
             bg:SetColorTexture(s[1], s[2], s[3], 1)
-            b.gem = b:CreateTexture(nil, "ARTWORK")
+            b.gem = b:CreateTexture(nil, "ARTWORK", nil, 1)
             b.gem:SetTexture(K.MEDIA .. "gem1")
             b.gem:SetSize(size - 12, size - 12)
             b.gem:SetPoint("CENTER")
+            -- Sondersteine (1.1.15.0): Schein dahinter, Streifen und Ring darauf
+            b.aura = b:CreateTexture(nil, "ARTWORK", nil, 0)
+            b.aura:SetTexture(K.MEDIA .. "spark_glow")
+            b.aura:SetPoint("TOPLEFT", b.gem, "TOPLEFT", -9, 9)
+            b.aura:SetPoint("BOTTOMRIGHT", b.gem, "BOTTOMRIGHT", 9, -9)
+            if b.aura.SetBlendMode then b.aura:SetBlendMode("ADD") end
+            b.aura:Hide()
+            b.ring = b:CreateTexture(nil, "ARTWORK", nil, 3)
+            b.ring:SetTexture(K.MEDIA .. "ring")
+            b.ring:SetPoint("TOPLEFT", b.gem, "TOPLEFT", -3, 3)
+            b.ring:SetPoint("BOTTOMRIGHT", b.gem, "BOTTOMRIGHT", 3, -3)
+            b.ring:SetVertexColor(gold[1], gold[2], gold[3], 1)
+            b.ring:Hide()
+            b.l1 = b:CreateTexture(nil, "ARTWORK", nil, 4)
+            b.l1:SetColorTexture(tb[1], tb[2], tb[3], 1)
+            b.l1:Hide()
+            b.l2 = b:CreateTexture(nil, "ARTWORK", nil, 4)
+            b.l2:SetColorTexture(tb[1], tb[2], tb[3], 1)
+            b.l2:Hide()
             b.sel = b:CreateTexture(nil, "OVERLAY")
             b.sel:SetAllPoints(b)
             b.sel:SetColorTexture(1, 1, 1, 0.22)
@@ -514,8 +991,7 @@ local function BuildJewels()
             b.hint = b:CreateTexture(nil, "BORDER")
             b.hint:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
             b.hint:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
-            local hg = C.goldBright or C.gold
-            b.hint:SetColorTexture(hg[1], hg[2], hg[3], 1)
+            b.hint:SetColorTexture(gold[1], gold[2], gold[3], 1)
             b.hint:SetAlpha(0)
             b.hint:Hide()
             local rr, cc = r, c
@@ -526,10 +1002,18 @@ local function BuildJewels()
     local top = CreateFrame("Frame", nil, board)
     top:SetAllPoints(board)
     top:SetFrameLevel(board:GetFrameLevel() + 20)
+    -- Lichter der Sondersteine: ueber den Steinen, unter dem Text
+    J.fxTop = top
+    for i = 1, J.FX_N do
+        local t = top:CreateTexture(nil, "ARTWORK")
+        t:SetTexture(K.BAR_TEXTURE)
+        if t.SetBlendMode then t:SetBlendMode("ADD") end
+        t:Hide()
+        J.fx[i] = { tex = t, t = J.FX_DUR, kind = nil, full = 0 }
+    end
     J.popText = K.NewText(top, 22)
     J.popText:SetPoint("CENTER", board, "CENTER", 0, 20)
-    local g = C.textBright
-    J.popText:SetTextColor(g[1], g[2], g[3])
+    J.popText:SetTextColor(tb[1], tb[2], tb[3])
     J.popText:Hide()
     -- Wenn gar nichts mehr geht: Hinweis ueber dem Brett, ein Knopf.
     local stuck = CreateFrame("Frame", nil, board)
@@ -562,6 +1046,8 @@ J.idle, J.hints, J.stall, J.stallN = 0, 0, 0, 0
 J.hint = { on = false, r1 = 0, c1 = 0, r2 = 0, c2 = 0, t = 0 }
 J.TIP_FIRST = "Tipp: Klick einen Stein und dann einen Nachbarn daneben – liegen danach drei gleiche in einer Reihe, verschwinden sie. Die beiden leuchtenden gehen."
 J.TIP = "Tipp: Die beiden leuchtenden Steine kannst du tauschen."
+-- 1.1.15.0: einmal je Spiel, sobald der erste Sonderstein liegt.
+J.TIP_SPECIAL = "Vier in einer Reihe: Blitzstein · L oder T: Sprengstein · fünf: Prisma. Tausch zwei davon miteinander – oder das Prisma mit einer Farbe."
 
 local function Note(text)
     if win and win.note then win.note:SetText(text or "") end
@@ -599,7 +1085,6 @@ end
 function J.Unstick()
     J.anim.phase = nil
     J.unsticks = (J.unsticks or 0) + 1
-    for r = 1, J.N do for c = 1, J.N do J.cells[r][c].fall = 0 end end
     if J.board then J.board:SetScript("OnUpdate", nil) end
     J.sel = nil
     J.stall, J.stallN = 0, 0
@@ -618,6 +1103,8 @@ end
 -- Je Bild, nur mit sichtbaren Juwelen: keine Tabelle, keine Funktion.
 function J.Watch(_, el)
     el = el or 0
+    J.FXTick(el)
+    J.DecoTick(el)
     if J.stuck and J.stuck:IsShown() then return end
     local a = J.anim
     if a.phase then
@@ -632,6 +1119,11 @@ function J.Watch(_, el)
         return
     end
     J.stall, J.stallN = 0, 0
+    -- Erster Sonderstein dieses Spiels: einmal sagen, was er kann.
+    if (J.nSpecial or 0) > 0 and not J.toldSpecial and not J.hint.on then
+        J.toldSpecial = true
+        Note(J.TIP_SPECIAL)
+    end
     local h = J.hint
     if h.on then
         h.t = h.t + el
@@ -648,10 +1140,12 @@ function J.Start()
     J.sel = nil
     J.anim.phase = nil
     J.idle, J.hints, J.stall, J.stallN = 0, 0, 0, 0
+    J.toldSpecial, J.lastBonus = nil, nil
     J.ClearHint()
     if J.stuck then J.stuck:Hide() end
     if J.popText then J.popText:Hide() end
     pop.t = pop.dur
+    for i = 1, #J.fx do J.fx[i].t = J.FX_DUR J.fx[i].tex:Hide() end
     if J.board then J.board:SetScript("OnUpdate", nil) end
     J.Fill()
     JPaint()
@@ -2854,6 +3348,10 @@ Build = function()
     BuildBoardView()
     win.note = K.NewText(win, 11)
     win.note:SetPoint("BOTTOM", win, "BOTTOM", 0, 14)
+    -- 1.1.15.0: feste Breite, damit lange Tipps umbrechen statt ueber den
+    -- Fensterrand zu laufen.
+    win.note:SetWidth(FG.W - 32)
+    if win.note.SetWordWrap then win.note:SetWordWrap(true) end
 
     -- 6.79.0.0 (Wunsch: "Ton muten"): Knopf unten links, gleicher Schalter
     -- wie in den Einstellungen (Komfort -> Flugspiele -> Toene).
@@ -2972,6 +3470,9 @@ end
 
 -- Bestwerte eintragen. Liefert die Liste fuer das Ergebnis.
 function FG.Record()
+    -- 1.1.15.0: uebrige Sondersteine der Juwelen zaehlen beim Landen.
+    J.lastBonus = nil
+    if FG.flight.game == "jewels" then pcall(J.Leftover) end
     local best = FG.Best(true)
     local out = {}
     for _, g in ipairs(FG.GAMES) do
@@ -2979,7 +3480,8 @@ function FG.Record()
         if s and s > 0 then
             local rec = best and (best[g.key] or 0) < s
             if rec then best[g.key] = s end
-            out[#out + 1] = { key = g.key, name = g.name, score = s, record = rec, best = best and best[g.key] }
+            out[#out + 1] = { key = g.key, name = g.name, score = s, record = rec, best = best and best[g.key],
+                bonus = (g.key == "jewels") and J.lastBonus or nil }
             pcall(FG.Submit, g.key, s, FG.flight.fromID, FG.flight.toID, FG.flight.secs)
         end
     end
@@ -2992,7 +3494,7 @@ function FG.Result(list)
     FG.lastResult = list
     local lines = {}
     for _, r in ipairs(list) do
-        lines[#lines + 1] = r.name .. ": " .. r.score .. " Punkte" .. (r.record and "  – neuer Bestwert!" or ("  (Bestwert " .. tostring(r.best) .. ")"))
+        lines[#lines + 1] = r.name .. ": " .. r.score .. " Punkte" .. (r.bonus and (" (Schlussbonus +" .. r.bonus .. ")") or "") .. (r.record and "  – neuer Bestwert!" or ("  (Bestwert " .. tostring(r.best) .. ")"))
         local rank = FG.RankLine(r.key)
         if rank then lines[#lines + 1] = rank end
     end
