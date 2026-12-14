@@ -27,6 +27,7 @@ WeintCodex_ChangelogData = {
         notes   = {
             "|cff7C6CFFAutorennen mit glatter Straße|r: Ränder, Randlinien und Mittelstreifen sind jetzt gerade bzw. sauber gebogen statt treppig, auch in Kurven. Die Mittelstreifen folgen der Kurve und werden zu dir hin breiter. Das Gras ist grün bis zum Horizont und sieht nicht mehr wie Wasser aus.",
             "|cff7C6CFFDie Taste „Antworten“ (R) bricht nicht mehr mit einem Fehler ab|r: nach Flüstern im Kampf konnte das Antworten später scheitern. „Nur im Fenster“ ruht dafür im Kampf – Geflüstertes steht dort auch im Chat, das Fenster bekommt es weiterhin.",
+            "|cff7C6CFFDer Flüster-Messenger zählt die Zeit von selbst weiter|r: in der Liste stand bei offenem Fenster bis zum nächsten Klick „jetzt“ – jetzt wird daraus nach und nach „4 Min.“, „10 Min.“ usw.",
         },
     },
     {

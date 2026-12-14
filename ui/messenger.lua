@@ -978,8 +978,17 @@ local function Build()
     win:SetScript("OnHide", function() MS.UpdateIcon() end)
     -- Hinsehen: liegt die Maus ueber dem Fenster, ist das Gespraech gelesen.
     -- Nur solange etwas ungelesen ist; keine Tabelle, keine Closure je Bild.
-    local seenAcc = 0
+    -- 1.1.16.2 (Meldung mit Bild: um 23:56 stand an einer Nachricht von
+    -- 23:52 noch "jetzt"): die Zeit in der Liste ging erst beim naechsten
+    -- Klick weiter. Jetzt alle MS.AGE_EVERY Sekunden nur die Vorschauzeilen
+    -- (nie der Verlauf - der behielte sonst die Bildlaufstelle nicht).
+    local seenAcc, ageAcc = 0, 0
     win:SetScript("OnUpdate", K.Measured("Flüstern", function(self, el)
+        ageAcc = ageAcc + (el or 0)
+        if ageAcc >= MS.AGE_EVERY then
+            ageAcc = 0
+            MS.RefreshAges()
+        end
         local c = conv[MS.current or ""]
         if not c or c.unread == 0 then return end
         seenAcc = seenAcc + (el or 0)
@@ -1050,6 +1059,21 @@ function MS.Ago(t)
     if d < 60 then return "jetzt" end
     if d < 3600 then return math.floor(d / 60) .. " Min." end
     return _G.date and _G.date("%H:%M", t) or ""
+end
+MS.AGE_EVERY = 15
+-- Nur die Vorschau der sichtbaren Zeilen neu ("jetzt" -> "4 Min.").
+function MS.RefreshAges()
+    if not (win and win:IsShown()) or MS.historyMode then return 0 end
+    local n = 0
+    for _, r in ipairs(rows) do
+        local c = r:IsShown() and r.key and conv[r.key]
+        if c then
+            local rcv = MS.Receiver(c)
+            r.preview:SetText((rcv and ("@" .. rcv .. " · ") or "") .. MS.Preview(c))
+            n = n + 1
+        end
+    end
+    return n
 end
 function MS.Preview(c)
     local last = c and c.lines[#c.lines]

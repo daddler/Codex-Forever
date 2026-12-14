@@ -10652,6 +10652,29 @@ do
         MS.SyncFilter()
         assert(MS.filterOn, "Chatfilter kommt nicht zurueck")
         G.ChatFrame_RemoveMessageEventFilter = nil
+        -- 1.1.16.2 (Meldung mit Bild: um 23:56 stand bei 23:52 noch "jetzt"):
+        -- die Zeit in der Liste geht bei offenem Fenster von selbst weiter.
+        local oTime, t0 = G.time, 1800000000
+        G.time = function() return t0 end
+        W("zeit", "Mara-Testrealm")
+        MS.Show(nil)
+        MS.Redraw()
+        local function PreviewOf()
+            for _, r in ipairs(MS.rows) do
+                if r:IsShown() and r.key and MS.conv and MS.conv[r.key] and MS.conv[r.key].name:find("Mara") then
+                    return r.preview:GetText() or ""
+                end
+            end
+            for _, r in ipairs(MS.rows) do if r:IsShown() then return r.preview:GetText() or "" end end
+            return ""
+        end
+        assert(PreviewOf():find("jetzt", 1, true), "frische Nachricht nicht \"jetzt\": " .. PreviewOf())
+        G.time = function() return t0 + 240 end
+        assert(MS.RefreshAges() >= 1 and PreviewOf():find("4 Min.", 1, true), "Zeit geht nicht weiter: " .. PreviewOf())
+        G.time = function() return t0 + 600 end
+        MS.win:GetScript("OnUpdate")(MS.win, MS.AGE_EVERY)
+        assert(PreviewOf():find("10 Min.", 1, true), "OnUpdate frischt die Zeit nicht auf: " .. PreviewOf())
+        G.time = oTime
         K.Set("comfort", "msgOn", false)
         assert(Filter("CHAT_MSG_WHISPER", "hi", "Mara") == false, "verborgen, obwohl der Helfer aus ist")
         K.Set("comfort", "msgOn", true)

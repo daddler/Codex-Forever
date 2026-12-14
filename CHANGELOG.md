@@ -16,6 +16,8 @@ Autorennen: Straße ohne Treppenkanten. Taste „Antworten“ ohne Fehler: der C
 ### Behoben
 - Fehlerbericht (1.1.16.0, Sturmwind, außerhalb des Kampfes): `ChatFrameUtil.lua:638: attempt to compare local 'value' (a secret string value, while execution tainted by 'WeintCodex')` in `GetLastTellTarget` nach der Taste R. Der Chat ruft den Filter mitten in seiner Behandlung des Flüsterns; bleibt eine geheime Zeile im Chat, merkt sich das Spiel ihren Absender mit dem Makel von WeintCodex. `MS.SyncFilter` meldet den Filter nur an, solange er etwas verbergen soll und nichts Geheimes kommen kann: nicht im Kampf, nicht mehr nach Geheimem außerhalb des Kampfes (bis zum Neuladen), nie mit „Nur im Fenster“ aus. `/wcui prüfen` nennt den Zustand.
 
+- Meldung mit Bild: im offenen Messenger stand um 23:56 an einer Nachricht von 23:52 noch „jetzt“ – die Zeit in der Liste ging erst beim nächsten Klick weiter. `MS.RefreshAges` frischt alle `MS.AGE_EVERY` (15) Sekunden nur die Vorschauzeilen auf (der Verlauf bleibt, wo er ist).
+
 ### Geändert
 - Im Kampf steht Geflüstertes auch im Chat (das Fenster bekommt es weiterhin).
 - Rückmeldung mit Bild: „Die Streifen sehen immer noch schrecklich aus.“ Die Straße waren 50 waagerechte Rechtecke à 5 px – jede Kante eine Treppe. Jetzt 24 Trapeze (`SetVertexOffset`, `A.Quad`), deren Ecken auf der Kurve liegen; Farben je Stück als Verlauf, kein Einrasten an ganze Bildpunkte. Ohne `SetVertexOffset` Rechtecke von 3 px.

@@ -1710,6 +1710,12 @@ erst im nächsten Bild (`C_Timer.After(0, …)`): sofort geöffnet, fing die
 Zeile das Zeichen der Taste („r“) auf – „/w Name“ ersetzt jetzt, was darin
 steht. Ungemessen: ob ein Bild reicht.
 
+**Zeit in der Liste geht weiter (1.1.16.2).** Meldung mit Bild: bei offenem
+Fenster stand „jetzt“, bis man klickte (`MS.Preview` rechnet nur beim
+Zeichnen). Das `OnUpdate` des Fensters ruft alle `MS.AGE_EVERY` (15) s
+`MS.RefreshAges()` – nur die Vorschau der sichtbaren Zeilen, nie `Redraw`
+(das leerte den Verlauf und verlöre die Bildlaufstelle).
+
 **Chatfilter nur, wenn nichts Geheimes kommen kann (1.1.16.2).**
 Fehlerbericht: „ChatFrameUtil.lua:638: attempt to compare local 'value' (a
 secret string value, while execution tainted by 'WeintCodex')“ in
