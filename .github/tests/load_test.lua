@@ -33887,6 +33887,43 @@ do
     Check(ok, "Berufslink im Chat" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.16.1: Forever nennt den Besitzer mit Nachnamen ("Laramos Runenstein"),
+-- geteilt wird unter "Laramos" - gefunden, Rezeptbuch geoeffnet.
+do
+    local ok, err = pcall(function()
+        local PT, PRO = WeintCodex.ProfTools, WeintCodex.Professions
+        local G = _G
+        local key = PRO.KeyByName("Verzauberkunst")
+        assert(key, "Verzauberkunst ohne Schluessel")
+        local g = PT.Guild()
+        local keep = g.Laramos
+        g.Laramos = { [key] = { rank = 120, max = 150, known = { [7418] = true, [7420] = true }, at = 1 } }
+        local gp, ct = G.GetPlayerInfoByGUID, G.C_Timer
+        G.GetPlayerInfoByGUID = function() return "Magier", "MAGE", "Mensch", "Human", 2, "Laramos Runenstein", "" end
+        G.C_Timer = nil
+        local printed
+        local op = G.print
+        G.print = function(m) printed = m end
+        local rec = PT.OnTradeLink("trade:Player-1-0DEF:7411:333", "[Verzauberkunst]")
+        G.print, G.GetPlayerInfoByGUID, G.C_Timer = op, gp, ct
+        assert(rec.found == "Laramos", "Besitzer mit Nachnamen nicht gefunden: " .. tostring(rec.found))
+        assert(PT.book and PT.book.name == "Laramos" and PT.book.key == key and PRO.view == "gilde", "Rezeptbuch nicht geoeffnet")
+        assert(type(printed) == "string" and printed:find("2 Rezepte", 1, true) and not printed:find("Runenstein", 1, true), "Meldung: " .. tostring(printed))
+        -- Unbekannt: nur der Vorname, kein Buch.
+        PT.book, PRO.view = nil, nil
+        G.GetPlayerInfoByGUID = function() return "Magier", "MAGE", "Mensch", "Human", 2, "Fremdi Sturmfels", "" end
+        G.C_Timer = nil
+        G.print = function(m) printed = m end
+        rec = PT.OnTradeLink("trade:Player-1-0DEF:7411:333", "[Verzauberkunst]")
+        G.print, G.GetPlayerInfoByGUID, G.C_Timer = op, gp, ct
+        assert(rec.found == false and PT.book == nil, "Unbekannter geoeffnet")
+        assert(printed:find("Von Fremdi kennt", 1, true), "Meldung unbekannt: " .. tostring(printed))
+        g.Laramos = keep
+        PT.book, PRO.view = nil, nil
+    end)
+    Check(ok, "Berufslink: Besitzer mit Nachnamen gefunden, Rezeptbuch offen" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.7.48: Flugpunkt-Hinweis gross (1.0.7.47 rief eine fehlende Funktion).
 do
     local ok, err = pcall(function()

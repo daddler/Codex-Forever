@@ -3387,6 +3387,46 @@ function PT.TradeOwner(link)
     realm = ok and Plain(realm) or nil
     return name, (type(realm) == "string" and realm ~= "") and realm or nil
 end
+-- 1.1.16.1 (Meldung mit Bild: "Von Laramos Runenstein kennt WeintCodex
+-- Verzauberkunst nicht"): Forever nennt den Besitzer mit Nachnamen, geteilt
+-- wird aber unter dem Namen des Absenders ("Laramos"). Ein Charaktername hat
+-- kein Leerzeichen - gesucht wird mit dem ersten Wort, ohne Gross/Klein,
+-- in der Gilde und unter den eigenen Charakteren.
+function PT.FirstName(name)
+    if type(name) ~= "string" then return nil end
+    local first = name:match("^%s*([^%s%-]+)")
+    return first
+end
+function PT.FindOwner(name, key)
+    local first = PT.FirstName(name)
+    if not (first and key) then return nil end
+    local want = first:lower()
+    for n, profs in pairs(PT.Guild() or {}) do
+        local nf = PT.FirstName(n)
+        if nf and nf:lower() == want and type(profs) == "table" and profs[key] then
+            return { name = n, key = key, rank = profs[key].rank, max = profs[key].max, at = profs[key].at }, profs[key].known
+        end
+    end
+    local sd = SD()
+    for char, m in pairs(sd and sd.professions or {}) do
+        local nf = PT.FirstName(char)
+        if nf and nf:lower() == want and type(m) == "table" and m.known and m.scanned and m.scanned[key] then
+            return { name = char:match("^([^-]+)") or char, key = key, char = char }, m.known
+        end
+    end
+    return nil
+end
+-- Rezeptbuch der Person auf der Seite "Berufe" (Gilde) oeffnen.
+function PT.OpenBookPage(b)
+    PT.book, PT.bookQuery, PT.bookSel = b, "", nil
+    if PT.bookSearch then PT.bookSearch:SetText("") end
+    PRO.view = "gilde"
+    local main, nav = WeintCodex.MainFrame, WeintCodex.Navigation
+    if not (main and nav and nav.GoToTab) then return false end
+    main:Show()
+    nav.GoToTab("berufe")
+    return true
+end
 function PT.GameTradeShown()
     for _, n in ipairs({ "ProfessionsFrame", "TradeSkillFrame", "CraftFrame" }) do
         local f = _G[n]
@@ -3418,18 +3458,19 @@ function PT.OnTradeLink(link, text)
         local ER = WeintCodex.UIErrors
         for _, e in ipairs(ER and ER.foreign or {}) do if PT.Flow then PT.Flow("Fehler: " .. e) end end
         if shown then return end
-        local g = PT.Guild() or {}
-        local e = name and (g[name] or (realm and g[name .. "-" .. realm]))
-        local p = e and key and e[key]
-        local who = name or "dem Spieler"
+        local b, known = PT.FindOwner(name, key)
+        local who = PT.FirstName(name) or "dem Spieler"
+        rec.found = b and b.name or false
         local msg
-        if p then
+        if b then
             local n = 0
-            for _ in pairs(p.known or {}) do n = n + 1 end
-            msg = string.format("%s von %s: Fertigkeit %s%s, %d Rezepte bekannt (aus der Gilde geteilt).",
-                profName or "Beruf", who, tostring(p.rank or "?"), p.max and ("/" .. p.max) or "", n)
+            for _ in pairs(known or {}) do n = n + 1 end
+            local opened = PT.OpenBookPage(b)
+            msg = string.format("%s von %s: %s%d Rezepte bekannt%s.",
+                profName or "Beruf", b.name, b.rank and ("Fertigkeit " .. b.rank .. (b.max and ("/" .. b.max) or "") .. ", ") or "",
+                n, opened and " – das Rezeptbuch ist geöffnet" or "")
         else
-            msg = string.format("Das Spiel öffnet diesen Berufslink hier nicht. Von %s kennt WeintCodex %s nicht – nur Gildenmitglieder mit WeintCodex teilen ihre Rezepte.",
+            msg = string.format("Das Spiel öffnet diesen Berufslink hier nicht. Von %s kennt WeintCodex %s noch nicht – Rezepte teilen nur Gildenmitglieder, die WeintCodex nutzen und das Teilen an haben.",
                 who, profName or "diesen Beruf")
         end
         print(WeintCodex.AC .. "[WeintCodex]|r " .. msg)

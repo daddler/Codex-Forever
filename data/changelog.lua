@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.16.1",
+        date    = "14.12.2026",
+        notes   = {
+            "|cff7C6CFFBerufslinks aus der Gilde öffnen das Rezeptbuch|r: klickst du auf den verlinkten Beruf eines Gildenmitglieds, das seine Rezepte teilt, geht in WeintCodex sein Rezeptbuch auf – mit Suche. Bisher kam nur die Meldung, der Spieler sei unbekannt, weil Forever den Namen mit Nachnamen nennt.",
+        },
+    },
+    {
         version = "1.1.16.0",
         date    = "14.12.2026",
         notes   = {

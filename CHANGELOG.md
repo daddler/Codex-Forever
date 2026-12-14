@@ -9,6 +9,17 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.16.1] – 2026-12-14
+
+Berufslink eines Gildenmitglieds öffnet sein Rezeptbuch.
+
+### Behoben
+- Meldung mit Bild: Klick auf das verlinkte Verzauberkunst-Buch eines Gildenmitglieds → „Von Laramos Runenstein kennt WeintCodex Verzauberkunst nicht“. `GetPlayerInfoByGUID` nennt auf Forever den Namen mit Nachnamen, `guildProfs` ist aber unter dem Absender der `WCPR`-Nachrichten („Laramos“) gespeichert – die Suche schlug immer fehl. `PT.FindOwner` sucht mit dem ersten Wort (Charakternamen haben kein Leerzeichen), ohne Groß/Klein, in der Gilde und unter den eigenen Charakteren.
+
+### Geändert
+- Ist der Besitzer bekannt, öffnet `PT.OpenBookPage` sein Rezeptbuch auf der Seite „Berufe“ → Gilde (wie ein Klick in der Gildenliste), statt nur eine Chatzeile zu schreiben. Unbekannt: Meldung nur mit Vornamen und dem Hinweis, dass Teilen WeintCodex und den Schalter braucht.
+- Dass das Spiel den Link selbst nicht öffnet (seit 1.0.7.44 bekannt, Ursache offen), ändert sich damit nicht.
+
 ## [1.1.16.0] – 2026-12-14
 
 Solitär als siebtes Flugspiel; Autorennen ohne Flackern; Mahjong, Hühnerjagd, Paare und Runenfolge erweitert und neu gestaltet. Dazu der Addon-Schwung Update_14_12: Barrow Deeps als Zeichnung, mehr Raidfähigkeiten, Khalith-Zeiten, Materialmengen nach dem Hotfix.
