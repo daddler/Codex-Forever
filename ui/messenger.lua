@@ -1929,7 +1929,7 @@ function MS.ChatFilter(_, event, text, sender, ...)
     return MS.SystemTarget(event, text, sender) and true or false
 end
 
--- 1.1.16.3 (Fehlerbericht: "ChatFrameUtil.lua:638: attempt to compare
+-- 1.1.16.2 (Fehlerbericht: "ChatFrameUtil.lua:638: attempt to compare
 -- local 'value' (a secret string value, while execution tainted by
 -- 'WeintCodex')" in GetLastTellTarget nach der Taste R): der Chat ruft
 -- unseren Filter mitten in seiner Behandlung des Fluesterns auf. Danach ist

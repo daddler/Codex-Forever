@@ -1710,7 +1710,7 @@ erst im nächsten Bild (`C_Timer.After(0, …)`): sofort geöffnet, fing die
 Zeile das Zeichen der Taste („r“) auf – „/w Name“ ersetzt jetzt, was darin
 steht. Ungemessen: ob ein Bild reicht.
 
-**Chatfilter nur, wenn nichts Geheimes kommen kann (1.1.16.3).**
+**Chatfilter nur, wenn nichts Geheimes kommen kann (1.1.16.2).**
 Fehlerbericht: „ChatFrameUtil.lua:638: attempt to compare local 'value' (a
 secret string value, while execution tainted by 'WeintCodex')“ in
 `GetLastTellTarget`, ausgelöst von der Taste R, außerhalb des Kampfes. Ursache

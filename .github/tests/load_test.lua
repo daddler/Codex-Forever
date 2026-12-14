@@ -10625,7 +10625,7 @@ do
         MS.filterApi = false
         assert(Filter("CHAT_MSG_WHISPER", "hi", "Mara") == false, "ohne Chatfilter nicht Hiding")
         MS.filterApi = api
-        -- 1.1.16.3 (R scheiterte an einem geheimen Namen "tainted by
+        -- 1.1.16.2 (R scheiterte an einem geheimen Namen "tainted by
         -- WeintCodex"): der Filter ist nur angemeldet, solange nichts
         -- Geheimes kommen kann - nicht im Kampf, nicht nach Geheimem draussen.
         assert(MS.secretOutside == true, "Geheimes ausserhalb des Kampfes nicht bemerkt")
