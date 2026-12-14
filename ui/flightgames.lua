@@ -2318,11 +2318,22 @@ end
 -- gezeichnete Wagen, Anzeige oben (Leben, Tempo, Strecke).
 -- Neu: Schild (faengt einen Unfall ab), Muenzserie (bis x5) und Etappen
 -- (alle 900 m ein Bonus).
+-- 1.1.16.2 (Rueckmeldung mit Bild: "Die Streifen sehen immer noch
+-- schrecklich aus"): die Strasse bestand aus 50 waagerechten Rechtecken
+-- von 5 px - jede Kante eine Treppe, in Kurven besonders. Jetzt ist jedes
+-- Stueck ein Trapez (`SetVertexOffset`: Ober- und Unterkante liegen auf
+-- der echten Kurve, die Seiten schraeg dazwischen), 24 Stuecke reichen,
+-- die Kurve ist quadratisch und weicht zwischen zwei Stuetzstellen um
+-- weniger als 0,1 px ab. Farben je Stueck als Verlauf, nie Sprung. Ohne
+-- `SetVertexOffset` feinere Rechtecke (3 px). Mittelstreifen ebenso als
+-- Trapeze, die der Kurve folgen und nah breiter werden. Das Gras ist
+-- eine Flaeche mit Verlauf und nur am Horizont im Dunst - vorher wirkte
+-- es wie Wasser. Kein Bild wird mehr an ganze Bildpunkte gerastet.
 -- Steuern: waagerecht mit der Maus. Drei Leben, neben der Strasse wird man
 -- langsamer. Ein Takt nur bei offenem Brett, alles aus festen Pools -
 -- nichts je Bild angelegt.
 local A = { cars = {}, coins = {}, oils = {}, shields = {}, rows = {}, dashes = {}, posts = {}, far = {}, near = {},
-    HORIZON = 150, DYMAX = 250, ROWH = 5, ZK = 250, HW = 230,
+    HORIZON = 150, DYMAX = 250, SEGS = 24, SEGS_FLAT = 84, DY0 = 2, ZK = 250, HW = 230,
     CURVE_PX = 170, ZFAR = 60, ZGONE = 0.55, PY = 394,
     START = 14, MAX = 42, ACCEL = 0.35, STEER = 2.4, PULL = 1.1,
     POOL = 6, COINS = 4, OILS = 2, LIVES = 3, SAFE = 1.6, SKID = 0.7, COIN_PTS = 50, COMBO_MAX = 5,
@@ -2374,6 +2385,49 @@ function A.Center(dy)
     return 200 + A.curve * A.CURVE_PX * k * k - A.p * A.HW * dy / A.DYMAX
 end
 function A.HalfWidth(dy) return A.HW * dy / A.DYMAX end
+
+-- Vier Ecken: UPPER_LEFT, LOWER_LEFT, UPPER_RIGHT, LOWER_RIGHT.
+A.UL, A.LL = _G.UPPER_LEFT_VERTEX or 1, _G.LOWER_LEFT_VERTEX or 2
+A.UR, A.LR = _G.UPPER_RIGHT_VERTEX or 3, _G.LOWER_RIGHT_VERTEX or 4
+
+-- Ein Trapez mit waagerechter Ober- (Abstand y1 zum Horizont, von xl1 bis
+-- xr1) und Unterkante (y2, xl2..xr2). `seam` verlaengert es auf derselben
+-- Schraege nach unten, damit zwischen zwei Stuecken keine Fuge bleibt.
+-- Ohne Eckverschiebung (A.vtx false) ein Rechteck auf der Mitte.
+function A.Quad(t, y1, y2, xl1, xr1, xl2, xr2, seam)
+    local h = y2 - y1
+    if h <= 0 then t:Hide() return end
+    if seam then
+        local k = seam / h
+        xl2, xr2 = xl2 + (xl2 - xl1) * k, xr2 + (xr2 - xr1) * k
+        h = h + seam
+    end
+    if not A.vtx then
+        xl1, xl2 = (xl1 + xl2) / 2, (xl1 + xl2) / 2
+        xr1, xr2 = (xr1 + xr2) / 2, (xr1 + xr2) / 2
+    end
+    local l = xl1 < xl2 and xl1 or xl2
+    local r = xr1 > xr2 and xr1 or xr2
+    if r - l < 0.05 then t:Hide() return end
+    t:SetPoint("TOPLEFT", A.board, "TOPLEFT", l, -(A.HORIZON + y1))
+    t:SetSize(r - l, h)
+    if A.vtx then
+        t:SetVertexOffset(A.UL, xl1 - l, 0)
+        t:SetVertexOffset(A.LL, xl2 - l, 0)
+        t:SetVertexOffset(A.UR, xr1 - r, 0)
+        t:SetVertexOffset(A.LR, xr2 - r, 0)
+    end
+    t:Show()
+end
+
+-- Glatt bewegen: nicht an ganze Bildpunkte rasten (sonst springt jede
+-- Kante einzeln und die Stuecke ruckeln gegeneinander).
+local function Smooth(t)
+    if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false) end
+    if t.SetTexelSnappingBias then t:SetTexelSnappingBias(0) end
+    return t
+end
+A.Smooth = Smooth
 
 -- Freie Spur ganz hinten? Nie alle drei Spuren in derselben Ferne dicht.
 A.busy = {}
@@ -2489,23 +2543,22 @@ end
 
 -- Strasse zeichnen: je Streifen Lage und Breite - Farben stehen fest.
 function A.DrawRoad()
+    local Y, CX, W, Q = A.segY, A.Center, A.HalfWidth, A.Quad
     for j, row in ipairs(A.rows) do
-        local dy = (j - 0.5) * A.ROWH
-        local hw = A.HalfWidth(dy)
-        local c = A.Center(dy)
-        local y = -(A.HORIZON + (j - 1) * A.ROWH)
-        local sw = hw * 1.14
-        local ew = math.max(1, hw * 0.022)
-        row.shoulder:SetWidth(math.max(1, 2 * sw))
-        row.shoulder:SetPoint("TOPLEFT", A.board, "TOPLEFT", c - sw, y)
-        row.road:SetWidth(math.max(1, 2 * hw))
-        row.road:SetPoint("TOPLEFT", A.board, "TOPLEFT", c - hw, y)
-        row.edgeL:SetWidth(ew)
-        row.edgeL:SetPoint("TOPLEFT", A.board, "TOPLEFT", c - hw * 0.94 - ew / 2, y)
-        row.edgeR:SetWidth(ew)
-        row.edgeR:SetPoint("TOPLEFT", A.board, "TOPLEFT", c + hw * 0.94 - ew / 2, y)
+        local y1, y2 = Y[j - 1], Y[j]
+        local c1, c2, h1, h2 = CX(y1), CX(y2), W(y1), W(y2)
+        local seam = j < #A.rows and 1 or nil
+        Q(row.shoulder, y1, y2, c1 - h1 * 1.14, c1 + h1 * 1.14, c2 - h2 * 1.14, c2 + h2 * 1.14, seam)
+        Q(row.road, y1, y2, c1 - h1, c1 + h1, c2 - h2, c2 + h2, seam)
+        -- Randlinien: 2,2 % der halben Breite, mindestens ein halber Punkt
+        local e1, e2 = math.max(0.5, h1 * 0.022), math.max(0.5, h2 * 0.022)
+        local l1, l2 = c1 - h1 * 0.94, c2 - h2 * 0.94
+        Q(row.edgeL, y1, y2, l1 - e1 / 2, l1 + e1 / 2, l2 - e2 / 2, l2 + e2 / 2, seam)
+        l1, l2 = c1 + h1 * 0.94, c2 + h2 * 0.94
+        Q(row.edgeR, y1, y2, l1 - e1 / 2, l1 + e1 / 2, l2 - e2 / 2, l2 + e2 / 2, seam)
     end
-    -- Mittelstreifen: Stuecke mit Tiefe, die stetig naeherkommen.
+    -- Mittelstreifen: Stuecke mit Tiefe, die stetig naeherkommen - als
+    -- Trapez, das der Kurve folgt und nah breiter wird.
     local phase = A.dist % A.DASH_GAP
     for k = 1, A.DASH_N do
         local z = (k - 1) * A.DASH_GAP - phase + 1.2
@@ -2516,19 +2569,16 @@ function A.DrawRoad()
             if zf <= zn then t:Hide() else
                 local d1 = A.ZK / zn
                 local d2 = A.ZK / zf
-                if d1 > A.DYMAX then d1 = A.DYMAX end
-                local h = d1 - d2
-                if h < 1 or d2 >= A.DYMAX then t:Hide() else
-                    local dm = (d1 + d2) / 2
-                    local hw = A.HalfWidth(dm)
-                    local w = math.max(1, hw * 0.03)
-                    local x = A.Center(dm) + (side == 1 and -A.DASH_X or A.DASH_X) * hw
-                    t:SetSize(w, h)
-                    t:SetPoint("TOP", A.board, "TOPLEFT", x, -(A.HORIZON + d2))
-                    local a = (dm - 10) / 50
+                if d1 > A.DYMAX + 20 then d1 = A.DYMAX + 20 end
+                if d1 - d2 < 0.5 or d2 >= A.DYMAX then t:Hide() else
+                    local off = side == 1 and -A.DASH_X or A.DASH_X
+                    local hw1, hw2 = W(d1), W(d2)
+                    local x1, x2 = CX(d1) + off * hw1, CX(d2) + off * hw2
+                    local w1, w2 = math.max(0.5, hw1 * 0.018), math.max(0.5, hw2 * 0.018)
+                    Q(t, d2, d1, x2 - w2, x2 + w2, x1 - w1, x1 + w1)
+                    local a = ((d1 + d2) / 2 - 10) / 50
                     if a > 1 then a = 1 elseif a < 0 then a = 0 end
-                    t:SetAlpha(0.8 * a)
-                    t:Show()
+                    t:SetAlpha(0.75 * a)
                 end
             end
         end
@@ -2784,35 +2834,43 @@ BuildRace = function()
         n:SetVertexColor(nearCol[1], nearCol[2], nearCol[3], 1)
         A.near[i] = n
     end
-    -- Streifen: Gras, Bankett, Strasse, zwei Randlinien - Farben je Tiefe
-    -- einmal gesetzt (fern im Dunst), danach nur Lage und Breite.
-    local n = math.floor(A.DYMAX / A.ROWH)
+    -- Gras: eine Flaeche mit Verlauf, nah sattgruen, fern etwas heller -
+    -- der Dunst liegt nur am Horizont (Nebelband weiter unten).
+    local grassFar = Mix(grass, haze, 0.28)
+    local ground = board:CreateTexture(nil, "BORDER", nil, 0)
+    ground:SetPoint("TOPLEFT", board, "TOPLEFT", 0, -A.HORIZON)
+    ground:SetPoint("BOTTOMRIGHT", board, "BOTTOMRIGHT", 0, 0)
+    Gradient(ground, grassFar, grass)
+    A.ground = ground
+    -- Strasse: Stuecke von DY0 bis DYMAX; je Stueck Bankett, Strasse, zwei
+    -- Randlinien. Farben einmal gesetzt (Verlauf von oben nach unten),
+    -- danach nur Lage und Form.
+    A.vtx = ground.SetVertexOffset and true or false
+    local n = A.vtx and A.SEGS or A.SEGS_FLAT
+    local function Fog(dy) return (dy / A.DYMAX) ^ 0.6 end
+    local function GrassAt(dy) return Mix(grassFar, grass, dy / A.DYMAX) end
+    local function RoadAt(dy) return Mix(Mix(haze, road, 0.6), road, Fog(dy)) end
+    A.segY = {}
+    for j = 0, n do A.segY[j] = A.DY0 + (A.DYMAX - A.DY0) * j / n end
+    local function Part(sub, top, bottom)
+        local t = Smooth(board:CreateTexture(nil, "BORDER", nil, sub))
+        Gradient(t, top, bottom)
+        return t
+    end
     for j = 1, n do
+        local y1, y2 = A.segY[j - 1], A.segY[j]
+        local g1, g2 = GrassAt(y1), GrassAt(y2)
         local row = {}
-        local dy = (j - 0.5) * A.ROWH
-        local f = (dy / A.DYMAX) ^ 0.6
-        local y = -(A.HORIZON + (j - 1) * A.ROWH)
-        local gc, rc = Mix(haze, grass, f), Mix(Mix(haze, road, 0.6), road, f)
-        row.grass = board:CreateTexture(nil, "BORDER", nil, 0)
-        row.grass:SetPoint("TOPLEFT", board, "TOPLEFT", 0, y)
-        row.grass:SetPoint("TOPRIGHT", board, "TOPRIGHT", 0, y)
-        row.grass:SetHeight(A.ROWH)
-        row.grass:SetColorTexture(gc[1], gc[2], gc[3], 1)
-        row.shoulder = board:CreateTexture(nil, "BORDER", nil, 1)
-        row.shoulder:SetColorTexture(gc[1] * 0.72, gc[2] * 0.68, gc[3] * 0.62, 1)
-        row.road = board:CreateTexture(nil, "BORDER", nil, 2)
-        row.road:SetColorTexture(rc[1], rc[2], rc[3], 1)
-        row.edgeL = board:CreateTexture(nil, "BORDER", nil, 3)
-        row.edgeR = board:CreateTexture(nil, "BORDER", nil, 3)
-        for _, t in ipairs({ row.shoulder, row.road, row.edgeL, row.edgeR }) do t:SetHeight(A.ROWH) end
-        local ea = 0.25 + 0.5 * f
-        row.edgeL:SetColorTexture(w8[1], w8[2], w8[3], ea)
-        row.edgeR:SetColorTexture(w8[1], w8[2], w8[3], ea)
+        row.shoulder = Part(1, { g1[1] * 0.72, g1[2] * 0.68, g1[3] * 0.62 }, { g2[1] * 0.72, g2[2] * 0.68, g2[3] * 0.62 })
+        row.road = Part(2, RoadAt(y1), RoadAt(y2))
+        local a1, a2 = 0.25 + 0.5 * Fog(y1), 0.25 + 0.5 * Fog(y2)
+        row.edgeL = Part(3, { w8[1], w8[2], w8[3], a1 }, { w8[1], w8[2], w8[3], a2 })
+        row.edgeR = Part(3, { w8[1], w8[2], w8[3], a1 }, { w8[1], w8[2], w8[3], a2 })
         A.rows[j] = row
     end
     for i = 1, A.DASH_N * 2 do
-        local t = board:CreateTexture(nil, "BORDER", nil, 4)
-        t:SetColorTexture(w8[1], w8[2], w8[3], 1)
+        local t = Smooth(board:CreateTexture(nil, "BORDER", nil, 4))
+        t:SetColorTexture(w8[1], w8[2] * 0.97, w8[3] * 0.9, 1)
         t:Hide()
         A.dashes[i] = t
     end

@@ -33076,16 +33076,37 @@ do
         local recolor = 0
         local function Count() recolor = recolor + 1 end
         for _, row in ipairs(A.rows) do
-            for _, t in ipairs({ row.grass, row.shoulder, row.road, row.edgeL, row.edgeR }) do t.SetColorTexture = Count end
+            for _, t in ipairs({ row.shoulder, row.road, row.edgeL, row.edgeR }) do t.SetColorTexture = Count end
         end
         for _, t in ipairs(A.dashes) do t.SetColorTexture = Count end
         local before = A.dist
         for _ = 1, 400 do A.Tick(nil, 0.05) end
         assert(recolor == 0 and A.dist > before, "Strasse wechselt Farben (" .. recolor .. ")")
         for _, row in ipairs(A.rows) do
-            for _, t in ipairs({ row.grass, row.shoulder, row.road, row.edgeL, row.edgeR }) do t.SetColorTexture = nil end
+            for _, t in ipairs({ row.shoulder, row.road, row.edgeL, row.edgeR }) do t.SetColorTexture = nil end
         end
         for _, t in ipairs(A.dashes) do t.SetColorTexture = nil end
+        -- 1.1.16.2: Strasse aus Trapezen - Ecken auf der Kurve, keine Treppe.
+        assert(A.vtx and #A.rows == A.SEGS and A.ground, "Strasse nicht aus Trapezen")
+        local q = { off = {} }
+        function q.SetPoint(_, _, _, _, x, y) q.x, q.y = x, y end
+        function q.SetSize(_, w, h) q.w, q.h = w, h end
+        function q.SetVertexOffset(_, i, x, y) q.off[i] = x end
+        function q.Show() q.shown = true end
+        function q.Hide() q.shown = false end
+        A.Quad(q, 10, 20, 0, 10, -5, 15)
+        assert(q.shown and q.x == -5 and q.w == 20 and q.h == 10 and q.y == -(A.HORIZON + 10), "Trapez falsch gelegt")
+        assert(q.off[A.UL] == 5 and q.off[A.LL] == 0 and q.off[A.UR] == -5 and q.off[A.LR] == 0, "Ecken falsch")
+        A.Quad(q, 10, 20, 0, 10, -5, 15, 1)   -- Fuge: auf derselben Schraege verlaengert
+        assert(q.h == 11 and math.abs(q.x + 5.5) < 1e-9 and math.abs(q.w - 21) < 1e-9, "Fuge nicht auf der Schraege")
+        -- Nachbarstuecke teilen ihre Kante: unten von j = oben von j+1
+        assert(A.segY[0] == A.DY0 and A.segY[#A.rows] == A.DYMAX, "Stuecke decken die Strasse nicht")
+        -- Ohne Eckverschiebung: feinere Rechtecke
+        local ov = A.vtx
+        A.vtx = false
+        A.Quad(q, 10, 20, 0, 10, -5, 15)
+        assert(q.x == -2.5 and q.w == 15, "Rueckfall ohne Ecken falsch")
+        A.vtx = ov
         -- Etappe, Muenzserie, Schild
         A.Start()
         A.lives = 1e9

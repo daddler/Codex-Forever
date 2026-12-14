@@ -2174,6 +2174,21 @@ Linie (`FG.FOOT_Y`): links leise „Nicht mehr fragen“ (nur Text), rechts
 „Bestenliste der Gilde“ und „Nein danke“. Alle Knöpfe der Flugspiele mit
 feinem Rand, unter der Maus im Akzent (`FG.EdgeHot`).
 
+**Rennen: Straße aus Trapezen (1.1.16.2).** Rückmeldung mit Bild: „Die
+Streifen sehen immer noch schrecklich aus.“ Ursache: die Straße waren 50
+waagerechte Rechtecke à 5 px – jede Kante eine Treppe, in Kurven am
+deutlichsten; das Gras war fern so stark mit Dunst gemischt, dass es wie
+Wasser aussah. Jetzt: `A.SEGS` (24) Stücke zwischen `A.segY[j-1]` und
+`A.segY[j]`, jedes Bankett/Straße/Randlinie ein Trapez über
+`SetVertexOffset` (`A.Quad`: Ober- und Unterkante liegen auf der Kurve, die
+Kurve ist quadratisch in `dy`, Abweichung < 0,1 px), 1 px Überlappung auf
+derselben Schräge gegen Fugen, Farben je Stück als Verlauf (`Gradient`), alle
+ohne Einrasten an ganze Bildpunkte (`A.Smooth`). Mittelstreifen ebenso als
+Trapez zwischen ihren Tiefen. Gras eine Fläche `A.ground` mit Verlauf, Dunst nur
+im Nebelband am Horizont. Ohne `SetVertexOffset` (`A.vtx` false) Rechtecke von
+3 px (`A.SEGS_FLAT`). Je Bild 96 Flächen statt 250. Im Spiel noch nicht
+gesehen – die Vorschau ist nachgerechnet, nicht aus dem Client.
+
 **Autorennen und Auswahl 2 × 3 (1.1.11.0).** Wunsch: „ein neues Flugspiel –
 ein Autorennen; bei der Spieleauswahl 2 Reihen à 3 Spiele, kompakter“.
 Sechstes Spiel `race` (Code `a` in `WCFG`, sonst nichts Neues nach außen).

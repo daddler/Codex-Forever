@@ -9,6 +9,16 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.16.2] – 2026-12-14
+
+Autorennen: Straße ohne Treppenkanten.
+
+### Geändert
+- Rückmeldung mit Bild: „Die Streifen sehen immer noch schrecklich aus.“ Die Straße waren 50 waagerechte Rechtecke à 5 px – jede Kante eine Treppe. Jetzt 24 Trapeze (`SetVertexOffset`, `A.Quad`), deren Ecken auf der Kurve liegen; Farben je Stück als Verlauf, kein Einrasten an ganze Bildpunkte. Ohne `SetVertexOffset` Rechtecke von 3 px.
+- Mittelstreifen als Trapeze zwischen ihren Tiefen: folgen der Kurve, nah breiter.
+- Gras als eine Fläche mit Verlauf (`A.ground`), Dunst nur noch am Horizont – fern wirkte es vorher wie Wasser.
+- Je Bild 96 statt 250 gesetzte Flächen.
+
 ## [1.1.16.1] – 2026-12-14
 
 Berufslink eines Gildenmitglieds öffnet sein Rezeptbuch.
