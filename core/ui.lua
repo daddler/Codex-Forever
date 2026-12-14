@@ -432,6 +432,9 @@ WeintCodex.GameColors = {
     tileFaceTop   = {1.000, 0.985, 0.940, 1.00},
     tileSide      = {0.720, 0.640, 0.500, 1.00},
     tileFelt      = {0.070, 0.180, 0.120, 1.00},
+    -- Spielkarten der Flugspiele (1.1.16.0, Solitaer): Rot und Schwarz der Farben.
+    cardRed       = {0.800, 0.120, 0.140, 1.00},
+    cardBlack     = {0.110, 0.110, 0.140, 1.00},
     raidMark1     = {1.000, 0.920, 0.200, 1.00},
     raidMark2     = {1.000, 0.550, 0.100, 1.00},
     raidMark3     = {0.780, 0.300, 1.000, 1.00},

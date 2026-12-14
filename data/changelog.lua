@@ -22,6 +22,19 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.16.0",
+        date    = "14.12.2026",
+        notes   = {
+            "|cff7C6CFFNeues Flugspiel: Solitär|r – die Patience mit sieben Reihen. Ein Klick legt eine Karte auf den passenden Platz, ein Klick auf den Stapel zieht. Sind alle Karten offen, legt sich der Rest selbst ab; „Tipp“ zeigt einen möglichen Zug.",
+            "|cff7C6CFFDas Autorennen ist ruhig fürs Auge|r: die Straße blinkt nicht mehr hell-dunkel. Die Fahrt zeigen jetzt Mittelstreifen und Leitpfosten, die stetig näherkommen. Dazu Himmel mit Sonne, Berge, gezeichnete Wagen und oben eine Anzeige mit Leben, Tempo und Strecke. Neu sind ein Schild, der einen Unfall abfängt, Münzserien bis x5 und alle 900 m eine Etappe mit Bonus.",
+            "|cff7C6CFFMahjong in Stufen|r: Pyramide, Brücke, Festung – jede Stufe mehr Steine. Vier Farben mit eigenem Zeichen, eine Serie für schnelle Paare und ein Knopf „Tipp“.",
+            "|cff7C6CFFHühnerjagd mit Landschaft|r: Himmel, Sonne, Berge und ziehende Wolken, ein Fadenkreuz an der Maus, Federn beim Treffer. Acht Treffer in Serie lösen den Rausch aus: sechs Sekunden doppelte Punkte.",
+            "|cff7C6CFFPaare: jeder Tisch größer|r – 4 × 4, 5 × 4, dann 6 × 5. Die Karten drehen sich sichtbar um, gefundene Paare sind golden gerahmt, und ein Tisch ohne Fehlgriff bringt einen Bonus.",
+            "|cff7C6CFFRunenfolge auf Steintafeln|r mit leuchtenden Runenzeichen; in der Mitte steht die Länge der Folge. Nach einem Fehler kommt die Folge noch einmal, erst der zweite beginnt neu – und lange Folgen spielen schneller.",
+            "|cff7C6CFFDie Spielauswahl zeigt alle sieben Spiele|r in zwei Reihen, und jedes Brett liegt mit Schatten und feinem Rand im Fenster.",
+        },
+    },
+    {
         version = "1.1.15.0",
         date    = "14.12.2026",
         notes   = {

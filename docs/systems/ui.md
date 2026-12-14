@@ -2128,6 +2128,26 @@ Ebene, `J.FXTick`/`J.DecoTick` aus `J.Watch`, ohne Tabellen je Bild.
 Schlussbonus `J.Leftover` aus `FG.Record`, Ergebnis „(Schlussbonus +N)“.
 Bewusst nicht: Levels, Leben, Laden, Hindernisse.
 
+**Flugspiele: Solitär, ruhiges Rennen, Aufwertung (1.1.16.0).** Wunsch: „die
+anderen Spiele erweitern, Solitär dazu, alles hochwertiger; das Autorennen ist
+anstrengend anzuschauen“. *Rennen:* Ursache des Flimmerns war der
+Hell/Dunkel-Wechsel ganzer Streifen nach `dist / SEG` (bis ~20 Wechsel/s über
+das ganze Brett). Regel seither: **keine Fläche wechselt im Takt ihre Farbe** –
+Streifen haben feste Farben je Tiefe (Dunst zum Horizont), Bewegung zeigen
+Objekte mit Tiefe (Mittelstreifen `A.dashes`, Leitpfosten `A.posts`), die sich
+stetig nähern; Schutzzeit pulsiert weich (kein Blinken), Unfall = kurzer
+sanfter Rotschleier (`A.flash`). Der Prüflauf ersetzt `SetColorTexture` der
+Straßenflächen durch einen Zähler und verlangt 0. Neu: Schild, Münzserie,
+Etappen. *Solitär* (`FG.S`): eine Karte = ein fester Knopf (52), Stapel als
+Listen mit `kind` (`stock`/`waste`/`found`/`tab`), `S.Target` wählt den Platz,
+`S.Move` zählt Punkte und dreht um, `S.Layout` setzt Ziele, gleitende Karten
+in `S.moving` (fest, kein Müll). Felder eines Rahmens, die „leer“ werden,
+setzen `false` statt `nil` – die Attrappe liest fehlende Felder als Funktion.
+*Mahjong* `M.LAYOUTS` (Filz passt sich an, bis `M.MAX` = 50 Steine), *Paare*
+`P.TABLES`, *Hühnerjagd* Federn/Rausch/Fadenkreuz, *Runenfolge* zwei Versuche.
+Bausteine für alle Bretter: `FG.Inset`, `FG.StatusLine`, `FG.Gradient`.
+Bilder aus `.github/scripts/make_flightgames_media.py`.
+
 **Juwelen: Wächter und Tipp, Bestenliste mit Strecke/Dauer, Beliebt
 (1.1.14.2).** Takt der Juwelen geschützt (`J.Tick` = `pcall(J.Step)`; Fehler →
 `J.ShowStuck`, Hinweis mit „Neu starten“ über dem Brett); `J.Watch` als

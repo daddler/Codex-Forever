@@ -9,6 +9,24 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.16.0] – 2026-12-14
+
+Solitär als siebtes Flugspiel; Autorennen ohne Flackern; Mahjong, Hühnerjagd, Paare und Runenfolge erweitert und neu gestaltet.
+
+### Neu
+- Wunsch: „Ich möchte, dass die anderen Spiele auch noch etwas erweitert werden, zusätzlich soll auch noch Solitär dazukommen … Die Spiele sollen alle insgesamt hochwertiger wirken.“
+- **Solitär** (`FG.S`, Patience mit sieben Reihen, eigener Code, Code `k` für `WCFG`): Klick legt eine Karte auf den besten Platz (`S.Target`: Ablage, sonst Reihe, leere Reihe nur für einen König, der nicht schon unten liegt), Stapel zieht eine Karte, leer kommt der Ablagestapel zurück. Punkte: Ablage +10, Umdrehen +5, Ablagestapel → Reihe +5, alles abgelegt +500, danach neues Spiel. Alle Karten offen → Selbst-Ablegen (`S.AutoStep`). Tipp nach 10 s oder auf Knopf (`S.FindMove`, nur Züge mit Wirkung), „Keine Züge mehr“ nach einem ganzen Durchgang ohne Zug (`S.Stuck`). Karten gleiten (feste Liste `S.moving`, kein Müll je Bild). Karten, Rückseite (im Akzent eingefärbt) und Farbsymbole eigene Bilder; Rot/Schwarz neu in `core/ui.lua` (`cardRed`, `cardBlack`).
+- **Mahjong**: drei Aufbauten (`M.LAYOUTS`: Pyramide 36, Brücke 44, Festung 50), je Stufe der nächste; vier Farben × 9 mit Zeichen (`suit_*.tga`) statt zwei; Serie für Paare innerhalb von 4 s; Knopf „Tipp“ (`M.Hint`, kostet die Serie).
+- **Hühnerjagd**: Himmel mit Verlauf, Sonne, Berge/Hügel, ziehende Wolken, Fadenkreuz an der Maus (`H.Mouse`), Federn aus festem Vorrat (`H.Burst`); „Rausch“ nach 8 Treffern in Serie: 6 s doppelte Punkte, Hühner doppelt so oft.
+- **Paare**: Tische 4 × 4 → 5 × 4 → 6 × 5 (15 Paare, fünf weitere Symbole, alle schon anderswo im Addon benutzt), +200 ohne Fehlgriff, +50 je Tisch; Karten drehen sich sichtbar (`P.Tick` nur bei offener Ansicht), Rückseite wie Solitär, Paare golden gerahmt.
+- **Runenfolge**: Steintafeln mit eigenen Runenzeichen (`rune1..4.tga`), Glühen beim Aufleuchten, Länge der Folge in der Mitte; zwei Versuche je Folge (`R.Press` → `"retry"`), Tempo steigt mit der Länge (`R.Times`).
+- **Autorennen**: Schild (blauer Ring, fängt einen Unfall ab), Münzserie bis x5 (verpasste Münze reißt sie), Etappen alle 900 m mit Bonus 100 × Etappe; Anzeige oben mit Herzen, Tempo, Strecke.
+- Auswahl 4 + 3 Karten (letzte Reihe mittig), Bestenliste mit Spielen in zwei Reihen zu vier; jedes Brett mit Schatten und Rand (`FG.Inset`), Zeile über dem Brett je Spiel (`FG.StatusLine`), Fenster mit Schatten und leisem Akzentschein oben.
+- Bilder: `.github/scripts/make_flightgames_media.py` (Karten, Farben, Wagen, Münze, Öl, Leitpfosten, Bergkette, Hügel, Feder, Runen).
+
+### Behoben
+- Rückmeldung von Spielern: das Autorennen sei „grafisch sehr anstrengend zu schauen“. Ursache: Gras, Straße und rot-weiße Kante wechselten je Streifen hell/dunkel nach der gefahrenen Strecke – bei Höchsttempo knapp 20 Wechsel je Sekunde über das ganze Brett, ein Flackern genau im unangenehmen Bereich; dazu blinkte der Wagen nach einem Unfall achtmal je Sekunde. Jetzt hat jeder Streifen eine feste Farbe (zum Horizont hin im Dunst), Bewegung zeigen Mittelstreifen und Leitpfosten mit Tiefe (`A.DrawRoad`), der Wagen pulsiert weich, ein Unfall färbt das Bild nur kurz und sanft. Der Prüflauf zählt, dass während der Fahrt keine Fläche ihre Farbe wechselt.
+
 ## [1.1.15.0] – 2026-12-14
 
 Juwelen mit Sondersteinen, Tauschkombinationen und Schlussbonus.

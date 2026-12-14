@@ -32802,12 +32802,13 @@ do
         A.again:GetScript("OnClick")()
         assert(not A.over and A.lives == A.LIVES and FG.flight.points == 0 and FG.flight.scores.race and FG.flight.scores.race > 0,
             "Neues Rennen: Bestwert des Flugs verloren oder kein Neustart")
-        -- Auswahl: zwei Reihen a drei, nichts ueber das Fenster hinaus
+        -- Auswahl: seit 1.1.16.0 sieben Karten, vier je Reihe, nichts ueber
+        -- das Fenster hinaus
         FG.Ask(true)
         local cards = FG.views.ask.cards
-        assert(#cards == 6, "nicht sechs Karten")
+        assert(#cards == 7, "nicht sieben Karten")
         local w = (FG.BOARD - (FG.CARD_COLS - 1) * FG.CARD_GAP) / FG.CARD_COLS
-        assert(w >= 120 and FG.CARD_COLS * w + (FG.CARD_COLS - 1) * FG.CARD_GAP <= FG.W - 40, "Karten zu breit")
+        assert(w >= 90 and FG.CARD_COLS * w + (FG.CARD_COLS - 1) * FG.CARD_GAP <= FG.W - 40, "Karten zu breit")
         -- 1.1.14.0: Karten enden mit Luft ueber der Fusszeile
         assert(36 + 2 * FG.CARD_H + FG.CARD_GAP + FG.FOOT_Y + 20 <= FG.WIN_H - 68 - 20, "Karten reichen in die Fusszeile")
         assert(cards[6].short:GetText() == "Überholen und ausweichen", "kurze Zeile fehlt")
@@ -32832,7 +32833,7 @@ do
         FG.flight.scores = {}
         FG.Close()
     end)
-    Check(ok, "Flugspiele: Autorennen in 3D (Punkte, Zusammenstoss, Tiefe, Muenze, Oel, Strassenrand, Kurve, freie Spur, Ende) und Auswahl 2 x 3" .. (ok and "" or (": " .. tostring(err))))
+    Check(ok, "Flugspiele: Autorennen in 3D (Punkte, Zusammenstoss, Tiefe, Muenze, Oel, Strassenrand, Kurve, freie Spur, Ende) und Auswahl 4 + 3" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.0.8.0: zwei neue Flugspiele - Paare und Runenfolge.
@@ -32845,12 +32846,12 @@ do
             n = n + 1
             assert(FG.CODE[g.key] and FG.GAME_OF[FG.CODE[g.key]] == g.key, "Code fehlt: " .. g.key)
         end
-        assert(n == 6, "nicht sechs Spiele")
+        assert(n == 7, "nicht sieben Spiele")
         local oT = G.C_Timer
         G.C_Timer = nil
         FG.Play("pairs")
         local P = FG.P
-        assert(#P.cards == 20, "nicht 20 Karten")
+        assert(#P.cards == 16, "erster Tisch nicht 4 x 4")
         local a, b
         for _, c in ipairs(P.cards) do
             if not a then a = c elseif c.kind == a.kind and not b then b = c end
@@ -32872,7 +32873,11 @@ do
         assert(R.Press(seq[3]) == "round" and #R.seq == 4, "naechste Runde ohne neue Rune")
         R.playing = false
         local wrong = R.seq[1] % 4 + 1
-        assert(R.Press(wrong) == "miss" and #R.seq == R.START, "Fehler setzt nicht zurueck")
+        -- 1.1.16.0: der erste Fehler spielt dieselbe Folge noch einmal
+        assert(R.Press(wrong) == "retry" and #R.seq == 4 and R.lives == R.LIVES - 1, "erster Fehler ohne zweiten Versuch")
+        R.playing = false
+        wrong = R.seq[1] % 4 + 1
+        assert(R.Press(wrong) == "miss" and #R.seq == R.START and R.lives == R.LIVES, "Fehler setzt nicht zurueck")
         -- 1.0.8.4: Toene - je Rune einer, Aufstieg nach der Runde, tiefer Ton
         -- beim Fehler; mit "Ton aus" keiner. Die Dateien liegen im Addon.
         do
@@ -32933,6 +32938,246 @@ do
         FG.Close()
     end)
     Check(ok, "Flugspiele: Paare und Runenfolge" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.16.0 (Wunsch: "die anderen Spiele erweitern, Solitaer dazu, alles
+-- hochwertiger; das Autorennen ist anstrengend anzuschauen").
+do
+    local G = _G
+    local oT0 = G.C_Timer
+    local ok, err = pcall(function()
+        local FG = WeintCodex.UIFlightGames
+        local oT = G.C_Timer
+        G.C_Timer = nil
+        -- Bilder liegen im Addon
+        for _, n in ipairs({ "suit_heart", "suit_diamond", "suit_spade", "suit_club", "card_face", "card_back",
+                "race_body", "race_detail", "race_coin", "race_oil", "race_post", "race_far", "race_near",
+                "feather", "rune1", "rune2", "rune3", "rune4" }) do
+            local fh = io.open(ROOT .. "/media/ui/" .. n .. ".tga", "rb")
+            assert(fh, "Bild fehlt: " .. n)
+            fh:close()
+        end
+        assert(FG.CODE.solitaire == "k" and FG.GAME_OF.k == "solitaire", "Solitaer ohne Code")
+        assert(select(2, FG.Parse("s,k,812,0,0,0")) == "solitaire", "Solitaer-Ergebnis nicht lesbar")
+        -- Solitaer: austeilen
+        local S = FG.S
+        FG.Play("solitaire")
+        assert(FG.views.solitaire:IsShown(), "Solitaer nicht gezeigt")
+        local n = #S.stock
+        for k, col in ipairs(S.tab) do
+            n = n + #col
+            assert(#col == k and col[k].up and (k == 1 or not col[1].up), "Reihe " .. k .. " falsch ausgeteilt")
+        end
+        assert(n == 52 and #S.stock == 24, "nicht 52 Karten")
+        local function card(suit, rank)
+            for _, c in ipairs(S.cards) do if c.suit == suit and c.rank == rank then return c end end
+        end
+        local function clear()
+            for _, l in ipairs({ S.stock, S.waste }) do for i = #l, 1, -1 do l[i] = nil end end
+            for _, l in ipairs(S.found) do for i = #l, 1, -1 do l[i] = nil end end
+            for _, l in ipairs(S.tab) do for i = #l, 1, -1 do l[i] = nil end end
+            S.placed, S.progress, S.won, S.auto = 0, 0, false, false
+        end
+        local function put(list, c, up) list[#list + 1] = c c.pile = list c.up = up end
+        -- Ass auf die Ablage, darunter wird umgedreht; Herz 8 auf Kreuz 9
+        clear()
+        put(S.tab[1], card(3, 5), false) put(S.tab[1], card(1, 1), true)
+        put(S.tab[2], card(4, 9), true)
+        put(S.tab[3], card(1, 8), true)
+        put(S.stock, card(2, 2), false)
+        local p0 = FG.flight.points
+        assert(S.Click(card(1, 1)) == "found" and S.found[1][1] == card(1, 1) and card(3, 5).up, "Ass nicht abgelegt/umgedreht")
+        assert(FG.flight.points == p0 + S.PTS_FOUND + S.PTS_TURN, "Punkte fuer Ablage und Umdrehen")
+        assert(S.Click(card(1, 8)) == "tab" and S.tab[2][2] == card(1, 8), "Herz 8 nicht auf Kreuz 9")
+        assert(S.Click(card(4, 9)) == nil, "Reihe ohne Ziel bewegt")
+        assert(S.Click(card(3, 5)) == nil, "Pik 5 ohne Platz bewegt")
+        assert(S.Draw() == "draw" and S.waste[1] == card(2, 2) and card(2, 2).up, "Stapel zieht nicht")
+        assert(S.Draw() == "recycle" and #S.stock == 1 and not card(2, 2).up, "Ablagestapel kommt nicht zurueck")
+        -- Koenig: nur auf eine leere Reihe, und nicht von ganz unten
+        clear()
+        put(S.tab[1], card(3, 13), true)
+        put(S.tab[2], card(4, 7), false) put(S.tab[2], card(1, 13), true)
+        assert(S.Target(card(3, 13)) == nil and S.Target(card(1, 13)) == S.tab[3], "Koenig falsch gelegt")
+        -- Herz 3 nicht auf Karo 4 (gleiche Farbe), Pik 3 schon
+        clear()
+        put(S.tab[1], card(2, 4), true)
+        assert(not S.CanTab(card(1, 3), S.tab[1]) and S.CanTab(card(3, 3), S.tab[1]), "Rot/Schwarz nicht beachtet")
+        -- Alles offen: der Rest legt sich selbst ab, dann ein neues Spiel
+        clear()
+        for suit = 1, 4 do for r = 13, 1, -1 do put(S.tab[suit], card(suit, r), true) end end
+        local games = S.games
+        local p1 = FG.flight.points
+        assert(S.CheckEnd() == "auto" and S.auto, "Selbst-Ablegen startet nicht")
+        for _ = 1, 400 do S.Tick(nil, 0.1) if S.won then break end end
+        assert(S.won and S.placed == 52 and FG.flight.points >= p1 + 52 * S.PTS_FOUND + S.PTS_WIN, "nicht gewonnen")
+        for _ = 1, 40 do S.Tick(nil, 0.1) end
+        assert(S.games == games + 1 and not S.won and #S.stock == 24, "nach dem Sieg kein neues Spiel")
+        -- Tipp nach der Zeit, Klick nimmt ihn weg
+        S.idle = 0
+        S.Tick(nil, S.HINT_AFTER + 0.1)
+        assert(S.hinted and S.glow:IsShown(), "kein Tipp")
+        S.Draw()
+        assert(not S.glow:IsShown(), "Tipp bleibt stehen")
+        -- Festgefahren: ein ganzer Durchgang ohne Zug
+        clear()
+        put(S.tab[1], card(3, 5), true)
+        put(S.stock, card(1, 9), false)
+        S.Draw() S.Draw() S.Draw()
+        assert(S.Stuck(), "Festgefahren nicht erkannt")
+        -- Dauerlauf: drei Spiele mit dem Tipp als Spieler, nie ein Fehler
+        for _ = 1, 3 do
+            S.Deal()
+            for _ = 1, 600 do
+                local c = S.FindMove()
+                if c == "stock" then S.Draw() elseif c then S.Click(c) else break end
+                S.Tick(nil, 0.05)
+                if S.Stuck() or S.won then break end
+            end
+        end
+        -- Takt ohne Muell (Gleiten ueber die feste Liste)
+        S.Deal()
+        S.Draw() S.Draw()
+        collectgarbage("collect")
+        local oSP = stub.Methods.SetPoint
+        stub.Methods.SetPoint = function() end
+        local kb = collectgarbage("count")
+        for _ = 1, 300 do S.Tick(nil, 0.01) end
+        local grewS = collectgarbage("count") - kb
+        stub.Methods.SetPoint = oSP
+        assert(grewS < 10, "Solitaer-Takt legt an: " .. math.floor(grewS) .. " KB")
+
+        -- Autorennen: keine Flaeche wechselt mehr ihre Farbe (das Flackern).
+        local A = FG.A
+        FG.Play("race")
+        A.lives = 1e9
+        local oMouse = A.MouseX
+        A.MouseX = function() return 200 end
+        local recolor = 0
+        local function Count() recolor = recolor + 1 end
+        for _, row in ipairs(A.rows) do
+            for _, t in ipairs({ row.grass, row.shoulder, row.road, row.edgeL, row.edgeR }) do t.SetColorTexture = Count end
+        end
+        for _, t in ipairs(A.dashes) do t.SetColorTexture = Count end
+        local before = A.dist
+        for _ = 1, 400 do A.Tick(nil, 0.05) end
+        assert(recolor == 0 and A.dist > before, "Strasse wechselt Farben (" .. recolor .. ")")
+        for _, row in ipairs(A.rows) do
+            for _, t in ipairs({ row.grass, row.shoulder, row.road, row.edgeL, row.edgeR }) do t.SetColorTexture = nil end
+        end
+        for _, t in ipairs(A.dashes) do t.SetColorTexture = nil end
+        -- Etappe, Muenzserie, Schild
+        A.Start()
+        A.lives = 1e9
+        A.dist = A.STAGE_LEN - 0.01
+        local p2 = FG.flight.points
+        A.Tick(nil, 0.05)
+        assert(A.stage == 2 and FG.flight.points >= p2 + A.STAGE_PTS, "Etappe ohne Bonus")
+        A.safe, A.p = 0, 0
+        for i = 1, 2 do
+            local coin = A.coins[1]
+            coin.live, coin.lane, coin.z = true, 2, A.PZ
+            local before2 = FG.flight.points
+            A.Tick(nil, 0.001)
+            assert(FG.flight.points - before2 >= A.COIN_PTS * i, "Muenzserie zaehlt nicht x" .. i)
+        end
+        local lives0 = A.lives
+        A.shield, A.safe = true, 0
+        local car = A.cars[1]
+        car.live, car.lane, car.speed, car.z = true, 2, A.speed, A.PZ
+        A.Tick(nil, 0.001)
+        assert(A.lives == lives0 and not A.shield and A.safe > 0, "Schild faengt den Unfall nicht ab")
+        -- Takt ohne Muell (Anzeige ausgenommen: sie schreibt zweimal je Sekunde Text)
+        collectgarbage("collect")
+        local oSP2 = stub.Methods.SetPoint
+        stub.Methods.SetPoint = function() end
+        local kb2 = collectgarbage("count")
+        for _ = 1, 200 do A.clock = -1e9 A.Tick(nil, 0.01) end
+        local grewA = collectgarbage("count") - kb2
+        stub.Methods.SetPoint = oSP2
+        A.MouseX = oMouse
+        assert(grewA < 10, "Renn-Takt legt an: " .. math.floor(grewA) .. " KB")
+
+        -- Mahjong: Tipp zeigt ein freies Paar, Stufen werden groesser
+        local M = FG.M
+        FG.Play("mahjong")
+        assert(#M.tiles == 36 and M.stage == 1, "Mahjong beginnt nicht mit der Pyramide")
+        local a, b = M.Hint()
+        assert(a and b and a ~= b and a.face == b.face and M.Free(a) and M.Free(b) and a.btn.sel:IsShown(), "Tipp ohne freies Paar")
+        for _ = 1, 60 do
+            local x, y = M.FreePair()
+            if not x or M.stage > 1 then break end
+            M.Click(x) M.Click(y)
+        end
+        assert(M.stage == 2 and #M.tiles == 44, "Stufe 2 nicht die Bruecke")
+        for _, lay in ipairs(M.LAYOUTS) do
+            assert(#lay.tiles % 2 == 0 and #lay.tiles <= M.MAX and M.Deal(lay.tiles), "Aufbau nicht loesbar: " .. lay.name)
+        end
+        -- schnelle Paare: Serie
+        local oGT = G.GetTime
+        G.GetTime = function() return 100 end
+        M.Start()
+        M.lastPair = nil
+        local x1, y1 = M.FreePair() M.Click(x1) M.Click(y1)
+        local p3 = FG.flight.points
+        local x2, y2 = M.FreePair() M.Click(x2) M.Click(y2)
+        G.GetTime = oGT
+        assert(M.combo == 2 and FG.flight.points - p3 == M.PTS_PAIR + M.PTS_COMBO, "keine Serie fuer schnelle Paare")
+
+        -- Huehnerjagd: Federn, Rausch nach acht Treffern
+        local H = FG.H
+        FG.Play("hunt")
+        for _ = 1, H.FRENZY_AT do
+            local bb = H.birds[1]
+            bb.live, bb.kind, bb.size, bb.x, bb.y, bb.hp = true, H.KINDS[1], 40, 10, 10, 1
+            H.Hit(bb)
+        end
+        local flying = 0
+        for _, f in ipairs(H.feathers) do if f.live then flying = flying + 1 end end
+        assert(H.frenzy > 0 and flying > 0 and H.hits == H.FRENZY_AT, "kein Rausch oder keine Federn")
+        local oSP3 = stub.Methods.SetPoint
+        stub.Methods.SetPoint = function() end
+        -- erst warmlaufen: die Attrappe legt beim ersten SetAlpha je Feder Felder an
+        for _ = 1, 50 do H.Tick(nil, 0.01) end
+        collectgarbage("collect")
+        local kb3 = collectgarbage("count")
+        for _ = 1, 200 do H.Tick(nil, 0.01) end
+        local grewH = collectgarbage("count") - kb3
+        stub.Methods.SetPoint = oSP3
+        assert(grewH < 10, "Huehnertakt legt an: " .. math.floor(grewH) .. " KB")
+        for _ = 1, 200 do H.Tick(nil, 0.05) end
+        flying = 0
+        for _, f in ipairs(H.feathers) do if f.live then flying = flying + 1 end end
+        assert(H.frenzy == 0 and flying == 0, "Rausch oder Federn enden nicht")
+
+        -- Paare: jeder Tisch groesser, Bonus ohne Fehlgriff
+        local P = FG.P
+        FG.Play("pairs")
+        local sizes = {}
+        for _ = 1, 3 do
+            sizes[#sizes + 1] = #P.cards
+            local tableN = P.tableN
+            for _, c in ipairs(P.cards) do
+                if P.tableN ~= tableN then break end
+                if not c.done then
+                    for _, d in ipairs(P.cards) do
+                        if d ~= c and d.kind == c.kind and not d.done then P.Flip(c) P.Flip(d) break end
+                    end
+                end
+            end
+        end
+        assert(sizes[1] == 16 and sizes[2] == 20 and sizes[3] == 30 and #P.cards == 30, "Tische wachsen nicht: " .. table.concat(sizes, ","))
+        local seen = {}
+        for _, c in ipairs(P.cards) do seen[c.kind] = (seen[c.kind] or 0) + 1 end
+        for k, cnt in pairs(seen) do assert(cnt == 2 and P.ICONS[k], "Paar " .. tostring(k) .. " nicht doppelt") end
+        P.Turn(P.cards[1])
+        for _ = 1, 10 do P.Tick(nil, 0.05) end
+        assert(not P.anim and not P.cards[1].ft, "Umdrehen kommt nicht zur Ruhe")
+        G.C_Timer = oT
+        FG.flight.scores = {}
+        FG.Close()
+    end)
+    G.C_Timer = oT0
+    Check(ok, "Flugspiele 1.1.16.0: Solitaer, ruhiges Rennen (Etappe, Serie, Schild), Mahjong-Stufen, Rausch, groessere Tische" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.0.8.0: Debuffs nie zeigen - Nummern sofort, Namen gelernt, auch im Kampf.
