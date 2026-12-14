@@ -1322,7 +1322,7 @@ Punkt hätte die Luft für den nächsten Bereich aufgebraucht. Siehe
   Quest Item Cleaner (All Rights Reserved), ForeverDungeonJournal (keine
   Lizenz), Crafter's Journal (keine Lizenz); Naowhs Auktionspreis-Feed
   (`NaowhForever_AuctionData`, All Rights Reserved) bewusst nicht.
-- **Update_14_12 (1.1.17.0):** OneForAll 6.16.0 (neu `Data/BossAbilities.lua`:
+- **Update_14_12 (1.1.16.0):** OneForAll 6.16.0 (neu `Data/BossAbilities.lua`:
   Zaubernummern der Raidbosse aus ForeverDungeons, MIT – 42 Nummern bei 13
   Bossen als Vereinigung in `data/raids.lua`, vier gleichnamige Doppel bei
   demselben Boss weggelassen; Materialmengen nach dem Hotfix von Forever,

@@ -25759,7 +25759,7 @@ do
         for _, r in ipairs(RD.All()) do
             -- 1.1.13.0: vier Zeichnungen von Santiago Reyes vor den vier Ebenen aus Kacheln.
             if r.id == "hyjal_summit" then assert(D.MAPS[r.instance] and #D.MAPS[r.instance].floors == 8, "Hyjal: Karte fehlt") end
-            -- 1.1.17.0: drei Zeichnungen von Santiago Reyes vor der Ebene aus Kacheln.
+            -- 1.1.16.0: drei Zeichnungen von Santiago Reyes vor der Ebene aus Kacheln.
             if r.id == "barrow_deeps" then assert(D.MAPS[r.instance] and #D.MAPS[r.instance].floors == 4, "Barrow Deeps: Karte fehlt") end
         end
         local oII, oGI, oWM = _G.IsInInstance, _G.GetInstanceInfo, _G.WorldMapFrame
@@ -25803,7 +25803,7 @@ do
             end
         end
         assert(drawn == 4, "Zeichnungen von Hyjal: " .. drawn)
-        -- 1.1.17.0: Barrow Deeps - drei Zeichnungen, dann die Kacheln; die Bosse der
+        -- 1.1.16.0: Barrow Deeps - drei Zeichnungen, dann die Kacheln; die Bosse der
         -- Gefaengnisebenen (ohne eigene Kacheln) stehen auch auf dem Gelaende.
         local bd = 0
         for i, f in ipairs(D.MAPS[3052].floors) do

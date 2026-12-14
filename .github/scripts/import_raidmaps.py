@@ -163,7 +163,7 @@ def main():
                 drawn.append((fm.group(2), 1024, DRAWN_H, False, None, pkey, key))
             mm = mini.get(pkey)
             if not mm or mm["kind"] not in ("adt", "adt180") or not mm["place"]:
-                # 1.1.17.0: MapUtils legt manche Ebene nur als Zeichnung an und zeigt
+                # 1.1.16.0: MapUtils legt manche Ebene nur als Zeichnung an und zeigt
                 # als Gelaende die Kacheln einer anderen (MM.art["3052_2"] = {3052, 0}).
                 # Dann landen ihre Bosse ueber ihre eigenen Grenzen auf jenen Kacheln.
                 tgt = art_of.get(key)

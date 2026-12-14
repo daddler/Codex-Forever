@@ -90,7 +90,7 @@ local LIVE = WeintCodex.Sources.LIVE_RAIDS
 -- 1.1.13.0 (Update_13_12): Naowh Forever 2.1.1 nennt bei Onyxia dazu
 -- 1298428 (Druckwelle der Hortwachen) und 1298437 (Waffe entzuenden) - beide
 -- auch in BigWigs_Forever (OnyxiasLair/Onyxia.lua, nur Nummern verglichen).
--- 1.1.17.0 (Update_14_12): OneForAll 6.16.0 fuehrt neu Data/BossAbilities.lua
+-- 1.1.16.0 (Update_14_12): OneForAll 6.16.0 fuehrt neu Data/BossAbilities.lua
 -- (Zaubernummern aus ForeverDungeons von rakfunk_, MIT, die Namen dort im
 -- Forever-Client 1.60.1.71346 geprueft; GPL-3.0, nur Nummern). Wieder die
 -- Vereinigung: 42 Nummern bei 13 Bossen neu (u. a. Kathris +8, Elder Minderel

@@ -10,7 +10,7 @@
 -- (All Rights Reserved - deshalb nur Zahlen), Dateien
 -- BarrowDeeps/Chillhowl.lua, BarrowDeeps/WellofSorrow.lua,
 -- HyjalSummit/AncientofDecay.lua - dort "Forever, aus 3 Pulls" gemessen.
--- Seit 1.1.17.0 dazu Khalith aus BigWigs_Forever 12.1.6 (ebenfalls nur
+-- Seit 1.1.16.0 dazu Khalith aus BigWigs_Forever 12.1.6 (ebenfalls nur
 -- Zahlen, siehe dort).
 -- Art `community` ("von Spielern gesammelt").
 --
@@ -19,7 +19,7 @@
 --     herausgibt (Classic); auf Forever nutzt sie sie selbst nicht. Ohne
 --     Messung keine Leiste.
 --   * Die elf uebrigen Kaempfe in Hyjal und sechs in Barrow Deeps: dort hat
---     niemand Zeiten gemessen (Stand 1.1.2.0; Khalith seit 1.1.17.0). Eigene
+--     niemand Zeiten gemessen (Stand 1.1.2.0; Khalith seit 1.1.16.0). Eigene
 --     Messung (SavedData.bossLearn) fuellt sie.
 --
 -- Form wie data/boss_timers_classic.lua, dazu:
@@ -46,7 +46,7 @@ WeintCodex.BossTimersLive = {
         { 1293569, "seq", { 22.6, 46.9, 76.1, 105.2, 131.3 }, 2.6, sync = false }, -- Merciless Flood
         { 1293400, 30, 30, 40, 40, 100, sync = false },                  -- Summon Tears
     },
-    -- Khalith (1.1.17.0, Update_14_12): BigWigs_Forever 12.1.6, Datei
+    -- Khalith (1.1.16.0, Update_14_12): BigWigs_Forever 12.1.6, Datei
     -- TheBarrowDeeps/KhalithTheDreadspinner.lua ("Improve timers"), nur Zahlen:
     -- Dreadful Pierce zuerst nach 10 s, dann 12,1 s nach jedem Einsatz;
     -- Ruinous Blight nach 20,55 s, dann alle 25,54 s - faellt er in ein
