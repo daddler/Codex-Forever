@@ -265,7 +265,9 @@ aus den *Datendateien* von AtlasLootClassic (Forever-Fassung, GPL-2.0;
 geparst, nie ausgeführt; kein Code, keine Grafik; TBC/Wrath/SoD nicht).
 59 Bereiche (25 klassische Dungeons, Weltbosse und 8 Schlachtzüge,
 4 Forever-Dungeons, 9 Rufe, 8 PvP-Tafeln, 4 Set-Tafeln), 582 Bosse/Gruppen,
-4381 Einträge, 3426 Gegenstände, 61 KB. Je Boss ein Text
+4381 Einträge, 3426 Gegenstände, 61 KB (Stand der ersten Fassung; seit
+1.1.17.0 68 Bereiche mit 13 PvP-Tafeln – dazu die fünf von Forever,
+`PVP_FOREVER_DE`, Art `community` –, 701 Gruppen, 4458 Gegenstände). Je Boss ein Text
 „Name, NPC oder s<Set>, Nummer[:Dropchance][a|h]“.
 
 - **Platz:** eigener Eintrag in der Spalte direkt unter „Dungeons“ – er

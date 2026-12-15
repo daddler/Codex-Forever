@@ -69,6 +69,14 @@ PVP_DE = {
     "ArathiBasin": "Arathibecken", "ClassSets": "Klassensets", "Armor": "Rüstung",
     "Weapons": "Waffen", "PvPMounts": "Reittiere", "Insignia": "Insignien",
 }
+# 1.1.17.0: die Forever-Tafeln der PvP-Datei (ContentType "Forever") fehlten
+# bis hierher still - nur die Classic-Tafeln standen in PVP_DE. Art
+# `community`; Darkspear Islands ohne deutschen Namen (keiner belegt).
+PVP_FOREVER_DE = {
+    "ForeverSets": "Klassensets (Forever)", "ForeverArmor": "Rüstung (Forever)",
+    "ForeverWeapons": "Waffen (Forever)", "ForeverMounts": "Reittiere (Forever)",
+    "ForeverDarkspearIslands": "Darkspear Islands",
+}
 SETS_DE = {
     "TierSets": "Tier-Sets", "DungeonSets": "Dungeon-Sets", "ZGSets": "Sets aus Zul'Gurub",
     "AQSets": "Sets aus Ahn'Qiraj", "MiscSets": "Weitere Sets",
@@ -248,6 +256,17 @@ def label(expr, loc, fallback=""):
         return re.sub(r"\|c[0-9a-fA-F]{8}|\|r|\|T[^|]*\|t", "", expr).strip()
     if isinstance(expr, Opaque):
         names, strs = expr.names(), expr.strings()
+        # format("%s & %s", AL["Friendly"] or "Friendly", ...): jeden Platz fuellen
+        if strs and strs[0].count("%s") > 1:
+            parts = []
+            for v in strs[1:]:
+                if not parts or parts[-1] != v:
+                    parts.append(v)
+            if len(parts) >= strs[0].count("%s"):
+                s = strs[0]
+                for v in parts:
+                    s = s.replace("%s", STANDING_DE.get(v, loc.get(v, v)), 1)
+                return s.strip()
         for key in strs:
             if key in STANDING_DE:
                 return STANDING_DE[key]
@@ -439,8 +458,14 @@ def main():
         return out
 
     # PvP
-    for key, t in data_tables(os.path.join(root, "AtlasLootClassic_PvP", "data.lua")):
-        if key not in PVP_DE:
+    pvp_tables = data_tables(os.path.join(root, "AtlasLootClassic_PvP", "data.lua"))
+    unknown = [k for k, _ in pvp_tables if k not in PVP_DE and k not in PVP_FOREVER_DE]
+    if unknown:
+        print("PvP-Tafeln ohne Namen (nicht uebernommen):", ", ".join(unknown))
+    for key, t in pvp_tables:
+        forever = key in PVP_FOREVER_DE
+        de = PVP_FOREVER_DE[key] if forever else PVP_DE.get(key)
+        if not de:
             continue
         is_set = "SET_ITTYPE" in str([v for _, v in (get(t, "TableType").toks if isinstance(get(t, "TableType"), Opaque) else [])])
         bosses = []
@@ -448,7 +473,7 @@ def main():
         for g in (items["arr"] if isinstance(items, dict) else []):
             if not isinstance(g, dict):
                 continue
-            gname = label(get(g, "name"), loc, PVP_DE[key])
+            gname = label(get(g, "name"), loc, de)
             if is_set:
                 for sname, extra, its in set_bosses(g):
                     bosses.append((sname, extra, its))
@@ -457,7 +482,7 @@ def main():
             if its:
                 bosses.append((gname, "", ",".join(str(i) + f for i, f in its)))
         if bosses:
-            insts.append((key, "p", "classic", 0, PVP_DE[key], "", bosses))
+            insts.append((key, "p", "community" if forever else "classic", 0, de, "", bosses))
 
     for key, t in data_tables(os.path.join(root, "AtlasLootClassic_Collections", "data.lua")):
         if key not in SETS_DE:

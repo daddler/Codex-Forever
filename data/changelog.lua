@@ -28,6 +28,7 @@ WeintCodex_ChangelogData = {
             "|cff7C6CFFBosskämpfe in Barrow Deeps mit besseren Vorhersagen|r: Amethrax folgt jetzt seinem festen Ablauf – Geode Pulse, Crystal Breaker, Attunement, Expulsion und Unstable Amethyst kommen zur richtigen Zeit, auch nach Minuten. Elder Tangleclaw sagt die nächsten Totems voraus, bei Khalith stehen Fixate, Dreadful Pierce und Ruinous Blight auf den neu gemessenen Zeiten.",
             "|cff7C6CFFMerciless Flood am Well of Sorrow ehrlich angesagt|r: die Flut hat keinen festen Takt – statt genauer Zeitpunkte zeigt die Leiste jetzt das Fenster, in dem sie kommen kann.",
             "|cff7C6CFFBeute am Mount Hyjal genauer zugeordnet|r: viele Gegenstände, die bisher unter „Boss noch unbekannt“ standen, hängen jetzt am richtigen Boss. Auch einige Beute in Scholomance, Burg Schattenfang, Uldaman und Zul'Farrak steht jetzt beim Boss statt unter „Sonstige“.",
+            "|cff7C6CFFPvP-Beute von Forever im Beutebuch|r: unter PvP stehen jetzt auch die Klassensets, Rüstung, Waffen und Reittiere von Forever sowie die Rufbelohnungen der Darkspear Islands – bisher fehlten sie, nur die Classic-Tafeln waren da.",
             "|cff7C6CFFQuests, Rezeptquellen und Reagenzien auf neuem Stand|r: 23 Quests, die bisher nur eine Fraktion sah, gelten jetzt für beide (u. a. am Hyjal, „Erkaufte Freundschaft: Gelkis“, „Großer Freund der Bibliothek“), Rexxar steht am richtigen Ort, dazu neue Rezeptquellen und die Mengen vieler Alchemie-Rezepte.",
         },
     },

@@ -9,7 +9,7 @@
 --   Art `classic` fuer Classic-Inhalte, `community` fuer neue Inhalte
 --   von Forever (Instanzen und Gegenstaende ab Nummer 100000).
 -- Namen, Symbole und Qualitaet der Gegenstaende liefert der Client.
--- 63 Bereiche, 631 Bosse/Gruppen, 5082 Eintraege, 4008 Gegenstaende.
+-- 68 Bereiche, 701 Bosse/Gruppen, 5668 Eintraege, 4458 Gegenstaende.
 -- FORMAT:
 --   i[n] = Schluessel, Rubrik (d Dungeon, r Schlachtzug, f Ruf, p PvP, s Sets),
 --          Art, Gebiet/Fraktion (Nummer oder 0), Name, Stufen  (Tabulator)
@@ -71,6 +71,11 @@ WeintCodex.LootData = {
         "HydraxianWaterlords	f	classic	749	Hydraxianer	",
         "BloodsailBuccaneers	f	classic	87	Blutsegelbukaniere	",
         "WintersaberTrainers	f	classic	589	Wintersäblerausbilder	",
+        "ForeverSets	p	community	0	Klassensets (Forever)	",
+        "ForeverArmor	p	community	0	Rüstung (Forever)	",
+        "ForeverWeapons	p	community	0	Waffen (Forever)	",
+        "ForeverMounts	p	community	0	Reittiere (Forever)	",
+        "ForeverDarkspearIslands	p	community	0	Darkspear Islands	",
         "AlteracValley	p	classic	0	Alteractal	",
         "WarsongGulch	p	classic	0	Kriegshymnenschlucht	",
         "ArathiBasin	p	classic	0	Arathibecken	",
@@ -650,24 +655,104 @@ WeintCodex.LootData = {
             "Ehrfürchtig		13086a",
         },
         [51] = {
+            "Lieutenant Commander's Sanctuary	s381	16424a,16423a,16421a,16397a,16422a,16393a",
+            "Lieutenant Commander's Refuge	s551	23308a,23309a,23294a,23280a,23295a,23281a",
+            "Lieutenant Commander's Wildhide	s2081	273368a,273370a,272656a,273371a,272670a,272669a",
+            "Field Marshal's Sanctuary	s397	16451a,16449a,16452a,16448a,16450a,16459a",
+            "Field Marshal's Refuge	s2077	273399a,273404a,273401a,273403a,273400a,273402a",
+            "Field Marshal's Wildhide	s2078	273391a,273396a,273393a,273395a,273392a,273394a",
+            "Champion's Sanctuary	s382	16503h,16501h,16504h,16496h,16502h,16494h",
+            "Champion's Refuge	s539	23253h,23254h,22877h,22863h,22878h,22852h",
+            "Champion's Wildhide	s2080	273382h,273383h,273385h,273384h,273387h,273386h",
+            "Warlord's Sanctuary	s398	16550h,16551h,16549h,16555h,16552h,16554h",
+            "Warlord's Refuge	s2076	273419h,273418h,273416h,273413h,273415h,273414h",
+            "Warlord's Wildhide	s2079	273411h,273410h,273408h,273405h,273407h,273406h",
+            "Lieutenant Commander's Pursuit	s362	16428a,16427a,16425a,16403a,16426a,16401a",
+            "Field Marshal's Pursuit	s395	16465a,16468a,16466a,16463a,16467a,16462a",
+            "Champion's Pursuit	s361	16526h,16528h,16525h,16530h,16527h,16531h",
+            "Warlord's Pursuit	s396	16566h,16568h,16565h,16571h,16567h,16569h",
+            "Lieutenant Commander's Regalia	s343	16416a,16415a,16413a,16391a,16414a,16369a",
+            "Field Marshal's Regalia	s388	16441a,16444a,16443a,16440a,16442a,16437a",
+            "Lieutenant Commander's Arcanum	s546	23318h,23319h,23305h,23290h,23304h,23291h",
+            "Warlord's Regalia	s387	16533h,16536h,16535h,16540h,16534h,16539h",
+            "Lieutenant Commander's Aegis	s401	16434a,16436a,16433a,16410a,16435a,16409a",
+            "Lieutenant Commander's Vindication	s2086	272719a,272718a,272744a,272742a,272745a,272743a",
+            "Field Marshal's Aegis	s402	16474a,16476a,16473a,16471a,16475a,16472a",
+            "Field Marshal's Vindication	s2087	272780a,272781a,272784a,272782a,272785a,272783a",
+            "Champion's Aegis	s2082	274256h,274258h,274245h,274244h,274247h,274246h",
+            "Champion's Vindication	s2084	274227h,274226h,274232h,274230h,274233h,274231h",
+            "Warlord's Aegis	s2083	274250h,274251h,274254h,274252h,274255h,274253h",
+            "Warlord's Vindication	s2085	274236h,274237h,274240h,274238h,274241h,274239h",
+            "Lieutenant Commander's Raiment	s344	17598a,17601a,17600a,17596a,17599a,17594a",
+            "Lieutenant Commander's Investiture	s2075	273445a,273443a,273447a,273448a,272678a,272677a",
+            "Field Marshal's Raiment	s389	17602a,17604a,17605a,17608a,17603a,17607a",
+            "Field Marshal's Investiture	s2074	273427a,273426a,273422a,273424a,273423a,273421a",
+            "Lieutenant Commander's Investiture	s549	23316h,23317h,23303h,23288h,23302h,23289h",
+            "Champion's Investiture	s2072	272619h,272611h,272663h,272634h,272650h,272649h",
+            "Warlord's Raiment	s390	17623h,17622h,17624h,17620h,17625h,17618h",
+            "Warlord's Investiture	s2073	273431h,273429h,273436h,273435h,273433h,273434h",
+            "Lieutenant Commander's Vestments	s348	16418a,16420a,16417a,16396a,16419a,16392a",
+            "Field Marshal's Vestments	s394	16455a,16457a,16453a,16454a,16456a,16446a",
+            "Champion's Guard	s522	23257h,23258h,22879h,22864h,22880h,22856h",
+            "Warlord's Vestments	s393	16561h,16562h,16563h,16560h,16564h,16558h",
+            "Lieutenant Commander's Earthshaker	s2088	274177a,274192a,274180a,274194a,274181a,274196a",
+            "Lieutenant Commander's Wartide	s2092	274220a,274217a,274221a,274219a,274222a,274218a",
+            "Lieutenant Commander's Thunderfist	s2096	274193a,274176a,274195a,274179a,274197a,274178a",
+            "Field Marshal's Earthshaker	s2089	274184a,274183a,274189a,274187a,274190a,274188a",
+            "Field Marshal's Wartide	s2093	274207a,274206a,274212a,274210a,274213a,274211a",
+            "Field Marshal's Thunderfist	s2097	274199a,274198a,274204a,274202a,274205a,274203a",
+            "Champion's Earthshaker	s301	16521h,16524h,16522h,16519h,16523h,16518h",
+            "Champion's Wartide	s2090	273358h,273355h,273359h,273357h,273360h,273356h",
+            "Champion's Thunderfist	s2094	272617h,272484h,272636h,272487h,272648h,272486h",
+            "Warlord's Earthshaker	s386	16578h,16580h,16577h,16574h,16579h,16573h",
+            "Warlord's Wartide	s2091	273345h,273344h,273350h,273348h,273351h,273349h",
+            "Warlord's Thunderfist	s2095	273337h,273336h,273342h,273340h,273343h,273341h",
+            "Lieutenant Commander's Threads	s346	17566a,17569a,17568a,17564a,17567a,17562a",
+            "Field Marshal's Threads	s392	17578a,17580a,17581a,17584a,17579a,17583a",
+            "Champion's Threads	s345	17570h,17573h,17572h,17577h,17571h,17576h",
+            "Warlord's Threads	s391	17591h,17590h,17592h,17588h,17593h,17586h",
+            "Lieutenant Commander's Battlegear	s282	16429a,16432a,16430a,16406a,16431a,16405a",
+            "Field Marshal's Battlegear	s384	16478a,16480a,16477a,16484a,16479a,16483a",
+            "Champion's Battlegear	s281	16514h,16516h,16513h,16510h,16515h,16509h",
+            "Warlord's Battlegear	s383	16542h,16544h,16541h,16548h,16543h,16545h",
+        },
+        [52] = {
+            "Plate		273325a,272720a,273366a,272828a,272721a,273364a,273324h,274228h,274259h,272579h,274229h,274257h",
+            "Mail		272712a,274214a,274225a,274224a,272830a,274182a,274215a,274223a,272494h,273352h,273372h,273362h,272483h,272497h,273353h,273361h",
+            "Leather		272710a,272711a,273378a,273369a,272706a,272707a,272834a,272835a,272468h,272463h,273367h,273388h,272465h,272582h,272461h,273381h",
+            "Cloth		272700a,272797a,272813a,273449a,272702a,272795a,272811a,273444a,272456h,272550h,272566h,275437h,272454h,272551h,272567h,273450h",
+            "Verschiedenes		272699a,274445a,272698a,274969a,272578h,274444h,272589h,274968h",
+        },
+        [53] = {
+            "Waffen		272849a,272850a,272851a,272856a,272857a,272858a,272859a,278157a,278158a,278468a,272848a,272693a,272838a,272839a,272840a,272841a,272842a,272843a,272844a,272845a,272846a,272847a,272452h,272591h,272592h,272593h,272594h,272595h,272596h,272597h,272598h,272599h,272600h,272601h,272602h,272603h,272604h,272681h,272682h,272683h,272684h,272685h,272686h,278469h",
+        },
+        [54] = {
+            "Mounts		19030a,18244a,18243a,18241a,18242a,19029h,18245h,18247h,18246h,18248h",
+        },
+        [55] = {
+            "Freundlich & Wohlwollend		271904a,271906a,271905a,271903a,271923a,271922a,271921a,271907a,271920a,271919a,271918a,271917a,271916a,271915a,271914a,271913a,271911a,271910a,271909a,271908a,272062h,272060h,272059h,272061h,272078h,272077h,272076h,272063h,272075h,272074h,272073h,272072h,272067h,272066h,272065h,272064h,272071h,272070h,272069h,272068h",
+            "Respektvoll		271931a,271930a,271929a,271928a,271935a,271934a,271933a,271932a,271939a,271938a,271937a,271936a,271927a,271926a,271925a,271924a,272086h,272085h,272084h,272083h,272090h,272089h,272088h,272087h,272094h,272093h,272092h,272091h,272082h,272081h,272080h,272079h",
+            "Ehrfürchtig		276504a,271946a,271949a,271951a,271941a,271945a,271948a,271950a,271940a,271953a,271954a,271955a,271956a,272957a,271957a,271959a,276502h,272098h,272100h,272102h,272096h,272097h,272099h,272101h,272095h,272103h,272104h,272105h,272106h,272958h,272107h,272108h",
+        },
+        [56] = {
             "Ehrfürchtig		19312,19315,19308,19311,19309,19310,19325,21563,19321,19324,19323,19030a,19029h",
             "Respektvoll		19045a,19320,19319,19100a,19104a,19102a,19046h,19099h,19103h,19101h",
             "Wohlwollend		19098a,19097a,19086a,19084a,19094a,19093a,19092a,19091a,19316,19317,19301,17348,17351,19096h,19095h,19085h,19083h,19090h,19089h,19088h,19087h",
             "Freundlich		19318,19307,17349,17352,19032a,19031h",
         },
-        [52] = {
+        [57] = {
             "Ehrfürchtig		19597,19590,19584,19581,19596,19589,19583,19580,19595,19587,19582,19578,22752a,22749a,22750a,22748a,22753a,22672a,19506a,22747h,22740h,22741h,22673h,22676h,22651h,19505h",
             "Respektvoll		20438a,20443a,20440a,20434a,19565a,19549a,19557a,19573a,19564a,19548a,19556a,19572a,19563a,19547a,19555a,19571a,19562a,19546a,19554a,19570a,20437h,20441h,20430h,20425h,19561h,19545h,19553h,19569h,19560h,19544h,19552h,19568h,19559h,19543h,19551h,19567h,19558h,19542h,19550h,19566h",
             "Wohlwollend		20444a,20428a,20431a,20439a,19541a,19533a,19525a,19517a,19540a,19532a,19524a,19515a,19539a,19531a,19523a,19516a,17348,17351,19538a,19530a,19522a,19514a,20442h,20427h,20426h,20429h,19537h,19529h,19521h,19513h,19536h,19528h,19520h,19512h,19535h,19527h,19519h,19511h,19534h,19526h,19518h,19510h",
             "Freundlich		21568,21566,19062,19068,19061,19067,17349,17352,21567,21565,19060,19066",
         },
-        [53] = {
+        [58] = {
             "Ehrfürchtig		20061a,20060a,20059a,20055a,20058a,20057a,20073a,20070a,20069a,20132a,20176h,20175h,20194h,20158h,20203h,20212h,20068h,20214h,20220h,20131h",
             "Respektvoll		20096a,20114a,20102a,20093a,20111a,20129a,20095a,20113a,20101a,20094a,20112a,20100a,20091a,20109a,20127a,20092a,20110a,20128a,20054a,20052a,20053a,20050a,20049a,20048a,20162h,20188h,20169h,20157h,20201h,20210h,20161h,20187h,20168h,20160h,20189h,20170h,20155h,20202h,20211h,20156h,20200h,20209h,20159h,20186h,20167h,20154h,20199h,20208h",
             "Wohlwollend		20099a,20117a,20105a,20090a,20108a,20126a,20098a,20116a,20104a,20097a,20115a,20103a,20088a,20106a,20124a,20089a,20107a,20125a,20047a,20045a,20046a,20043a,20042a,20041a,20164h,20191h,20172h,20152h,20197h,20207h,20166h,20192h,20173h,20165h,20193h,20174h,20151h,20196h,20205h,20153h,20198h,20206h,20163h,20190h,20171h,20150h,20195h,20204h",
             "Freundlich		21119a,20226a,20244a,21118a,20227a,20237a,17349,17352,21117a,20225a,20243a,20071a,21120h,20223h,20235h,21116h,20224h,20232h,21115h,20222h,20234h,20072h",
         },
-        [54] = {
+        [59] = {
             "Field Marshal's Threads	s392	17578a,17580a,17581a,17584a,17579a,17583a",
             "Field Marshal's Raiment	s389	17602a,17604a,17605a,17608a,17603a,17607a",
             "Field Marshal's Vestments	s394	16455a,16457a,16453a,16454a,16456a,16446a",
@@ -701,19 +786,19 @@ WeintCodex.LootData = {
             "Champion's Refuge	s539	23253h,23254h,22877h,22863h,22878h,22852h",
             "Champion's Stormcaller	s538	23259h,23260h,22876h,22867h,22887h,22857h",
         },
-        [55] = {
+        [60] = {
             "Rüstung		18664a,18443a,18444a,18442a,18456a,18457a,18452a,18453a,18448a,18449a,15196a,16342a,18441a,18440a,18445a,18447a,18454a,18455a,18675h,16335h,18428h,15200h,16486h,18437h,16497h,18435h,18429h,18430h,15197h,18461h,16341h,18427h,16532h,18432h,18434h,18436h",
         },
-        [56] = {
+        [61] = {
             "Waffen		18827a,18830a,18838a,23451a,18843a,18847a,18865a,23454a,23455a,18867a,12584a,23456a,18876a,18869a,18873a,18833a,18836a,18855a,18825a,23452a,23453a,18828h,18831h,18840h,23466h,18844h,18848h,18866h,23464h,23465h,18868h,16345h,23467h,18877h,18871h,18874h,18835h,18837h,18860h,18826h,23468h,23469h",
         },
-        [57] = {
+        [62] = {
             "Mounts		19030a,18244a,18243a,18241a,18242a,19029h,18245h,18247h,18246h,18248h",
         },
-        [58] = {
+        [63] = {
             "Insignia		18854a,18856a,18857a,18858a,18862a,18863a,18864a,18859a,18834h,18846h,18849h,18852h,18851h,18853h,18845h,18850h",
         },
-        [59] = {
+        [64] = {
             "Felheart Raiment	s203	16808,16807,16809,16804,16805,16806,16810,16803",
             "Vestments of Prophecy	s202	16813,16816,16815,16819,16812,16817,16814,16811",
             "Nightslayer Armor	s204	16821,16823,16820,16825,16826,16827,16822,16824",
@@ -751,7 +836,7 @@ WeintCodex.LootData = {
             "The Earthshatterer	s527	22466,22467,22464,22471,22469,22470,22465,22468,23065",
             "Redemption Armor	s528	22428,22429,22425,22424,22426,22431,22427,22430,23066",
         },
-        [60] = {
+        [65] = {
             "Dreadmist Raiment	s183	16698,16701,16700,16703,16705,16702,16699,16704",
             "Vestments of the Devout	s182	16693,16695,16690,16697,16692,16696,16694,16691",
             "Shadowcraft Armor	s184	16707,16708,16721,16710,16712,16713,16709,16711",
@@ -771,7 +856,7 @@ WeintCodex.LootData = {
             "The Five Thunders	s519	22097,22101,22102,22095,22099,22098,22100,22096",
             "Soulforge Armor	s516	22091,22093,22089,22088,22090,22086,22092,22087",
         },
-        [61] = {
+        [66] = {
             "Demoniac's Threads	s481	19605a,19849a,20033a,19848a,19957a",
             "Confessor's Raiment	s480	19594a,19841a,19843a,19842a,19958a",
             "Madcap's Outfit	s478	19617a,19835a,19834a,19836a,19954a",
@@ -788,7 +873,7 @@ WeintCodex.LootData = {
             "Prayer of the Primal	s465	19920,19863",
             "Overlord's Resolution	s464	19912,19873",
         },
-        [62] = {
+        [67] = {
             "Implements of Unspoken Names	s500	21418a,21417a,21416a",
             "Finery of Infinite Wisdom	s508	21412a,21411a,21410a",
             "Emblems of Veiled Shadows	s498	21406a,21405a,21404a",
@@ -808,7 +893,7 @@ WeintCodex.LootData = {
             "Avenger's Battlegear	s505	21387a,21391a,21389a,21390a,21388a",
             "Stormcaller's Garb	s501	21372h,21376h,21374h,21375h,21373h",
         },
-        [63] = {
+        [68] = {
             "Bloodvine Garb	s421	19682,19683,19684",
             "Ironweave Battlesuit	s520	22302,22305,22301,22313,22304,22306,22303,22311",
             "Necropile Raiment	s122	14633,14626,14629,14632,14631",

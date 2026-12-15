@@ -1342,8 +1342,8 @@ Punkt hätte die Luft für den nächsten Bereich aufgebraucht. Siehe
   Ablauf von 60,7 s, Elder Tangleclaw mit Totems, Khalith/Broodweaver Arrax;
   die feste Flut-Folge des Well of Sorrow vom Autor widerrufen – jetzt ein
   Fenster; alles in `data/boss_timers_live.lua`, nur Zahlen), AtlasLoot 1.7.0
-  (Hyjal: Beute von „Boss noch unbekannt“ zu vier Bossen), ForeverGuide
-  1.40.1 (vier Bosse mit Classic-Beute statt „Sonstige“), QuestieDB 1.1.15
+  (Hyjal: Beute von „Boss noch unbekannt“ zu vier Bossen; PvP-Tafeln von Forever samt Darkspear Islands – fehlten bis dahin im Import, `PVP_FOREVER_DE`), ForeverGuide
+  1.40.1 (vier Bosse mit Classic-Beute statt „Sonstige“; die neue Raidbeute je Boss deckt sich ganz mit AtlasLoot), QuestieDB 1.1.15
   (23 Quests für beide Fraktionen; neue Übersetzungen der Quelle, darunter
   halb englische NPC-Namen – übernommen, wie geliefert), OneForAll 6.16.1
   (Alchemie-Mengen). BigWigs_Forever 12.1.7 nur Onyxia (ohne Zeiten von
