@@ -9,7 +9,7 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
-## [1.1.16.2] – 2026-12-14
+## [1.1.16.2] – 2026-12-15
 
 Autorennen: Straße ohne Treppenkanten. Taste „Antworten“ ohne Fehler: der Chatfilter des Messengers ruht, wo Geheimes kommen kann.
 
