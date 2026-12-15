@@ -9,6 +9,15 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.16.3] – 2026-12-15
+
+Dornen-Erinnerung mit Wichtel endgültig ruhig im Kampf; Chat-Rettung setzt nur sendbare Links ein.
+
+### Behoben
+- Dritte Meldung derselben Person (26.11., 29.11., 12.12.: „Das Problem besteht immer noch“): „Dornen fehlt“ stand im Kampf, obwohl der Wichtel eines Hexers Feuerschild gewirkt hatte. 1.0.10.5 (Feuerschild zählt für Dornen) und 1.0.14.7 (im Kampf gilt ein vor dem Kampf gesehener Feuerschild weiter) deckten den häufigsten Fall nicht: der Wichtel wirkt Feuerschild **im** Kampf und überschreibt die Dornen – der Ersatz war nie „gesehen“. Im Kampf gibt der Client fremde Auren nicht heraus. Jetzt gilt für jede Regel mit Ersatz (`R.ALSO`): fehlt der eigene Buff im Kampf, heißt das „weiß nicht“, nie „fehlt“. Die Nummern von Feuerschild (2947, 8316, 8317, 11770, 11771) sind für Forever gegen die Daten eines Forever-Addons geprüft – identisch.
+- Fehlerbericht (Loch Modan, Krieger 52, mit einem Leveling-Addon): `SendChatMessage(): Invalid escape code in chat message`, Lua Taint: WeintCodex, beim Enter in der Chatzeile. Wahrscheinliche Ursache: die Link-Rettung (`CH.OnLink`/`CH.Verify`/`CH.Reopen`) setzte jeden Link ein, den jemand an die Chatzeile gab – auch Farbe ohne Link, Bilder, halbe Links. Jetzt nur, was `K.ChatSendable` besteht; eingesetzter Text geht durch `K.ChatSafe`, ebenso „In den Chat melden“ der Schadensanzeige und das Teilen der Flugspiele.
+- `K.ChatSafe` ließ die Farbe von Gegenstandslinks des 12.x-Clients (`|cnIQ4:…|r`) fallen; sie bleibt jetzt ganz.
+
 ## [1.1.16.2] – 2026-12-15
 
 Autorennen: Straße ohne Treppenkanten. Taste „Antworten“ ohne Fehler: der Chatfilter des Messengers ruht, wo Geheimes kommen kann.

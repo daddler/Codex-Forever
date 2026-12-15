@@ -2750,6 +2750,8 @@ end
 function DM.ToChatBox(text)
     local open = _G.ChatFrame_OpenChat or (type(_G.ChatFrameUtil) == "table" and _G.ChatFrameUtil.OpenChat)
     if type(open) ~= "function" then return false end
+    -- 1.1.16.3: was WeintCodex in die Chatzeile legt, nimmt der Server an.
+    text = K.ChatSafe(text, K.CHAT_MAX)
     return (pcall(open, text))
 end
 

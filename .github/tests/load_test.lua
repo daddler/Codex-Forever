@@ -31991,6 +31991,29 @@ do
         clock = clock + 0.2 Run()
         assert(CH.stats.verified == v0 + 1 and #reported == 0, "Pruefung nach der Rettung falsch")
 
+        -- 1b) 1.1.16.3 ("Invalid escape code", Lua Taint: WeintCodex): was
+        --     der Server so nicht annimmt, setzt WeintCodex nie ein - kein
+        --     Wiederoeffnen, kein Nachtragen.
+        for _, bad in ipairs({ "|cffffd100[Quest]|r", "|TInterface\\Icons\\Foo:0|t[Ding]", "|Hquest:1|h[halb" }) do
+            Fresh()
+            eb = Box("PARTY", "schau: ")
+            active = eb
+            CH.NoteEdit(eb)
+            Close(eb)
+            CH.OnLink(bad)
+            clock = clock + 0.2 Run()
+            assert(opened == nil and #reported == 0, "nicht sendbaren Link eingesetzt: " .. bad)
+        end
+        Fresh()
+        eb = Box("PARTY", "")
+        active = eb
+        CH.NoteEdit(eb)
+        CH.OnLink("|cffffd100[Quest]|r")
+        clock = clock + 0.2 Run()
+        assert(eb.text == "" and #reported == 0, "nicht sendbaren Link nachgetragen: " .. tostring(eb.text))
+        -- Gegenstandslink des 12.x-Clients (Farbe nach Qualitaet) gilt als sendbar.
+        assert(K.ChatSendable("|cnIQ2:|Hitem:2589::::::::1:::::::|h[Leinenstoff]|h|r"), "Link mit |cn nicht sendbar")
+
         -- 2) Rueckmeldung 1.1.11.5: Link kommt in die schon fokuslose Zeile,
         --    dann schliesst sie sich - wieder offen MIT Link, nicht leer.
         Fresh()
@@ -34374,6 +34397,10 @@ do
         assert(K.ChatSafe("|Hplayer:Anna|hAnna|h") == "|Hplayer:Anna|hAnna|h", "Spielerlink veraendert")
         assert(K.ChatSafe("kaputt |Hitem:1|h[Rest") == "kaputt ||Hitem:1||h[Rest", "halber Link nicht entschaerft")
         assert(K.ChatSafe("ende|") == "ende||", "| am Ende")
+        -- 1.1.16.3: Gegenstandslinks des 12.x-Clients ("|cnIQ4:") bleiben ganz.
+        local cn = "|cnIQ4:|Hitem:19019::::::::60:::::|h[Donnerzorn]|h|r"
+        assert(K.ChatSafe("a " .. cn .. " b") == "a " .. cn .. " b", "Link mit |cn veraendert")
+        assert(K.ChatSendable(cn) and not K.ChatSendable("|cffffd100[Quest]|r") and not K.ChatSendable(""), "ChatSendable falsch")
         -- Kuerzen: an ganzen Stuecken, Rest zurueck.
         local long = string.rep("ä", 120) .. " " .. link
         local head, rest = K.ChatSafe(long, 255)
@@ -34995,11 +35022,16 @@ do
         -- Ohne Feuerschild vor dem Kampf bleibt es "fehlt".
         R.Fighting = function() return false end
         assert(R.PlayerAura(rule) == false, "ausserhalb des Kampfes ohne Schild nicht fehlt")
+        -- 1.1.16.3: auch ohne Schild vor dem Kampf - der Wichtel wirkt ihn
+        -- oft erst im Kampf, und den sieht WeintCodex dort nicht.
         R.Fighting = function() return true end
-        assert(R.PlayerAura(rule) == false, "im Kampf ohne Schild vorher nicht fehlt")
+        assert(R.PlayerAura(rule) == nil, "im Kampf ohne Schild vorher: Dornen fehlt (Wichtel wirkt im Kampf)")
+        -- Eigene Dornen im Kampf lesbar: weiter "da".
+        _G.C_UnitAuras.GetPlayerAuraBySpellID = function(id) if id == 467 or id == "467" then return { name = "Dornen" } end end
+        assert(R.PlayerAura(rule), "eigene Dornen im Kampf nicht erkannt")
     end)
     _G.C_UnitAuras, R.Fighting = oUA, oF
-    Check(ok, "Erinnerungen: Feuerschild des Wichtels zaehlt im Kampf fuer Dornen" .. (ok and "" or (": " .. tostring(err))))
+    Check(ok, "Erinnerungen: Dornen mit Ersatz im Kampf nie \"fehlt\" (Feuerschild des Wichtels)" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.0.17.0: Fahrplan nach der Uhr des Servers (data/transport_times.lua),

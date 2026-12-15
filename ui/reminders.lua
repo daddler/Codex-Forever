@@ -950,12 +950,17 @@ function R.PlayerAura(rule)
         -- die ein ANDERER (der Wichtel) gewirkt hat, nicht heraus - die
         -- Abfrage sagt "nichts da". Lag der Ersatz vor dem Kampf an, gilt er
         -- bis zum Ende des Kampfes weiter: "weiss nicht" statt "fehlt".
+        -- 1.1.16.3 (dieselbe Meldung zum dritten Mal, 29.11. und 12.12.:
+        -- "Das Problem besteht immer noch"): die Luecke war der Wichtel, der
+        -- Feuerschild erst IM Kampf wirkt - dann lag vorher Dornen an, der
+        -- Ersatz war nie "gesehen", und "Dornen fehlt" stand den ganzen Kampf.
+        -- Im Kampf kann WeintCodex einen Buff, den ein anderer wirkt, gar
+        -- nicht sehen. Darum gilt fuer jede Regel mit Ersatz im Kampf: fehlt
+        -- der eigene Buff, heisst das "weiss nicht", nie "fehlt". Erinnert
+        -- wird ausserhalb des Kampfes - dort ist der Ersatz lesbar.
         if also and result == false then
-            if fight then
-                if R.alsoSeen[also] then return nil end
-            else
-                R.alsoSeen[also] = nil
-            end
+            if fight then return nil end
+            R.alsoSeen[also] = nil
         end
         return result
     end

@@ -155,7 +155,11 @@ local function ChatPieces(text)
         local c = text:byte(i)
         if c == 124 then   -- "|"
             local rest = text:sub(i)
+            -- 1.1.16.3: Links mit Farbe nach Qualitaet ("|cnIQ4:...|r",
+            -- so baut der 12.x-Client Gegenstandslinks) bleiben ganz -
+            -- vorher fiel die Farbe weg und der Link galt als veraendert.
             local m = rest:match("^|c%x%x%x%x%x%x%x%x|H[^|]+|h.-|h|r")
+                or rest:match("^|cn[^:|]*:|H[^|]+|h.-|h|r")
                 or rest:match("^|H[^|]+|h.-|h")
                 or rest:match("^|K[^|]+|k")
             if m and not m:sub(3):find("|[^Hhrk|]") then
@@ -186,6 +190,11 @@ local function ChatPieces(text)
     return out
 end
 K.ChatPieces = ChatPieces
+
+-- Darf so in eine Chatzeile? (genau dann, wenn ChatSafe nichts aendert)
+function K.ChatSendable(text)
+    return type(text) == "string" and text ~= "" and K.ChatSafe(text) == text
+end
 
 function K.ChatSafe(text, max)
     if type(text) ~= "string" or text == "" then return "", nil end

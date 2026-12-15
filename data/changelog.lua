@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.16.3",
+        date    = "15.12.2026",
+        notes   = {
+            "|cff7C6CFFDornen und Feuerschild – jetzt auch, wenn der Wichtel erst im Kampf zaubert|r: im Kampf kann WeintCodex einen Buff, den ein anderer wirkt, nicht sehen. „Dornen fehlt“ erscheint deshalb nur noch außerhalb des Kampfes – dort zählt Feuerschild sicher mit.",
+            "|cff7C6CFFKein „Invalid escape code“ mehr beim Senden im Chat|r: rettet WeintCodex einen Link in die Chatzeile, dann nur noch einen, den das Spiel auch senden kann.",
+        },
+    },
+    {
         version = "1.1.16.2",
         date    = "15.12.2026",
         notes   = {

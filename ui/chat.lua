@@ -1457,6 +1457,7 @@ function CH.Reopen(c, link)
     if not (eb and eb.Insert) then CH.Log("Rettung: geöffnet, aber keine aktive Zeile") return false end
     local text = c.text or ""
     if type(link) == "string" and link ~= "" and not Has(text, link) then text = text .. link end
+    text = K.ChatSafe(text, K.CHAT_MAX)
     if text ~= "" then pcall(eb.Insert, eb, text) end
     CH.stats.rescues = CH.stats.rescues + 1
     CH.Log(string.format("Rettung: Zeile (%s) geöffnet, %d Zeichen eingesetzt%s", tostring(c.kind), #text,
@@ -1505,6 +1506,7 @@ function CH.Verify(link, tries)
         end
         local c = CH.closed or CH.lastState
         if eb and eb.Insert then
+            if not K.ChatSendable(link) then CH.Log("Prüfung: Link nicht sendbar – nicht nachgetragen") return end
             pcall(eb.Insert, eb, link)
             CH.Log("Prüfung: Link nachgetragen")
         elseif not (c and CH.Reopen(c, link)) then
@@ -1554,8 +1556,24 @@ function CH.OnSent(eb)
     if CH.closed and CH.closed.eb == eb then CH.closed = nil end
 end
 
+-- 1.1.16.3 (Fehlerbericht: "SendChatMessage(): Invalid escape code in chat
+-- message", Lua Taint: WeintCodex, beim Enter in der Chatzeile, mit einem
+-- Leveling-Addon daneben): die Rettung setzte JEDEN Link ein, den jemand an
+-- die Chatzeile gab - auch einen, den der Server nicht annimmt (Farbe ohne
+-- Link, Bild, halber Link). Von WeintCodex eingesetzt, galt der Fehler beim
+-- Senden als seiner. Jetzt: nur Links, die so gesendet werden koennen
+-- (K.ChatSendable); alles andere laesst WeintCodex in Ruhe - kein
+-- Nachtragen, kein Wiederoeffnen. Und was es einsetzt, geht durch
+-- K.ChatSafe.
 function CH.OnLink(link)
     if type(link) ~= "string" or link == "" then return end
+    if not K.ChatSendable(link) then
+        -- Ein Link kam an (kein "Shift-Klick ohne Link"), nur kein sendbarer.
+        CH.lastLink, CH.linkAt, CH.closed = link, Now(), nil
+        CH.stats.unsendable = (CH.stats.unsendable or 0) + 1
+        CH.Log("Link: so nicht sendbar – WeintCodex setzt nichts ein")
+        return
+    end
     local now = Now()
     if CH.linkAt == now and CH.lastLink == link then return end   -- beide Haken, ein Link
     local eb, c = ActiveEdit(), CH.closed
