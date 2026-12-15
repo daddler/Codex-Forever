@@ -106,6 +106,8 @@ K.LAYOUT = {
     combattimer     = { point = "TOP",         relPoint = "TOP", x = 0, y = -100 },
     healermana      = { point = "LEFT",        relPoint = "LEFT", x = 20, y = 120 },
     lootfeed        = { point = "LEFT",        relPoint = "LEFT", x = 20, y = -40 },
+    -- Gold pro Stunde (ui/qolextra.lua, 1.1.17.0): ueber dem Beute-Feed.
+    lootgph         = { point = "LEFT",        relPoint = "LEFT", x = 20, y = 110 },
     cotank          = { point = "BOTTOM",      relPoint = "BOTTOM", x = -330, y = 420 },
     xpbar           = { point = "BOTTOM",      relPoint = "BOTTOM", x = 0, y = 4 },
     damagemeter     = { point = "TOPLEFT",     relPoint = "TOPLEFT", x = 12, y = -36 },

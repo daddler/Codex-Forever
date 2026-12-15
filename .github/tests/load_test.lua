@@ -31843,6 +31843,104 @@ do
     Check(ok, "Helfer: Voreinstellungen, Beute-Feed, Flugpunkte, Timer" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.17.0: Gold pro Stunde - ab Werk aus, Geld nur mit Geldmeldung,
+-- unbekannter Preis ist nie 0, Zeit nur eingeloggt, /reload beendet nichts.
+do
+    local QX, K = WeintCodex.UIQoLExtra, WeintCodex.UIKit
+    local G = _G
+    local sv = { G.GetMoney, G.time, G.GetTime, G.GetItemInfo, G.C_Item }
+    local AP = WeintCodex.UIAuctionPrices
+    local svLookup = AP and AP.Lookup
+    local st = K.CharState()
+    local svGph = st and st.gph
+    local ok, err = pcall(function()
+        assert(QX.DEFAULTS.gphBox == false and QX.DEFAULTS.gphManual == false and QX.DEFAULTS.gphKeep == false,
+            "Gold pro Stunde ab Werk aus")
+        assert(st, "CharState im Test")
+        st.gph = nil
+        QX.GphLogin(true)
+        assert(st.gph == nil, "ohne Feld keine Sitzung in der Datei")
+        local money, clock, now = 1000, 5000, 100
+        G.GetMoney = function() return money end
+        G.time = function() return clock end
+        G.GetTime = function() return now end
+        G.GetItemInfo = function(id)
+            if id == 2589 then return "Leinenstoff", nil, 1, 5, 1, "x", "y", 20, "", 1, 13 end
+            if id == 4306 then return "Seidenstoff", nil, 1, 20, 1, "x", "y", 20, "", 1, 150 end
+            return nil
+        end
+        G.C_Item = { GetItemNameByID = function() return nil end, GetItemIconByID = function() return 1 end }
+        if AP then AP.Lookup = function(id) if id == 4306 then return { price = 400 } end return nil end end
+        K.Set("comfort", "gphBox", true)
+        QX.GphLogin(true)
+        local g = assert(st.gph, "Sitzung angelegt")
+        assert(g.running, "startet von selbst")
+        QX.moneyLast = 1000
+        -- Geld vom Haendler (keine Geldmeldung): zaehlt nicht.
+        money = 1500 QX.OnMoneyChanged()
+        now = 105
+        -- Beute: Meldung, dann Zunahme (und umgekehrt).
+        QX.OnMoneyMessage() money = 1750 QX.OnMoneyChanged()
+        now = 110
+        money = 1850 QX.OnMoneyChanged() QX.OnMoneyMessage()
+        assert(g.money == 350, "nur erbeutetes Geld: " .. tostring(g.money))
+        QX.GphItem("|Hitem:2589|h[Leinenstoff]|h", 4)
+        QX.GphItem("|Hitem:4306|h[Seidenstoff]|h", 2)
+        QX.GphItem("|Hitem:99999|h[?]|h", 1)
+        local m, worth, unknown = QX.GphTotals(g)
+        assert(m == 350 and worth == 4 * 13 + 2 * 400 and unknown == 1,
+            "Summen: " .. tostring(m) .. "/" .. tostring(worth) .. "/" .. tostring(unknown))
+        assert(QX.GphRate(g) == nil, "unter einer Minute keine Zahl je Stunde")
+        clock = 5000 + 1800
+        assert(QX.GphRate(g) == (350 + 852) * 2, "je Stunde: " .. tostring(QX.GphRate(g)))
+        local head, tail = QX.GphLines(g)
+        assert(head:find("Gold pro Stunde", 1, true) and tail:find("ohne Preis", 1, true), "Feld nennt Unbekanntes")
+        -- Stopp: Zeit steht.
+        QX.GphStop()
+        clock = clock + 600
+        assert(QX.GphElapsed(g) == 1800, "angehalten zaehlt nicht")
+        QX.GphItem("|Hitem:2589|h[Leinenstoff]|h", 1)
+        assert(g.items[2589] == 4, "angehalten keine Beute")
+        QX.GphStart()
+        clock = clock + 60
+        -- Ausloggen: offline zaehlt nicht; /reload behaelt, Einloggen ohne "behalten" beginnt neu.
+        QX.GphLogout()
+        clock = clock + 3600
+        QX.GphLogin(false)
+        assert(st.gph == g and QX.GphElapsed(g) == 1860, "/reload: Sitzung bleibt, offline zaehlt nicht: " .. QX.GphElapsed(g))
+        K.Set("comfort", "gphKeep", true)
+        QX.GphLogout() QX.GphLogin(true)
+        assert(st.gph == g, "behalten: Sitzung ueber das Einloggen")
+        K.Set("comfort", "gphKeep", false)
+        QX.GphLogout() QX.GphLogin(true)
+        assert(st.gph ~= g and st.gph.money == 0, "Einloggen: neue Sitzung")
+        -- Erst auf Klick starten.
+        K.Set("comfort", "gphManual", true)
+        QX.GphReset()
+        assert(st.gph and not st.gph.running, "manuell: wartet auf Start")
+        QX.GphStart()
+        assert(st.gph.running, "Start")
+        -- Fenster: Liste und Knoepfe, auch ohne Namen vom Client.
+        QX.GphItem("|Hitem:4306|h[Seidenstoff]|h", 3)
+        QX.GphItem("|Hitem:99999|h[?]|h", 2)
+        if not QX.enabled then QX.Enable() end
+        QX.GphShow()
+        QX.GphToggleWindow()
+        local w = assert(QX.gphWin, "Fenster gebaut")
+        assert(w:IsShown(), "Fenster offen")
+        assert(w.rows[1]:IsShown() and w.rows[2]:IsShown() and not w.rows[3]:IsShown(), "zwei Zeilen")
+        QX.GphToggleWindow()
+        local src = io.open(ROOT .. "/ui/qolextra.lua"):read("*a")
+        assert(not src:find("CHAT_MSG_MONEY\", function(_, _, msg") , "Text der Geldmeldung wird nie gelesen")
+    end)
+    G.GetMoney, G.time, G.GetTime, G.GetItemInfo, G.C_Item = sv[1], sv[2], sv[3], sv[4], sv[5]
+    if AP then AP.Lookup = svLookup end
+    K.Set("comfort", "gphBox", false) K.Set("comfort", "gphManual", false) K.Set("comfort", "gphKeep", false)
+    if st then st.gph = svGph end
+    QX.GphShow()
+    Check(ok, "Helfer: Gold pro Stunde" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.7.0: Instanz-Tracker - neue Kopie ueber zoneUID, gleicher Name kurz
 -- danach = gleicher Besuch, Zaehlung der letzten Stunde.
 do

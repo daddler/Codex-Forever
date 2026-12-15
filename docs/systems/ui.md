@@ -138,6 +138,33 @@ nicht lesen lässt (geheime Zaubernummern, Auren im Kampf, fehlende Preise),
 zeigt nichts – nie eine geratene Zahl. Mehrere Belohnungen zur Wahl werden
 nie automatisch gewählt.
 
+### Gold pro Stunde *(1.1.17.0, `ui/qolextra.lua`, Seite „Helfer“)*
+
+Wunsch nach Naowh 2.1.6 („Gold per Hour Box“, All Rights Reserved – nur das
+Verhalten, eigener Code), **ab Werk aus** (`gphBox`). Ein kleines Feld
+(Mover `lootgph`, über dem Beute-Feed) nennt Gold je Stunde, Dauer und
+Summe; Klick öffnet die Sitzung (`QX.gphWin`): Gegenstände nach Wert, höchstens
+`QX.GPH_ROWS` Zeilen, dann „und N weitere“, Knöpfe Start/Stopp und
+Zurücksetzen. Unter „Erweitert“: „erst auf Klick starten“ (`gphManual`, nach
+dem Zurücksetzen wartet die Sitzung) und „Sitzung behalten“ (`gphKeep`).
+
+- **Nur Erbeutetes.** Geld zählt, wenn eine Zunahme von `GetMoney()` binnen
+  `QX.GPH_PAIR` (1 s) mit `CHAT_MSG_MONEY` zusammenfällt, gleich in welcher
+  Reihenfolge – der Text der Meldung wird nie gelesen (Sprache, geheime
+  Werte). Händler, Post, Handel melden kein `CHAT_MSG_MONEY` und zählen nicht.
+  Gegenstände aus `QX.ParseLoot` (eigene Beute).
+- **Unbekannt ≠ 0.** Wert je Stück beim Anzeigen: Händlerpreis des Clients
+  oder der eigene Auktionspreis, wenn er höher ist (`QX.ItemValue`). Kennt der
+  Client den Gegenstand nicht, steht er als „ohne Preis“ getrennt da und geht
+  nicht in die Summe. Unter `QX.GPH_MIN` (60 s) gibt es keine Zahl je Stunde.
+- **Sitzung je Charakter** in `K.CharState().gph` (`money`, `items`,
+  `elapsed`, `running`, `since` in `time()`). Ausloggen und `/reload`
+  (`PLAYER_LOGOUT`) halten die Zeit fest, offline läuft nichts. Beim
+  Einloggen (`isInitialLogin`) beginnt sie neu, außer `gphKeep`; ein Reload
+  beendet sie nie. Ohne Feld wird nichts angelegt.
+- **Ungemessen** im Spiel: ob Forever `CHAT_MSG_MONEY` auch beim geteilten
+  Geld in der Gruppe sendet (in Classic ja).
+
 ## Zwei Arten von Modulen
 
 | Gruppe | Module | Hängt am Hauptschalter? | Umschalten |

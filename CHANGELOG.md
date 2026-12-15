@@ -11,7 +11,10 @@ nicht zusammen.
 
 ## [1.1.17.0] – 2026-12-15
 
-Update_15_12: neue Fassungen der Datenquellen eingelesen. Bosszeiten für Barrow Deeps, Beute am Hyjal, Questdaten.
+Update_15_12: neue Fassungen der Datenquellen eingelesen. Bosszeiten für Barrow Deeps, Beute am Hyjal und PvP-Beute von Forever, Questdaten. Neu: Gold pro Stunde (ab Werk aus).
+
+### Neu
+- **Gold pro Stunde** (`ui/qolextra.lua`, Komfort → Helfer, Schalter `gphBox`, **ab Werk aus**; Wunsch nach Naowh 2.1.6, eigener Code): Feld mit Gold je Stunde, Dauer und Summe; Klick zeigt die Sitzung mit Start/Stopp und Zurücksetzen. Unter „Erweitert“ „erst auf Klick starten“ und „Sitzung behalten“ (über das Ausloggen; `/reload` beendet sie nie). Geld nur, wenn eine Zunahme mit `CHAT_MSG_MONEY` zusammenfällt (Händler, Post, Handel zählen nicht, Text der Meldung nie gelesen); Gegenstände mit Händler- oder eigenem Auktionspreis, ohne bekannten Preis getrennt („ohne Preis“, nie 0). Sitzung je Charakter in `K.CharState().gph`. Damit die Seite bei höchstens 15 sichtbaren Einstellungen bleibt, steht die Zauber-Warteschlange jetzt unter „Erweitert“.
 
 ### Geändert
 - **Bosszeiten (`data/boss_timers_live.lua`, nur Zahlen):** DBM-Raids-Forever r844 misst Barrow Deeps neu.
