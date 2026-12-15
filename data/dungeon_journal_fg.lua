@@ -1454,6 +1454,12 @@ J.CLASSIC_LOOT = {
             { 13964, "Witchblade", "Einhändig, Dolch", 3 },
             { 13501, "Recipe: Major Mana Potion", "Alchemie (Rezept)", nil },
         },
+        darkreaver = {
+            { 18760, "Necromantic Band", "Finger", 3 },
+            { 18761, "Oblivion's Touch", "Distanz, Zauberstab", 3 },
+            { 18758, "Specter's Blade", "Einhändig, Dolch", 3 },
+            { 18759, "Malicious Axe", "Zweihändig, Axt", 3 },
+        },
         instructor_malicia = {
             { 16710, "Shadowcraft Bracers", "Handgelenke, Leder", 3 },
             { 18681, "Burial Shawl", "Schulter, Stoff", 3 },
@@ -1564,6 +1570,11 @@ J.CLASSIC_LOOT = {
         vectus = {
             { 18691, "Dark Advisor's Pendant", "Hals", 3 },
             { 14577, "Skullsmoke Pants", "Beine, Stoff", 3 },
+        },
+    } end,
+    shadowfang_keep = function() return {
+        arugals_voidwalker = {
+            { 5943, "Rift Bracers", "Handgelenke, Schwere Rüstung", 2 },
         },
     } end,
     stratholme = function() return {
@@ -1826,6 +1837,9 @@ J.CLASSIC_LOOT = {
             { 9407, "Stoneweaver Leggings", "Beine, Stoff", 3 },
             { 9408, "Ironshod Bludgeon", "Zweihändig, Stab", 3 },
         },
+        obsidian_sentinel = {
+            { 8053, "Obsidian Power Source", "Questgegenstand", nil },
+        },
         revelosh = {
             { 9389, "Revelosh's Spaulders", "Schulter, Leder", 2 },
             { 9388, "Revelosh's Armguards", "Handgelenke, Schwere Rüstung", 2 },
@@ -1931,6 +1945,10 @@ J.CLASSIC_LOOT = {
         gahzrilla = {
             { 9469, "Gahz'rilla Scale Armor", "Brust, Schwere Rüstung", 3 },
             { 9467, "Gahz'rilla Fang", "Einhändig, Dolch", 2 },
+        },
+        hydromancer_velratha = {
+            { 9234, "Tiara of the Deep", "Questgegenstand", nil },
+            { 10661, "Second Mosh'aru Tablet", "Questgegenstand", nil },
         },
         nekrum = {
             { 9471, "Nekrum's Medallion", "Questgegenstand", nil },
@@ -2073,21 +2091,10 @@ J.CLASSIC_OTHERS = {
             { 271206, "Leftover Abomination Skin", "Brust, Stoff", 2 },
         } },
     } end,
-    scholomance = function() return {
-        { name = "Death Knight Darkreaver", items = {
-            { 18760, "Necromantic Band", "Finger", 3 },
-            { 18761, "Oblivion's Touch", "Distanz, Zauberstab", 3 },
-            { 18758, "Specter's Blade", "Einhändig, Dolch", 3 },
-            { 18759, "Malicious Axe", "Zweihändig, Axt", 3 },
-        } },
-    } end,
     shadowfang_keep = function() return {
         { name = "Fel Steed / Shadow Charger", items = {
             { 6341, "Eerie Stable Lantern", "In Schildhand geführt", 2 },
             { 932, "Fel Steed Saddlebags", "Tasche", 1 },
-        } },
-        { name = "Arugal's Voidwalker", items = {
-            { 5943, "Rift Bracers", "Handgelenke, Schwere Rüstung", 2 },
         } },
     } end,
     sunken_temple = function() return {
@@ -2112,11 +2119,6 @@ J.CLASSIC_OTHERS = {
             { 273092, "Blueprint: Repair Bot", "Ingenieurskunst (Bauplan)", nil },
         } },
     } end,
-    uldaman = function() return {
-        { name = "Obsidian Sentinel", items = {
-            { 8053, "Obsidian Power Source", "Questgegenstand", nil },
-        } },
-    } end,
     upper_blackrock_spire = function() return {
         { name = "Gyth", items = {
             { 16669, "Pauldrons of Elements", "Schulter, Schwere Rüstung", 3 },
@@ -2136,10 +2138,6 @@ J.CLASSIC_OTHERS = {
         } },
         { name = "Sandfury Executioner", items = {
             { 8444, "Executioner's Key", "Sonstiges", nil },
-        } },
-        { name = "Hydromancer Velratha", items = {
-            { 9234, "Tiara of the Deep", "Questgegenstand", nil },
-            { 10661, "Second Mosh'aru Tablet", "Questgegenstand", nil },
         } },
         { name = "Zerillis", items = {
             { 12470, "Sandstalker Ankleguards", "Füße, Leder", 3 },

@@ -29688,7 +29688,8 @@ do
         assert(a and a.id == 1302882 and math.abs(a.lo - 85.5) < 0.01, "Kanalisieren = Squall, neu verankert")
         assert(BM.timers["nxZ1304936"] and math.abs(BM.timers["nxZ1304936"].ends - 46) < 0.01, "Furious Smash 11 s nach Squall")
         assert(BTM.state["Z1302770"] and math.abs(BTM.state["Z1302770"].lo - 53.1) < 0.01, "Toss 18,1 s nach Squall")
-        -- Well of Sorrow: feste Zeitpunkte, geheime Zauber gleichen nie ab.
+        -- Well of Sorrow: geheime Zauber gleichen nie ab. 1.1.17.0: die Flut
+        -- hat keine feste Folge mehr (widerrufen), nur ein Fenster.
         now = 0
         for k in pairs(BM.timers) do BM.timers[k] = nil end
         BM.fight = { start = 0, codex = BID.Encounter(3483) }
@@ -29696,8 +29697,29 @@ do
         now = 23
         assert(not BTM.Cast(nil, true) and not BTM.Cast(nil, false), "ohne Bosseinheit: nur die Uhr")
         local fl = BTM.state["Z1293569"]
-        assert(fl and fl.idx == 1 and math.abs(fl.lo - 22.6) < 0.01, "erste Flut nach 22,6 s")
+        assert(fl and not fl.seq and math.abs(fl.lo - 21.8) < 0.01 and math.abs(fl.hi - 25.2) < 0.01,
+            "erste Flut 21,8-25,2 s, keine feste Folge")
+        BTM.Advance(fl)
+        assert(math.abs(fl.lo - 44.8) < 0.01 and math.abs(fl.hi - 56.9) < 0.01, "naechste Flut 23-31,7 s spaeter")
         BM.Stop("nxZ1293569")
+        -- Amethrax (1.1.17.0): fester Ablauf von 60,7 s ab Pull.
+        now = 0
+        for k in pairs(BM.timers) do BM.timers[k] = nil end
+        BTM.Stop()
+        BM.fight = { start = 0, codex = BID.Encounter(3484) }
+        assert(BM.fight.codex and BM.fight.codex.boss == "amethrax", "Amethrax ueber Encounter")
+        assert(BTM.Start() == 5, "fuenf Faehigkeiten bei Amethrax")
+        local gp, cb = BTM.state["Z1305867"], BTM.state["Z1322304"]
+        assert(gp and gp.seq and math.abs(gp.lo - 5.9) < 0.01, "erster Geode Pulse nach 5,9 s")
+        BTM.Advance(gp)
+        assert(math.abs(gp.lo - 18) < 0.01, "zweiter Geode Pulse 12,1 s spaeter")
+        BTM.Advance(gp)
+        assert(math.abs(gp.lo - 70.2) < 0.01, "dann erst nach der Expulsion")
+        assert(cb and math.abs(cb.lo - 39.9) < 0.01, "erster Crystal Breaker nach 39,9 s")
+        local at, ex = BTM.state["Z1304518"], BTM.state["Z1305127"]
+        assert(at.rlo == 60.7 and ex.rlo == 60.7 and at.rhi == 60.7, "Attunement und Expulsion alle 60,7 s")
+        BTM.Stop()
+        for k in pairs(BM.timers) do BM.timers[k] = nil end
         local pop = WeintCodex.UIBossTarget.Content(BID.Encounter(3344), "Ancient of Decay")
         -- 1.1.8.0: Naowh 1.9.7 fuehrt drei Faehigkeiten (Breath, Mycosis, Putrefaction).
         local named = {}

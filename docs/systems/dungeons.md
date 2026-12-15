@@ -1338,6 +1338,17 @@ Punkt hätte die Luft für den nächsten Bereich aufgebraucht. Siehe
   übernommen. AtlasLoot 1.6.9 nur die Fassungsnummer. ShortestPath 1.59.4 nur
   Code. DungeonNav 2.6.1 und ForeverDungeonJournal 3.0.9 (beide mit neuen
   Barrow-Deeps-Bildern) ohne Lizenz – nichts übernommen.
+- **Update_15_12 (1.1.17.0):** DBM-Raids-Forever r844 (Amethrax mit festem
+  Ablauf von 60,7 s, Elder Tangleclaw mit Totems, Khalith/Broodweaver Arrax;
+  die feste Flut-Folge des Well of Sorrow vom Autor widerrufen – jetzt ein
+  Fenster; alles in `data/boss_timers_live.lua`, nur Zahlen), AtlasLoot 1.7.0
+  (Hyjal: Beute von „Boss noch unbekannt“ zu vier Bossen), ForeverGuide
+  1.40.1 (vier Bosse mit Classic-Beute statt „Sonstige“), QuestieDB 1.1.15
+  (23 Quests für beide Fraktionen; neue Übersetzungen der Quelle, darunter
+  halb englische NPC-Namen – übernommen, wie geliefert), OneForAll 6.16.1
+  (Alchemie-Mengen). BigWigs_Forever 12.1.7 nur Onyxia (ohne Zeiten von
+  Hand). DungeonNav 2.7.0 (neu mit Taktiken für Hyjal/Onyxia, All Rights
+  Reserved), ForeverDungeonJournal 3.0.10 (keine Lizenz) – nichts übernommen.
 
 ## Wege und NPCs auf dem Lageplan (1.0.12.2)
 

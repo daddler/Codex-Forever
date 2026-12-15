@@ -130,6 +130,7 @@ local NEW = {
 local MOVED = {
     [386] = { map = 1433, x = 0.212, y = 0.466, who = "Wache Berton" }, -- the_stockade: vorher 1433 0.266,0.468
     [388] = { map = 1453, x = 0.764, y = 0.637, who = "Nikova Raskol" }, -- the_stockade: vorher 1453 0.736,0.466
+    [6602] = { map = 1443, x = 0.553, y = 0.685, who = "Rexxar" }, -- upper_blackrock_spire: vorher 1443 0.54,0.02
     [92457] = { map = 1421, x = 0.686, y = 0.451, who = "Abbild der Erzmagierin Modera" }, -- city_of_dalaran: vorher 1416 0.092,0.6
     [92458] = { map = 1421, x = 0.686, y = 0.451, who = "Abbild der Erzmagierin Modera" }, -- city_of_dalaran: vorher 1416 0.092,0.6
     [96984] = { map = 1421, x = 0.686, y = 0.451, who = "Abbild der Erzmagierin Modera" }, -- city_of_dalaran: vorher 1416 0.092,0.6
@@ -140,4 +141,4 @@ for _, d in pairs(J.DATA) do for _, q in ipairs(d.quests or {}) do
     local p = NEW[q.id] or MOVED[q.id]
     if p and not q.giver and not q.giverNpc then q.giverNpc = { name = p.who, map = p.map, x = p.x, y = p.y } end
 end end
-J.GIVERS_NEW, J.GIVERS_MOVED = 114, 5
+J.GIVERS_NEW, J.GIVERS_MOVED = 114, 6

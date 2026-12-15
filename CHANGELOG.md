@@ -9,6 +9,26 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.17.0] – 2026-12-15
+
+Update_15_12: neue Fassungen der Datenquellen eingelesen. Bosszeiten für Barrow Deeps, Beute am Hyjal, Questdaten.
+
+### Geändert
+- **Bosszeiten (`data/boss_timers_live.lua`, nur Zahlen):** DBM-Raids-Forever r844 misst Barrow Deeps neu.
+  - Amethrax: fester Ablauf von 60,7 s (1 Pull), von 28 aufgezeichneten Kämpfen bestätigt; Geode Pulse und Crystal Breaker als feste Zeitpunkte (`seq`), Attunement/Expulsion alle 60,7 s, Unstable Amethyst 3,9–4,5 s nach jedem 3-s-Zauber.
+  - Elder Tangleclaw: Summon Totem 13,4–15,6 s, dann 42,6–52,3 s (6 Pulls); Chain Lightning bleibt aus den Aufzeichnungen.
+  - Khalith: Pierce/Blight gehören zu Broodweaver Arrax; Pierce 8,9–10,8 / 13,3–17,0 s, Blight 18,6–20,6 / 25,4–27,9 s (3 Pulls), Fixate als sein einziges Kanalisieren alle 21,0–21,9 s (`sync = "channel"`).
+  - Well of Sorrow: **widerrufen** – die feste Folge von Merciless Flood (22,6/46,9/76,1/105,2/131,3, aus 3 Pulls) gibt es laut DBM nach 4 Pulls nicht („no visible pattern“). Jetzt Fenster 21,8–25,2 s, dann 23,0–31,7 s. Power Overwhelming und Summon Tears bleiben im festen Takt; fallen sie in eine Flut, kommen sie bis zu ~2,4 s später (nicht nachgebildet – ohne sichtbare Flut gibt es nichts zum Abgleichen).
+  - BigWigs_Forever 12.1.7 ändert nur Onyxia (Zeiten im Code, Kampf in Phasen) – Onyxia bleibt ohne Zeiten von Hand.
+- **Beute (`data/loot.lua`, AtlasLoot 1.7.0):** Hyjal Summit – 9 Gegenstände von „Boss noch unbekannt“ zu Elder Minderel, Anara Chillwind, Council of Thorns und Nythus; ein Gegenstand mehr bei Trash, je einer in Barrow Deeps.
+- **ForeverGuide 1.40.1 (`data/dungeon_journal_fg.lua`):** Death Knight Darkreaver, Arugal's Voidwalker, Obsidian Sentinel und Hydromancer Velratha tragen ihre Classic-Beute jetzt beim Boss statt unter „Sonstige“.
+- **QuestieDB 1.1.15 (`data/questdb.lua`):** 23 Quests für beide Fraktionen (Hyjal, Gelkis, Bibliothek, Magram von Orgrul …), Questerfahrung neu, Rexxars Weg; Übersetzungen neu. Vier NPC-Namen der Rezeptquellen kommen dabei halb englisch („Troll der Witherbark“, „Augur der Burning Blade“) – so liefert es die Quelle, nicht von uns übersetzt und nicht zurückgedreht.
+- **Rezeptquellen (`data/recipe_sources.lua`):** 42 Gegenstände mehr. **Reagenzien (`data/professions_ofa.lua`, OneForAll 6.16.1):** 25 Alchemie-Rezepte mit Mengen.
+- **Questgeber (`data/dungeon_questgivers.lua`):** Rexxar (Obere Schwarzfelsspitze) versetzt.
+
+### Nicht übernommen
+- DungeonNav 2.7.0 (neu: Taktiken für Hyjal und Onyxia) – All Rights Reserved. ForeverDungeonJournal 3.0.10 – keine Lizenz. Naowh 2.1.6 – nur Funktionen (Beute-Feed, Raid-Abklingzeiten), keine Daten. ForeverCore 1.18.11, ProfessionMaster 7.3.9 – nichts für Codex.
+
 ## [1.1.16.3] – 2026-12-15
 
 Dornen-Erinnerung mit Wichtel endgültig ruhig im Kampf; Chat-Rettung setzt nur sendbare Links ein.

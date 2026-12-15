@@ -11,16 +11,20 @@
 -- BarrowDeeps/Chillhowl.lua, BarrowDeeps/WellofSorrow.lua,
 -- HyjalSummit/AncientofDecay.lua - dort "Forever, aus 3 Pulls" gemessen.
 -- Seit 1.1.16.0 dazu Khalith aus BigWigs_Forever 12.1.6 (ebenfalls nur
--- Zahlen, siehe dort).
+-- Zahlen, siehe dort). Seit 1.1.17.0 (Update_15_12) aus DBM-Raids-Forever
+-- r844 dazu Amethrax, Elder Tangleclaw und Khalith/Broodweaver Arrax; die
+-- feste Folge von Merciless Flood ist dort widerrufen (siehe dort).
 -- Art `community` ("von Spielern gesammelt").
 --
 -- NICHT uebernommen:
 --   * Onyxia: die Zeiten der Vorlage gelten nur, wo das Spiel das Kampflog
 --     herausgibt (Classic); auf Forever nutzt sie sie selbst nicht. Ohne
 --     Messung keine Leiste.
---   * Die elf uebrigen Kaempfe in Hyjal und sechs in Barrow Deeps: dort hat
---     niemand Zeiten gemessen (Stand 1.1.2.0; Khalith seit 1.1.16.0). Eigene
---     Messung (SavedData.bossLearn) fuellt sie.
+--   * Die elf uebrigen Kaempfe in Hyjal und vier in Barrow Deeps: dort hat
+--     niemand Zeiten von Hand gemessen (Stand 1.1.2.0; Khalith seit 1.1.16.0,
+--     Amethrax und Elder Tangleclaw seit 1.1.17.0). Gemessene Zeiten aus
+--     Kampfaufzeichnungen (data/boss_timers_logs.lua) und eigene Messung
+--     (SavedData.bossLearn) fuellen sie.
 --
 -- Form wie data/boss_timers_classic.lua, dazu:
 --   { Zauber, erst_frueh, erst_spaet, wieder_frueh, wieder_spaet, 100, sync = ... }
@@ -41,20 +45,54 @@ WeintCodex.BossTimersLive = {
         { 1304936, "after", 1302882, 11, 11 },                           -- Furious Smash
     },
     -- Well of Sorrow: keine Bosseinheit, alles ab ENCOUNTER_START.
+    -- 1.1.17.0: Merciless Flood hat KEINE feste Folge - DBM r844 nimmt seine
+    -- Liste aus 3 Pulls zurueck (4 Pulls: "no visible pattern"). Treffer 23,8
+    -- bis 27,2 s nach dem Pull (Wirken 2,0 s vorher), dann 23,0 bis 31,7 s
+    -- Abstand; die Kampfaufzeichnungen sagen dasselbe (21-24,3 / 23,1-31,6).
+    -- Power Overwhelming und Summon Tears warten, wenn sie in die Flut fallen,
+    -- bis 0,4 s nach ihr - dann kommen alle folgenden so viel spaeter.
     ["barrow_deeps/well_of_sorrow"] = {
         { 1311134, 10.5, 10.5, 30.3, 30.3, 100, sync = false },          -- Power Overwhelming
-        { 1293569, "seq", { 22.6, 46.9, 76.1, 105.2, 131.3 }, 2.6, sync = false }, -- Merciless Flood
+        { 1293569, 21.8, 25.2, 23, 31.7, 100, sync = false },             -- Merciless Flood
         { 1293400, 30, 30, 40, 40, 100, sync = false },                  -- Summon Tears
     },
-    -- Khalith (1.1.16.0, Update_14_12): BigWigs_Forever 12.1.6, Datei
-    -- TheBarrowDeeps/KhalithTheDreadspinner.lua ("Improve timers"), nur Zahlen:
-    -- Dreadful Pierce zuerst nach 10 s, dann 12,1 s nach jedem Einsatz;
-    -- Ruinous Blight nach 20,55 s, dann alle 25,54 s - faellt er in ein
-    -- Dreadful Pierce, kommt er bis ~2,4 s spaeter (darum das Fenster).
-    -- Fixate (1308207) bleibt gemessen (data/boss_timers_logs.lua).
+    -- Khalith (1.1.16.0, Update_14_12; 1.1.17.0, Update_15_12): Dreadful
+    -- Pierce und Ruinous Blight wirkt nicht Khalith, sondern Broodweaver Arrax
+    -- im selben Kampf. BigWigs_Forever 12.1.6: Pierce nach 10 s, danach
+    -- fruehestens 12,1 s; DBM-Raids-Forever r844 (3 Pulls): Pierce 8,9-10,8 s
+    -- nach dem Pull, dann 13,3-17,0 s Abstand; Blight 9,69 s nach dem ersten
+    -- Pierce (18,6-20,5), dann 25,4-25,6 s - faellt er in ein Pierce, wartet er
+    -- bis danach (26,7 und 27,9 gesehen). Fixate (1 Pull): sein einziges
+    -- Kanalisieren, 21,0-21,9 s von Beginn zu Beginn; die Aufzeichnungen
+    -- zeigen den ersten gleich zum Pull.
     ["barrow_deeps/khalith_dreadspinner"] = {
-        { 1292327, 10, 12.1, 12.1, 14.5, 100, sync = false },             -- Dreadful Pierce
-        { 1292328, 20.5, 23, 25.5, 28, 100, sync = false },               -- Ruinous Blight
+        { 1308207, 0, 0.1, 21, 21.9, 100, sync = "channel" },             -- Fixate
+        { 1292327, 8.9, 10.8, 13.3, 17, 100, sync = false },              -- Dreadful Pierce
+        { 1292328, 18.6, 20.6, 25.4, 27.9, 100, sync = false },           -- Ruinous Blight
+    },
+    -- Amethrax (1.1.17.0): fester Ablauf von 60,7 s, DBM r844 (1 Pull), von
+    -- 28 aufgezeichneten Kaempfen bestaetigt (Attunement 30-30,8 / 60,5-61,
+    -- Crystal Breaker 39,8-41,3, Expulsion 60,4-61,1). Je Haelfte: zweimal
+    -- Geode Pulse (12,1 s Abstand), dann Amethyst Attunement (3 s); danach
+    -- dreimal Crystal Breaker (9,7 s Abstand, der dritte faellt manchmal aus),
+    -- dann Amethyst Expulsion (3 s). Unstable Amethyst trifft 3,9-4,5 s nach
+    -- dem Ende jedes 3-s-Zaubers. Alle Zauber geheim: nur die Uhr.
+    ["barrow_deeps/amethrax"] = {
+        { 1305867, "seq", { 5.9, 18, 70.2, 82.3, 130.9, 143, 191.6, 203.7, 252.3, 264.4,
+            313, 325.1, 373.7, 385.8 }, 1, sync = false },                -- Geode Pulse
+        { 1304518, 30, 30.8, 60.7, 60.7, 100, sync = false },             -- Amethyst Attunement
+        { 1322304, "seq", { 39.9, 49.6, 59.3, 100.6, 110.3, 120, 161.3, 171, 180.7, 222,
+            231.7, 241.4, 282.7, 292.4, 302.1, 343.4, 353.1, 362.8, 404.1, 413.8, 423.5 },
+            1, sync = false },                                            -- Crystal Breaker
+        { 1305127, 60.4, 61.1, 60.7, 60.7, 100, sync = false },           -- Amethyst Expulsion
+        { 1306262, 37.1, 37.7, 30.35, 30.35, 100, sync = false },         -- Unstable Amethyst
+    },
+    -- Elder Tangleclaw (1.1.17.0): DBM r844 (6 Pulls). Summon Totem 13,4-15,6 s
+    -- nach dem Pull, dann 42,6-52,3 s Abstand (spaet im Kampf manchmal
+    -- frueher - das Fenster sagt "jederzeit", nicht "genau"). Chain Lightning
+    -- bleibt aus den Aufzeichnungen (dieselben Zahlen).
+    ["barrow_deeps/elder_tangleclaw"] = {
+        { 1298801, 13.4, 15.6, 42.6, 52.3, 100, sync = false },           -- Summon Totem
     },
     -- Ancient of Decay: Putrefaction ist sein einziges Kanalisieren.
     ["hyjal_summit/ancient_of_decay"] = {
