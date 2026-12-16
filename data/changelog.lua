@@ -25,7 +25,8 @@ WeintCodex_ChangelogData = {
         version = "1.1.18.0",
         date    = "16.12.2026",
         notes   = {
-            "|cff7C6CFFVorbereitet: Sim mit der Companion|r – auf Stufe 60 kann WeintCodex deine angelegte Ausrüstung und Talente für die Companion bereitlegen. Sie soll daraus später einen Sim rechnen und dir im Spiel zeigen, welcher Gegenstand je Platz besser ist. Noch rechnet die Companion nicht; bis dahin fragt WeintCodex auch nicht nach. Ab Werk aus, Schalter je Charakter unter Einstellungen → Zugriff & Daten, Stand mit /wc sim. Die Daten bleiben auf deinem Rechner.",
+            "|cff7C6CFFNeu: Sim mit der Companion|r – auf Stufe 60 legt WeintCodex deine angelegte Ausrüstung und Talente für die Companion bereit (ab Werk aus; WeintCodex fragt beim zweiten Einloggen auf 60, sobald deine Companion rechnen kann). Die Companion rechnet daraus mit wowsims, was dir jeder Wert bringt. Nach einem /reload steht im Tooltip jedes Gegenstands, ob er besser ist als dein angelegter – mit Unsicherheit, und „kein messbarer Unterschied“, wo der Sim es nicht sagen kann. Tanks sehen Bedrohung und Überleben getrennt. Effekte und Setboni bewertet der Sim nicht; das steht dabei.",
+            "|cff7C6CFFNeuer Sim empfohlen|r: hast du drei Teile gewechselt oder neue Talente, sagt WeintCodex es einmal im Chat und verweist auf die Companion. Stand mit /wc sim, Schalter unter Einstellungen → Zugriff & Daten. Die Daten bleiben auf deinem Rechner.",
         },
     },
     {

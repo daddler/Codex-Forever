@@ -38,6 +38,7 @@ SE.VERSION = 1          -- Fassung des Vertrags (sim-bridge.md)
 SE.LEVEL = 60           -- die einzige Stufe, die der Sim rechnet
 SE.ASK_AT_LOGIN = 2     -- beim wievielten Einloggen auf 60 gefragt wird
 SE.DEBOUNCE = 2         -- Sekunden nach dem letzten Wechsel
+SE.PRINTS = 20          -- gemerkte Fingerabdruecke (Talente je Anfrage)
 
 local function Plain(v)
     local K = WeintCodex.UIKit
@@ -223,6 +224,16 @@ function SE.Capture(why)
     local m = SE.Memory(true)
     if not m then return false, "client" end
     m.request = req
+    -- Phase 3: welche Talente zu welchem Fingerabdruck gehoerten. Damit
+    -- erkennt modules/simresults.lua neue Talente, ohne dass die Companion
+    -- sie zurueckmelden muss. Hoechstens SE.PRINTS Eintraege.
+    m.prints = type(m.prints) == "table" and m.prints or {}
+    if not m.prints[req.fingerprint] then
+        local n = 0
+        for _ in pairs(m.prints) do n = n + 1 end
+        if n >= SE.PRINTS then m.prints = {} end
+        m.prints[req.fingerprint] = SE.Fingerprint({}, req.talents)
+    end
     SE.lastWhy = why
     return true
 end
@@ -314,7 +325,7 @@ function SE.StatusLines()
         lines[#lines + 1] = "Erst ab Stufe " .. SE.LEVEL .. " – der Sim rechnet nur diese Stufe."
     end
     if not SE.CompanionCanSim() then
-        lines[#lines + 1] = "Deine Companion kann noch keinen Sim rechnen – das kommt mit einem späteren Update."
+        lines[#lines + 1] = "Deine Companion kann noch keinen Sim rechnen – ab Companion 1.0.12 unter „Sim“."
     end
     local m = SE.Memory(false)
     local r = m and m.request
@@ -328,6 +339,11 @@ function SE.StatusLines()
         end
     elseif on == true then
         lines[#lines + 1] = "Noch nichts bereitgelegt."
+    end
+    -- 1.1.18.0: was zurueckkam (modules/simresults.lua).
+    local SR = WeintCodex.SimResults
+    if SR and SR.StatusLines then
+        for _, l in ipairs(SR.StatusLines()) do lines[#lines + 1] = l end
     end
     return lines
 end

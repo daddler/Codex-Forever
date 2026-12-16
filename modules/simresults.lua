@@ -1,0 +1,550 @@
+--------------------------------------------------
+-- WeintCodex :: Sim-Ergebnis im Spiel (1.1.18.0, Phase 3)
+--------------------------------------------------
+-- Liest, was die Companion mit wowsims gerechnet hat
+-- (data/companion_sim.lua, WeintCodex_CompanionSim), und zeigt es dort,
+-- wo der Spieler entscheidet: im Tooltip eines Gegenstands - in den
+-- Taschen, bei Questbelohnungen, Beute, im Auktionshaus, in Chatlinks.
+-- Vertrag: ../Companion-Forever/docs/sim-bridge.md.
+--
+-- Woher die Werte eines Gegenstands kommen: NICHT aus dem Client. Welche
+-- Schluessel GetItemStats auf Forever liefert, hat niemand gelesen, und
+-- Tooltiptexte zu deuten waere Raten. Die Companion schreibt die Werte
+-- aus derselben Datenbank, mit der wowsims gerechnet hat (items,
+-- suffixes). Was dort fehlt, bekommt keine Zeile - kein geschaetzter Wert.
+--
+-- Was eine Zeile sagt: Gewinn gegenueber dem Angelegten, ausgedrueckt als
+-- Gegenwert des Bezugswerts ("entspricht +12 Angriffskraft"), mit
+-- Unsicherheit. Liegt der Unterschied innerhalb von zwei
+-- Standardfehlern, steht dort "kein messbarer Unterschied" - nie ein
+-- gruener Pfeil fuer Rauschen. Effekte (Procs, Benutzen) und Setboni
+-- stecken in keinem Gewicht; das steht dabei, statt bewertet zu werden.
+--
+-- Tanks: Bedrohung und Ueberleben getrennt (split.off/def). Das
+-- Ueberleben ist auf Ruestung bezogen wie im wowsims-Server -
+-- Entscheidung des Besitzers, Dezember 2026.
+--
+-- Veraltet: weicht der Fingerabdruck der aktuellen Ausruestung und
+-- Talente vom gesimten ab, steht "veraltet" im Tooltip. Ab SR.STALE_SLOTS
+-- gewechselten Teilen oder bei neuen Talenten sagt Codex einmal je
+-- Sitzung im Chat, dass ein neuer Sim faellig ist.
+--------------------------------------------------
+
+WeintCodex.SimResults = {}
+local SR = WeintCodex.SimResults
+local SE = WeintCodex.SimExport
+local C = WeintCodex.Colors
+
+SR.STALE_SLOTS = 3   -- ab so vielen gewechselten Teilen: neuer Sim empfohlen
+SR.SIGMA = 2         -- Unterschied erst ab so vielen Standardfehlern
+
+-- Klassen von wowsims (Bit der Klassenmaske in items)
+SR.CLASS_IDS = {
+    WARRIOR = 1, PALADIN = 2, HUNTER = 3, ROGUE = 4, PRIEST = 5,
+    SHAMAN = 7, MAGE = 8, WARLOCK = 9, DRUID = 11,
+}
+
+-- ItemType von wowsims -> Plaetze, die er belegen kann
+SR.TYPE_SLOTS = {
+    [1] = { "HeadSlot" }, [2] = { "NeckSlot" }, [3] = { "ShoulderSlot" }, [4] = { "BackSlot" },
+    [5] = { "ChestSlot" }, [6] = { "WristSlot" }, [7] = { "HandsSlot" }, [8] = { "WaistSlot" },
+    [9] = { "LegsSlot" }, [10] = { "FeetSlot" },
+    [11] = { "Finger0Slot", "Finger1Slot" }, [12] = { "Trinket0Slot", "Trinket1Slot" },
+    [14] = { "RangedSlot" },
+}
+
+-- Bezugswerte, wie das Spiel sie nennt. Was fehlt, steht so da, wie
+-- wowsims es nennt - kein erfundenes Wort.
+SR.REF_NAMES = {
+    Strength = "Stärke", Agility = "Beweglichkeit", AttackPower = "Angriffskraft",
+    SpellDamage = "Zauberschaden", HealingPower = "Heilung", Intellect = "Intelligenz",
+}
+
+local function Plain(v)
+    local K = WeintCodex.UIKit
+    if K and K.Plain then return K.Plain(v) end
+    return v
+end
+local function Call(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local ok, a, b, c = pcall(fn, ...)
+    if not ok then return nil end
+    return a, b, c
+end
+
+-- 12,4 statt 12.4
+function SR.Num(x, digits)
+    local s = string.format("%." .. (digits or 1) .. "f", x)
+    return (s:gsub("%.", ","))
+end
+
+local function Signed(x)
+    if x > 0 then return "+" .. SR.Num(x) end
+    if x < 0 then return "−" .. SR.Num(-x) end
+    return SR.Num(0)
+end
+
+--------------------------------------------------
+-- Ergebnis lesen
+--------------------------------------------------
+
+function SR.File()
+    local cs = _G.WeintCodex_CompanionSim
+    if type(cs) == "table" and type(cs.v) == "number" then return cs end
+    return nil
+end
+
+-- Ergebnis des eingeloggten Charakters oder nil.
+function SR.Result()
+    local cs = SR.File()
+    local key = SE and SE.CharKey and SE.CharKey()
+    if not (cs and key and type(cs.results) == "table") then return nil end
+    local r = cs.results[key]
+    if type(r) ~= "table" or type(r.ep) ~= "table" then return nil end
+    return r
+end
+
+-- Darf im Tooltip etwas stehen? Ergebnis da, Sim nicht ausgeschaltet,
+-- Stufe 60 (andere Stufen rechnet wowsims nicht).
+function SR.Active()
+    if not SE or SE.Enabled() == false then return nil end
+    local lvl = SE.Level and SE.Level()
+    if type(lvl) ~= "number" or lvl < SE.LEVEL then return nil end
+    return SR.Result()
+end
+
+--------------------------------------------------
+-- Gegenstandswerte (aus der Companion, nicht aus dem Client)
+--------------------------------------------------
+
+local cache, suffixCache, cacheOf = {}, {}, nil
+
+-- Zwischenspeicher gilt fuer genau eine Rueckweg-Tabelle.
+local function Fresh(cs)
+    if cs ~= cacheOf then
+        cache, suffixCache, cacheOf = {}, {}, cs
+    end
+end
+
+local function ParseStats(text)
+    local out = {}
+    for name, amount in string.gmatch(text or "", "([%a_]+)=([%-%d%.]+)") do
+        out[name] = tonumber(amount)
+    end
+    return out
+end
+
+-- { mask, type, hand, dps, rpp, effect, set, stats } oder nil.
+function SR.Item(id)
+    if type(id) ~= "number" then return nil end
+    local cs = SR.File()
+    Fresh(cs)
+    local hit = cache[id]
+    if hit ~= nil then return hit or nil end
+    local text = cs and type(cs.items) == "table" and (cs.items[tostring(id)] or cs.items[id])
+    if type(text) ~= "string" then
+        cache[id] = false
+        return nil
+    end
+    local m, t, h, w, r, f, st = text:match("^(%d*)|(%d*)|(%d*)|([%d%.]*)|(%d*)|(%a*)|(.*)$")
+    if not m then
+        cache[id] = false
+        return nil
+    end
+    local e = {
+        mask = tonumber(m) or 0, type = tonumber(t) or 0, hand = tonumber(h) or 0,
+        dps = tonumber(w), rpp = tonumber(r),
+        effect = f:find("e", 1, true) ~= nil, set = f:find("s", 1, true) ~= nil,
+        stats = ParseStats(st),
+    }
+    cache[id] = e
+    return e
+end
+
+local function Suffix(sid)
+    if type(sid) ~= "number" or sid == 0 then return nil end
+    local cs = SR.File()
+    Fresh(cs)
+    local hit = suffixCache[sid]
+    if hit ~= nil then return hit or nil end
+    local s = cs and type(cs.suffixes) == "table" and cs.suffixes
+    -- Wie in der Companion (core/sim/build.py): beide Vorzeichen.
+    local text = s and (s[tostring(sid)] or s[tostring(-sid)])
+    suffixCache[sid] = type(text) == "string" and ParseStats(text) or false
+    return suffixCache[sid] or nil
+end
+
+-- Werte eines Gegenstands samt Zufallssuffix, wie wowsims sie rechnet:
+-- round(Anteil * Punkte / 10000). unknownSuffix = Suffix gesetzt, aber
+-- nicht in der Tabelle: dann zaehlen nur die festen Werte.
+function SR.Stats(entry, suffixId)
+    local out, unknownSuffix = {}, false
+    for k, v in pairs(entry.stats) do out[k] = v end
+    if entry.rpp and type(suffixId) == "number" and suffixId ~= 0 then
+        local s = Suffix(suffixId)
+        if s then
+            for k, alloc in pairs(s) do
+                out[k] = (out[k] or 0) + math.floor(alloc * entry.rpp / 10000 + 0.5)
+            end
+        else
+            unknownSuffix = true
+        end
+    elseif entry.rpp then
+        -- Gegenstand mit Zufallswerten ohne Suffix im Link (z. B. Vorschau
+        -- im Beutebuch): die Werte stehen erst fest, wenn er faellt.
+        unknownSuffix = true
+    end
+    return out, unknownSuffix
+end
+
+-- Nummer und Suffix aus einem Link ("item:id:ench:g1:g2:g3:g4:suffix:...").
+function SR.ParseLink(link)
+    if type(link) ~= "string" then return nil end
+    local s = link:match("item:([%-%d:]+)")
+    if not s then return nil end
+    local f = {}
+    for part in (s .. ":"):gmatch("([^:]*):") do f[#f + 1] = part end
+    return tonumber(f[1]), tonumber(f[7]) or 0
+end
+
+--------------------------------------------------
+-- Bewerten
+--------------------------------------------------
+
+local WEAPON_EP = { main = "MainHandDps", off = "OffHandDps", ranged = "RangedDps" }
+
+-- Punkte und Varianz eines Gegenstands fuer eine Gewichtstabelle.
+-- role: "main", "off", "ranged" oder nil (Waffen-DPS zaehlt nur dort).
+function SR.Score(entry, suffixId, ep, se, role)
+    local stats, unknownSuffix = SR.Stats(entry, suffixId)
+    local score, var = 0, 0
+    for name, amount in pairs(stats) do
+        local w = ep[name]
+        if type(w) == "number" then
+            score = score + w * amount
+            local e = se and se[name]
+            if type(e) == "number" then var = var + (e * amount) ^ 2 end
+        end
+    end
+    local key = role and WEAPON_EP[role]
+    if key and entry.dps then
+        local w = ep[key]
+        if type(w) == "number" then
+            score = score + w * entry.dps
+            local e = se and se[key]
+            if type(e) == "number" then var = var + (e * entry.dps) ^ 2 end
+        end
+    end
+    return score, var, unknownSuffix
+end
+
+-- Was gerade an einem Platz liegt: { id, suffix } / false (leer) / nil (unbekannt).
+function SR.Equipped(slotKey)
+    local id = Plain(Call(_G.GetInventorySlotInfo, slotKey))
+    if type(id) ~= "number" then return nil end
+    local itemId = Plain(Call(_G.GetInventoryItemID, "player", id))
+    if type(itemId) ~= "number" then return false end
+    local link = Plain(Call(_G.GetInventoryItemLink, "player", id))
+    local lid, suffix = SR.ParseLink(link)
+    return { id = lid or itemId, suffix = suffix or 0 }
+end
+
+local function SlotName(slotKey)
+    local CH = WeintCodex.Charakter
+    for _, s in ipairs(CH and CH.EquipSlots and CH.EquipSlots() or {}) do
+        if s.key == slotKey then return s.name end
+    end
+    return slotKey
+end
+
+local function CanDualWield()
+    local v = Plain(Call(_G.CanDualWield))
+    if type(v) == "boolean" then return v end
+    -- Ohne Antwort des Clients: traegt die Schildhand eine Waffe?
+    local oh = SR.Equipped("SecondaryHandSlot")
+    local e = oh and SR.Item(oh.id)
+    return e and e.type == 13 and (e.hand == 1 or e.hand == 2) or false
+end
+
+-- Wert einer Belegung: Liste von { slot, role }. nil = unbekannt.
+local function SetScore(parts, ep, se)
+    local score, var, note = 0, 0, nil
+    for _, p in ipairs(parts) do
+        local eq = SR.Equipped(p.slot)
+        if eq == nil then return nil end
+        if eq then
+            local e = SR.Item(eq.id)
+            if not e then return nil, nil, eq.id end
+            local s, v, us = SR.Score(e, eq.suffix, ep, se, p.role)
+            if us then note = "suffix" end
+            score, var = score + s, var + v
+        end
+    end
+    return score, var, note
+end
+
+-- Vergleich eines Gegenstands mit dem Angelegten fuer eine Gewichtstabelle.
+-- Ergebnis: { gain, var, base, slot, same } oder nil, why.
+function SR.CompareWith(entry, itemId, suffixId, ep, se)
+    local options = {}
+    if entry.type == 13 then
+        if entry.hand == 4 then
+            options[1] = { cand = "main", parts = { { slot = "MainHandSlot", role = "main" },
+                                                    { slot = "SecondaryHandSlot", role = "off" } } }
+        elseif entry.hand == 1 then
+            options[1] = { cand = "main", parts = { { slot = "MainHandSlot", role = "main" } } }
+        elseif entry.hand == 3 then
+            options[1] = { cand = "off", parts = { { slot = "SecondaryHandSlot", role = "off" } } }
+        else
+            options[1] = { cand = "main", parts = { { slot = "MainHandSlot", role = "main" } } }
+            if CanDualWield() then
+                options[2] = { cand = "off", parts = { { slot = "SecondaryHandSlot", role = "off" } } }
+            end
+        end
+    else
+        local slots = SR.TYPE_SLOTS[entry.type]
+        if not slots then return nil, "typ" end
+        local role = entry.type == 14 and "ranged" or nil
+        for _, slot in ipairs(slots) do
+            options[#options + 1] = { cand = role, parts = { { slot = slot, role = role } } }
+        end
+    end
+
+    -- Ringe, Schmuck, Einhand mit zwei Haenden: gegen den schwaecheren
+    -- Platz - dorthin wuerde man ihn legen.
+    local best
+    for _, o in ipairs(options) do
+        local same = false
+        for _, p in ipairs(o.parts) do
+            local eq = SR.Equipped(p.slot)
+            if eq and eq.id == itemId and (eq.suffix or 0) == (suffixId or 0) then same = true end
+        end
+        local base, bvar, missing = SetScore(o.parts, ep, se)
+        if base == nil then
+            if not best then best = { unknown = missing or true, slot = o.parts[1].slot } end
+        else
+            local cand, cvar, us = SR.Score(entry, suffixId, ep, se, o.cand)
+            local r = { gain = cand - base, var = cvar + bvar, base = base, cand = cand,
+                        slot = o.parts[1].slot, same = same, suffix = us, unknown = nil }
+            if same then return r end
+            if not best or best.unknown or r.gain > best.gain then best = r end
+        end
+    end
+    return best
+end
+
+-- Kann diese Klasse den Gegenstand tragen? (Klassenmaske der Companion)
+function SR.Wearable(entry)
+    local _, classFile = Call(_G.UnitClass, "player")
+    local cid = SR.CLASS_IDS[Plain(classFile) or ""]
+    if not cid then return false end
+    return math.floor(entry.mask / 2 ^ cid) % 2 == 1
+end
+
+--------------------------------------------------
+-- Veraltet?
+--------------------------------------------------
+
+-- { stale, slots, talents } fuer ein Ergebnis.
+function SR.Staleness(r)
+    r = r or SR.Result()
+    if not r then return nil end
+    local changed = 0
+    if type(r.gear) == "table" then
+        local CH = WeintCodex.Charakter
+        for _, s in ipairs(CH and CH.EquipSlots and CH.EquipSlots() or {}) do
+            local eq = SR.Equipped(s.key)
+            local now = eq and eq.id or nil
+            local was = tonumber(r.gear[s.key])
+            if eq ~= nil and now ~= was then changed = changed + 1 end
+        end
+    end
+    local talents = false
+    local m = SE and SE.Memory and SE.Memory(false)
+    local printThen = m and type(m.prints) == "table" and m.prints[r.fingerprint]
+    if printThen and SE.Talents then
+        local t = SE.Talents()
+        if t then talents = SE.Fingerprint({}, t) ~= printThen end
+    end
+    local req = m and m.request
+    local stale = type(req) == "table" and req.fingerprint ~= nil and req.fingerprint ~= r.fingerprint
+    return { stale = stale or changed > 0 or talents, slots = changed, talents = talents }
+end
+
+function SR.ShouldRecommend(r)
+    local s = SR.Staleness(r)
+    return s and (s.slots >= SR.STALE_SLOTS or s.talents) or false, s
+end
+
+local told = false
+function SR.Remind()
+    if told then return false end
+    if not SR.Active() then return false end
+    local yes, s = SR.ShouldRecommend()
+    if not yes then return false end
+    told = true
+    local why = s.talents and "deine Talente geändert"
+        or ("seit deinem letzten Sim " .. s.slots .. " Teile gewechselt")
+    print(WeintCodex.AC .. "[WeintCodex]|r Du hast " .. why
+        .. ". Rechne in der Companion unter „Sim“ neu, damit die Vergleiche im Tooltip stimmen.")
+    return true
+end
+
+--------------------------------------------------
+-- Tooltip
+--------------------------------------------------
+
+local function Line(tt, text, col)
+    col = col or C.textMuted
+    tt:AddLine(text, col[1], col[2], col[3], true)
+end
+
+-- Eine Bewertungszeile: Gewinn mit Unsicherheit, oder "kein messbarer
+-- Unterschied". label = "Bedrohung" usw. (Tanks) oder nil.
+local function VerdictLine(tt, cmp, refName, label)
+    local prefix = label and (label .. ": ") or ""
+    local sd = math.sqrt(cmp.var or 0)
+    local slot = cmp.slot and ("statt " .. SlotName(cmp.slot)) or ""
+    if cmp.same then
+        Line(tt, prefix .. "angelegt")
+        return
+    end
+    if math.abs(cmp.gain) <= SR.SIGMA * sd then
+        Line(tt, prefix .. "kein messbarer Unterschied (" .. slot .. ")")
+        return
+    end
+    local better = cmp.gain > 0
+    local col = better and (C.greenBright or C.green) or (C.redBright or C.red)
+    local text = prefix .. (better and "besser" or "schlechter") .. " als angelegt: entspricht "
+        .. Signed(cmp.gain) .. " " .. refName
+    if sd > 0 then text = text .. " (±" .. SR.Num(sd) .. ")" end
+    if slot ~= "" then text = text .. ", " .. slot end
+    Line(tt, text, col)
+end
+
+function SR.TooltipLines(tt, itemId, suffixId)
+    local r = SR.Active()
+    if not r then return false end
+    local entry = SR.Item(itemId)
+    if not entry or not SR.Wearable(entry) then return false end
+
+    local st = SR.Staleness(r)
+    local head = "Sim: " .. (r.title or "?")
+    if st and st.stale then head = head .. " – veraltet" end
+    Line(tt, head, (st and st.stale) and (C.goldBright or C.gold) or C.textMuted)
+
+    local refName = SR.REF_NAMES[r.ref] or r.ref or "?"
+    local split = type(r.split) == "table" and type(r.split.off) == "table" and type(r.split.def) == "table"
+    local first
+    if split then
+        local a = SR.CompareWith(entry, itemId, suffixId, r.split.off, r.split.offSe)
+        local b = SR.CompareWith(entry, itemId, suffixId, r.split.def, r.split.defSe)
+        first = a or b
+        if a and not a.unknown then VerdictLine(tt, a, refName, "Bedrohung") end
+        if b and not b.unknown then VerdictLine(tt, b, refName, "Überleben") end
+    else
+        first = SR.CompareWith(entry, itemId, suffixId, r.ep, r.se)
+        if first and not first.unknown then VerdictLine(tt, first, refName, nil) end
+    end
+    if not first or first.unknown then
+        Line(tt, "Angelegt: keine Werte von wowsims – kein Vergleich")
+    end
+    if first and first.suffix then
+        Line(tt, "Zufallswerte unbekannt – nur die festen Werte gezählt")
+    end
+    if entry.effect and entry.set then
+        Line(tt, "Effekt und Setbonus nicht bewertet")
+    elseif entry.effect then
+        Line(tt, "Effekt nicht bewertet")
+    elseif entry.set then
+        Line(tt, "Setbonus nicht bewertet")
+    end
+    return true
+end
+
+local function OnItem(tt, data)
+    if tt ~= _G.GameTooltip and tt ~= _G.ItemRefTooltip then return end
+    if tt.IsForbidden and tt:IsForbidden() then return end
+    local link
+    if tt.GetItem then
+        local ok, _, l = pcall(tt.GetItem, tt)
+        link = ok and Plain(l) or nil
+    end
+    local id, suffix = SR.ParseLink(link)
+    if not id then
+        id = type(data) == "table" and Plain(data.id) or nil
+        suffix = 0
+    end
+    if type(id) ~= "number" then return end
+    SR.TooltipLines(tt, id, suffix)
+end
+SR.OnItem = OnItem
+
+function SR.HookTooltips()
+    if SR._hooked then return end
+    SR._hooked = true
+    local tdp, e = _G.TooltipDataProcessor, _G.Enum and _G.Enum.TooltipDataType
+    if tdp and tdp.AddTooltipPostCall and e and e.Item then
+        pcall(tdp.AddTooltipPostCall, e.Item, WeintCodex.Measured("Sim im Tooltip", OnItem))
+    else
+        for _, n in ipairs({ "GameTooltip", "ItemRefTooltip" }) do
+            local tt = _G[n]
+            if type(tt) == "table" and tt.HookScript then
+                tt:HookScript("OnTooltipSetItem", function(self) OnItem(self) end)
+            end
+        end
+    end
+end
+
+--------------------------------------------------
+-- Stand fuer /wc sim und die Einstellungen
+--------------------------------------------------
+
+function SR.StatusLines()
+    local lines = {}
+    local r = SR.Result()
+    if not r then
+        if SR.File() then lines[1] = "Noch kein Sim-Ergebnis für diesen Charakter." end
+        return lines
+    end
+    local when = (_G.date and type(r.at) == "number") and _G.date("%d.%m.%Y %H:%M", r.at) or "?"
+    lines[#lines + 1] = "Letzter Sim: " .. (r.title or "?") .. ", " .. when .. "."
+    local s = SR.Staleness(r)
+    if s and s.stale then
+        local bits = {}
+        if s.slots > 0 then bits[#bits + 1] = s.slots .. " Teile gewechselt" end
+        if s.talents then bits[#bits + 1] = "Talente geändert" end
+        lines[#lines + 1] = "Veraltet" .. (#bits > 0 and (": " .. table.concat(bits, ", ")) or "")
+            .. " – in der Companion unter „Sim“ neu rechnen."
+    end
+    if not SR.File().items then
+        lines[#lines + 1] = "Die Companion hat keine Gegenstandswerte mitgeschickt – Tooltip-Vergleiche erst nach einem neuen Sim."
+    end
+    return lines
+end
+
+--------------------------------------------------
+-- Ereignisse
+--------------------------------------------------
+
+local ev = CreateFrame("Frame")
+SR.events = ev
+pcall(ev.RegisterEvent, ev, "PLAYER_ENTERING_WORLD")
+pcall(ev.RegisterEvent, ev, "PLAYER_EQUIPMENT_CHANGED")
+local pending = false
+ev:SetScript("OnEvent", WeintCodex.Measured("Sim-Ergebnis", function(_, event)
+    if event == "PLAYER_ENTERING_WORLD" then
+        SR.HookTooltips()
+    end
+    if pending then return end
+    pending = true
+    local t = _G.C_Timer
+    -- Spaeter als die Anfrage (8 s + 2 s), damit der Fingerabdruck steht.
+    local delay = event == "PLAYER_ENTERING_WORLD" and 20 or 5
+    if t and t.After then
+        t.After(delay, function() pending = false; SR.Remind() end)
+    else
+        pending = false
+        SR.Remind()
+    end
+end))

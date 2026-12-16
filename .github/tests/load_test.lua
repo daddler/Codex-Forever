@@ -35494,6 +35494,135 @@ do
         .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.18.0: Sim-Ergebnis im Spiel (modules/simresults.lua) - Werte nur aus
+-- der Companion, Vergleich mit dem Angelegten, Rauschen ist kein Upgrade,
+-- Zufallssuffix wie wowsims, Tanks getrennt, veraltet und Hinweis.
+do
+    local G = _G
+    local SR = WeintCodex.SimResults
+    local SE = WeintCodex.SimExport
+    local C = WeintCodex.Charakter
+    local names = { "UnitLevel", "UnitName", "UnitClass", "GetInventorySlotInfo", "GetInventoryItemID",
+        "GetInventoryItemLink", "C_ClassTalents", "C_Traits", "C_Timer", "CanDualWield",
+        "WeintCodex_CompanionSim", "print" }
+    local saved = {}
+    for i, n in ipairs(names) do saved[i] = G[n] end
+    local savedSlots, savedSim = C.EquipSlots, WeintCodex.SavedData.sim
+    local ok, err = pcall(function()
+        assert(SR, "SimResults fehlt")
+        WeintCodex.SavedData.sim = nil
+        local lvl = 60
+        G.UnitLevel = function() return lvl end
+        G.UnitName = function() return "Testa" end
+        G.UnitClass = function() return "Krieger", "WARRIOR", 1 end
+        G.C_ClassTalents, G.C_Traits = nil, nil
+        G.C_Timer = { After = function(_, f) f() end }
+        G.CanDualWield = function() return false end
+        local ids = { HeadSlot = 1, Finger0Slot = 11, Finger1Slot = 12, MainHandSlot = 16, SecondaryHandSlot = 17 }
+        C.EquipSlots = function()
+            return { { id = 1, key = "HeadSlot", name = "Kopf" }, { id = 11, key = "Finger0Slot", name = "Finger 1" },
+                { id = 12, key = "Finger1Slot", name = "Finger 2" }, { id = 16, key = "MainHandSlot", name = "Haupthand" },
+                { id = 17, key = "SecondaryHandSlot", name = "Nebenhand" } }
+        end
+        G.GetInventorySlotInfo = function(k) return ids[k] end
+        local worn = { [1] = "item:1000:0:0:0:0:0:0", [11] = "item:2000:0:0:0:0:0:0",
+            [12] = "item:2001:0:0:0:0:0:0", [16] = "item:3000:0:0:0:0:0:0" }
+        G.GetInventoryItemLink = function(_, slot) return worn[slot] and ("|H" .. worn[slot] .. "|h[x]|h") or nil end
+        G.GetInventoryItemID = function(_, slot) return worn[slot] and tonumber(worn[slot]:match("item:(%d+)")) or nil end
+        local printed = {}
+        G.print = function(...) printed[#printed + 1] = table.concat({ ... }, " ") end
+
+        SE.SetEnabled(true)
+        local key = SE.CharKey()
+        local fp = SE.Memory(false).request.fingerprint
+        local function File(result)
+            G.WeintCodex_CompanionSim = {
+                v = 1,
+                results = { [key] = result },
+                items = {
+                    ["1000"] = "2|1|0||||Strength=10",
+                    ["1001"] = "2|1|0||||Strength=20",
+                    ["1002"] = "2|1|0||||Strength=10.2",
+                    ["2000"] = "2|11|0||||Strength=5",
+                    ["2001"] = "2|11|0||||Strength=20",
+                    ["2002"] = "2|11|0||||Strength=10",
+                    ["3000"] = "2|13|4|50|||",
+                    ["3001"] = "2|13|4|60||e|",
+                    ["4000"] = "256|5|0||||Intellect=30",
+                    ["5000"] = "2|11|0||16||",
+                },
+                suffixes = { ["12722"] = "Strength=6666,Stamina=6666" },
+            }
+        end
+        local dps = { fingerprint = fp, title = "Furor", ref = "AttackPower",
+            ep = { Strength = 2, MainHandDps = 1, AttackPower = 1 }, se = { Strength = 0.1, MainHandDps = 0.01 },
+            gear = { HeadSlot = 1000, Finger0Slot = 2000, Finger1Slot = 2001, MainHandSlot = 3000 } }
+        File(dps)
+        local lines = {}
+        local tt = { AddLine = function(_, t) lines[#lines + 1] = t end }
+        local function Tip(id, suffix)
+            lines = {}
+            SR.TooltipLines(tt, id, suffix or 0)
+            return table.concat(lines, "\n")
+        end
+
+        assert(Tip(1001):find("besser als angelegt: entspricht +20,0 Angriffskraft", 1, true), Tip(1001))
+        assert(not Tip(1001):find("veraltet", 1, true), "frisch, aber veraltet")
+        -- Unterschied innerhalb von zwei Standardfehlern: kein Upgrade.
+        assert(Tip(1002):find("kein messbarer Unterschied", 1, true), Tip(1002))
+        assert(Tip(1000):find("angelegt", 1, true) and not Tip(1000):find("besser", 1, true), Tip(1000))
+        -- Ring gegen den schwaecheren der beiden.
+        assert(Tip(2002):find("+10,0", 1, true) and Tip(2002):find("statt Finger 1", 1, true), Tip(2002))
+        -- Zweihand: Waffen-DPS ueber MainHandDps; Effekt nicht bewertet.
+        assert(Tip(3001):find("+10,0", 1, true) and Tip(3001):find("Effekt nicht bewertet", 1, true), Tip(3001))
+        -- Nicht tragbar (Maske nur Magier): keine Zeile.
+        assert(Tip(4000) == "", "bewertet Stoff fuer Krieger: " .. Tip(4000))
+        -- Nicht in der Tabelle: keine Zeile, kein geschaetzter Wert.
+        assert(Tip(9999) == "", "bewertet Unbekanntes")
+        -- Zufallssuffix wie wowsims: round(6666 * 16 / 10000) = 11 Staerke -> 22, gegen Ring 5 (10).
+        assert(Tip(5000, 12722):find("+12,0", 1, true), Tip(5000, 12722))
+        assert(Tip(5000, 0):find("Zufallswerte unbekannt", 1, true), Tip(5000, 0))
+        -- Unbekanntes Angelegtes: kein Vergleich.
+        worn[1] = "item:7777:0:0:0:0:0:0"
+        assert(Tip(1001):find("kein Vergleich", 1, true), Tip(1001))
+        worn[1] = "item:1000:0:0:0:0:0:0"
+
+        -- Tanks: Bedrohung und Ueberleben getrennt.
+        File({ fingerprint = fp, title = "Schutz", ref = "Strength", ep = { Strength = 1, Stamina = 9 },
+            split = { off = { Strength = 1 }, def = { Stamina = 9 }, offSe = {}, defSe = {} },
+            gear = dps.gear })
+        local t = Tip(1001)
+        assert(t:find("Bedrohung: besser", 1, true) and t:find("Überleben: kein messbarer", 1, true), t)
+
+        -- Unter 60 oder ausgeschaltet: nichts.
+        File(dps)
+        lvl = 59
+        assert(Tip(1001) == "", "zeigt unter 60")
+        lvl = 60
+
+        -- Veraltet ab dem ersten Wechsel, Hinweis erst ab SR.STALE_SLOTS Teilen, einmal.
+        worn[1] = "item:1001:0:0:0:0:0:0"
+        assert(Tip(1002):find("veraltet", 1, true), "Wechsel nicht als veraltet erkannt")
+        assert(SR.Remind() == false and #printed == 0, "Hinweis schon nach einem Teil")
+        worn[11] = "item:2002:0:0:0:0:0:0"
+        worn[16] = "item:3001:0:0:0:0:0:0"
+        assert(SR.Remind() == true and printed[1]:find("3 Teile", 1, true), tostring(printed[1]))
+        assert(SR.Remind() == false and #printed == 1, "Hinweis zweimal")
+        local st = table.concat(SE.StatusLines(), "\n")
+        assert(st:find("Letzter Sim: Furor", 1, true) and st:find("3 Teile gewechselt", 1, true), st)
+
+        -- Ohne Rueckweg: kein Fehler, keine Zeile.
+        G.WeintCodex_CompanionSim = nil
+        assert(Tip(1001) == "", "Zeile ohne Ergebnis")
+        SE.SetEnabled(false)
+    end)
+    for i, n in ipairs(names) do G[n] = saved[i] end
+    C.EquipSlots = savedSlots
+    WeintCodex.SavedData.sim = savedSim
+    Check(ok, "Sim-Ergebnis: Tooltip vergleicht mit dem Angelegten, Rauschen ist kein Upgrade, Tanks getrennt, Hinweis ab 3 Teilen"
+        .. (ok and "" or (": " .. tostring(err))))
+end
+
 if failures == 0 then
     print("BESTANDEN")
     os.exit(0)

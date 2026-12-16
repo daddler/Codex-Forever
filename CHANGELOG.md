@@ -11,13 +11,15 @@ nicht zusammen.
 
 ## [1.1.18.0] – 2026-12-16
 
-Phase 1 des Sims mit der Companion (Wunsch des Besitzers: „geschlossener Kreislauf“): Das Addon legt die Anfrage bereit, gerechnet wird noch nicht.
+Sim mit der Companion (Wunsch des Besitzers: „geschlossener Kreislauf“), Phasen 1 und 3: Das Addon legt die Anfrage bereit, die Companion 1.0.12 rechnet sie mit wowsims, und das Ergebnis steht im Tooltip.
 
 ### Neu
 - **Sim-Anfrage für die Companion** (`modules/simexport.lua`, je Charakter, **ab Werk aus**): auf Stufe 60 stehen Ausrüstung (Itemstrings je Platzname des Spiels, `empty` und `unknown` getrennt), Talente (`C_Traits` definitionID → Rang, ohne Antwort `nil`), Berufe, Klasse/Volk/Fraktion und ein Fingerabdruck in `WeintCodex_SavedData.sim[Name-Realm].request`. Geschrieben 8 s nach dem Betreten der Welt und entprellt bei Ausrüstungs-, Stufen- und Talentwechsel. **Keine** Nachricht der Warteschlange: die Companion 1.0.11 gäbe unbekannte Arten an den Bot weiter. Die Companion liest die Datei wie den Bestand; nichts geht ins Netz.
 - **Frage beim zweiten Einloggen auf Stufe 60** (echte Anmeldungen, kein `/reload`), aber nur, wenn eine Companion den Rückweg `data/companion_sim.lua` (`WeintCodex_CompanionSim`, ausgeliefert leer) schon angelegt hat. Vorher wäre es eine Frage nach etwas, das nichts tut. Escape entscheidet nichts.
 - Schalter unter Einstellungen → Zugriff & Daten („Sim mit der Companion“), `/wc sim` (`an`/`aus`) zeigt den Stand.
 - Vertrag: `../Companion-Forever/docs/sim-bridge.md`. Der Eintrag „Simmen, Statgewichte“ in CLAUDE.md nennt jetzt diese Ausnahme: das Addon rechnet weiter nichts selbst.
+- **Sim-Ergebnis im Tooltip** (`modules/simresults.lua`, Phase 3): liest `WeintCodex_CompanionSim` und vergleicht jeden tragbaren Gegenstand mit dem Angelegten, ausgedrückt als Gegenwert des Bezugswerts („entspricht +12,0 Angriffskraft (±1,1), statt Finger 1“). Werte der Gegenstände **nicht aus dem Client** (seine Schlüssel auf Forever hat niemand gelesen), sondern aus der Tabelle, die die Companion aus der wowsims-Datenbank mitschickt (`items`, `suffixes`); Zufallssuffixe wie wowsims (`round(Anteil × Punkte / 10000)`). Was dort fehlt, bekommt keine Zeile. Unterschied innerhalb von zwei Standardfehlern: „kein messbarer Unterschied“. Ringe/Schmuck gegen den schwächeren Platz, Zweihand gegen Waffen- und Schildhand, Einhand bei Beidhändigkeit gegen beide. Effekte und Setboni: „nicht bewertet“. Tanks: Bedrohung und Überleben getrennt (Überleben auf Rüstung bezogen wie im wowsims-Server – Entscheidung des Besitzers). Nur auf Stufe 60, nicht bei ausgeschaltetem Sim.
+- **Neuer Sim empfohlen**: „veraltet“ im Tooltip, sobald Ausrüstung oder Talente vom Gesimten abweichen; ab 3 gewechselten Teilen oder neuen Talenten einmal je Sitzung ein Hinweis im Chat mit Verweis auf die Companion. Neue Talente erkennt das Addon an `SavedData.sim[…].prints` (Fingerabdruck der Talente je Anfrage, höchstens 20). `/wc sim` und die Einstellungen zeigen den letzten Sim.
 
 ## [1.1.17.0] – 2026-12-15
 
