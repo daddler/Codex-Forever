@@ -12,7 +12,7 @@ WeintCodex = WeintCodex or {}
 -- "v" plus diese Zahl sein. Die CI prueft alle vier gegeneinander und
 -- bricht sonst ab - siehe .github/scripts/release_notes.py und
 -- docs/development/releases.md.
-WeintCodex.Version = "1.1.17.0"
+WeintCodex.Version = "1.1.18.0"
 
 -- /wcui speicher (1.0.5.43): Messhuelle fuer Teile, die vor ui/kit.lua
 -- laden (core, modules) oder bisher ohne Messung liefen. Kostet ohne
@@ -172,6 +172,17 @@ local function SlashCodex(msg)
 
     if verb == "material" or verb == "materialien" then
         Open("materialien")
+        return
+    end
+
+    -- 1.1.18.0: Stand der Sim-Anfrage (modules/simexport.lua); "an"/"aus"
+    -- schaltet fuer diesen Charakter, wie der Schalter in den Einstellungen.
+    if verb == "sim" then
+        local SE = WeintCodex.SimExport
+        if not SE then return end
+        if rest == "an" or rest == "ein" then SE.SetEnabled(true)
+        elseif rest == "aus" then SE.SetEnabled(false) end
+        SE.Print()
         return
     end
 

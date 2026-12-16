@@ -35373,6 +35373,127 @@ do
         .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.18.0: Sim-Anfrage fuer die Companion (modules/simexport.lua) - nur
+-- Stufe 60, Frage beim zweiten Einloggen und nur, wenn die Companion rechnen
+-- kann; unbekannt != leer; Talente nil ohne Antwort.
+do
+    local G = _G
+    local SE = WeintCodex.SimExport
+    local C = WeintCodex.Charakter
+    local names = { "UnitLevel", "UnitName", "UnitClass", "UnitRace", "UnitFactionGroup", "GetInventoryItemID",
+        "GetInventoryItemLink", "C_ClassTalents", "C_Traits", "C_Timer", "StaticPopup_Show", "InCombatLockdown",
+        "WeintCodex_CompanionSim" }
+    local saved = {}
+    for i, n in ipairs(names) do saved[i] = G[n] end
+    local savedSlots, savedSim = C.EquipSlots, WeintCodex.SavedData.sim
+    local ok, err = pcall(function()
+        assert(SE, "SimExport fehlt")
+        WeintCodex.SavedData.sim = nil
+        local lvl = 60
+        G.UnitLevel = function() return lvl end
+        G.UnitName = function() return "Testa" end
+        G.UnitClass = function() return "Krieger", "WARRIOR", 1 end
+        G.UnitRace = function() return "Mensch", "Human", 1 end
+        G.UnitFactionGroup = function() return "Alliance", "Allianz" end
+        G.InCombatLockdown = function() return false end
+        G.C_Timer = { After = function(_, f) f() end }
+        C.EquipSlots = function()
+            return { { id = 1, key = "HeadSlot" }, { id = 2, key = "NeckSlot" }, { id = 18, key = "RangedSlot" } }
+        end
+        local links = { [1] = "|cffa335ee|Hitem:19019:1900:0:0:0:0:0:0:60|h[Donnerzorn]|h|r" }
+        G.GetInventoryItemLink = function(_, slot) return links[slot] end
+        G.GetInventoryItemID = function(_, slot) if slot == 1 or slot == 2 then return 100 + slot end end
+        G.C_ClassTalents, G.C_Traits = nil, nil
+        local popups = 0
+        G.StaticPopup_Show = function(which) if which == "WEINTCODEX_SIM_OPTIN" then popups = popups + 1 end end
+
+        -- Ab Werk aus, nichts bereitgelegt.
+        assert(SE.Enabled() == nil, "ab Werk entschieden")
+        local wrote, why = SE.Capture("test")
+        assert(not wrote and why == "aus", "schreibt ungefragt: " .. tostring(why))
+
+        -- Companion kann noch nicht rechnen: zweites Einloggen fragt NICHT.
+        G.WeintCodex_CompanionSim = nil
+        SE.OnLogin(true); SE.OnLogin(true)
+        assert(popups == 0, "fragt, obwohl die Companion nicht rechnen kann")
+        assert(SE.Memory(false).logins60 == 2, "Anmeldungen auf 60 nicht gezaehlt")
+        SE.OnLogin(false)
+        assert(SE.Memory(false).logins60 == 2, "/reload zaehlt als Anmeldung")
+
+        -- Mit Rueckweg: beim zweiten Einloggen genau einmal gefragt.
+        WeintCodex.SavedData.sim = nil
+        G.WeintCodex_CompanionSim = { v = 1 }
+        SE.OnLogin(true)
+        assert(popups == 0, "fragt schon beim ersten Einloggen")
+        SE.OnLogin(true)
+        assert(popups == 1, "fragt beim zweiten Einloggen nicht")
+        -- Stufe 59 zaehlt nicht.
+        WeintCodex.SavedData.sim = nil
+        lvl = 59
+        SE.OnLogin(true); SE.OnLogin(true)
+        assert(popups == 1 and (SE.Memory(false) == nil or (SE.Memory(false).logins60 or 0) == 0), "Stufe 59 gezaehlt")
+        lvl = 60
+
+        -- Escape entscheidet nichts, "Nein danke" schon.
+        local dlg = G.StaticPopupDialogs.WEINTCODEX_SIM_OPTIN
+        dlg.OnCancel(nil, nil, "override")
+        assert(SE.Enabled() == nil, "Escape entscheidet")
+        dlg.OnCancel(nil, nil, "clicked")
+        assert(SE.Enabled() == false, "Nein danke nicht gemerkt")
+
+        -- Einschalten: Anfrage sofort bereitgelegt.
+        dlg.OnAccept()
+        local r = SE.Memory(false).request
+        assert(type(r) == "table" and r.v == 1 and r.class == "WARRIOR" and r.race == "Human" and r.faction == "Alliance"
+            and r.level == 60, "Kopf der Anfrage")
+        assert(r.gear.HeadSlot == "item:19019:1900:0:0:0:0:0:0:60", "Itemstring: " .. tostring(r.gear.HeadSlot))
+        assert(r.unknown[1] == "NeckSlot" and #r.unknown == 1, "Nummer ohne Link ist nicht unbekannt")
+        assert(r.empty[1] == "RangedSlot" and #r.empty == 1, "leerer Platz")
+        assert(r.talents == nil, "Talente ohne Antwort sind nicht nil")
+
+        -- Talente aus C_Traits: definitionID -> Rang.
+        G.C_ClassTalents = { GetActiveConfigID = function() return 7 end }
+        G.C_Traits = {
+            GetConfigInfo = function() return { treeIDs = { 1 } } end,
+            GetTreeNodes = function() return { 11, 12 } end,
+            GetNodeInfo = function(_, node)
+                if node == 11 then return { activeRank = 3, activeEntry = { entryID = 111 } } end
+                return { activeRank = 0, activeEntry = { entryID = 121 } }
+            end,
+            GetEntryInfo = function(_, e) return { definitionID = e * 10 } end,
+        }
+        local fp = r.fingerprint
+        assert(SE.Capture("talente"))
+        r = SE.Memory(false).request
+        assert(r.talents[1110] == 3 and r.talents[1210] == nil, "Talente falsch gelesen")
+        assert(r.fingerprint ~= fp, "Fingerabdruck folgt den Talenten nicht")
+        links[1] = "|Hitem:19019:0:0|h"
+        assert(SE.Capture("ausruestung") and SE.Memory(false).request.fingerprint ~= r.fingerprint, "Fingerabdruck folgt der Ausruestung nicht")
+
+        -- Unter 60 bleibt die alte Anfrage stehen, es wird nichts geschrieben.
+        lvl = 50
+        local w2, why2 = SE.Capture("stufe")
+        assert(not w2 and why2 == "stufe", "schreibt unter 60")
+        assert(SE.StatusLines()[2]:find("Stufe 60", 1, true), "Status nennt die Stufe nicht")
+        lvl = 60
+
+        -- Ausschalten nimmt die Anfrage weg.
+        SE.SetEnabled(false)
+        assert(SE.Memory(false).request == nil, "Anfrage bleibt nach dem Ausschalten")
+
+        -- Ohne SavedData: kein Fehler, keine Ersatztabelle.
+        local sd = WeintCodex.SavedData
+        WeintCodex.SavedData = nil
+        assert(SE.Memory(true) == nil and SE.Enabled() == nil, "Ersatztabelle ohne SavedData")
+        WeintCodex.SavedData = sd
+    end)
+    for i, n in ipairs(names) do G[n] = saved[i] end
+    C.EquipSlots = savedSlots
+    WeintCodex.SavedData.sim = savedSim
+    Check(ok, "Sim-Anfrage: nur Stufe 60, Frage beim zweiten Einloggen mit rechnender Companion, unbekannt != leer"
+        .. (ok and "" or (": " .. tostring(err))))
+end
+
 if failures == 0 then
     print("BESTANDEN")
     os.exit(0)

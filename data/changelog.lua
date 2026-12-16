@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.18.0",
+        date    = "16.12.2026",
+        notes   = {
+            "|cff7C6CFFVorbereitet: Sim mit der Companion|r – auf Stufe 60 kann WeintCodex deine angelegte Ausrüstung und Talente für die Companion bereitlegen. Sie soll daraus später einen Sim rechnen und dir im Spiel zeigen, welcher Gegenstand je Platz besser ist. Noch rechnet die Companion nicht; bis dahin fragt WeintCodex auch nicht nach. Ab Werk aus, Schalter je Charakter unter Einstellungen → Zugriff & Daten, Stand mit /wc sim. Die Daten bleiben auf deinem Rechner.",
+        },
+    },
+    {
         version = "1.1.17.0",
         date    = "15.12.2026",
         notes   = {

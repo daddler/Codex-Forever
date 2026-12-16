@@ -3,7 +3,7 @@
 ## Notes: Raid Guide & Intelligence System — Forever Edition
 ## Author: Fabian
 ## IconTexture: Interface\AddOns\WeintCodex\media\ui\logo_64
-## Version: 1.1.17.0
+## Version: 1.1.18.0
 ## SavedVariables: WeintCodex_SavedData, WeintCompanionDB, WeintCompanionInboxDB, WeintCodex_WhispersAccount
 ## SavedVariablesPerCharacter: WeintCodex_Whispers, WeintCodex_Backup
 
@@ -69,6 +69,8 @@ core/onboarding.lua
 
 data/changelog.lua
 data/companion_live.lua
+# Rueckweg der Sim-Ergebnisse (1.1.18.0), geschrieben von der Companion; leer ausgeliefert.
+data/companion_sim.lua
 
 #
 # data/sources.lua steht VOR den Bestandsdateien: raids.lua,
@@ -267,6 +269,8 @@ modules/classquests.lua
 modules/beasts.lua
 # Berufe (6.14.0.0): Rezepte nach deiner Fertigkeit, Lehrer auf der Karte.
 modules/professions.lua
+# Sim-Anfrage fuer die Companion (1.1.18.0): Ausruestung/Talente in SavedData.sim, nur Stufe 60.
+modules/simexport.lua
 modules/proftools.lua
 # Angel-Logbuch (1.3.0.0): Wuerfe und Faenge je Gebiet, gezeigt als Werkzeug "Angeln".
 modules/fishlog.lua

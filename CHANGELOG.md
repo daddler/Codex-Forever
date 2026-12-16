@@ -9,6 +9,16 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.18.0] – 2026-12-16
+
+Phase 1 des Sims mit der Companion (Wunsch des Besitzers: „geschlossener Kreislauf“): Das Addon legt die Anfrage bereit, gerechnet wird noch nicht.
+
+### Neu
+- **Sim-Anfrage für die Companion** (`modules/simexport.lua`, je Charakter, **ab Werk aus**): auf Stufe 60 stehen Ausrüstung (Itemstrings je Platzname des Spiels, `empty` und `unknown` getrennt), Talente (`C_Traits` definitionID → Rang, ohne Antwort `nil`), Berufe, Klasse/Volk/Fraktion und ein Fingerabdruck in `WeintCodex_SavedData.sim[Name-Realm].request`. Geschrieben 8 s nach dem Betreten der Welt und entprellt bei Ausrüstungs-, Stufen- und Talentwechsel. **Keine** Nachricht der Warteschlange: die Companion 1.0.11 gäbe unbekannte Arten an den Bot weiter. Die Companion liest die Datei wie den Bestand; nichts geht ins Netz.
+- **Frage beim zweiten Einloggen auf Stufe 60** (echte Anmeldungen, kein `/reload`), aber nur, wenn eine Companion den Rückweg `data/companion_sim.lua` (`WeintCodex_CompanionSim`, ausgeliefert leer) schon angelegt hat. Vorher wäre es eine Frage nach etwas, das nichts tut. Escape entscheidet nichts.
+- Schalter unter Einstellungen → Zugriff & Daten („Sim mit der Companion“), `/wc sim` (`an`/`aus`) zeigt den Stand.
+- Vertrag: `../Companion-Forever/docs/sim-bridge.md`. Der Eintrag „Simmen, Statgewichte“ in CLAUDE.md nennt jetzt diese Ausnahme: das Addon rechnet weiter nichts selbst.
+
 ## [1.1.17.0] – 2026-12-15
 
 Update_15_12: neue Fassungen der Datenquellen eingelesen. Bosszeiten für Barrow Deeps, Beute am Hyjal und PvP-Beute von Forever, Questdaten. Neu: Gold pro Stunde (ab Werk aus).

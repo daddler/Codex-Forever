@@ -569,6 +569,25 @@ local function ViewAccess(y)
     y = Info(y, "Ausgehende Nachrichten", tostring(queued),
         queued > 0 and "warning" or "textNormal")
 
+    -- 1.1.18.0: Sim-Anfrage fuer die Companion, je Charakter
+    -- (modules/simexport.lua). Ab Werk aus.
+    local SE = WeintCodex.SimExport
+    if SE then
+        y = Spacer(y, 8)
+        y = Group(y, "Sim mit der Companion",
+            "Legt Ausrüstung und Talente dieses Charakters in der Datei bereit,"
+            .. " damit die Companion daraus einen Sim rechnen kann. Nur auf"
+            .. " Stufe 60, nichts davon geht ins Netz. Gilt nur für diesen Charakter.")
+        y = Toggle(y, {
+            label = "Sim-Anfrage für diesen Charakter",
+            description = "Wird nach dem nächsten /reload oder Abmelden in die Datei geschrieben.",
+            get = function() return SE.Enabled() == true end,
+            set = function(v) SE.SetEnabled(v) end,
+        })
+        local lines = SE.StatusLines()
+        for i = 2, #lines do y = Note(y, lines[i], "textMuted") end
+    end
+
     return y
 end
 

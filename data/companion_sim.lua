@@ -1,0 +1,12 @@
+--------------------------------------------------
+-- WeintCodex :: Sim-Ergebnisse von der Companion (Rückweg)
+--
+-- DIESE DATEI SCHREIBT DIE COMPANION. Im Auslieferungsstand ist sie leer.
+-- Wie data/companion_live.lua: WoW führt sie bei jedem /reload neu aus
+-- und schreibt sie nie zurück.
+--
+-- Steht hier eine Tabelle WeintCodex_CompanionSim mit einer Fassung (v),
+-- kann die Companion Sims rechnen. Erst dann fragt Codex auf Stufe 60, ob
+-- der Spieler das will (modules/simexport.lua). Vertrag:
+-- ../Companion-Forever/docs/sim-bridge.md.
+--------------------------------------------------

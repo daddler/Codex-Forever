@@ -1,0 +1,365 @@
+--------------------------------------------------
+-- WeintCodex :: Sim-Anfrage fuer die Companion (1.1.18.0, Phase 1)
+--------------------------------------------------
+-- Wunsch des Besitzers ("geschlossener Kreislauf"): die Companion laesst
+-- mit der angelegten Ausruestung einen Sim laufen (wowsims/forever, MIT),
+-- gibt das Ergebnis an das Addon zurueck, und Codex zeigt danach je Platz,
+-- welcher Gegenstand besser ist. Diese Datei ist der erste Schritt: sie
+-- legt fest, WAS die Companion rechnen soll - sie rechnet nichts.
+--
+-- Weg: KEINE Nachricht in der Warteschlange (modules/companion.lua). Die
+-- Companion 1.0.11 reicht unbekannte Nachrichtenarten an den Bot weiter,
+-- und CompanionAtLeast kann Forever-Versionen nicht unterscheiden. Die
+-- Anfrage steht deshalb in WeintCodex_SavedData.sim[Name-Realm]; die
+-- Companion liest sie aus der Datei wie den Bestand (core/lua_reader.py
+-- dort, wertet nichts aus). Nichts davon verlaesst den Rechner Richtung
+-- Bot oder Netz. Vertrag: ../Companion-Forever/docs/sim-bridge.md.
+--
+-- Rueckweg: data/companion_sim.lua, geschrieben nur von der Companion (wie
+-- data/companion_live.lua; WoW schreibt sie nie zurueck). Im
+-- Auslieferungsstand leer. Steht dort eine Tabelle WeintCodex_CompanionSim,
+-- kann die Companion rechnen - erst DANN fragt Codex den Spieler. Vorher
+-- waere es eine Frage nach etwas, das noch nichts tut.
+--
+-- Nur auf Stufe 60: der Sim kennt keine andere Stufe (CharacterLevel = 60
+-- fest in wowsims). Beim ZWEITEN Einloggen auf 60 fragt Codex einmal, ob
+-- der Spieler das will; ab Werk aus. Schalter je Charakter in den
+-- Einstellungen (Zugriff & Daten), Stand mit /wc sim.
+--
+-- unknown != leer: ein Platz, fuer den der Client eine Gegenstandsnummer
+-- nennt, aber (noch) keinen Link, ist "unbekannt", nie "leer". Talente,
+-- die der Client nicht beantwortet, sind nil, nie eine leere Tabelle.
+--------------------------------------------------
+
+WeintCodex.SimExport = {}
+local SE = WeintCodex.SimExport
+
+SE.VERSION = 1          -- Fassung des Vertrags (sim-bridge.md)
+SE.LEVEL = 60           -- die einzige Stufe, die der Sim rechnet
+SE.ASK_AT_LOGIN = 2     -- beim wievielten Einloggen auf 60 gefragt wird
+SE.DEBOUNCE = 2         -- Sekunden nach dem letzten Wechsel
+
+local function Plain(v)
+    local K = WeintCodex.UIKit
+    if K and K.Plain then return K.Plain(v) end
+    return v
+end
+local function Now() return (_G.time and _G.time()) or 0 end
+local function Call(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local ok, a, b, c = pcall(fn, ...)
+    if not ok then return nil end
+    return a, b, c
+end
+local function SD()
+    local sd = WeintCodex.SavedData
+    return type(sd) == "table" and sd or nil
+end
+
+function SE.CharKey()
+    local n = Plain(Call(_G.UnitName, "player"))
+    if type(n) ~= "string" or n == "" then return nil end
+    local r = WeintCodex.RealmName and WeintCodex.RealmName() or nil
+    return n .. "-" .. (type(r) == "string" and r or "")
+end
+
+function SE.Level()
+    local l = Plain(Call(_G.UnitLevel, "player"))
+    return type(l) == "number" and l or nil
+end
+
+-- Der Speicher dieses Charakters (nil, wenn SavedData fehlt - nie eine
+-- frische Ersatztabelle, die beim Abmelden verloren ginge).
+function SE.Memory(create)
+    local sd, who = SD(), SE.CharKey()
+    if not (sd and who) then return nil end
+    if create then
+        sd.sim = sd.sim or {}
+        sd.sim[who] = sd.sim[who] or {}
+    end
+    return sd.sim and sd.sim[who] or nil
+end
+
+-- true / false / nil (noch nicht entschieden).
+function SE.Enabled()
+    local m = SE.Memory(false)
+    if not m then return nil end
+    return m.enabled
+end
+
+function SE.SetEnabled(on)
+    local m = SE.Memory(true)
+    if not m then return end
+    m.enabled = on and true or false
+    if on then SE.Capture("schalter") else m.request = nil end
+end
+
+--------------------------------------------------
+-- Was die Companion braucht
+--------------------------------------------------
+
+-- "item:19019:1900:0:0:0:0:0:..." aus einem Link - genau so, wie ihn der
+-- Client nennt (Verzauberung Feld 3, Zufallssuffix Feld 8, Bonusliste
+-- dahinter). Ausgelegt wird er erst in der Companion.
+function SE.ItemString(link)
+    link = Plain(link)
+    if type(link) ~= "string" then return nil end
+    return link:match("item:[%-%d:]*")
+end
+
+-- gear = { [Platzname] = Itemstring }, empty / unknown = { Platzname, ... }.
+-- Die Plaetze nennt der Client (GetInventorySlotInfo ueber
+-- Charakter.EquipSlots), nicht eine Liste hier.
+function SE.Gear()
+    local C = WeintCodex.Charakter
+    local slots = C and C.EquipSlots and C.EquipSlots() or {}
+    local gear, empty, unknown = {}, {}, {}
+    local idFn, linkFn = _G.GetInventoryItemID, _G.GetInventoryItemLink
+    if #slots == 0 or type(idFn) ~= "function" or type(linkFn) ~= "function" then
+        return nil
+    end
+    for _, s in ipairs(slots) do
+        local id = Plain(Call(idFn, "player", s.id))
+        local str = SE.ItemString(Call(linkFn, "player", s.id))
+        if str then
+            gear[s.key] = str
+        elseif type(id) == "number" then
+            unknown[#unknown + 1] = s.key
+        else
+            empty[#empty + 1] = s.key
+        end
+    end
+    return gear, empty, unknown
+end
+
+-- { [definitionID] = Rang } aus dem aktiven Talentbaum (C_Traits), nil
+-- wenn der Client nicht antwortet. Die Companion legt die Nummern auf die
+-- Talentbaeume von wowsims (dort "definitionId").
+function SE.Talents()
+    local ct, tr = _G.C_ClassTalents, _G.C_Traits
+    if not (ct and tr and ct.GetActiveConfigID and tr.GetConfigInfo and tr.GetTreeNodes
+            and tr.GetNodeInfo and tr.GetEntryInfo) then return nil end
+    local cfg = Plain(Call(ct.GetActiveConfigID))
+    if type(cfg) ~= "number" then return nil end
+    local info = Call(tr.GetConfigInfo, cfg)
+    if type(info) ~= "table" or type(info.treeIDs) ~= "table" then return nil end
+    local out, answered = {}, false
+    for _, tree in ipairs(info.treeIDs) do
+        local nodes = Call(tr.GetTreeNodes, tree)
+        if type(nodes) == "table" then answered = true end
+        for _, node in ipairs(type(nodes) == "table" and nodes or {}) do
+            local ni = Call(tr.GetNodeInfo, cfg, node)
+            local rank = type(ni) == "table" and Plain(ni.activeRank) or nil
+            if type(rank) ~= "number" and type(ni) == "table" then rank = Plain(ni.ranksPurchased) end
+            if type(rank) == "number" and rank > 0 then
+                local entry = ni.activeEntry and Plain(ni.activeEntry.entryID)
+                if type(entry) == "number" then
+                    local ei = Call(tr.GetEntryInfo, cfg, entry)
+                    local def = type(ei) == "table" and Plain(ei.definitionID) or nil
+                    if type(def) == "number" then out[def] = rank end
+                end
+            end
+        end
+    end
+    if not answered then return nil end
+    return out
+end
+
+function SE.Professions()
+    local PRO = WeintCodex.Professions
+    if not (PRO and PRO.Skills) then return nil end
+    local ok, skills, answered = pcall(PRO.Skills)
+    if not ok or not answered then return nil end
+    return skills
+end
+
+-- Kurzer Fingerabdruck aus Ausruestung und Talenten: aendert er sich,
+-- ist ein Ergebnis zu dieser Anfrage veraltet (Phase 3 zeigt das an).
+function SE.Fingerprint(gear, talents)
+    local parts = {}
+    for k, v in pairs(gear or {}) do parts[#parts + 1] = k .. "=" .. v end
+    local defs = {}
+    for d, r in pairs(talents or {}) do defs[#defs + 1] = d .. ":" .. r end
+    table.sort(parts)
+    table.sort(defs)
+    local s = table.concat(parts, ";") .. "|" .. table.concat(defs, ";")
+    local h = 5381
+    for i = 1, #s do h = (h * 33 + s:byte(i)) % 4294967296 end
+    return string.format("%08x", h)
+end
+
+function SE.BuildRequest()
+    local gear, empty, unknown = SE.Gear()
+    if not gear then return nil end
+    local _, classFile = Call(_G.UnitClass, "player")
+    local _, raceFile = Call(_G.UnitRace, "player")
+    local faction = Call(_G.UnitFactionGroup, "player")
+    local talents = SE.Talents()
+    classFile, raceFile, faction = Plain(classFile), Plain(raceFile), Plain(faction)
+    return {
+        v = SE.VERSION,
+        updated = Now(),
+        level = SE.Level(),
+        class = type(classFile) == "string" and classFile or nil,
+        race = type(raceFile) == "string" and raceFile or nil,
+        faction = type(faction) == "string" and faction or nil,
+        gear = gear,
+        empty = empty,
+        unknown = unknown,
+        talents = talents,
+        professions = SE.Professions(),
+        fingerprint = SE.Fingerprint(gear, talents),
+    }
+end
+
+-- Schreibt die Anfrage, wenn eingeschaltet und auf Stufe 60. Gibt den
+-- Grund zurueck, warum nicht ("aus", "stufe", "client").
+function SE.Capture(why)
+    if SE.Enabled() ~= true then return false, "aus" end
+    local lvl = SE.Level()
+    if type(lvl) ~= "number" or lvl < SE.LEVEL then return false, "stufe" end
+    local req = SE.BuildRequest()
+    if not req then return false, "client" end
+    local m = SE.Memory(true)
+    if not m then return false, "client" end
+    m.request = req
+    SE.lastWhy = why
+    return true
+end
+
+local pending = false
+function SE.Schedule(why)
+    if pending then return end
+    if SE.Enabled() ~= true then return end
+    pending = true
+    local t = _G.C_Timer
+    if t and t.After then
+        t.After(SE.DEBOUNCE, function()
+            pending = false
+            SE.Capture(why)
+        end)
+    else
+        pending = false
+        SE.Capture(why)
+    end
+end
+
+--------------------------------------------------
+-- Die Frage beim zweiten Einloggen auf Stufe 60
+--------------------------------------------------
+
+_G.StaticPopupDialogs = _G.StaticPopupDialogs or {}
+_G.StaticPopupDialogs["WEINTCODEX_SIM_OPTIN"] = {
+    text = "Du bist auf Stufe 60.\n\nSoll WeintCodex deine angelegte Ausrüstung"
+        .. " und Talente für die Companion bereitlegen? Die Companion rechnet daraus"
+        .. " einen Sim und zeigt dir danach im Spiel, welcher Gegenstand je Platz"
+        .. " besser ist.\n\nDie Daten bleiben auf deinem Rechner. Du kannst das"
+        .. " jederzeit unter Einstellungen → Zugriff & Daten ändern.",
+    button1 = "Einschalten",
+    button2 = "Nein danke",
+    OnAccept = function() SE.SetEnabled(true) end,
+    OnCancel = function(_, _, reason)
+        -- Nur ein Klick entscheidet; Escape oder ein anderes Fenster
+        -- darueber laesst die Frage offen - beim naechsten Einloggen wieder.
+        if reason == "clicked" then SE.SetEnabled(false) end
+    end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+    preferredIndex = 3,
+}
+
+-- Hat eine Companion den Rueckweg angelegt? Nur dann kann sie rechnen.
+function SE.CompanionCanSim()
+    local cs = _G.WeintCodex_CompanionSim
+    return type(cs) == "table" and type(cs.v) == "number"
+end
+
+function SE.Ask()
+    if SE.Enabled() ~= nil then return false end
+    if not SE.CompanionCanSim() then return false end
+    if Plain(Call(_G.InCombatLockdown)) == true then return false end
+    if type(_G.StaticPopup_Show) ~= "function" then return false end
+    _G.StaticPopup_Show("WEINTCODEX_SIM_OPTIN")
+    return true
+end
+
+-- Zaehlt echte Anmeldungen (kein /reload) auf Stufe 60 und fragt beim
+-- zweiten, solange nicht entschieden.
+function SE.OnLogin(isInitialLogin)
+    local lvl = SE.Level()
+    if isInitialLogin and type(lvl) == "number" and lvl >= SE.LEVEL then
+        local m = SE.Memory(true)
+        if m then
+            m.logins60 = (tonumber(m.logins60) or 0) + 1
+            if m.enabled == nil and m.logins60 >= SE.ASK_AT_LOGIN then
+                local t = _G.C_Timer
+                if t and t.After then t.After(12, SE.Ask) else SE.Ask() end
+            end
+        end
+    end
+    SE.Schedule("anmeldung")
+end
+
+--------------------------------------------------
+-- Stand fuer /wc sim und die Einstellungen
+--------------------------------------------------
+
+function SE.StatusLines()
+    local lines = {}
+    local on = SE.Enabled()
+    local lvl = SE.Level()
+    lines[#lines + 1] = "Sim-Anfrage: " .. (on == true and "an" or on == false and "aus" or "noch nicht entschieden (aus)")
+    if type(lvl) == "number" and lvl < SE.LEVEL then
+        lines[#lines + 1] = "Erst ab Stufe " .. SE.LEVEL .. " – der Sim rechnet nur diese Stufe."
+    end
+    if not SE.CompanionCanSim() then
+        lines[#lines + 1] = "Deine Companion kann noch keinen Sim rechnen – das kommt mit einem späteren Update."
+    end
+    local m = SE.Memory(false)
+    local r = m and m.request
+    if type(r) == "table" then
+        local n = 0
+        for _ in pairs(r.gear or {}) do n = n + 1 end
+        lines[#lines + 1] = string.format("Bereitgelegt: %d Gegenstände, %d leer, %d unbekannt, Talente %s.",
+            n, #(r.empty or {}), #(r.unknown or {}), r.talents and "gelesen" or "unbekannt")
+        if _G.date and type(r.updated) == "number" then
+            lines[#lines + 1] = "Stand: " .. _G.date("%d.%m.%Y %H:%M", r.updated)
+        end
+    elseif on == true then
+        lines[#lines + 1] = "Noch nichts bereitgelegt."
+    end
+    return lines
+end
+
+function SE.Print()
+    for _, l in ipairs(SE.StatusLines()) do
+        print(WeintCodex.AC .. "[WeintCodex]|r " .. l)
+    end
+end
+
+--------------------------------------------------
+-- Ereignisse
+--------------------------------------------------
+
+local ev = CreateFrame("Frame")
+SE.events = ev
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP",
+                     "TRAIT_CONFIG_UPDATED", "ACTIVE_COMBAT_CONFIG_CHANGED", "PLAYER_TALENT_UPDATE" }) do
+    pcall(ev.RegisterEvent, ev, e)
+end
+local started = false
+ev:SetScript("OnEvent", WeintCodex.Measured("Sim-Anfrage", function(_, event, a)
+    if event == "PLAYER_ENTERING_WORLD" then
+        if started then return end
+        started = true
+        local t = _G.C_Timer
+        if t and t.After then t.After(8, function() SE.OnLogin(a) end) else SE.OnLogin(a) end
+    elseif event == "PLAYER_EQUIPMENT_CHANGED" then
+        SE.Schedule("ausruestung")
+    elseif event == "PLAYER_LEVEL_UP" then
+        SE.Schedule("stufe")
+    else
+        SE.Schedule("talente")
+    end
+end))
