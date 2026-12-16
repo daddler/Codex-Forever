@@ -88,11 +88,19 @@ function SE.Enabled()
     return m.enabled
 end
 
+-- Einschalten erst ab Stufe SE.LEVEL (unbekannte Stufe zaehlt nicht);
+-- ausschalten immer. Die Stufe steht auch ohne Anfrage im Eintrag, damit
+-- die Companion einen abgelehnten 60er als 60er zeigt (ihre Seite ist
+-- erst ab 60 nutzbar).
 function SE.SetEnabled(on)
+    local lvl = SE.Level()
+    if on and (type(lvl) ~= "number" or lvl < SE.LEVEL) then return false end
     local m = SE.Memory(true)
-    if not m then return end
+    if not m then return false end
     m.enabled = on and true or false
+    if type(lvl) == "number" then m.level = lvl end
     if on then SE.Capture("schalter") else m.request = nil end
+    return true
 end
 
 --------------------------------------------------

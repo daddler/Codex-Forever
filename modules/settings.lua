@@ -578,14 +578,23 @@ local function ViewAccess(y)
             "Legt Ausrüstung und Talente dieses Charakters in der Datei bereit,"
             .. " damit die Companion daraus einen Sim rechnen kann. Nur auf"
             .. " Stufe 60, nichts davon geht ins Netz. Gilt nur für diesen Charakter.")
-        y = Toggle(y, {
-            label = "Sim-Anfrage für diesen Charakter",
-            description = "Wird nach dem nächsten /reload oder Abmelden in die Datei geschrieben.",
-            get = function() return SE.Enabled() == true end,
-            set = function(v) SE.SetEnabled(v) end,
-        })
+        -- Erst ab Stufe 60 (wie die Seite in der Companion): darunter kein
+        -- Schalter, nur der Hinweis aus SE.StatusLines.
+        local lvl = SE.Level()
+        local ready = type(lvl) == "number" and lvl >= SE.LEVEL
+        if ready then
+            y = Toggle(y, {
+                label = "Sim-Anfrage für diesen Charakter",
+                description = "Wird nach dem nächsten /reload oder Abmelden in die Datei geschrieben.",
+                get = function() return SE.Enabled() == true end,
+                set = function(v) SE.SetEnabled(v) end,
+            })
+        end
         local lines = SE.StatusLines()
         for i = 2, #lines do y = Note(y, lines[i], "textMuted") end
+        if not ready and type(lvl) ~= "number" then
+            y = Note(y, "Stufe unbekannt – der Schalter erscheint ab Stufe " .. SE.LEVEL .. ".", "textMuted")
+        end
     end
 
     return y

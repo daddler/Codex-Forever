@@ -35487,9 +35487,16 @@ do
         assert(SE.StatusLines()[2]:find("Stufe 60", 1, true), "Status nennt die Stufe nicht")
         lvl = 60
 
-        -- Ausschalten nimmt die Anfrage weg.
+        -- Ausschalten nimmt die Anfrage weg und merkt die Stufe.
         SE.SetEnabled(false)
         assert(SE.Memory(false).request == nil, "Anfrage bleibt nach dem Ausschalten")
+        assert(SE.Memory(false).level == 60, "Stufe nicht im Eintrag (Companion zeigt nur 60er)")
+        -- Einschalten erst ab 60, unbekannte Stufe zaehlt nicht.
+        lvl = 59
+        assert(SE.SetEnabled(true) == false and SE.Enabled() == false, "unter 60 eingeschaltet")
+        lvl = nil
+        assert(SE.SetEnabled(true) == false and SE.Enabled() == false, "unbekannte Stufe eingeschaltet")
+        lvl = 60
 
         -- Ohne SavedData: kein Fehler, keine Ersatztabelle.
         local sd = WeintCodex.SavedData
