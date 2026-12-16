@@ -23,6 +23,9 @@ Sim mit der Companion (Wunsch des Besitzers: „geschlossener Kreislauf“), Pha
 - **Bulk-Sim für Gegenstände mit Effekten** (Phase 4): die Anfrage trägt `candidates` (`SR.Candidates`, nicht im Fingerabdruck) – aus Taschen und Auktionshaus je Platz zuerst der beste Gegenstand mit Effekt oder Setbonus, dann der beste nach Gewichten, höchstens 16; Gegenstände mit Zufallswerten aus dem Auktionshaus nicht (der Preis gilt je Nummer). Geschrieben auch beim Abmelden, damit die Taschen der Sitzung mitkommen. Die Companion misst sie mit dem Bulk-Sim von wowsims gegen die gesimte Ausrüstung und schickt `bulk` zurück (Prozent Schaden, gepaarter Standardfehler). Im Tooltip „Im Sim gemessen: +1,07 % Schaden (±0,07) – mit Effekten und Setboni“; gemessen geht vor geschätzt. Nur für Schaden: Tanks (`split`) und Heiler (Bezug Heilung) bekommen keine Kandidaten.
 - **Reiter „Sim“ am Auktionshaus** (`ui/auctionsell.lua`): je Platz das beste Upgrade mit bekanntem Preis aus den Auktionspreisen, Klick sucht es im Auktionshaus. Den Reiter gibt es mit Sim-Ergebnis auch ohne die Verkaufsliste (`ahSell`), dann allein; die Liste ist dafür 280 statt 250 px breit.
 
+### Behoben (vor dem Release, im Test gefunden)
+- **Escape blockierte `SpellStopCasting`/`SpellStopTargeting`** („Vom Spiel blockiert“, je Escape einmal): `modules/simexport.lua` wies `StaticPopupDialogs` neu zu (`= StaticPopupDialogs or {}`) und verunreinigte damit die Variable, die das Spielmenü bei jedem Escape liest. Jetzt nur noch ein eigener Eintrag in der Tabelle; `load_test.lua` schlägt fehl, wenn eine Datei `StaticPopupDialogs`, `UISpecialFrames`, `UIPanelWindows`, `SlashCmdList` oder `ChatTypeInfo` neu zuweist.
+
 ## [1.1.17.0] – 2026-12-15
 
 Update_15_12: neue Fassungen der Datenquellen eingelesen. Bosszeiten für Barrow Deeps, Beute am Hyjal und PvP-Beute von Forever, Questdaten. Neu: Gold pro Stunde (ab Werk aus).

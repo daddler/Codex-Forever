@@ -270,8 +270,14 @@ end
 -- Die Frage beim zweiten Einloggen auf Stufe 60
 --------------------------------------------------
 
-_G.StaticPopupDialogs = _G.StaticPopupDialogs or {}
-_G.StaticPopupDialogs["WEINTCODEX_SIM_OPTIN"] = {
+-- 1.1.18.0 (Fehlerbericht eines Spielers, Jaeger, Gadgetzan): die Tabelle
+-- des Spiels NIE neu zuweisen ("StaticPopupDialogs = StaticPopupDialogs or
+-- {}"). Schon dieselbe Tabelle neu zugewiesen verunreinigt die globale
+-- Variable; das Spielmenue liest sie bei jedem Escape, und danach blockiert
+-- das Spiel SpellStopCasting/SpellStopTargeting (ADDON_ACTION_BLOCKED, 12x).
+-- Nur einen eigenen Eintrag hineinschreiben, wie die anderen Dialoge.
+local POPUPS = _G.StaticPopupDialogs
+if type(POPUPS) == "table" then POPUPS["WEINTCODEX_SIM_OPTIN"] = {
     text = "Du bist auf Stufe 60.\n\nSoll WeintCodex deine angelegte Ausrüstung"
         .. " und Talente für die Companion bereitlegen? Die Companion rechnet daraus"
         .. " einen Sim und zeigt dir danach im Spiel, welcher Gegenstand je Platz"
@@ -289,7 +295,7 @@ _G.StaticPopupDialogs["WEINTCODEX_SIM_OPTIN"] = {
     whileDead = true,
     hideOnEscape = true,
     preferredIndex = 3,
-}
+} end
 
 -- Hat eine Companion den Rueckweg angelegt? Nur dann kann sie rechnen.
 function SE.CompanionCanSim()
@@ -301,7 +307,7 @@ function SE.Ask()
     if SE.Enabled() ~= nil then return false end
     if not SE.CompanionCanSim() then return false end
     if Plain(Call(_G.InCombatLockdown)) == true then return false end
-    if type(_G.StaticPopup_Show) ~= "function" then return false end
+    if type(_G.StaticPopup_Show) ~= "function" or type(POPUPS) ~= "table" then return false end
     _G.StaticPopup_Show("WEINTCODEX_SIM_OPTIN")
     return true
 end

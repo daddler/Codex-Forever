@@ -3844,6 +3844,16 @@ do
                     if code:find("/run%s") or code:find("/script%s") then
                         scripts[#scripts + 1] = folder .. "/" .. name
                     end
+                    -- 1.1.18.0: eine Tabelle des Spiels neu zuweisen (auch mit
+                    -- "or {}") verunreinigt die Variable - Escape blockierte
+                    -- danach SpellStopCasting. Nur Eintraege hineinschreiben.
+                    for _, g in ipairs({ "StaticPopupDialogs", "UISpecialFrames", "UIPanelWindows",
+                                         "SlashCmdList", "ChatTypeInfo" }) do
+                        if code:find("_G%." .. g .. "%s*=[^=]") or code:find("\n%s*" .. g .. "%s*=[^=]")
+                            or code:find("^%s*" .. g .. "%s*=[^=]") then
+                            marking[#marking + 1] = folder .. "/" .. name .. " (" .. g .. " neu zugewiesen)"
+                        end
+                    end
                 end
             end
             pipe:close()
@@ -3853,7 +3863,7 @@ do
         .. (#offenders == 0 and "" or (": " .. table.concat(offenders, ", "))))
     Check(#scripts == 0, "kein /run oder /script in Makros"
         .. (#scripts == 0 and "" or (": " .. table.concat(scripts, ", "))))
-    Check(#marking == 0, "kein Aufruf von SetRaidTarget (Markieren nur ueber den Klick auf einen Makroknopf)"
+    Check(#marking == 0, "kein Aufruf von SetRaidTarget, MultiActionBar_Update, keine Tabelle des Spiels neu zugewiesen"
         .. (#marking == 0 and "" or (": " .. table.concat(marking, ", "))))
 
     local blocked = 0
