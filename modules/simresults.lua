@@ -225,7 +225,9 @@ function SR.ParseLink(link)
     if not s then return nil end
     local f = {}
     for part in (s .. ":"):gmatch("([^:]*):") do f[#f + 1] = part end
-    return tonumber(f[1]), tonumber(f[7]) or 0
+    -- 1.1.18.0: dazu die Verzauberung (Feld 2) - nur ob eine drauf ist,
+    -- ihre Werte kennt die Tabelle der Companion nicht.
+    return tonumber(f[1]), tonumber(f[7]) or 0, tonumber(f[2]) or 0
 end
 
 --------------------------------------------------
@@ -281,8 +283,8 @@ function SR.ReadEquipped(slotKey)
     local itemId = Plain(Call(_G.GetInventoryItemID, "player", id))
     if type(itemId) ~= "number" then return false end
     local link = Plain(Call(_G.GetInventoryItemLink, "player", id))
-    local lid, suffix = SR.ParseLink(link)
-    return { id = lid or itemId, suffix = suffix or 0 }
+    local lid, suffix, enchant = SR.ParseLink(link)
+    return { id = lid or itemId, suffix = suffix or 0, enchant = enchant or 0 }
 end
 
 local function SlotName(slotKey)
@@ -393,15 +395,21 @@ end
 SR.RATINGS = { HitRating = true, CritRating = true, HasteRating = true, DefenseRating = true,
     DodgeRating = true, ParryRating = true, BlockRating = true, ExpertiseRating = true }
 
+-- Zweites Ergebnis (1.1.18.0, Rueckmeldung „warum besser?“): die Werte, die
+-- sich beim Tausch aendern, fuer diesen Sim aber nichts (unter 0,05) zaehlen
+-- - { stat, name, amount }. Sonst stuende +22 Willenskraft im Tooltip des
+-- Spiels und bei WeintCodex kein Wort dazu.
 function SR.Breakdown(entry, suffixId, cmp, ep)
-    if type(cmp) ~= "table" or type(cmp.parts) ~= "table" then return {} end
+    if type(cmp) ~= "table" or type(cmp.parts) ~= "table" then return {}, {} end
     local sum, raw = {}, {}
     local function Add(e, sid, role, sign)
         local stats = SR.Stats(e, sid)
         for name, amount in pairs(stats) do
-            local w = ep[name]
-            if type(w) == "number" and w ~= 0 and amount ~= 0 then
-                sum[name] = (sum[name] or 0) + sign * w * amount
+            if amount ~= 0 then
+                local w = ep[name]
+                if type(w) == "number" and w ~= 0 then
+                    sum[name] = (sum[name] or 0) + sign * w * amount
+                end
                 raw[name] = (raw[name] or 0) + sign * amount
             end
         end
@@ -419,44 +427,95 @@ function SR.Breakdown(entry, suffixId, cmp, ep)
         if e then Add(e, eq.suffix, p.role, -1) end
     end
     -- Ruestung und Bonusruestung heissen im Spiel gleich: zusammen.
-    if sum.BonusArmor then
-        sum.Armor = (sum.Armor or 0) + sum.BonusArmor
-        raw.Armor = (raw.Armor or 0) + raw.BonusArmor
+    if sum.BonusArmor or raw.BonusArmor then
+        sum.Armor = (sum.Armor or 0) + (sum.BonusArmor or 0)
+        raw.Armor = (raw.Armor or 0) + (raw.BonusArmor or 0)
         sum.BonusArmor, raw.BonusArmor = nil, nil
     end
-    local out = {}
+    local out, ignored = {}, {}
     for name, v in pairs(sum) do
         if math.abs(v) >= 0.05 then
             out[#out + 1] = { stat = name, name = SR.STAT_NAMES[name] or name, value = v,
                               amount = not SR.RATINGS[name] and raw[name] or nil }
         end
     end
+    for name, amount in pairs(raw) do
+        local v = sum[name] or 0
+        -- Nur Werte mit deutschem Namen: ein Name von wowsims im Tooltip
+        -- waere keine Erklaerung.
+        if math.abs(v) < 0.05 and math.abs(amount) > 1e-6 and SR.STAT_NAMES[name] then
+            ignored[#ignored + 1] = { stat = name, name = SR.STAT_NAMES[name],
+                                      amount = not SR.RATINGS[name] and amount or nil }
+        end
+    end
     table.sort(out, function(a, b)
         if math.abs(a.value) ~= math.abs(b.value) then return math.abs(a.value) > math.abs(b.value) end
         return a.stat < b.stat
     end)
-    return out
+    table.sort(ignored, function(a, b)
+        local x, y = math.abs(a.amount or 0), math.abs(b.amount or 0)
+        if x ~= y then return x > y end
+        return a.stat < b.stat
+    end)
+    return out, ignored
 end
 
 -- "Distanzwaffe (DPS) +3,6 (Wert +9,1) · Distanzangriffskraft +6 (Wert +2,4)
 -- · Trefferchance (Wert −0,8)" - erst die Menge, wie das Spiel sie nennt,
 -- dann was sie umgerechnet bringt. Nie nur der Wert hinter einem Namen:
 -- "Stärke +20" las sich als 20 Stärke.
-function SR.BreakdownText(list, max)
+local function AmountText(e)
+    local text = e.name
+    if type(e.amount) == "number" and e.amount ~= 0 then
+        local whole = math.abs(e.amount - math.floor(e.amount + 0.5)) < 1e-6
+        text = text .. " " .. Signed(e.amount, whole and 0 or 1)
+    end
+    return text
+end
+
+function SR.BreakdownText(list, max, noValue)
     max = max or 3
     local bits = {}
     for i = 1, math.min(#list, max) do
         local e = list[i]
-        local text = e.name
-        if type(e.amount) == "number" and e.amount ~= 0 then
-            local whole = math.abs(e.amount - math.floor(e.amount + 0.5)) < 1e-6
-            text = text .. " " .. Signed(e.amount, whole and 0 or 1)
+        if noValue or type(e.value) ~= "number" then
+            bits[#bits + 1] = AmountText(e)
+        else
+            bits[#bits + 1] = AmountText(e) .. " (Wert " .. Signed(e.value) .. ")"
         end
-        bits[#bits + 1] = text .. " (Wert " .. Signed(e.value) .. ")"
     end
     local text = table.concat(bits, " · ")
     if #list > max then text = text .. " · " .. (#list - max) .. " weitere" end
     return text
+end
+
+-- Die Gruende in Zeilen (1.1.18.0, Rueckmeldung: „was genau besser ist bzw
+-- warum“): was fuer den Tausch spricht, was dagegen, und was sich zwar
+-- aendert, fuer diesen Sim aber nichts zaehlt. what = "deinen Schaden" usw.
+function SR.ReasonLines(entry, suffixId, cmp, ep, what)
+    local list, ignored = SR.Breakdown(entry, suffixId, cmp, ep)
+    local pro, con = {}, {}
+    for _, e in ipairs(list) do
+        if e.value > 0 then pro[#pro + 1] = e else con[#con + 1] = e end
+    end
+    local out = {}
+    if #pro > 0 then out[#out + 1] = "Dafür: " .. SR.BreakdownText(pro, 3) end
+    if #con > 0 then out[#out + 1] = "Dagegen: " .. SR.BreakdownText(con, 3) end
+    if what and #ignored > 0 then
+        out[#out + 1] = "Zählt nicht für " .. what .. ": " .. SR.BreakdownText(ignored, 4, true)
+    end
+    return out
+end
+
+-- Liegt auf einem der ersetzten Plaetze eine Verzauberung? Sie zaehlt im
+-- Vergleich nicht mit (ihre Werte kennt die Tabelle nicht) - das muss
+-- dastehen, sonst vergleicht der Spieler mit dem Tooltip des Spiels.
+function SR.ReplacedEnchanted(cmp)
+    for _, p in ipairs(type(cmp) == "table" and cmp.parts or {}) do
+        local eq = SR.Equipped(p.slot)
+        if eq and (eq.enchant or 0) ~= 0 then return true end
+    end
+    return false
 end
 
 -- Kann diese Klasse den Gegenstand tragen? (Klassenmaske der Companion)
@@ -779,6 +838,17 @@ end
 -- Der Wert steht als Zahl da, umgerechnet in den Bezugswert - nicht als
 -- "entspricht +11 Beweglichkeit": das las sich, als haette der Gegenstand
 -- Beweglichkeit (Rueckmeldung des Besitzers, Dezember 2026).
+-- Name des Ersetzten, nur bei genau einem Platz und nur vom Client.
+local function ReplacedName(cmp)
+    if type(cmp.parts) ~= "table" or #cmp.parts ~= 1 then return nil end
+    local eq = SR.Equipped(cmp.parts[1].slot)
+    if not eq then return nil end
+    local name = Plain(Call(_G.C_Item and _G.C_Item.GetItemNameByID, eq.id))
+    if type(name) ~= "string" or name == "" then name = Plain(Call(_G.GetItemInfo, eq.id)) end
+    if type(name) ~= "string" or name == "" then return nil end
+    return name
+end
+
 local function VerdictLine(tt, cmp, label)
     local prefix = label and (label .. ": ") or ""
     local sd = math.sqrt(cmp.var or 0)
@@ -793,8 +863,16 @@ local function VerdictLine(tt, cmp, label)
     end
     local better = cmp.gain > 0
     local col = better and (C.greenBright or C.green) or (C.redBright or C.red)
-    local text = prefix .. (better and "Besser" or "Schlechter") .. " als angelegt"
-    if slot ~= "" then text = text .. " (" .. slot .. ")" end
+    -- 1.1.18.0: wogegen verglichen wird, mit dem Namen aus dem Client
+    -- ("Besser als Stolperläufer-Latzhose (Beine)"); ohne Namen wie bisher.
+    local against = ReplacedName(cmp)
+    local text = prefix .. (better and "Besser" or "Schlechter") .. " als "
+    if against then
+        text = text .. against .. " (" .. SlotName(cmp.slot) .. ")"
+    else
+        text = text .. "angelegt"
+        if slot ~= "" then text = text .. " (" .. slot .. ")" end
+    end
     text = text .. ": Wert " .. Signed(cmp.gain)
     if sd > 0 then text = text .. " (±" .. SR.Num(sd) .. ")" end
     Line(tt, text, col)
@@ -802,11 +880,16 @@ local function VerdictLine(tt, cmp, label)
 end
 
 -- Zwei Zeilen darunter: was die Zahl bedeutet und woher sie kommt.
-local function ExplainLines(tt, entry, suffixId, cmp, ep, refName)
-    Line(tt, "Wert = Schaden des Tauschs, umgerechnet in " .. refName
-        .. ": so viel wie " .. Signed(cmp.gain) .. " " .. refName .. ".")
-    local list = SR.Breakdown(entry, suffixId, cmp, ep)
-    if #list > 0 then Line(tt, "Woher: " .. SR.BreakdownText(list, 3)) end
+-- 1.1.18.0, zweite Rueckmeldung: erst die Gruende (dafuer, dagegen, was
+-- nicht zaehlt), dann in einem Satz, was die Zahl ist.
+local function ExplainLines(tt, entry, suffixId, cmp, ep, refName, what)
+    for _, text in ipairs(SR.ReasonLines(entry, suffixId, cmp, ep, what)) do Line(tt, text) end
+    Line(tt, "Wert " .. Signed(cmp.gain) .. " = so viel " .. (what == "deine Heilung" and "Heilung" or "Schaden")
+        .. " wie " .. SR.Num(math.abs(cmp.gain)) .. " " .. refName
+        .. (cmp.gain >= 0 and " mehr" or " weniger") .. ".")
+    if SR.ReplacedEnchanted(cmp) then
+        Line(tt, "Verzauberung des Angelegten nicht mitgerechnet.")
+    end
 end
 
 function SR.TooltipLines(tt, itemId, suffixId)
@@ -830,20 +913,24 @@ function SR.TooltipLines(tt, itemId, suffixId)
         local clear = false
         if a and not a.unknown and VerdictLine(tt, a, "Bedrohung") then
             clear = true
-            Line(tt, "Woher: " .. SR.BreakdownText(SR.Breakdown(entry, suffixId, a, r.split.off), 3))
+            for _, text in ipairs(SR.ReasonLines(entry, suffixId, a, r.split.off)) do Line(tt, text) end
         end
         if b and not b.unknown and VerdictLine(tt, b, "Überleben") then
             clear = true
-            Line(tt, "Woher: " .. SR.BreakdownText(SR.Breakdown(entry, suffixId, b, r.split.def), 3))
+            for _, text in ipairs(SR.ReasonLines(entry, suffixId, b, r.split.def)) do Line(tt, text) end
         end
         if clear then
-            Line(tt, "Wert = Bedrohung in " .. refName .. ", Überleben in "
-                .. (SR.STAT_NAMES.Armor) .. " umgerechnet.")
+            Line(tt, "Wert = Bedrohung gerechnet in " .. refName .. ", Überleben in "
+                .. (SR.STAT_NAMES.Armor) .. ".")
+            if SR.ReplacedEnchanted(a or b) then
+                Line(tt, "Verzauberung des Angelegten nicht mitgerechnet.")
+            end
         end
     else
         first = SR.CompareWith(entry, itemId, suffixId, r.ep, r.se)
         if first and not first.unknown and VerdictLine(tt, first, nil) then
-            ExplainLines(tt, entry, suffixId, first, r.ep, refName)
+            ExplainLines(tt, entry, suffixId, first, r.ep, refName,
+                r.ref == "HealingPower" and "deine Heilung" or "deinen Schaden")
         end
     end
     if not first or first.unknown then

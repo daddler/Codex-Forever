@@ -604,8 +604,12 @@ function SA.Refresh()
                 local hint = j.bulk and "Im Sim gemessen, mit Effekten und Setboni."
                     or ("Nach den Gewichten deines Sims, ±" .. sr.Num(j.sd) .. "."
                         .. ((j.entry.effect or j.entry.set) and " * Effekt/Setbonus nicht bewertet." or ""))
-                local list = sr.Breakdown and j.cmp and sr.Breakdown(j.entry, 0, j.cmp, r.ep) or {}
-                if #list > 0 then hint = hint .. "\nWoher: " .. sr.BreakdownText(list, 3) end
+                -- 1.1.18.0: dieselben Gruende wie im Tooltip (dafuer/dagegen).
+                if sr.ReasonLines and j.cmp then
+                    for _, text in ipairs(sr.ReasonLines(j.entry, 0, j.cmp, r.ep)) do
+                        hint = hint .. "\n" .. text
+                    end
+                end
                 if not j.fresh then hint = hint .. "\nPreis nicht aktuell – zuletzt nicht im Angebot gesehen." end
                 row.hint = hint .. "\nKlick: im Reiter „Kaufen“ suchen."
                 row:Show()

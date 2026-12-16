@@ -35561,6 +35561,7 @@ do
                     ["1001"] = "2|1|0||||Strength=20",
                     ["1002"] = "2|1|0||||Strength=10.2",
                     ["1003"] = "2|1|0||||HitRating=60",
+                    ["1004"] = "2|1|0||||Strength=20,Spirit=22,Armor=35",
                     ["2000"] = "2|11|0||||Strength=5",
                     ["2001"] = "2|11|0||||Strength=20",
                     ["2002"] = "2|11|0||||Strength=10",
@@ -35588,11 +35589,27 @@ do
         -- (las sich wie ein Wert des Gegenstands), sondern Wert, was er
         -- bedeutet und woher er kommt.
         assert(Tip(1001):find("Besser als angelegt (statt Kopf): Wert +20,0", 1, true), Tip(1001))
-        assert(Tip(1001):find("umgerechnet in Angriffskraft", 1, true), Tip(1001))
-        assert(Tip(1001):find("Woher: Stärke +10 (Wert +20,0)", 1, true), Tip(1001))
+        -- Zweite Rueckmeldung: was dafuer spricht, was dagegen, was nicht
+        -- zaehlt, und in einem Satz, was die Zahl ist.
+        assert(Tip(1001):find("Wert +20,0 = so viel Schaden wie 20,0 Angriffskraft mehr.", 1, true), Tip(1001))
+        assert(Tip(1001):find("Dafür: Stärke +10 (Wert +20,0)", 1, true), Tip(1001))
+        assert(not Tip(1001):find("Dagegen", 1, true) and not Tip(1001):find("Zählt nicht", 1, true), Tip(1001))
         assert(not Tip(1001):find("entspricht", 1, true), Tip(1001))
+        assert(not Tip(1001):find("Verzauberung", 1, true), "Verzauberung ohne Verzauberung: " .. Tip(1001))
         -- Wertung: nur der Wert (das Spiel zeigt Prozent), und was verloren geht.
-        assert(Tip(1003):find("Woher: Trefferchance (Wert +30,0) · Stärke −10 (Wert −20,0)", 1, true), Tip(1003))
+        assert(Tip(1003):find("Dafür: Trefferchance (Wert +30,0)", 1, true)
+            and Tip(1003):find("Dagegen: Stärke −10 (Wert −20,0)", 1, true), Tip(1003))
+        -- Was sich aendert, aber nicht zaehlt: mit Menge, ohne Wert.
+        assert(Tip(1004):find("Zählt nicht für deinen Schaden: Rüstung +35 · Willenskraft +22", 1, true), Tip(1004))
+        -- Verzauberung auf dem Angelegten: steht dabei, dass sie nicht zaehlt.
+        worn[1] = "item:1000:1843:0:0:0:0:0"
+        assert(Tip(1001):find("Verzauberung des Angelegten nicht mitgerechnet.", 1, true), Tip(1001))
+        -- Mit Namen aus dem Client: wogegen verglichen wird.
+        local oldName = G.GetItemInfo
+        G.GetItemInfo = function(id) if id == 1000 then return "Alter Helm" end end
+        assert(Tip(1001):find("Besser als Alter Helm (Kopf): Wert +20,0", 1, true), Tip(1001))
+        G.GetItemInfo = oldName
+        worn[1] = "item:1000:0:0:0:0:0:0"
         assert(not Tip(1001):find("veraltet", 1, true), "frisch, aber veraltet")
         -- Unterschied innerhalb von zwei Standardfehlern: kein Upgrade.
         assert(Tip(1002):find("kein messbarer Unterschied", 1, true), Tip(1002))
@@ -35602,7 +35619,7 @@ do
         -- Zweihand: Waffen-DPS ueber MainHandDps; Effekt nicht bewertet.
         assert(Tip(3001):find("+10,0", 1, true) and Tip(3001):find("Effekt nicht bewertet", 1, true), Tip(3001))
         -- Waffe ohne Werte: woher steht da, statt eines Werts, den sie nicht hat.
-        assert(Tip(3001):find("Woher: Waffenschaden (DPS) +10 (Wert +10,0)", 1, true), Tip(3001))
+        assert(Tip(3001):find("Dafür: Waffenschaden (DPS) +10 (Wert +10,0)", 1, true), Tip(3001))
         -- Nicht tragbar (Maske nur Magier): keine Zeile.
         assert(Tip(4000) == "", "bewertet Stoff fuer Krieger: " .. Tip(4000))
         -- Nicht in der Tabelle: keine Zeile, kein geschaetzter Wert.

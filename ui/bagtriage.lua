@@ -790,7 +790,9 @@ function BT.Refresh()
 end
 
 --------------------------------------------------
--- Tooltip: "Wert im Vergleich"
+-- Tooltip: "Goldwert (Ausmisten)" - seit 1.1.18.0 nicht mehr "Wert im
+-- Vergleich": direkt darueber steht der "Wert" des Sims, zwei verschiedene
+-- Werte unter einem Wort lasen sich als einer.
 --------------------------------------------------
 
 -- Zeilen fuer einen Gegenstand (Beute oder Tasche) - oder nil.
@@ -815,8 +817,8 @@ function BT.TooltipLines(id)
     end
     local _, quality, _, sell = BT.ItemInfo(id)
     local v = BT.Worth(id, 1, sell, quality, false)
-    if not v then return { { "Wert im Vergleich", "unbekannt" } } end
-    return { { "Wert im Vergleich", v > cheapest.value and "mehr als der billigste Platz" or "nicht mehr als der billigste Platz" } }
+    if not v then return { { "Goldwert (Ausmisten)", "unbekannt" } } end
+    return { { "Goldwert (Ausmisten)", v > cheapest.value and "mehr als der billigste Taschenplatz" or "nicht mehr als der billigste Taschenplatz" } }
 end
 
 local function OnItem(tt, data)
