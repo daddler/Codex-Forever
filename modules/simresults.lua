@@ -78,11 +78,12 @@ function SR.Num(x, digits)
     return (s:gsub("%.", ","))
 end
 
-local function Signed(x)
-    if x > 0 then return "+" .. SR.Num(x) end
-    if x < 0 then return "−" .. SR.Num(-x) end
-    return SR.Num(0)
+local function Signed(x, digits)
+    if x > 0 then return "+" .. SR.Num(x, digits) end
+    if x < 0 then return "−" .. SR.Num(-x, digits) end
+    return SR.Num(0, digits)
 end
+SR.Signed = Signed
 
 --------------------------------------------------
 -- Ergebnis lesen
@@ -240,6 +241,21 @@ end
 
 -- Was gerade an einem Platz liegt: { id, suffix } / false (leer) / nil (unbekannt).
 function SR.Equipped(slotKey)
+    -- Waehrend einer Liste (SR.Upgrades) fragt jeder Platz den Client nur
+    -- einmal. "?" haelt "unbekannt" fest - false heisst "leer", nie dasselbe.
+    local memo = SR._eqMemo
+    local m = memo and memo[slotKey]
+    if m ~= nil then
+        if m == "?" then return nil end
+        return m
+    end
+    local v = SR.ReadEquipped(slotKey)
+    if memo then
+        if v == nil then memo[slotKey] = "?" else memo[slotKey] = v end
+    end
+    return v
+end
+function SR.ReadEquipped(slotKey)
     local id = Plain(Call(_G.GetInventorySlotInfo, slotKey))
     if type(id) ~= "number" then return nil end
     local itemId = Plain(Call(_G.GetInventoryItemID, "player", id))
@@ -256,6 +272,7 @@ local function SlotName(slotKey)
     end
     return slotKey
 end
+SR.SlotName = SlotName
 
 local function CanDualWield()
     local v = Plain(Call(_G.CanDualWield))
@@ -391,6 +408,201 @@ function SR.Remind()
 end
 
 --------------------------------------------------
+-- Phase 4: gemessen im Bulk-Sim, Upgrades, Kandidaten
+--------------------------------------------------
+-- Die Companion misst Gegenstaende, die das Addon vorschlaegt, im
+-- Bulk-Sim von wowsims gegen die gesimte Ausruestung (gleiche
+-- Zufallszahlen, Effekte und Setboni eingeschlossen) und schreibt den
+-- Unterschied in Prozent Schaden zurueck (r.bulk["<id>:<suffix>"]). Nur
+-- fuer Schaden: der Bulk-Sim ordnet nach DPS - Tanks und Heiler bekommen
+-- keine Kandidaten.
+
+SR.BULK_MAX = 16     -- so viele nimmt die Companion (core/sim/build.py BULK_MAX)
+SR.UPGRADES = 14     -- Zeilen der Liste am Auktionshaus
+
+-- Gemessener Unterschied: { pct, se, slot } oder nil.
+function SR.Bulk(itemId, suffixId, r)
+    r = r or SR.Result()
+    local b = r and type(r.bulk) == "table" and r.bulk[tostring(itemId) .. ":" .. tostring(suffixId or 0)]
+    if type(b) ~= "table" or type(b.pct) ~= "number" then return nil end
+    return b
+end
+
+-- Ordnet der Bulk-Sim fuer dieses Ergebnis? (nur reine Schadensvorlagen)
+function SR.BulkFits(r)
+    r = r or SR.Result()
+    if not r then return false end
+    if type(r.split) == "table" or r.variant == "tank" then return false end
+    return r.ref ~= "HealingPower"
+end
+
+-- Steht der Gegenstand in der Anfrage, die die Companion als Naechstes misst?
+function SR.Queued(itemId, suffixId)
+    local m = SE and SE.Memory and SE.Memory(false)
+    local list = m and type(m.request) == "table" and m.request.candidates
+    if type(list) ~= "table" then return false end
+    for _, c in ipairs(list) do
+        local id, suffix = SR.ParseLink(c.item)
+        if id == itemId and (suffix or 0) == (suffixId or 0) then return true end
+    end
+    return false
+end
+
+-- Eine Bewertung fuer Listen: { id, suffix, slot, gain, sd, bulk, entry }
+-- oder nil, wenn der Gegenstand nichts bringt oder nicht vergleichbar ist.
+local function Judge(r, cid, id, suffix)
+    local entry = SR.Item(id)
+    if not entry or math.floor(entry.mask / 2 ^ cid) % 2 ~= 1 then return nil end
+    local cmp = SR.CompareWith(entry, id, suffix, r.ep, r.se)
+    if not cmp or cmp.unknown or cmp.same then return nil end
+    return { id = id, suffix = suffix or 0, slot = cmp.slot, gain = cmp.gain,
+             sd = math.sqrt(cmp.var or 0), unknownSuffix = cmp.suffix, entry = entry,
+             bulk = SR.Bulk(id, suffix, r) }
+end
+
+-- Besser als angelegt? Gemessen geht vor geschaetzt.
+function SR.IsUpgrade(j)
+    if j.bulk then return j.bulk.pct > 0 and j.bulk.pct > SR.SIGMA * (j.bulk.se or 0) end
+    return j.gain > 0 and j.gain > SR.SIGMA * j.sd
+end
+
+local function ClassId()
+    local _, classFile = Call(_G.UnitClass, "player")
+    return SR.CLASS_IDS[Plain(classFile) or ""]
+end
+
+-- Gegenstaende in den Taschen: Aufruf fn(id, suffix, link, bag, slot).
+function SR.EachBagItem(fn)
+    local ci = _G.C_Container
+    if not (ci and ci.GetContainerNumSlots and ci.GetContainerItemInfo) then return end
+    for bag = 0, 4 do
+        local n = Plain(Call(ci.GetContainerNumSlots, bag))
+        for slot = 1, (type(n) == "number" and n or 0) do
+            local info = Call(ci.GetContainerItemInfo, bag, slot)
+            if type(info) == "table" then
+                local link = Plain(info.hyperlink)
+                local id, suffix = SR.ParseLink(link)
+                id = id or Plain(info.itemID)
+                if type(id) == "number" then fn(id, suffix or 0, link, bag, slot) end
+            end
+        end
+    end
+end
+
+-- Gegenstaende mit bekanntem Preis im Auktionshaus (ui/auctionprices.lua):
+-- fn(id). Ein Preis gilt je Nummer, nicht je Zufallssuffix.
+function SR.EachAuctionItem(fn)
+    local AP = WeintCodex.UIAuctionPrices
+    if not (AP and AP.Store) then return end
+    local seen = {}
+    for _, side in ipairs({ AP.side or (AP.Faction and AP.Faction()), "Neutral" }) do
+        local store = side and AP.Store(side)
+        if store and type(store.items) == "table" then
+            for id in pairs(store.items) do
+                if type(id) == "number" and not seen[id] then
+                    seen[id] = true
+                    fn(id)
+                end
+            end
+        end
+    end
+end
+
+-- Je Platz der beste Fund, gemessen vor geschaetzt.
+local function Better(a, b)
+    if (a.bulk ~= nil) ~= (b.bulk ~= nil) then return a.bulk ~= nil end
+    if a.bulk then return a.bulk.pct > b.bulk.pct end
+    return a.gain > b.gain
+end
+
+-- Upgrades aus "bags" oder "auction": je Platz der beste, sortiert.
+-- Gegenstaende mit Zufallswerten zaehlen im Auktionshaus nicht mit: der
+-- Preis gilt fuer die Nummer, welche Werte dort liegen, weiss niemand.
+function SR.Upgrades(where)
+    local out = {}
+    local r = SR.Active()
+    local cid = ClassId()
+    if not (r and cid and SR.File().items) then return out end
+    local best = {}
+    local function Take(j, extra)
+        if not j or not SR.IsUpgrade(j) then return end
+        for k, v in pairs(extra or {}) do j[k] = v end
+        local have = best[j.slot]
+        if not have or Better(j, have) then best[j.slot] = j end
+    end
+    SR._eqMemo = {}
+    if where == "auction" then
+        local AP = WeintCodex.UIAuctionPrices
+        SR.EachAuctionItem(function(id)
+            local entry = SR.Item(id)
+            if entry and not entry.rpp then
+                local e = AP.Lookup and AP.Lookup(id)
+                Take(Judge(r, cid, id, 0), { price = e and e.price or nil, fresh = e and e.fresh or nil })
+            end
+        end)
+    else
+        SR.EachBagItem(function(id, suffix, link, bag, slot)
+            Take(Judge(r, cid, id, suffix), { link = link, bag = bag, bagSlot = slot })
+        end)
+    end
+    SR._eqMemo = nil
+    for _, j in pairs(best) do out[#out + 1] = j end
+    table.sort(out, function(a, b)
+        if Better(a, b) ~= Better(b, a) then return Better(a, b) end
+        return a.id < b.id
+    end)
+    return out
+end
+
+-- Vorschlaege fuer den Bulk-Sim der Companion (in die Anfrage,
+-- modules/simexport.lua). Zuerst je Platz der beste Gegenstand mit Effekt
+-- oder Setbonus (den kein Gewicht bewertet), dann je Platz der beste nach
+-- Gewichten, solange er nicht klar schlechter ist. Hoechstens SR.BULK_MAX.
+function SR.Candidates()
+    local r = SR.Result()
+    local cid = ClassId()
+    local cs = SR.File()
+    if not (r and cid and cs and cs.items and SR.BulkFits(r)) then return nil end
+    local special, plain = {}, {}
+    local function Consider(j, link)
+        if not j then return end
+        j.link = link
+        local pool = (j.entry.effect or j.entry.set) and special or plain
+        if pool == plain and j.gain < -SR.SIGMA * j.sd then return end
+        local have = pool[j.slot]
+        if not have or j.gain > have.gain then pool[j.slot] = j end
+    end
+    SR._eqMemo = {}
+    SR.EachBagItem(function(id, suffix, link) Consider(Judge(r, cid, id, suffix), link) end)
+    SR.EachAuctionItem(function(id)
+        local entry = SR.Item(id)
+        if entry and not entry.rpp then Consider(Judge(r, cid, id, 0), nil) end
+    end)
+    SR._eqMemo = nil
+    local list, seen = {}, {}
+    local function Add(pool)
+        local sorted = {}
+        for _, j in pairs(pool) do sorted[#sorted + 1] = j end
+        table.sort(sorted, function(a, b)
+            if a.gain ~= b.gain then return a.gain > b.gain end
+            return a.id < b.id
+        end)
+        for _, j in ipairs(sorted) do
+            local key = j.id .. ":" .. j.suffix .. ":" .. j.slot
+            if #list < SR.BULK_MAX and not seen[key] then
+                seen[key] = true
+                local item = (SE and SE.ItemString and SE.ItemString(j.link)) or ("item:" .. j.id)
+                local clear = (j.entry.type == 13 and j.entry.hand == 4) and "SecondaryHandSlot" or nil
+                list[#list + 1] = { item = item, slot = j.slot, clear = clear }
+            end
+        end
+    end
+    Add(special)
+    Add(plain)
+    return #list > 0 and list or nil
+end
+
+--------------------------------------------------
 -- Tooltip
 --------------------------------------------------
 
@@ -452,12 +664,26 @@ function SR.TooltipLines(tt, itemId, suffixId)
     if first and first.suffix then
         Line(tt, "Zufallswerte unbekannt – nur die festen Werte gezählt")
     end
-    if entry.effect and entry.set then
-        Line(tt, "Effekt und Setbonus nicht bewertet")
-    elseif entry.effect then
-        Line(tt, "Effekt nicht bewertet")
-    elseif entry.set then
-        Line(tt, "Setbonus nicht bewertet")
+    local b = SR.Bulk(itemId, suffixId, r)
+    if b then
+        local se = type(b.se) == "number" and b.se or 0
+        if math.abs(b.pct) <= SR.SIGMA * se then
+            Line(tt, "Im Sim gemessen: kein messbarer Unterschied (mit Effekten und Setboni)")
+        else
+            local better = b.pct > 0
+            local text = "Im Sim gemessen: " .. Signed(b.pct, 2) .. " % Schaden"
+            if se > 0 then text = text .. " (±" .. SR.Num(se, 2) .. ")" end
+            Line(tt, text .. " – mit Effekten und Setboni",
+                better and (C.greenBright or C.green) or (C.redBright or C.red))
+        end
+    elseif entry.effect or entry.set then
+        local what = (entry.effect and entry.set) and "Effekt und Setbonus"
+            or (entry.effect and "Effekt" or "Setbonus")
+        if SR.Queued(itemId, suffixId) then
+            Line(tt, what .. " nicht bewertet – der nächste Sim in der Companion misst ihn mit")
+        else
+            Line(tt, what .. " nicht bewertet")
+        end
     end
     return true
 end

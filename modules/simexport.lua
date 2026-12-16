@@ -210,7 +210,18 @@ function SE.BuildRequest()
         talents = talents,
         professions = SE.Professions(),
         fingerprint = SE.Fingerprint(gear, talents),
+        -- Phase 4: Gegenstaende fuer den Bulk-Sim (Taschen, Auktionshaus);
+        -- nicht im Fingerabdruck - neue Kandidaten machen das Ergebnis
+        -- nicht veraltet. Nur mit Ergebnis und nur fuer Schaden.
+        candidates = SE.Candidates(),
     }
+end
+
+function SE.Candidates()
+    local SR = WeintCodex.SimResults
+    if not (SR and SR.Candidates) then return nil end
+    local ok, list = pcall(SR.Candidates)
+    return ok and list or nil
 end
 
 -- Schreibt die Anfrage, wenn eingeschaltet und auf Stufe 60. Gibt den
@@ -361,7 +372,8 @@ end
 local ev = CreateFrame("Frame")
 SE.events = ev
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP",
-                     "TRAIT_CONFIG_UPDATED", "ACTIVE_COMBAT_CONFIG_CHANGED", "PLAYER_TALENT_UPDATE" }) do
+                     "TRAIT_CONFIG_UPDATED", "ACTIVE_COMBAT_CONFIG_CHANGED", "PLAYER_TALENT_UPDATE",
+                     "PLAYER_LOGOUT" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 local started = false
@@ -375,6 +387,10 @@ ev:SetScript("OnEvent", WeintCodex.Measured("Sim-Anfrage", function(_, event, a)
         SE.Schedule("ausruestung")
     elseif event == "PLAYER_LEVEL_UP" then
         SE.Schedule("stufe")
+    elseif event == "PLAYER_LOGOUT" then
+        -- Gespeichert wird erst jetzt: die Kandidaten aus den Taschen von
+        -- dieser Sitzung kommen so mit (Phase 4). Sofort, ohne Timer.
+        SE.Capture("abmelden")
     else
         SE.Schedule("talente")
     end

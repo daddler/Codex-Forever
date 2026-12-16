@@ -35623,6 +35623,155 @@ do
         .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.18.0, Phase 4: gemessen (Bulk-Sim) geht vor geschaetzt, Upgrades aus
+-- Taschen und Auktionshaus je Platz, Kandidaten nur fuer Schaden und nie im
+-- Fingerabdruck, Reiter "Sim" am Auktionshaus auch ohne Verkaufsliste.
+do
+    local G = _G
+    local SR = WeintCodex.SimResults
+    local SE = WeintCodex.SimExport
+    local AS = WeintCodex.UIAuctionSell
+    local AP = WeintCodex.UIAuctionPrices
+    local C = WeintCodex.Charakter
+    local names = { "UnitLevel", "UnitName", "UnitClass", "GetInventorySlotInfo", "GetInventoryItemID",
+        "GetInventoryItemLink", "C_ClassTalents", "C_Traits", "C_Timer", "CanDualWield", "C_Container", "C_Item",
+        "WeintCodex_CompanionSim", "print" }
+    local saved = {}
+    for i, n in ipairs(names) do saved[i] = G[n] end
+    local savedSlots, savedSim = C.EquipSlots, WeintCodex.SavedData.sim
+    local savedStore, savedLookup, savedMode = AP.Store, AP.Lookup, AS.mode
+    local ok, err = pcall(function()
+        WeintCodex.SavedData.sim = nil
+        G.UnitLevel = function() return 60 end
+        G.UnitName = function() return "Testa" end
+        G.UnitClass = function() return "Krieger", "WARRIOR", 1 end
+        G.C_ClassTalents, G.C_Traits = nil, nil
+        G.C_Timer = { After = function(_, f) f() end }
+        G.CanDualWield = function() return false end
+        G.C_Item = { GetItemNameByID = function(id) return "Ding " .. id end }
+        local ids = { HeadSlot = 1, Finger0Slot = 11, Finger1Slot = 12, MainHandSlot = 16, SecondaryHandSlot = 17 }
+        C.EquipSlots = function()
+            return { { id = 1, key = "HeadSlot", name = "Kopf" }, { id = 11, key = "Finger0Slot", name = "Finger 1" },
+                { id = 12, key = "Finger1Slot", name = "Finger 2" }, { id = 16, key = "MainHandSlot", name = "Haupthand" },
+                { id = 17, key = "SecondaryHandSlot", name = "Nebenhand" } }
+        end
+        G.GetInventorySlotInfo = function(k) return ids[k] end
+        local worn = { [1] = "item:1000:0:0:0:0:0:0", [11] = "item:2000:0:0:0:0:0:0",
+            [12] = "item:2001:0:0:0:0:0:0", [16] = "item:3000:0:0:0:0:0:0" }
+        G.GetInventoryItemLink = function(_, slot) return worn[slot] and ("|H" .. worn[slot] .. "|h[x]|h") or nil end
+        G.GetInventoryItemID = function(_, slot) return worn[slot] and tonumber(worn[slot]:match("item:(%d+)")) or nil end
+        G.print = function() end
+        local bag = { "item:1001:0:0:0:0:0:0", "item:3001:0:0:0:0:0:0", "item:1002:0:0:0:0:0:0", "item:4000:0:0:0:0:0:0" }
+        G.C_Container = {
+            GetContainerNumSlots = function(b) return b == 0 and #bag or 0 end,
+            GetContainerItemInfo = function(_, slot)
+                local l = bag[slot]
+                return l and { itemID = tonumber(l:match("item:(%d+)")), hyperlink = "|H" .. l .. "|h[x]|h" } or nil
+            end,
+        }
+        -- Auktionspreise: 1001, Ring 2002, 5000 mit Zufallswerten (zaehlt nicht).
+        local prices = { [1001] = 5000, [2002] = 12000, [5000] = 100 }
+        AP.Store = function(side)
+            if side == "Neutral" then return nil end
+            local items = {}
+            for id in pairs(prices) do items[id] = 1 end
+            return { items = items }
+        end
+        AP.Lookup = function(id) return prices[id] and { price = prices[id], fresh = true } or nil end
+
+        SE.SetEnabled(true)
+        local key = SE.CharKey()
+        local fp = SE.Memory(false).request.fingerprint
+        local result = { fingerprint = fp, title = "Furor", ref = "AttackPower",
+            ep = { Strength = 2, MainHandDps = 1, AttackPower = 1 }, se = { Strength = 0.1, MainHandDps = 0.01 },
+            gear = { HeadSlot = 1000, Finger0Slot = 2000, Finger1Slot = 2001, MainHandSlot = 3000 } }
+        G.WeintCodex_CompanionSim = { v = 1, results = { [key] = result },
+            items = {
+                ["1000"] = "2|1|0||||Strength=10", ["1001"] = "2|1|0||||Strength=20", ["1002"] = "2|1|0||||Strength=10.2",
+                ["2000"] = "2|11|0||||Strength=5", ["2001"] = "2|11|0||||Strength=20", ["2002"] = "2|11|0||||Strength=10",
+                ["3000"] = "2|13|4|50|||", ["3001"] = "2|13|4|60||e|", ["4000"] = "256|5|0||||Intellect=30",
+                ["5000"] = "2|11|0||16||",
+            } }
+        local lines = {}
+        local tt = { AddLine = function(_, t) lines[#lines + 1] = t end }
+        local function Tip(id)
+            lines = {}
+            SR.TooltipLines(tt, id, 0)
+            return table.concat(lines, "\n")
+        end
+
+        -- Unbekannt bleibt unbekannt, leer bleibt leer - auch im Zwischenspeicher.
+        SR._eqMemo = {}
+        assert(SR.Equipped("BagSlot") == nil and SR.Equipped("BagSlot") == nil, "unbekannt wird im Speicher leer")
+        assert(SR.Equipped("SecondaryHandSlot") == false and SR.Equipped("SecondaryHandSlot") == false, "leer wird unbekannt")
+        SR._eqMemo = nil
+
+        -- Taschen: je Platz das beste, Rauschen (1002) und Stoff (4000) nicht.
+        local up = SR.Upgrades("bags")
+        assert(#up == 2, "Upgrades aus den Taschen: " .. #up)
+        local bySlot = {}
+        for _, j in ipairs(up) do bySlot[j.slot] = j.id end
+        assert(bySlot.HeadSlot == 1001 and bySlot.MainHandSlot == 3001, "falsche Upgrades")
+
+        -- Auktionshaus: mit Preis, ohne Gegenstaende mit Zufallswerten.
+        up = SR.Upgrades("auction")
+        bySlot = {}
+        for _, j in ipairs(up) do bySlot[j.slot] = j end
+        assert(bySlot.HeadSlot and bySlot.HeadSlot.price == 5000, "Preis fehlt")
+        assert(bySlot.Finger0Slot and bySlot.Finger0Slot.id == 2002, "Ring nicht gegen den schwaecheren")
+        for _, j in ipairs(up) do assert(j.id ~= 5000, "Zufallswerte ohne Suffix bewertet") end
+
+        -- Kandidaten: erst Effekt/Set je Platz, Zweihand raeumt die Schildhand,
+        -- Taschen mit ihrem Link; nie im Fingerabdruck.
+        local cand = SR.Candidates()
+        assert(cand and cand[1].item:find("^item:3001") and cand[1].slot == "MainHandSlot"
+            and cand[1].clear == "SecondaryHandSlot", "Effekt nicht zuerst oder Schildhand nicht geraeumt")
+        assert(#cand <= SR.BULK_MAX, "zu viele Kandidaten")
+        assert(SE.Capture("test"))
+        local req = SE.Memory(false).request
+        assert(req.candidates and #req.candidates == #cand, "Kandidaten nicht in der Anfrage")
+        assert(req.fingerprint == fp, "Kandidaten veraendern den Fingerabdruck")
+        assert(Tip(3001):find("der nächste Sim in der Companion misst ihn mit", 1, true), Tip(3001))
+
+        -- Gemessen geht vor geschaetzt: schlechter gemessen ist kein Upgrade.
+        result.bulk = { ["3001:0"] = { slot = "MainHandSlot", pct = -0.5, se = 0.1 },
+                        ["1002:0"] = { slot = "HeadSlot", pct = 0.05, se = 0.1 } }
+        assert(Tip(3001):find("Im Sim gemessen: −0,50 % Schaden (±0,10)", 1, true), Tip(3001))
+        assert(not Tip(3001):find("Effekt nicht bewertet", 1, true), "gemessen und trotzdem unbewertet")
+        assert(Tip(1002):find("gemessen: kein messbarer Unterschied", 1, true), Tip(1002))
+        bySlot = {}
+        for _, j in ipairs(SR.Upgrades("bags")) do bySlot[j.slot] = j.id end
+        assert(bySlot.MainHandSlot == nil and bySlot.HeadSlot == 1001, "gemessen schlechter als Upgrade gezeigt")
+
+        -- Reiter "Sim" am Auktionshaus, auch ohne Verkaufsliste.
+        local modes = AS.Modes()
+        local hasSim = false
+        for _, m in ipairs(modes) do if m.key == "sim" then hasSim = true end end
+        assert(hasSim, "kein Reiter Sim")
+        AS.mode = "sim"
+        local rows = AS.Rows()
+        assert(#rows >= 2 and rows[1].act and rows[1].value ~= "", "Sim-Zeilen fehlen")
+
+        -- Tanks und Heiler: keine Kandidaten (der Bulk-Sim ordnet nach Schaden).
+        result.split = { off = {}, def = {}, offSe = {}, defSe = {} }
+        assert(SR.Candidates() == nil, "Kandidaten fuer Tanks")
+        result.split, result.ref = nil, "HealingPower"
+        assert(SR.Candidates() == nil, "Kandidaten fuer Heiler")
+
+        -- Ohne Ergebnis: kein Reiter, keine Kandidaten.
+        G.WeintCodex_CompanionSim = nil
+        assert(SR.Candidates() == nil and #SR.Upgrades("bags") == 0, "ohne Ergebnis etwas vorgeschlagen")
+        for _, m in ipairs(AS.Modes()) do assert(m.key ~= "sim", "Reiter Sim ohne Ergebnis") end
+        SE.SetEnabled(false)
+    end)
+    for i, n in ipairs(names) do G[n] = saved[i] end
+    C.EquipSlots = savedSlots
+    WeintCodex.SavedData.sim = savedSim
+    AP.Store, AP.Lookup, AS.mode = savedStore, savedLookup, savedMode
+    Check(ok, "Sim Phase 4: gemessen vor geschätzt, Upgrades je Platz aus Taschen und Auktionshaus, Kandidaten nur für Schaden"
+        .. (ok and "" or (": " .. tostring(err))))
+end
+
 if failures == 0 then
     print("BESTANDEN")
     os.exit(0)

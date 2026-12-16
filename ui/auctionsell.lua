@@ -18,6 +18,12 @@
 -- Retail, sonst bleibt der Preis, wie das Spiel ihn setzt.
 --
 -- Schalter `ahSell`, `ahUndercut` auf der Seite Auktionshaus (Komfort).
+--
+-- SIM (1.1.18.0, Phase 4 der Sim-Bruecke): liegt ein Sim-Ergebnis vor
+-- (modules/simresults.lua), hat die Liste den Reiter "Sim" - je Platz das
+-- beste Upgrade mit bekanntem Preis, gemessen (Bulk-Sim) vor geschaetzt
+-- (Gewichte). Den Reiter gibt es auch ohne `ahSell`; dann ist er der
+-- einzige. Klick: im Auktionshaus suchen.
 --------------------------------------------------
 
 WeintCodex = WeintCodex or {}
@@ -31,10 +37,16 @@ local KEY = "comfort"
 AS.DEFAULTS = { ahSell = false, ahUndercut = false }
 AS.ROWS = 14
 AS.ROW_H = 24
-AS.W = 250
+AS.W = 280
 AS.STEP = 100     -- 1 Silber
 
 local function Get(k) return K.IsActive(KEY) and K.Get(KEY, k) and true or false end
+local function SR() return WeintCodex.SimResults end
+-- Hat dieser Charakter ein Sim-Ergebnis mit Gegenstandswerten?
+function AS.SimOn()
+    local sr = SR()
+    return sr and sr.Active and sr.Active() and sr.File().items and true or false
+end
 local function AP() return WeintCodex.UIAuctionPrices end
 
 -- Eine Stufe unter p, auf ganze Silber, nie unter 1 Silber.
@@ -267,7 +279,17 @@ function AS.Search(id)
     return false
 end
 
-AS.MODES = { { key = "sell", text = "Verkaufen" }, { key = "own", text = "Meine Auktionen" }, { key = "shop", text = "Einkaufsliste" } }
+AS.MODES = { { key = "sell", text = "Verkaufen" }, { key = "own", text = "Meine Auktionen" }, { key = "shop", text = "Einkaufsliste" },
+    { key = "sim", text = "Sim", sim = true } }
+
+-- Sichtbare Reiter: "Sim" nur mit Ergebnis, die anderen nur mit `ahSell`.
+function AS.Modes()
+    local out, sell, sim = {}, Get("ahSell"), AS.SimOn()
+    for _, m in ipairs(AS.MODES) do
+        if (m.sim and sim) or (not m.sim and sell) then out[#out + 1] = m end
+    end
+    return out
+end
 AS.mode = "sell"
 
 local rows = {}
@@ -318,6 +340,28 @@ function AS.Rows()
                 hint = a.under and "Vielleicht unterboten: das günstigste bekannte Angebot liegt darunter (kann auch deins sein). Klick: zurückziehen." or "Klick: zurückziehen.",
                 act = not a.sold and function() if AS.Cancel(a.auctionID) then AS.QueryOwned() end end or nil }
         end
+    elseif AS.mode == "sim" then
+        local sr = SR()
+        local r = sr and sr.Active and sr.Active()
+        for _, j in ipairs(sr and sr.Upgrades and sr.Upgrades("auction") or {}) do
+            local gain
+            if j.bulk then
+                gain = sr.Signed(j.bulk.pct, 2) .. " %"
+            else
+                gain = sr.Signed(j.gain) .. " " .. (sr.REF_NAMES[r.ref] or r.ref or "")
+            end
+            local hint = "Statt " .. sr.SlotName(j.slot) .. ": "
+                .. (j.bulk and ("im Sim gemessen " .. gain .. " Schaden, mit Effekten und Setboni.")
+                    or ("entspricht " .. gain .. " (±" .. sr.Num(j.sd) .. ") nach den Gewichten deines Sims."
+                        .. ((j.entry.effect or j.entry.set) and " Effekt/Setbonus nicht bewertet." or "")))
+            if not j.fresh then hint = hint .. " Preis älter als ein paar Tage oder zuletzt nicht im Angebot." end
+            listOut[#listOut + 1] = { id = j.id,
+                text = WeintCodex.ColorText("success", gain) .. " " .. AS.Label(nil, j.id),
+                value = j.price and money(j.price) or "Preis unbekannt",
+                hint = hint .. " Klick: im Auktionshaus suchen.",
+                act = function() AS.Search(j.id) end }
+            if #listOut >= AS.ROWS then break end
+        end
     else
         local SL = WeintCodex.UIShopping
         local needs = SL and SL.Needs() or {}
@@ -337,14 +381,30 @@ end
 function AS.Refresh()
     if not panel then return end
     local f = _G.rawget(_G, "AuctionHouseFrame")
-    local show = Get("ahSell") and f and f.IsShown and f:IsShown()
+    local modes = AS.Modes()
+    local show = #modes > 0 and f and f.IsShown and f:IsShown()
     panel:SetShown(show and true or false)
     if not show then return end
-    for _, t in ipairs(panel.tabs) do t:SetAlpha(t.mode == AS.mode and 1 or 0.55) end
+    -- Reiter, die es gerade gibt, ohne Luecke nebeneinander; ist der
+    -- gewaehlte weg (kein Sim, ahSell aus), gilt der erste.
+    local visible, here = {}, false
+    for _, m in ipairs(modes) do visible[m.key] = true if m.key == AS.mode then here = true end end
+    if not here then AS.mode = modes[1].key end
+    local x = 8
+    for _, t in ipairs(panel.tabs) do
+        t:SetShown(visible[t.mode] and true or false)
+        if visible[t.mode] then
+            t:ClearAllPoints()
+            t:SetPoint("TOPLEFT", panel, "TOPLEFT", x, -6)
+            x = x + t:GetWidth() + 10
+        end
+        t:SetAlpha(t.mode == AS.mode and 1 or 0.55)
+    end
     local list = AS.Rows()
     for i = 1, AS.ROWS do Fill(i, list[i]) end
     local empty = { sell = "Nichts zu verkaufen.", own = "Keine eigenen Auktionen.",
-        shop = "Die Einkaufsliste ist leer – Rezepte kommen auf der Berufsseite dazu." }
+        shop = "Die Einkaufsliste ist leer – Rezepte kommen auf der Berufsseite dazu.",
+        sim = "Kein Upgrade mit bekanntem Preis. Scanne das Auktionshaus (Knopf oben), dann steht hier je Platz das beste." }
     panel.empty:SetText(empty[AS.mode])
     panel.empty:SetShown(#list == 0)
 end
@@ -415,10 +475,15 @@ function AS.RefreshSoon() AS.soon = nil AS.Refresh() end
 ev:SetScript("OnEvent", K.Measured("Verkaufen", OnEvent))
 AS.OnEvent = OnEvent
 
+-- Oeffnen, Schliessen und Namen nachladen immer: ob der Reiter "Sim"
+-- da ist, steht erst fest, wenn das Ergebnis und die Stufe bekannt sind.
+for _, e in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "GET_ITEM_INFO_RECEIVED" }) do
+    pcall(ev.RegisterEvent, ev, e)
+end
 function AS.Apply()
     local on = Get("ahSell") or Get("ahUndercut")
-    for _, e in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "BAG_UPDATE_DELAYED", "OWNED_AUCTIONS_UPDATED",
-        "GET_ITEM_INFO_RECEIVED", "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED" }) do
+    for _, e in ipairs({ "BAG_UPDATE_DELAYED", "OWNED_AUCTIONS_UPDATED",
+        "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED" }) do
         if on then pcall(ev.RegisterEvent, ev, e) else pcall(ev.UnregisterEvent, ev, e) end
     end
     AS.Refresh()
