@@ -50,6 +50,11 @@ local defaults = {
     raidEnabled = true,
     raidHorizontal = false,     -- 6.27.2.0: Gruppen des Schlachtzugs als Zeilen statt Spalten
     raidWidth = 88, raidHeight = 40, raidSpacing = 3,
+    -- 1.1.20.0 (Spieler, Bild aus dem Alteractal: "Das ist viel zu viel.
+    -- Besser waere 4 Gruppen in 2 Reihen"): nach so vielen Gruppen bricht
+    -- der Schlachtzug um - untereinander in eine neue Reihe, nebeneinander
+    -- in eine neue Spalte. 8 = alles in einer Reihe wie bis 1.1.19.0.
+    raidGroupsPerRow = 4,
 
     classColor  = true,
     healthColor = K.ColorDefault("healthFallback"),
@@ -468,9 +473,12 @@ function Btn:Layout(w, h)
     c.border:SetColor(bc.r, bc.g, bc.b, 1)
 
     K.SetFont(c.name, Opt("nameSize"))
-    K.SetFont(c.status, math.max(8, Opt("nameSize") - 2))
+    local fs = math.max(8, Opt("nameSize") - 2)
+    K.SetFont(c.status, fs)
     -- Name oben links (hinter Rolle/Krone), Leben oben rechts, eine Zeile.
-    self._wcSW = math.max(26, math.floor(w * 0.3))
+    -- 1.1.20.0 (Bild aus dem Alteractal: "10…" in jedem Rahmen): "100%"
+    -- braucht bei 9 Punkt gut 30 Einheiten - 26 schnitt es ab.
+    self._wcSW = math.max(26, math.floor(w * 0.3), math.ceil(fs * 3.4))
     c.status:SetWidth(self._wcSW)
     self._wcW = w
     self:PlaceName()
@@ -957,7 +965,49 @@ end
 -- Sortierung (1.0.6.20). Nur Attribute des Kopfrahmens - kein Schnipsel.
 GF.SORT_TEXT = { group = "Nach Gruppe", role = "Nach Rolle (Tank, Heiler, Schaden)", class = "Nach Klasse", name = "Nach Name" }
 GF.CLASS_ORDER = "WARRIOR,PALADIN,PRIEST,DRUID,SHAMAN,MAGE,WARLOCK,HUNTER,ROGUE"
+-- Schlachtzug in Bloecken (1.1.20.0): wie viele Gruppen je Reihe, wie
+-- viele Reihen (bei "nebeneinander": je Spalte, wie viele Spalten).
+function GF.RaidBlocks()
+    local per = math.floor(tonumber(Opt("raidGroupsPerRow")) or 8)
+    per = math.max(1, math.min(8, per))
+    return per, math.ceil(8 / per)
+end
+-- Nach Gruppe: ein Kopfrahmen je Gruppe; sonst einer fuer alle.
+function GF.RaidMode()
+    return (Opt("raidSort") or "group") == "group" and "group" or "list"
+end
+-- Linke obere Ecke von Gruppe g (1..8) im Anker, und die Groesse des
+-- Ganzen. Ein Block (Reihe oder Spalte von Gruppen) hat Luft zum naechsten.
+function GF.RaidGap(sp) return sp + 6 end
+function GF.RaidGroupOffset(g, w, ht, sp)
+    local per = GF.RaidBlocks()
+    local i = g - 1
+    local inBlock, block = i % per, math.floor(i / per)
+    local gap = GF.RaidGap(sp)
+    if Opt("raidHorizontal") then
+        -- Gruppe = Zeile aus fuenf; Bloecke nebeneinander.
+        return block * (5 * w + 4 * sp + gap), -inBlock * (ht + sp)
+    end
+    -- Gruppe = Spalte aus fuenf; Bloecke untereinander.
+    return inBlock * (w + sp), -block * (5 * ht + 4 * sp + gap)
+end
+function GF.RaidSize(w, ht, sp)
+    local per, blocks = GF.RaidBlocks()
+    local gap = GF.RaidGap(sp)
+    if Opt("raidHorizontal") then
+        return blocks * (5 * w + 4 * sp) + (blocks - 1) * gap, per * ht + (per - 1) * sp
+    end
+    return per * w + (per - 1) * sp, blocks * (5 * ht + 4 * sp) + (blocks - 1) * gap
+end
+
 function GF.SortAttributes(kind, h)
+    if h and h._wcGroup then
+        -- Kopfrahmen einer Gruppe: nur sie, in der Reihenfolge des Spiels.
+        h:SetAttribute("groupFilter", tostring(h._wcGroup))
+        h:SetAttribute("groupBy", nil)
+        h:SetAttribute("sortMethod", "INDEX")
+        return
+    end
     if kind == "tank" then
         h:SetAttribute("groupBy", nil)
         h:SetAttribute("sortMethod", "NAME")
@@ -1003,6 +1053,17 @@ local function LayoutAttributes(kind, h)
         h:SetAttribute("yOffset", horiz and 0 or -sp)
         h:SetAttribute("columnSpacing", sp)
         h:SetAttribute("columnAnchorPoint", horiz and "TOP" or "LEFT")
+        -- Ein Kopfrahmen je Gruppe (1.1.20.0) zeigt genau seine fuenf;
+        -- die Liste (nach Rolle, Klasse, Name) bricht nach "per" Spalten
+        -- um: so belegt sie dieselbe Flaeche wie die Gruppen.
+        local per, blocks = GF.RaidBlocks()
+        if h._wcGroup then
+            h:SetAttribute("unitsPerColumn", 5)
+            h:SetAttribute("maxColumns", 1)
+        else
+            h:SetAttribute("unitsPerColumn", 5 * blocks)
+            h:SetAttribute("maxColumns", per)
+        end
     else
         local horiz = Opt("partyHorizontal")
         h:SetAttribute("point", horiz and "LEFT" or "TOP")
@@ -1017,28 +1078,41 @@ local function Configure(kind)
     local anchor = anchors[kind]
     if not anchor then return end
     local w, ht, sp = Opt(kind .. "Width"), Opt(kind .. "Height"), Opt(kind .. "Spacing")
+    if kind == "raid" and hd and hd.mode ~= GF.RaidMode() then
+        -- Sortierung zwischen "nach Gruppe" und Liste gewechselt: der
+        -- andere Satz Kopfrahmen (erst jetzt angelegt), der alte ruht.
+        GF.SwitchRaidMode()
+        hd = headers[kind]
+    end
     if hd then
-        local h = hd.header
-        for _, b in ipairs(Children(h, hd.max)) do
-            Style(b)
-            b:SetSize(w, ht)
-            b:Layout(w, ht)
-            b:Refresh()
+        for _, one in ipairs(hd.list or { hd }) do
+            local h = one.header
+            for _, b in ipairs(Children(h, one.max)) do
+                Style(b)
+                b:SetSize(w, ht)
+                b:Layout(w, ht)
+                b:Refresh()
+            end
+            LayoutAttributes(kind, h)
         end
-        LayoutAttributes(kind, h)
     end
     if kind == "tank" then
         anchor:SetSize(w, 5 * ht + 4 * sp)
-    elseif kind == "raid" and Opt("raidHorizontal") then
-        anchor:SetSize(5 * w + 4 * sp, 8 * ht + 7 * sp)
     elseif kind == "raid" then
-        anchor:SetSize(8 * w + 7 * sp, 5 * ht + 4 * sp)
+        anchor:SetSize(GF.RaidSize(w, ht, sp))
     elseif Opt("partyHorizontal") then
         anchor:SetSize(5 * w + 4 * sp, ht)
     else
         anchor:SetSize(w, 5 * ht + 4 * sp)
     end
-    if hd then
+    if hd and hd.list then
+        for g, one in ipairs(hd.list) do
+            local x, y = 0, 0
+            if hd.mode == "group" then x, y = GF.RaidGroupOffset(g, w, ht, sp) end
+            one.header:ClearAllPoints()
+            one.header:SetPoint("TOPLEFT", anchor, "TOPLEFT", x, y)
+        end
+    elseif hd then
         hd.header:ClearAllPoints()
         hd.header:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, 0)
     end
@@ -1059,8 +1133,75 @@ local function Anchor(kind)
     return anchor
 end
 
+-- Ein Kopfrahmen. Alle Knoepfe JETZT anlegen (ausserhalb des Kampfes):
+-- ohne initialConfigFunction koennte ein im Kampf angelegter Knopf weder
+-- Groesse noch Klick-Attribute bekommen.
+local function NewRaidHeader(name, group, max)
+    local h = CreateFrame("Frame", name, UIParent, "SecureGroupHeaderTemplate")
+    h:SetAttribute("template", "SecureUnitButtonTemplate")
+    h:SetAttribute("templateType", "Button")
+    h:SetAttribute("sortMethod", "INDEX")
+    h:SetAttribute("showRaid", true)
+    h._wcGroup = group
+    if not group then
+        h:SetAttribute("groupBy", "GROUP")
+        h:SetAttribute("groupingOrder", "1,2,3,4,5,6,7,8")
+    end
+    LayoutAttributes("raid", h)
+    h:SetAttribute("startingIndex", -(max - 1))
+    h:Show()
+    h:SetAttribute("startingIndex", 1)
+    return { header = h, max = max }
+end
+
+-- Schlachtzug (1.1.20.0): nach Gruppe acht Kopfrahmen zu je fuenf (jeder
+-- an seinem Platz im Raster), sonst einer fuer alle vierzig. Zusammen
+-- immer vierzig Knoepfe - der Speicher bleibt, wie er war (1.0.8.26).
+local raidSets = {}
+local function BuildRaidSet(mode)
+    if raidSets[mode] then return raidSets[mode] end
+    local list = {}
+    if mode == "group" then
+        for g = 1, 8 do
+            list[g] = NewRaidHeader("WeintCodexRaidGroup" .. g, g, 5)
+        end
+    else
+        list[1] = NewRaidHeader("WeintCodexRaidHeader", nil, 40)
+    end
+    local set = { header = list[1].header, list = list, mode = mode, anchor = Anchor("raid"), max = 40 }
+    raidSets[mode] = set
+    return set
+end
+local RAID_SHOW = "[group:raid] show; hide"
+local function RaidVisibility(set, on)
+    if not _G.RegisterStateDriver then return end
+    for _, one in ipairs(set.list) do
+        _G.RegisterStateDriver(one.header, "visibility", on and RAID_SHOW or "hide")
+    end
+end
+function GF.ActiveRaid() return headers.raid end
+function GF.SwitchRaidMode()
+    local old = headers.raid
+    if not old or K.InCombat() then return end
+    local want = GF.RaidMode()
+    if old.mode == want then return end
+    RaidVisibility(old, false)
+    local set = BuildRaidSet(want)
+    headers.raid = set
+    RaidVisibility(set, true)
+    Remap()
+    GF.ApplyClicks()
+end
+
 local function CreateHeader(kind)
     if headers[kind] then return end
+    if kind == "raid" then
+        local set = BuildRaidSet(GF.RaidMode())
+        headers.raid = set
+        Configure("raid")
+        RaidVisibility(set, true)
+        return
+    end
     local isRaid = (kind == "raid")
     local isTank = (kind == "tank")
     local name = isTank and "WeintCodexTankHeader" or (isRaid and "WeintCodexRaidHeader" or "WeintCodexPartyHeader")
@@ -1191,7 +1332,12 @@ function GF.ShowTest(on, n)
         b:ClearAllPoints()
         local slot, grp = (i - 1) % 5, math.floor((i - 1) / 5)
         if kind == "party" then slot, grp = i - 1, 0 end
-        if horiz then
+        if kind == "raid" then
+            -- Wie die echten Gruppen: Platz der Gruppe im Raster (1.1.20.0).
+            local gx, gy = GF.RaidGroupOffset(grp + 1, w, ht, sp)
+            if horiz then gx = gx + slot * (w + sp) else gy = gy - slot * (ht + sp) end
+            b:SetPoint("TOPLEFT", hd.anchor, "TOPLEFT", gx, gy)
+        elseif horiz then
             b:SetPoint("TOPLEFT", hd.anchor, "TOPLEFT", slot * (w + sp), -grp * (ht + sp))
         else
             b:SetPoint("TOPLEFT", hd.anchor, "TOPLEFT", grp * (w + sp), -slot * (ht + sp))
@@ -1584,6 +1730,10 @@ K.Register({
             B:Row({ type = "slider", label = "Abstand", key = "raidSpacing", min = 0, max = 12, step = 1, format = px, disabled = off },
                   { type = "toggle", label = "Gruppen nebeneinander", key = "raidHorizontal", disabled = off,
                     description = "Aus: jede Gruppe eine Spalte (senkrecht). An: jede Gruppe eine Zeile (waagerecht). Gilt auch für die Rahmen des Spiels." })
+            B:Row({ type = "slider", label = "Umbruch nach … Gruppen", key = "raidGroupsPerRow", min = 1, max = 8, step = 1,
+                    format = function(v) return string.format("%d", v) end, disabled = off,
+                    description = "So viele Gruppen stehen nebeneinander, dann geht es in einer neuen Reihe weiter (bei „Gruppen nebeneinander“: in einer neuen Spalte). 4 = vierzig Spieler in zwei Reihen, 8 = alle in einer." },
+                  { type = "empty" })
             B:Row({ type = "dropdown", label = "Sortierung", key = "raidSort", disabled = off, items = {
                         { value = "group", text = GF.SORT_TEXT.group }, { value = "role", text = GF.SORT_TEXT.role },
                         { value = "class", text = GF.SORT_TEXT.class }, { value = "name", text = GF.SORT_TEXT.name } } },

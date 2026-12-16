@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.20.0",
+        date    = "16.12.2026",
+        notes   = {
+            "|cff7C6CFFSchlachtzug in zwei Reihen|r: im Schlachtfeld und im 40er-Schlachtzug stehen jetzt vier Gruppen nebeneinander und die anderen vier darunter, statt acht in einer langen Reihe. Wie viele Gruppen je Reihe, stellst du unter Gruppenrahmen → Schlachtzug ein („Umbruch nach … Gruppen“, 8 = wie bisher).",
+            "|cff7C6CFFDie Lebensanzeige passt wieder in den Rahmen|r: statt „10…“ steht dort wieder „100%“.",
+            "|cff7C6CFFDie Gegnerliste im Schlachtfeld ist lesbar|r: die Namen lagen unter den farbigen Balken. Oben steht jetzt „Gegnerisches Team“ und was ein Klick tut, und die Liste liegt nicht mehr auf der Questliste, sondern links daneben. Abschalten unter Komfort → PvP.",
+        },
+    },
+    {
         version = "1.1.19.0",
         date    = "16.12.2026",
         notes   = {

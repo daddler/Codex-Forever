@@ -300,15 +300,19 @@ local function BuildArena()
         local row = BarRow(b, PV.ROW_W, PV.ROW_H)
         row.bar:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
         b.bar = row.bar
-        b.name = K.NewText(b, 11, "OVERLAY")
+        -- Schrift auf dem Balken, nicht auf dem Knopf (1.1.20.0): der
+        -- Balken ist ein Kindrahmen und lag ueber allem, was der Knopf
+        -- selbst zeichnet - die Namen waren nur zu ahnen.
+        b.name = K.NewText(b.bar, 11, "OVERLAY")
         b.name:SetPoint("LEFT", b, "LEFT", 6, 0)
         b.name:SetPoint("RIGHT", b, "RIGHT", -60, 0)
         b.name:SetJustifyH("LEFT")
         b.name:SetWordWrap(false)
-        b.spec = K.NewText(b, 10, "OVERLAY")
+        b.spec = K.NewText(b.bar, 10, "OVERLAY")
         b.spec:SetPoint("RIGHT", b, "RIGHT", -24, 0)
         b.spec:SetJustifyH("RIGHT")
         b.healer = CreateFrame("Frame", nil, b)
+        if b.healer.SetFrameLevel and b.bar.GetFrameLevel then b.healer:SetFrameLevel(b.bar:GetFrameLevel() + 2) end
         b.healer:SetSize(16, 16)
         b.healer:SetPoint("RIGHT", b, "RIGHT", -4, 0)
         local g = C.green or { 0.2, 0.78, 0.48 }
@@ -462,31 +466,53 @@ function PV.ScoreRows()
     return out
 end
 
+PV.BG_TOP = 32
+function PV.BgHead(n)
+    return "Gegnerisches Team (" .. n .. ")"
+end
+function PV.BgSub(n)
+    local s = "Heiler oben · Klick: ins Ziel"
+    if n > PV.BG_ROWS then s = s .. " · " .. PV.BG_ROWS .. " von " .. n end
+    return s
+end
+
 local function BuildBg()
     if bg then return bg end
     bg = CreateFrame("Frame", "WeintCodexBgEnemies", UIParent)
-    bg:SetSize(PV.ROW_W, 20 + PV.BG_ROWS * (PV.ROW_H - 6 + 2))
+    bg:SetSize(PV.ROW_W, PV.BG_TOP + PV.BG_ROWS * (PV.ROW_H - 6 + 2))
     bg.kachel = K.Kachel(bg, { shadow = 4 })
+    -- Was die Liste ist, steht drauf (1.1.20.0, Spieler: "keine Ahnung,
+    -- was das sein soll").
     bg.head = K.NewText(bg, 11, "OVERLAY")
     bg.head:SetPoint("TOPLEFT", bg, "TOPLEFT", 6, -5)
+    bg.head:SetPoint("RIGHT", bg, "RIGHT", -6, 0)
+    bg.head:SetJustifyH("LEFT")
+    bg.head:SetWordWrap(false)
+    bg.sub = K.NewText(bg, 9, "OVERLAY")
+    bg.sub:SetPoint("TOPLEFT", bg.head, "BOTTOMLEFT", 0, -2)
+    bg.sub:SetPoint("RIGHT", bg, "RIGHT", -6, 0)
+    bg.sub:SetJustifyH("LEFT")
+    bg.sub:SetWordWrap(false)
+    local m = C.textMuted or { 0.6, 0.6, 0.65 }
+    bg.sub:SetTextColor(m[1], m[2], m[3], 1)
     bg.rows = {}
     local h = PV.ROW_H - 6
     for i = 1, PV.BG_ROWS do
         local ok, b = pcall(CreateFrame, "Button", "WeintCodexBgEnemy" .. i, bg, "SecureActionButtonTemplate")
         if not ok or not b then b = CreateFrame("Button", nil, bg) end
         b:SetSize(PV.ROW_W - 8, h)
-        b:SetPoint("TOPLEFT", bg, "TOPLEFT", 4, -20 - (i - 1) * (h + 2))
+        b:SetPoint("TOPLEFT", bg, "TOPLEFT", 4, -PV.BG_TOP - (i - 1) * (h + 2))
         if b.RegisterForClicks then b:RegisterForClicks("AnyUp") end
         b:SetAttribute("type1", "macro")
         local row = BarRow(b, PV.ROW_W - 8, h)
         row.bar:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
         b.bar = row.bar
-        b.name = K.NewText(b, 10, "OVERLAY")
+        b.name = K.NewText(b.bar, 10, "OVERLAY")
         b.name:SetPoint("LEFT", b, "LEFT", 4, 0)
         b.name:SetPoint("RIGHT", b, "RIGHT", -70, 0)
         b.name:SetJustifyH("LEFT")
         b.name:SetWordWrap(false)
-        b.spec = K.NewText(b, 9, "OVERLAY")
+        b.spec = K.NewText(b.bar, 9, "OVERLAY")
         b.spec:SetPoint("RIGHT", b, "RIGHT", -4, 0)
         b.spec:SetJustifyH("RIGHT")
         b:SetScript("OnEnter", function(self)
@@ -521,7 +547,8 @@ end
 function PV.FillBg(list, test)
     local f = BuildBg()
     if K.InCombat() then return false end
-    f.head:SetText("Gegner: " .. #list .. (#list > PV.BG_ROWS and (" (" .. PV.BG_ROWS .. " gezeigt)") or ""))
+    f.head:SetText(PV.BgHead(#list))
+    f.sub:SetText(PV.BgSub(#list))
     local h = PV.ROW_H - 6
     local shown = 0
     for i, b in ipairs(f.rows) do
@@ -542,7 +569,7 @@ function PV.FillBg(list, test)
             b:Hide()
         end
     end
-    f:SetHeight(24 + math.max(shown, 1) * (h + 2))
+    f:SetHeight(PV.BG_TOP + 4 + math.max(shown, 1) * (h + 2))
     return true
 end
 
@@ -706,7 +733,7 @@ local function Build(B)
     B:Section("Arena", "Gegnerrahmen für bis zu fünf Gegner: Name, Leben und Klasse, in der Vorbereitung die Spezialisierung, wenn das Spiel sie nennt. Links ins Ziel, rechts Fokus. Verschieben über „Rahmen entsperren“.")
     B:Row({ type = "toggle", label = "Gegnerrahmen in der Arena", key = "pvpArena" },
           { type = "empty" })
-    B:Section("Schlachtfeld", "Die Gegner aus der Punktetafel – schon vor dem Start. Klick nimmt sie ins Ziel, sobald sie in Sichtweite sind; Leben, wenn sie eine Plakette haben. Heiler stehen oben.")
+    B:Section("Schlachtfeld", "Eine Liste „Gegnerisches Team“: die Spieler der anderen Seite aus der Punktetafel, schon vor dem Start. Klick nimmt sie ins Ziel, sobald sie in Sichtweite sind; Leben, wenn sie eine Plakette haben. Heiler stehen oben, höchstens fünfzehn Zeilen.")
     B:Row({ type = "toggle", label = "Gegnerliste im Schlachtfeld", key = "pvpBg" },
           { type = "empty" })
     B:Section("Heiler", "Ein grünes Kreuz über gegnerischen Heilern. Spieler: nach ihrer Spezialisierung (Arena, Schlachtfeld). Gegner in Instanzen: sobald sie einen Heilzauber wirken – ein Gegner, der nie heilt, bekommt keins.")

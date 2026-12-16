@@ -28522,6 +28522,14 @@ do
                        { name = "B", short = "B", class = "WARRIOR" } }
         Check(PV.FillBg(list) == true and PV.bg.rows[1]:GetAttribute("macrotext1") == "/targetexact A-Realm", "PvP: Klick nimmt per Name ins Ziel")
         Check(not PV.bg.rows[3]:IsShown(), "PvP: leere Zeilen versteckt")
+        -- 1.1.20.0: Schrift ueber dem Balken, Name der Liste, Platz neben der Questliste.
+        Check(PV.bg.rows[1].name._parent == PV.bg.rows[1].bar or PV.bg.rows[1].name:GetParent() == PV.bg.rows[1].bar,
+            "PvP: Namen liegen unter dem Balken")
+        Check(PV.bg.head:GetText() == "Gegnerisches Team (2)" and PV.bg.sub:GetText():find("Klick: ins Ziel", 1, true),
+            "PvP: Liste sagt nicht, was sie ist")
+        Check(PV.BgSub(40):find("15 von 40", 1, true) ~= nil, "PvP: wie viele gezeigt")
+        local bl = K.Layout("bgenemies")
+        Check(bl.point == "TOPRIGHT" and bl.x <= -480, "PvP: Liste liegt auf der Questliste")
         local layout = K.Layout("arenaframes")
         Check(layout and K.Layout("bgenemies") and K.Layout("rollwatch"), "PvP: Plaetze im Layout")
         Check(K.Get("comfort", "pvpAlert") == true, "PvP: Feindmeldung ab Werk an (1.10.29.0)")
@@ -31282,10 +31290,63 @@ do
         local oldR = _G.IsInRaid
         _G.IsInRaid = function() return false end
         GF.EnsureRaid()
-        assert(_G.WeintCodexRaidHeader ~= nil, "EnsureRaid legt nicht an")
+        assert(_G.WeintCodexRaidGroup1 ~= nil and _G.WeintCodexRaidGroup8 ~= nil, "EnsureRaid legt nicht an")
         _G.IsInRaid = oldR
     end)
     Check(ok, "Gruppenrahmen: Schlachtzug erst bei Bedarf" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.20.0 (Bild aus dem Alteractal: acht Gruppen nebeneinander, "viel zu
+-- viel"): nach vier Gruppen eine neue Reihe; je Gruppe ein Kopfrahmen,
+-- die Liste nach Rolle bricht genauso um; "100%" passt in den Rahmen.
+do
+    local GF = WeintCodex.UIGroupFrames
+    local K = WeintCodex.UIKit
+    local ok, err = pcall(function()
+        assert(K.Module("groupframes").defaults.raidGroupsPerRow == 4, "ab Werk nicht vier Gruppen je Reihe")
+        assert(K.Get("groupframes", "raidSort") == "group" and K.Get("groupframes", "raidHorizontal") == false, "Ausgangslage")
+        local set = GF.ActiveRaid()
+        assert(set and set.mode == "group" and #set.list == 8, "nicht acht Kopfrahmen nach Gruppe")
+        for g, one in ipairs(set.list) do
+            local h = one.header
+            assert(h:GetAttribute("groupFilter") == tostring(g), "Gruppe " .. g .. " zeigt nicht nur sich")
+            assert(h:GetAttribute("unitsPerColumn") == 5 and h:GetAttribute("maxColumns") == 1, "Gruppe " .. g .. " nicht fuenf in einer Spalte")
+        end
+        -- 88 x 40, Abstand 3: vier Spalten, zwei Bloecke mit Luft.
+        local x4, y4 = GF.RaidGroupOffset(4, 88, 40, 3)
+        local x5, y5 = GF.RaidGroupOffset(5, 88, 40, 3)
+        assert(x4 == 273 and y4 == 0, "Gruppe 4 nicht oben rechts: " .. x4 .. "," .. y4)
+        assert(x5 == 0 and y5 == -(5 * 40 + 4 * 3 + 9), "Gruppe 5 nicht unter Gruppe 1: " .. x5 .. "," .. y5)
+        local w, h = GF.RaidSize(88, 40, 3)
+        assert(w == 361 and h == 433, "Flaeche: " .. w .. "x" .. h)
+        -- Gruppe 1 sitzt oben links am Anker, Gruppe 5 darunter.
+        local _, _, _, gx, gy = set.list[5].header:GetPoint(1)
+        if gx ~= nil then assert(gx == 0 and gy == y5, "Gruppe 5 nicht an ihrem Platz") end
+        -- Nebeneinander: Gruppe = Zeile, nach vier Gruppen eine neue Spalte.
+        K.Set("groupframes", "raidHorizontal", true)
+        local hx2, hy2 = GF.RaidGroupOffset(2, 88, 40, 3)
+        local hx5, hy5 = GF.RaidGroupOffset(5, 88, 40, 3)
+        assert(hx2 == 0 and hy2 == -43 and hx5 == 5 * 88 + 12 + 9 and hy5 == 0, "nebeneinander falsch umgebrochen")
+        K.Set("groupframes", "raidHorizontal", false)
+        -- Acht je Reihe: wie bis 1.1.19.0.
+        K.Set("groupframes", "raidGroupsPerRow", 8)
+        local w8, h8 = GF.RaidSize(88, 40, 3)
+        assert(w8 == 8 * 88 + 7 * 3 and h8 == 5 * 40 + 4 * 3, "acht je Reihe nicht wie frueher")
+        K.Set("groupframes", "raidGroupsPerRow", 4)
+        -- Nach Rolle: ein Kopfrahmen fuer alle, zehn je Spalte, vier Spalten.
+        K.Set("groupframes", "raidSort", "role")
+        local list = GF.ActiveRaid()
+        assert(list.mode == "list" and _G.WeintCodexRaidHeader ~= nil, "Liste nach Rolle nicht angelegt")
+        local lh = list.list[1].header
+        assert(lh:GetAttribute("unitsPerColumn") == 10 and lh:GetAttribute("maxColumns") == 4, "Liste bricht nicht wie die Gruppen um")
+        assert(lh:GetAttribute("groupBy") == "ASSIGNEDROLE", "Liste nicht nach Rolle")
+        K.Set("groupframes", "raidSort", "group")
+        assert(GF.ActiveRaid() == set, "zurueck nach Gruppe: nicht derselbe Satz")
+        -- Lebensanzeige: Platz fuer "100%".
+        local b = GF.buttons[1]
+        assert(b and b._wcSW and b._wcSW >= 30, "Platz fuer 100% zu schmal: " .. tostring(b and b._wcSW))
+    end)
+    Check(ok, "Gruppenrahmen: Schlachtzug in Reihen zu vier Gruppen" .. (ok and "" or (": " .. tostring(err))))
 end
 
 do

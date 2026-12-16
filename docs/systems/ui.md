@@ -975,6 +975,22 @@ Seit 6.2.0.0:
   Rahmen statt des Balkens. Nur außerhalb des Kampfes neu bestimmt
   (`GX.SIDE_EVERY`, und bei jedem vollen Durchlauf); `/wcui gruppe` zählt
   die Seiten. Im Spiel ungeprüft.
+* **Schlachtzug in Blöcken** (1.1.20.0, `groupframes.raidGroupsPerRow`,
+  ab Werk 4; Spieler mit Bild aus dem Alteractal: „Das ist viel zu viel.
+  Besser wäre 4 Gruppen in 2 Reihen“). Ein `SecureGroupHeader` kann seine
+  Spalten nicht in Reihen umbrechen. Deshalb nach Gruppe **ein Kopfrahmen
+  je Gruppe** (`WeintCodexRaidGroup1..8`, `groupFilter = g`, fünf Knöpfe),
+  jeder an seinem festen Platz (`GF.RaidGroupOffset`): untereinander
+  (Gruppe = Spalte) neue Reihe nach `per` Gruppen, nebeneinander (Gruppe =
+  Zeile) neue Spalte; zwischen den Blöcken `sp + 6` Luft. Leere Gruppen
+  behalten ihren Platz. Nach Rolle/Klasse/Name **ein** Kopfrahmen
+  (`WeintCodexRaidHeader`) mit `unitsPerColumn = 5 × Blöcke` und
+  `maxColumns = per` – dieselbe Fläche. Beide Sätze haben zusammen vierzig
+  Knöpfe wie zuvor; der andere Satz entsteht erst beim Wechsel der
+  Sortierung (`GF.SwitchRaidMode`, außerhalb des Kampfes), der alte ruht
+  (`visibility` = `hide`) bis zum Neuladen. Gilt nur für die eigenen
+  Rahmen. Seit derselben Fassung ist die Spalte der Lebensanzeige mindestens
+  `Schriftgröße × 3,4` breit – bei 88 Breite stand „10…“ statt „100%“.
 * **Gruppenrahmen des Spiels** (6.6.0.9, `ui/gamegroup.lua`, Einstellung
   `groupframes.source` = `game` | `own`, Standard `game`). Beta-Test:
   „Schilde, Buffs, HoTs werden im Gruppenframe nicht angezeigt“. Die
@@ -5393,6 +5409,7 @@ Das Fenster zeigt die letzten vier Gegenstände und schließt 30 s nach der letz
   - Gezeigt werden 15 geschützte Makroknöpfe mit `/targetexact Name`. Belegt werden sie nur außerhalb des Kampfes.
   - Leben gibt es nur über eine sichtbare Einheit: Plakette, Ziel oder Fokus.
   - Die Punktetafel wird alle 5 s angefordert.
+  - Seit 1.1.20.0 (Spieler mit Bild aus dem Alteractal: „keine Ahnung, was das sein soll“): Kopf „Gegnerisches Team (n)“, darunter „Heiler oben · Klick: ins Ziel“ und „15 von n“. Name und Spezialisierung hängen am **Balken**, nicht am Knopf: der Balken ist ein Kindrahmen und lag über der Schrift (in der Arena ebenso). Platz `bgenemies`/`arenaframes` oben an der Kante der Questliste, links neben den Boss-/Arenarahmen des Spiels (`TOPRIGHT`, −500/−305) – vorher lag die Liste mitten auf der Questliste.
 - **Heiler:**
   - Spieler bekommen das Kreuz nur nach ihrer Rolle: Spezialisierung aus der Arena, oder Talentbaum aus der Punktetafel über `data/specs.lua`. Ohne diese Angabe gibt es kein Kreuz, und „Wilder Kampf“ bleibt ohne Rolle.
   - Gegner in Instanzen bekommen es nach einem gewirkten Zauber, dessen Beschreibung (`C_Spell.GetSpellDescription`) „heil“ oder „heal“ enthält.

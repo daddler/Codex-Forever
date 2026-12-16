@@ -139,8 +139,12 @@ K.LAYOUT = {
     dispelbar       = { point = "TOPLEFT",     relPoint = "TOPLEFT", x = 20, y = -200 },
     -- PvP (ui/pvpframes.lua, 1.6.0.0): Gegner rechts, wie das Spiel sie
     -- zeigt; Arena oben, Schlachtfeld darunter (nie beide zugleich).
-    arenaframes     = { point = "RIGHT",       relPoint = "RIGHT", x = -120, y = 140 },
-    bgenemies       = { point = "RIGHT",       relPoint = "RIGHT", x = -120, y = 60 },
+    -- 1.1.20.0 (Bild aus dem Alteractal: die Liste lag auf der
+    -- Questliste): oben an der Kante der Questliste (TRACK_Y = -305), links
+    -- neben dem Platz, den Boss- und Arenarahmen des Spiels belegen
+    -- (K.GAME_LAYOUT "boss"/"arena": TRACK_X - 270 = -296, gut 200 breit).
+    arenaframes     = { point = "TOPRIGHT",    relPoint = "TOPRIGHT", x = -500, y = -305 },
+    bgenemies       = { point = "TOPRIGHT",    relPoint = "TOPRIGHT", x = -500, y = -305 },
     -- Herstellzeit (ui/crafttimer.lua, 6.88.0.0): unter der Flugzeit.
     crafttimer      = { point = "TOP",         relPoint = "TOP", x = 0, y = -276 },
     -- Fluestern (ui/messenger.lua, 6.19.0.0): das Fenster links ueber dem Chat.

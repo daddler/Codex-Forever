@@ -9,6 +9,22 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.20.0] – 2026-12-16
+
+Zwei Bilder aus dem Alteractal: die Schlachtzugsrahmen („Das ist viel zu viel. Besser wäre 4 Gruppen in 2 Reihen oder so“) und die Gegnerliste („keine Ahnung, was das sein soll“).
+
+### Geändert
+- **Schlachtzug in Blöcken** (`ui/groupframes.lua`): neue Einstellung `raidGroupsPerRow` (ab Werk 4, 1–8; 8 = wie bis 1.1.19.0). Nach Gruppe sortiert gibt es jetzt einen Kopfrahmen je Gruppe (`WeintCodexRaidGroup1..8`, `groupFilter`), jeder an seinem Platz im Raster (`GF.RaidGroupOffset`, `GF.RaidSize`) – leere Gruppen behalten ihren Platz. Nach Rolle, Klasse oder Name bleibt es ein Kopfrahmen (`WeintCodexRaidHeader`), der nach derselben Zahl Spalten umbricht (`unitsPerColumn = 5 × Blöcke`, `maxColumns = je Reihe`), also dieselbe Fläche belegt. Zusammen weiter vierzig Knöpfe; wer die Sortierung zwischen „nach Gruppe“ und Liste wechselt, bekommt den anderen Satz erst dann (`GF.SwitchRaidMode`), der alte ruht bis zum Neuladen. Testmodus zeichnet dasselbe Raster.
+- **Gegnerliste im Schlachtfeld** (`ui/pvpframes.lua`): Kopf „Gegnerisches Team (n)“ und Zeile „Heiler oben · Klick: ins Ziel · 15 von n“; Platz `bgenemies`/`arenaframes` links neben Boss-/Arenarahmen des Spiels an der Oberkante der Questliste (`TOPRIGHT`, −500/−305) statt rechts mitten auf der Questliste.
+
+### Behoben
+- **Namen in der Gegnerliste und in den Arenarahmen unsichtbar**: die Schrift lag auf dem Knopf, der Balken ist ein Kindrahmen darüber. Schrift jetzt auf dem Balken, Heilerkreuz der Arena darüber.
+- **„10…“ statt „100%“** in jedem Schlachtzugsrahmen: die Spalte der Lebensanzeige war bei 88 Breite 26 Einheiten schmal; jetzt mindestens so breit, wie „100%“ in der eingestellten Schrift braucht (`fs × 3,4`).
+
+### Bekannt
+- Im Spiel nicht geprüft. Mit den Rahmen des Spiels (Einstellung „Rahmen: des Spiels“) gilt der Umbruch nicht – das Spiel bietet dafür keine Einstellung, die WeintCodex setzen könnte.
+- Im Alteractal zeigt die Gegnerliste höchstens 15 von 40 – Heiler zuerst. Wer sie dort nicht braucht, schaltet sie unter Komfort → PvP ab.
+
 ## [1.1.19.0] – 2026-12-16
 
 Wunsch: „im Dungeon Journal ist auf einer Instanzkarte auch eingezeichnet, wenn man irgendwo Quests machen muss – das wäre für meine Karten in Codex auch gut“.
