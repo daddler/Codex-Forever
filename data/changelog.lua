@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.20.1",
+        date    = "16.12.2026",
+        notes   = {
+            "|cff7C6CFF„Die Nachricht von … ist möglicherweise anstößig“|r kommt bei Freunden und deiner Gilde nicht mehr. Das ist nicht der Schimpfwortfilter, sondern eine eigene Einstellung des Spiels, für die es in Forever keine Auswahl im Menü gibt. Einstellen unter Komfort → Bequem → Erweitert: nur Freunde, Freunde und Gilde, niemand – oder wie im Spiel. Gilt für neue Nachrichten.",
+        },
+    },
+    {
         version = "1.1.20.0",
         date    = "16.12.2026",
         notes   = {

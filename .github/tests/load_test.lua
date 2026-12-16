@@ -33014,6 +33014,45 @@ do
     Check(ok, "Was ist aus: Module und Hauptschalter, ohne Unter- und Abschalter, Einschalten, Filter" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.20.1 (Spieler: "Die Nachricht von … ist möglicherweise anstößig" –
+-- Schimpfwortfilter aus, Link nicht klickbar): Forever hat keine Auswahl im
+-- Menue; WeintCodex setzt "excludedCensorSources", merkt den alten Wert und
+-- gibt ihn bei "Wie im Spiel" zurueck. Kennt der Client sie nicht: nichts.
+do
+    local G = _G
+    local EV = WeintCodex.UIEveryday
+    local PF = WeintCodex.UIProfile
+    local K = WeintCodex.UIKit
+    local oCV, oEnum = G.C_CVar, G.Enum
+    local ok, err = pcall(function()
+        assert(K.Module("comfort").defaults.censorExclude == "guild", "ab Werk nicht Freunde und Gilde")
+        local cvars = { excludedCensorSources = "1" }
+        G.C_CVar = { GetCVar = function(n) return cvars[n] end, SetCVar = function(n, v) cvars[n] = tostring(v) return true end }
+        G.Enum = setmetatable({ ExcludedCensorSources = { Friends = 1, Guild = 2 } }, { __index = oEnum })
+        PF.ForgetCVar("excludedCensorSources")
+        K.Set("comfort", "censorExclude", "guild")
+        EV.ApplyCensor()
+        assert(cvars.excludedCensorSources == "3", "Freunde und Gilde nicht ausgenommen: " .. tostring(cvars.excludedCensorSources))
+        K.Set("comfort", "censorExclude", "none")
+        assert(cvars.excludedCensorSources == "255", "niemand: " .. tostring(cvars.excludedCensorSources))
+        K.Set("comfort", "censorExclude", "keep")
+        assert(cvars.excludedCensorSources == "1", "Wert des Spielers nicht zurueck: " .. tostring(cvars.excludedCensorSources))
+        -- Hat der Spieler inzwischen selbst etwas gesetzt, bleibt das.
+        K.Set("comfort", "censorExclude", "friends")
+        cvars.excludedCensorSources = "0"
+        K.Set("comfort", "censorExclude", "keep")
+        assert(cvars.excludedCensorSources == "0", "fremden Wert ueberschrieben")
+        -- Unbekannt im Client: nichts gesetzt, kein Fehler.
+        cvars.excludedCensorSources = nil
+        K.Set("comfort", "censorExclude", "guild")
+        assert(cvars.excludedCensorSources == nil and EV.censorState == "missing", "gesetzt, obwohl unbekannt")
+        K.Set("comfort", "censorExclude", "guild")
+    end)
+    PF.ForgetCVar("excludedCensorSources")
+    G.C_CVar, G.Enum = oCV, oEnum
+    Check(ok, "Bequem: „möglicherweise anstößig“ nicht bei Freunden und Gilde" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.8.8: Pfeiltasten holen Gesendetes zurueck - eigene Liste, denn der
 -- Verlauf des Spiels antwortet auf Forever nicht, und die Zeile stellt die
 -- Pfeile beim Schreiben zurueck.

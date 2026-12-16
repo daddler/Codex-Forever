@@ -46,6 +46,9 @@ EV.DEFAULTS = {
     deValue = false,
     taxiDirect = false,
     questShare = false,
+    -- 1.1.20.1: wessen Nachrichten das Spiel als „möglicherweise anstößig“
+    -- verbergen darf (EV.ApplyCensor). Ab Werk: Freunde und Gilde nie.
+    censorExclude = "guild",
 }
 
 local function Opt(k) return K.IsActive(KEY) and K.Get(KEY, k) and true or false end
@@ -865,6 +868,60 @@ do
 end
 
 --------------------------------------------------
+-- „Die Nachricht von … ist möglicherweise anstößig“ (1.1.20.1)
+--------------------------------------------------
+-- Spieler mit Bild: „Der Schimpfwortfilter von Blizzard ist aber nicht an.
+-- Nachricht anzeigen ist auch nicht klickbar.“ Das ist nicht der
+-- Schimpfwortfilter (profanityFilter), sondern das Verbergen von Zeilen,
+-- die das Spiel als anstoessig einstuft (C_ChatInfo.IsChatLineCensored).
+-- Von wem es verbirgt, steht in der Spieleinstellung "excludedCensorSources"
+-- (Bits Enum.ExcludedCensorSources: Freunde, Gilde; 255 = niemand, 0 =
+-- alle). Retail bietet dafuer im Menue Soziales eine Auswahl, Forever
+-- nicht (Blizzard_SettingsDefinitions_Frame laedt die Auswahl fuer
+-- "camelot" nicht, Quelltext 12.1.7) - es gilt also stumm der Wert von
+-- Werk: alle ausser Freunden, auch die eigene Gilde. Warum der Link
+-- „Nachricht anzeigen“ nicht reagiert, ist nicht gemessen; WeintCodex
+-- faengt ihn nicht ab. Gesetzt ueber PF.SetCVar (alter Wert gemerkt, bei
+-- „Wie im Spiel“ oder abgeschaltetem Komfort zurueck, nur wenn noch
+-- unserer steht).
+EV.CENSOR_CVAR = "excludedCensorSources"
+EV.CENSOR_ITEMS = {
+    { value = "keep",    text = "Wie im Spiel (nichts ändern)" },
+    { value = "friends", text = "Alle außer Freunden" },
+    { value = "guild",   text = "Alle außer Freunden und Gilde" },
+    { value = "none",    text = "Niemanden – nie verbergen" },
+}
+function EV.CensorValue(v)
+    local E = _G.Enum and _G.Enum.ExcludedCensorSources
+    local fr = type(E) == "table" and tonumber(E.Friends) or 1
+    local gu = type(E) == "table" and tonumber(E.Guild) or 2
+    if v == "friends" then return fr end
+    if v == "guild" then return (fr == gu) and fr or (fr + gu) end
+    if v == "none" then return 255 end
+    return nil
+end
+EV.censorState = nil
+function EV.ApplyCensor()
+    local PF = WeintCodex.UIProfile
+    if not (PF and PF.GetCVar and PF.SetCVar) then return nil end
+    local cvar = EV.CENSOR_CVAR
+    if PF.GetCVar(cvar) == nil then
+        EV.censorState = "missing"     -- kennt dieser Client nicht: nichts
+        return false
+    end
+    local v = K.IsActive(KEY) and K.Get(KEY, "censorExclude") or "keep"
+    local n = EV.CensorValue(v)
+    if not n then
+        EV.censorState = "keep"
+        if PF.Record and PF.Record(cvar) then return PF.Release(cvar) end
+        return false
+    end
+    local ok = PF.SetCVar(cvar, tostring(n), KEY)
+    EV.censorState = ok and v or "refused"
+    return ok
+end
+
+--------------------------------------------------
 -- Einstellungen
 --------------------------------------------------
 local function off(k) return function() return not K.Get(KEY, k) end end
@@ -897,6 +954,9 @@ local function Build(B)
           { type = "slider", label = "Von selbst ausblenden nach", key = "chatAutoHide", min = 0, max = 120, step = 10,
             disabled = off("chatButton"), format = function(v) return v == 0 and "nie" or (v .. " s") end })
     B:Advanced()
+    B:Row({ type = "dropdown", label = "„Möglicherweise anstößig“ verbergen bei", key = "censorExclude", items = EV.CENSOR_ITEMS,
+            description = "Das Spiel verbirgt Nachrichten, die es selbst als anstößig einstuft – „Die Nachricht von … ist möglicherweise anstößig“. Das ist nicht der Schimpfwortfilter, und im Menü des Spiels gibt es dafür in Forever keine Auswahl. Ab Werk verbirgt WeintCodex nichts von Freunden und Gilde. Gilt für neue Nachrichten." },
+          { type = "empty" })
     B:Row({ type = "button", label = "Fenstergrößen", text = "Alle zurücksetzen", onClick = function() EV.ResetScales() end },
           { type = "empty" })
 end
@@ -915,6 +975,7 @@ K.Listen(function(kind, key, sub)
     if (kind == "active" or kind == "setting") and key == KEY then
         EV.ApplyArrows()
         EV.UpdateChatButton()
+        if kind == "active" or sub == "censorExclude" or sub == "*" then EV.ApplyCensor() end
         if sub == "winScale" then
             EV.HookScale()
             for f in pairs(scaled) do if not Blocked(f) then pcall(f.EnableMouseWheel, f, Opt("winScale")) end end

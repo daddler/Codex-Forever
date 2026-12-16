@@ -9,6 +9,19 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.20.1] – 2026-12-16
+
+Spieler mit Bild: „Die Nachricht von Ari Goldfeather ist möglicherweise anstößig. [Nachricht anzeigen]“ – „Der Schimpfwortfilter von Blizzard ist aber nicht an. Nachricht anzeigen ist auch nicht klickbar.“
+
+### Neu
+- **„Möglicherweise anstößig“ verbergen bei** (`comfort.censorExclude`, Komfort → Bequem → Erweitert, `EV.ApplyCensor` in `ui/everyday.lua`): setzt die Spieleinstellung `excludedCensorSources` über `PF.SetCVar` (alter Wert gemerkt). Ab Werk Freunde **und Gilde** ausgenommen; wählbar „nur Freunde“ (Wert des Spiels von Werk), „niemand“, „Wie im Spiel“ (gibt den gemerkten Wert zurück, nur wenn noch unserer steht). Kennt der Client die Einstellung nicht: nichts.
+
+### Hintergrund
+- Das ist nicht der Schimpfwortfilter (`profanityFilter`), sondern das Verbergen von Zeilen, die das Spiel als anstößig einstuft (`C_ChatInfo.IsChatLineCensored`). Retail bietet dafür im Menü „Soziales“ eine Auswahl; der Forever-Client lädt sie nicht (`Blizzard_SettingsDefinitions_Frame.toc`: `[Family]\SocialOverrides.lua [ExcludeLoadGameType camelot classic]`, Quelltext 12.1.7). Es galt also stumm „alle außer Freunden“ – auch die eigene Gilde.
+
+### Bekannt
+- Warum „[Nachricht anzeigen]“ nicht reagiert, ist nicht gemessen. WeintCodex fängt den Link nicht ab; ein Ersatz wird nicht gebaut, solange die Ursache nicht feststeht. Bereits verborgene Zeilen bleiben verborgen.
+
 ## [1.1.20.0] – 2026-12-16
 
 Zwei Bilder aus dem Alteractal: die Schlachtzugsrahmen („Das ist viel zu viel. Besser wäre 4 Gruppen in 2 Reihen oder so“) und die Gegnerliste („keine Ahnung, was das sein soll“).

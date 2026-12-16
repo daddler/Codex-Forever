@@ -138,6 +138,25 @@ nicht lesen lässt (geheime Zaubernummern, Auren im Kampf, fehlende Preise),
 zeigt nichts – nie eine geratene Zahl. Mehrere Belohnungen zur Wahl werden
 nie automatisch gewählt.
 
+**„Möglicherweise anstößig“ verbergen bei** (`comfort.censorExclude`,
+1.1.20.1; Spieler mit Bild: „Der Schimpfwortfilter von Blizzard ist aber
+nicht an. Nachricht anzeigen ist auch nicht klickbar“). Die Zeile „Die
+Nachricht von … ist möglicherweise anstößig. [Nachricht anzeigen]“ ist
+**nicht** der Schimpfwortfilter (`profanityFilter`), sondern das Verbergen
+von Zeilen, die das Spiel selbst einstuft (`C_ChatInfo.IsChatLineCensored`,
+Link `censoredmessage:`). Von wem es verbirgt, regelt die Spieleinstellung
+`excludedCensorSources` (Bits `Enum.ExcludedCensorSources` Freunde/Gilde,
+255 = niemand). Retail hat dafür eine Auswahl im Menü Soziales; Forever
+(„camelot“) lädt sie nicht (`Blizzard_SettingsDefinitions_Frame.toc`,
+Quelltext 12.1.7) – es gilt stumm der Wert von Werk, alle außer Freunden,
+also auch die Gilde. `EV.ApplyCensor` setzt den Wert über `PF.SetCVar`
+(Besitzer `comfort`): ab Werk Freunde **und Gilde** ausgenommen, wählbar
+auch „nur Freunde“, „niemand“ und „Wie im Spiel“ (gibt den gemerkten Wert
+zurück, nur wenn noch unserer steht). Kennt der Client die Einstellung
+nicht, passiert nichts (`EV.censorState = "missing"`). Gilt für neue Zeilen.
+Warum der Link nicht reagiert, ist **nicht** gemessen – WeintCodex fängt
+ihn nicht ab und baut keinen Ersatz.
+
 ### Gold pro Stunde *(1.1.17.0, `ui/qolextra.lua`, Seite „Helfer“)*
 
 Wunsch nach Naowh 2.1.6 („Gold per Hour Box“, All Rights Reserved – nur das
