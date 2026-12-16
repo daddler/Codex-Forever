@@ -1309,7 +1309,7 @@ J.NF_LOOT = {
             { 9829, nil, nil, nil },
         },
         arugals_voidwalker = {
-            { 5943, "Rift Bracers", "Handgelenke, Schwere Rüstung", 3 },
+            { 5943, "Rift Bracers", "Handgelenke, Schwere Rüstung", 2 },
         },
         baron_silverlaine = {
             { 6323, "Baron's Scepter", "Waffenhand, Streitkolben", 3, chance = 38 },

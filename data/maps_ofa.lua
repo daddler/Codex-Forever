@@ -12,7 +12,6 @@ local TD, MD = WeintCodex and WeintCodex.TownData, WeintCodex and WeintCodex.Map
 local FLIGHT = {   -- { Karte, x, y, Fraktion, Klasse }
     { 1450, 44.3, 45.9, "AH", "DRUID" },   -- Bunthen Plainswind
     { 1450, 44.2, 45.2, "AH", "DRUID" },   -- Silva Fil'naveth
-    { 2482, 68.7, 46.8, "AH" },   -- Fayran Elthas
 }
 local CROSS = {    -- { Karte, x, y, Richtung, Zielkarte }
     { 1448, 0.650, 0.084, -0.345, 1450 },

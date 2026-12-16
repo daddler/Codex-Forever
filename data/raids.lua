@@ -81,6 +81,18 @@ local LIVE = WeintCodex.Sources.LIVE_RAIDS
 -- dort, auch wo Naowh alte Nummern gestrichen hat. Ohne Liste bleiben
 -- Del'lynar Songwood, Ravus and Darlissa, Sonya Darkhallow - niemand fuehrt
 -- eine. Namen und Texte liefert der Client.
+-- 1.1.18.0 (Update_16_12): Naowh Forever 2.2.0 fuehrt jetzt auch diese drei
+-- (Raids.lua, MIT); die Nummern stehen ebenso in den Bossdateien von
+-- BigWigs_Forever 12.1.12 (nur Nummern verglichen). Uebernommen wie dort.
+-- UMBRINOTH (1.1.18.0): der neunte Kampf der Barrow Deeps, ein optionaler
+-- Boss. Drei Sammlungen nennen ihn uebereinstimmend - BigWigs_Forever 12.1.12
+-- (TheBarrowDeeps/Umbrinoth.lua: NPC 259913, Encounter 3488, Faehigkeiten
+-- 1295903, 1296016, 1295719, 1295984 - nur Nummern), ForeverDungeonJournal
+-- 3.0.11 (Systems/Raids.lua: OPTIONAL_BOSS, Data/Bosses.lua 259913) und
+-- DungeonNav 2.8.0 (Encounter 3488, nur zum Gegenlesen - ohne Lizenz, nichts
+-- daraus uebernommen). `optional = true` und KEIN `order`: einen Platz in der
+-- Pullreihenfolge nennt keiner, und "9/9" waere eine erfundene Zahl. Die
+-- Seite zaehlt ihn neben den acht ("8 + 1 optional", RaidData.CountBosses).
 -- 1.1.11.3 (Update_12_12): Naowh Forever 2.0.1 fuehrt in Raids.lua nur noch
 -- die Faehigkeiten, auf die die Bossdateien von BigWigs_Forever eine Leiste
 -- oder Meldung haben - eine Auswahl, keine Streichung. Darum hier die
@@ -141,13 +153,19 @@ WeintCodex_Raids = {
                 abilities = { 1308207, 1292327, 1292328, 1308194, 1311115 } },
             { id = "amethrax",             name = "Amethrax",               order = 3, npc = 259907, encounter = 3484,
                 abilities = { 1305867, 1322304, 1304518, 1305127, 1306262 } },
-            { id = "ravus_and_darlissa",   name = "Ravus and Darlissa",     order = 4, npc = 259905, encounter = 3485 },
+            { id = "ravus_and_darlissa",   name = "Ravus and Darlissa",     order = 4, npc = 259905, encounter = 3485,
+                abilities = { 1293180, 1292397, 1292375 } },
             { id = "elder_tangleclaw",     name = "Elder Tangleclaw",       order = 5, npc = 259904, encounter = 3486,
                 abilities = { 1302131, 1298801, 1298962, 1299020, 1298920, 1301177, 1302496, 1299004 } },
             { id = "well_of_sorrow",       name = "Well of Sorrow",         order = 6, npc = 259866, encounter = 3483,
                 abilities = { 1293569, 1311134, 1293599, 1293400, 1311670, 1293604, 1335469 } },
-            { id = "dellynar_songwood",    name = "Del'lynar Songwood",     order = 7, npc = 259911, encounter = 3487 },
-            { id = "sonya_darkhallow",     name = "Sonya Darkhallow",       order = 8, npc = 259912, encounter = 3490 },
+            { id = "dellynar_songwood",    name = "Del'lynar Songwood",     order = 7, npc = 259911, encounter = 3487,
+                abilities = { 1295752, 1296873, 1297898 } },
+            { id = "sonya_darkhallow",     name = "Sonya Darkhallow",       order = 8, npc = 259912, encounter = 3490,
+                abilities = { 1292753, 1292396, 1292989, 1305053, 1308908, 1292836 } },
+            -- 1.1.18.0: optionaler Boss, ohne Platz in der Reihenfolge (siehe oben).
+            { id = "umbrinoth",            name = "Umbrinoth",              optional = true, npc = 259913, encounter = 3488,
+                abilities = { 1295903, 1296016, 1295719, 1295984 } },
         },
     },
 
@@ -250,6 +268,24 @@ function WeintCodex.RaidData.Abilities(raidId, bossId)
         if b.id == bossId then return type(b.abilities) == "table" and b.abilities or nil end
     end
     return nil
+end
+
+-- 1.1.18.0: Pflichtbosse und optionale getrennt gezaehlt. Ein optionaler
+-- Boss traegt kein `order` - "x/9" ueber acht Pflichtkaempfen und einem
+-- optionalen ohne Platz waere eine Zahl, die niemand kennt.
+function WeintCodex.RaidData.CountBosses(raid)
+    local main, optional = 0, 0
+    for _, b in ipairs(type(raid) == "table" and raid.bosses or {}) do
+        if b.optional then optional = optional + 1 else main = main + 1 end
+    end
+    return main, optional
+end
+
+-- "8" oder "8 + 1 optional".
+function WeintCodex.RaidData.CountText(raid)
+    local main, optional = WeintCodex.RaidData.CountBosses(raid)
+    if optional > 0 then return main .. " + " .. optional .. " optional" end
+    return tostring(main)
 end
 
 function WeintCodex.RaidData.HasBosses(raid)

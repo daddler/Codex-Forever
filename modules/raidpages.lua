@@ -127,9 +127,9 @@ local function InstanceInspector(raid, lock)
         -- Die Zahl steht da, aber nicht allein: "8 (gesammelt)" ist
         -- eine andere Aussage als "8" (10.12.2026: seit dem Start der
         -- Schlachtzüge von Spielern gesammelt, nicht mehr vorläufig).
-        bossValue, bossColor = #raid.bosses .. " (gesammelt)", "textNormal"
+        bossValue, bossColor = WeintCodex.RaidData.CountText(raid) .. " (gesammelt)", "textNormal"
     else
-        bossValue, bossColor = tostring(#raid.bosses), "textNormal"
+        bossValue, bossColor = WeintCodex.RaidData.CountText(raid), "textNormal"
     end
 
     local blocks = {
@@ -208,7 +208,7 @@ local function DrawInstance(f, raid)
     -- keine leere Auskunft, sondern eine falsche.
     if known then
         stats[#stats + 1] = { key = "bosses", label = "Bosse",
-            value = #raid.bosses, tone = "textNormal" }
+            value = WeintCodex.RaidData.CountText(raid), tone = "textNormal" }
     end
 
     -- Die Unterzeile trägt die Einschränkung, nicht das Kleingedruckte
@@ -379,7 +379,11 @@ local function DrawBoss(f, raid, boss, index)
         height    = 86,
         stats     = {
             { key = "pull", label = "Pull",
-              value = (boss.order or index) .. "/" .. #raid.bosses,
+              -- 1.1.18.0: ein optionaler Boss hat keinen Platz - "optional"
+              -- statt einer erfundenen Nummer; gezaehlt wird gegen die
+              -- Pflichtbosse.
+              value = boss.optional and "optional"
+                  or ((boss.order or index) .. "/" .. (WeintCodex.RaidData.CountBosses(raid))),
               tone = "textNormal" },
         },
     })

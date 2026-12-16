@@ -14,6 +14,10 @@
 -- Zahlen, siehe dort). Seit 1.1.17.0 (Update_15_12) aus DBM-Raids-Forever
 -- r844 dazu Amethrax, Elder Tangleclaw und Khalith/Broodweaver Arrax; die
 -- feste Folge von Merciless Flood ist dort widerrufen (siehe dort).
+-- Seit 1.1.18.0 (Update_16_12) aus BigWigs_Forever 12.1.12 dazu Ravus and
+-- Darlissa und der optionale Umbrinoth. Sonya Darkhallow und Del'lynar
+-- Songwood laufen dort in Phasen bzw. Zyklen - als einfache Uhr nicht
+-- abbildbar, darum nicht uebernommen.
 -- Art `community` ("von Spielern gesammelt").
 --
 -- NICHT uebernommen:
@@ -93,6 +97,26 @@ WeintCodex.BossTimersLive = {
     -- bleibt aus den Aufzeichnungen (dieselben Zahlen).
     ["barrow_deeps/elder_tangleclaw"] = {
         { 1298801, 13.4, 15.6, 42.6, 52.3, 100, sync = false },           -- Summon Totem
+    },
+    -- Ravus and Darlissa (1.1.18.0, Update_16_12): BigWigs_Forever 12.1.12
+    -- (nur Zahlen). Out With a Bang und Primal Attraction laufen dort auf
+    -- fester Uhr (15,65 s, dann alle 30,4 s; 25,4 s, dann alle 40,15 s);
+    -- Passion Nova ist eine Abklingzeit (15,4 s, dann fruehestens 17,0 s).
+    ["barrow_deeps/ravus_and_darlissa"] = {
+        { 1292397, 15.65, 15.65, 30.4, 30.4, 100, sync = false },        -- Out With a Bang
+        { 1292375, 25.4, 25.4, 40.15, 40.15, 100, sync = false },        -- Primal Attraction
+        { 1293180, 15.4, 15.4, 17, 17, 100, sync = false },              -- Passion Nova
+    },
+    -- Umbrinoth (1.1.18.0, optionaler Boss): BigWigs_Forever 12.1.12 (nur
+    -- Zahlen). Marks of the Legion 15,6 s, dann alle 40,1 s; Infernal Slash
+    -- 10,0 s, dann fruehestens 16,9 s; Rain of Chaos 30,2 s, dann fruehestens
+    -- 31,5 s. Faellt einer in das Wirken eines anderen, schiebt BigWigs ihn
+    -- dahinter - das kann diese Uhr nicht; die eigene Messung korrigiert.
+    -- Nether Tear hat dort keine feste Zeit: nicht aufgenommen.
+    ["barrow_deeps/umbrinoth"] = {
+        { 1295903, 10, 10, 16.9, 16.9, 100, sync = false },              -- Infernal Slash
+        { 1296016, 15.6, 15.6, 40.1, 40.1, 100, sync = false },          -- Marks of the Legion
+        { 1295719, 30.2, 30.2, 31.5, 31.5, 100, sync = false },          -- Rain of Chaos
     },
     -- Ancient of Decay: Putrefaction ist sein einziges Kanalisieren.
     ["hyjal_summit/ancient_of_decay"] = {

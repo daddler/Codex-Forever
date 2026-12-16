@@ -176,6 +176,7 @@ for _, raid in ipairs(WeintCodex_Raids) do
         -- auseinander, zeigt die Seite eine andere Pullreihenfolge
         -- an, als die Liste meint.
         local bossIds = {}
+        local sawOptional = false
         for index, boss in ipairs(raid.bosses) do
             Check(type(boss.id) == "string" and boss.id ~= "",
                 raid.id .. "/" .. index .. " hat eine Kennung")
@@ -184,8 +185,19 @@ for _, raid in ipairs(WeintCodex_Raids) do
             bossIds[boss.id] = true
             Check(type(boss.name) == "string" and boss.name ~= "",
                 raid.id .. "/" .. index .. " hat einen Namen")
-            Check(boss.order == index,
-                raid.id .. "/" .. index .. ": order stimmt mit der Position ueberein")
+            -- 1.1.18.0: ein optionaler Boss traegt KEIN order (niemand
+            -- nennt seinen Platz) und steht hinter allen Pflichtbossen,
+            -- damit order == Position fuer die anderen weiter gilt.
+            if boss.optional then
+                Check(boss.optional == true and boss.order == nil,
+                    raid.id .. "/" .. index .. ": optionaler Boss ohne order")
+                sawOptional = true
+            else
+                Check(not sawOptional,
+                    raid.id .. "/" .. index .. ": Pflichtboss steht vor den optionalen")
+                Check(boss.order == index,
+                    raid.id .. "/" .. index .. ": order stimmt mit der Position ueberein")
+            end
         end
     else
         -- Eine leere Liste darf KEINE Herkunft tragen: sonst stuende
@@ -193,6 +205,13 @@ for _, raid in ipairs(WeintCodex_Raids) do
         Check(WeintCodex.RaidData.BossSource(raid) == nil,
             raid.id .. ": ohne Bosse auch keine Herkunft")
     end
+end
+
+local bd = WeintCodex.RaidData.Get("barrow_deeps")
+if bd then
+    local main, opt = WeintCodex.RaidData.CountBosses(bd)
+    Check(main == 8 and opt == 1 and WeintCodex.RaidData.CountText(bd) == "8 + 1 optional",
+        "Barrow Deeps: 8 Pflichtbosse + Umbrinoth optional")
 end
 
 -- Der Gesamtzustand muss zum Bestand passen. Er steuert, was auf der

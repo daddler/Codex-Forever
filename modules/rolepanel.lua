@@ -366,7 +366,8 @@ function WeintCodex.RolePanel.BossBlocks(instance, boss)
     blocks[#blocks + 1] = { type = "header", text = "Boss" }
     local rows = {
         { label = "Name",  value = bossName },
-        { label = "Platz", value = (boss and boss.order or "?") .. ". Pull" },
+        { label = "Platz", value = (boss and boss.optional) and "optional, ohne festen Platz"
+            or ((boss and boss.order or "?") .. ". Pull") },
         { label = "Instanz", value = instance and instance.name or "—" },
     }
     -- 1.1.2.0: im Spiel heisst er anders als in der Beta - der alte Name
