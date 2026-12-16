@@ -19,11 +19,8 @@
 --
 -- Schalter `ahSell`, `ahUndercut` auf der Seite Auktionshaus (Komfort).
 --
--- SIM (1.1.18.0, Phase 4 der Sim-Bruecke): liegt ein Sim-Ergebnis vor
--- (modules/simresults.lua), hat die Liste den Reiter "Sim" - je Platz das
--- beste Upgrade mit bekanntem Preis, gemessen (Bulk-Sim) vor geschaetzt
--- (Gewichte). Den Reiter gibt es auch ohne `ahSell`; dann ist er der
--- einzige. Klick: im Auktionshaus suchen.
+-- Sim-Upgrades stehen nicht hier, sondern im eigenen Reiter "Ausrüstung"
+-- unten am Auktionshaus (ui/simauction.lua, 1.1.18.0).
 --------------------------------------------------
 
 WeintCodex = WeintCodex or {}
@@ -37,16 +34,10 @@ local KEY = "comfort"
 AS.DEFAULTS = { ahSell = false, ahUndercut = false }
 AS.ROWS = 14
 AS.ROW_H = 24
-AS.W = 280
+AS.W = 250
 AS.STEP = 100     -- 1 Silber
 
 local function Get(k) return K.IsActive(KEY) and K.Get(KEY, k) and true or false end
-local function SR() return WeintCodex.SimResults end
--- Hat dieser Charakter ein Sim-Ergebnis mit Gegenstandswerten?
-function AS.SimOn()
-    local sr = SR()
-    return sr and sr.Active and sr.Active() and sr.File().items and true or false
-end
 local function AP() return WeintCodex.UIAuctionPrices end
 
 -- Eine Stufe unter p, auf ganze Silber, nie unter 1 Silber.
@@ -279,14 +270,13 @@ function AS.Search(id)
     return false
 end
 
-AS.MODES = { { key = "sell", text = "Verkaufen" }, { key = "own", text = "Meine Auktionen" }, { key = "shop", text = "Einkaufsliste" },
-    { key = "sim", text = "Sim", sim = true } }
+AS.MODES = { { key = "sell", text = "Verkaufen" }, { key = "own", text = "Meine Auktionen" }, { key = "shop", text = "Einkaufsliste" } }
 
--- Sichtbare Reiter: "Sim" nur mit Ergebnis, die anderen nur mit `ahSell`.
+-- Sichtbare Reiter: alle mit `ahSell`, sonst keiner.
 function AS.Modes()
-    local out, sell, sim = {}, Get("ahSell"), AS.SimOn()
-    for _, m in ipairs(AS.MODES) do
-        if (m.sim and sim) or (not m.sim and sell) then out[#out + 1] = m end
+    local out = {}
+    if Get("ahSell") then
+        for _, m in ipairs(AS.MODES) do out[#out + 1] = m end
     end
     return out
 end
@@ -340,28 +330,6 @@ function AS.Rows()
                 hint = a.under and "Vielleicht unterboten: das günstigste bekannte Angebot liegt darunter (kann auch deins sein). Klick: zurückziehen." or "Klick: zurückziehen.",
                 act = not a.sold and function() if AS.Cancel(a.auctionID) then AS.QueryOwned() end end or nil }
         end
-    elseif AS.mode == "sim" then
-        local sr = SR()
-        local r = sr and sr.Active and sr.Active()
-        for _, j in ipairs(sr and sr.Upgrades and sr.Upgrades("auction") or {}) do
-            local gain
-            if j.bulk then
-                gain = sr.Signed(j.bulk.pct, 2) .. " %"
-            else
-                gain = sr.Signed(j.gain) .. " " .. (sr.REF_NAMES[r.ref] or r.ref or "")
-            end
-            local hint = "Statt " .. sr.SlotName(j.slot) .. ": "
-                .. (j.bulk and ("im Sim gemessen " .. gain .. " Schaden, mit Effekten und Setboni.")
-                    or ("entspricht " .. gain .. " (±" .. sr.Num(j.sd) .. ") nach den Gewichten deines Sims."
-                        .. ((j.entry.effect or j.entry.set) and " Effekt/Setbonus nicht bewertet." or "")))
-            if not j.fresh then hint = hint .. " Preis älter als ein paar Tage oder zuletzt nicht im Angebot." end
-            listOut[#listOut + 1] = { id = j.id,
-                text = WeintCodex.ColorText("success", gain) .. " " .. AS.Label(nil, j.id),
-                value = j.price and money(j.price) or "Preis unbekannt",
-                hint = hint .. " Klick: im Auktionshaus suchen.",
-                act = function() AS.Search(j.id) end }
-            if #listOut >= AS.ROWS then break end
-        end
     else
         local SL = WeintCodex.UIShopping
         local needs = SL and SL.Needs() or {}
@@ -403,8 +371,7 @@ function AS.Refresh()
     local list = AS.Rows()
     for i = 1, AS.ROWS do Fill(i, list[i]) end
     local empty = { sell = "Nichts zu verkaufen.", own = "Keine eigenen Auktionen.",
-        shop = "Die Einkaufsliste ist leer – Rezepte kommen auf der Berufsseite dazu.",
-        sim = "Kein Upgrade mit bekanntem Preis. Scanne das Auktionshaus (Knopf oben), dann steht hier je Platz das beste." }
+        shop = "Die Einkaufsliste ist leer – Rezepte kommen auf der Berufsseite dazu." }
     panel.empty:SetText(empty[AS.mode])
     panel.empty:SetShown(#list == 0)
 end
@@ -475,8 +442,8 @@ function AS.RefreshSoon() AS.soon = nil AS.Refresh() end
 ev:SetScript("OnEvent", K.Measured("Verkaufen", OnEvent))
 AS.OnEvent = OnEvent
 
--- Oeffnen, Schliessen und Namen nachladen immer: ob der Reiter "Sim"
--- da ist, steht erst fest, wenn das Ergebnis und die Stufe bekannt sind.
+-- Oeffnen, Schliessen und Namen nachladen immer (die Liste prueft ihren
+-- Schalter selbst, AS.Modes).
 for _, e in ipairs({ "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED", "GET_ITEM_INFO_RECEIVED" }) do
     pcall(ev.RegisterEvent, ev, e)
 end

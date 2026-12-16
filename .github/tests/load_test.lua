@@ -35553,6 +35553,7 @@ do
                     ["1000"] = "2|1|0||||Strength=10",
                     ["1001"] = "2|1|0||||Strength=20",
                     ["1002"] = "2|1|0||||Strength=10.2",
+                    ["1003"] = "2|1|0||||HitRating=60",
                     ["2000"] = "2|11|0||||Strength=5",
                     ["2001"] = "2|11|0||||Strength=20",
                     ["2002"] = "2|11|0||||Strength=10",
@@ -35565,7 +35566,7 @@ do
             }
         end
         local dps = { fingerprint = fp, title = "Furor", ref = "AttackPower",
-            ep = { Strength = 2, MainHandDps = 1, AttackPower = 1 }, se = { Strength = 0.1, MainHandDps = 0.01 },
+            ep = { Strength = 2, MainHandDps = 1, AttackPower = 1, HitRating = 0.5 }, se = { Strength = 0.1, MainHandDps = 0.01 },
             gear = { HeadSlot = 1000, Finger0Slot = 2000, Finger1Slot = 2001, MainHandSlot = 3000 } }
         File(dps)
         local lines = {}
@@ -35576,7 +35577,15 @@ do
             return table.concat(lines, "\n")
         end
 
-        assert(Tip(1001):find("besser als angelegt: entspricht +20,0 Angriffskraft", 1, true), Tip(1001))
+        -- 1.1.18.0 nach Rueckmeldung: kein "entspricht +x Beweglichkeit" mehr
+        -- (las sich wie ein Wert des Gegenstands), sondern Wert, was er
+        -- bedeutet und woher er kommt.
+        assert(Tip(1001):find("Besser als angelegt (statt Kopf): Wert +20,0", 1, true), Tip(1001))
+        assert(Tip(1001):find("umgerechnet in Angriffskraft", 1, true), Tip(1001))
+        assert(Tip(1001):find("Woher: Stärke +10 (Wert +20,0)", 1, true), Tip(1001))
+        assert(not Tip(1001):find("entspricht", 1, true), Tip(1001))
+        -- Wertung: nur der Wert (das Spiel zeigt Prozent), und was verloren geht.
+        assert(Tip(1003):find("Woher: Trefferchance (Wert +30,0) · Stärke −10 (Wert −20,0)", 1, true), Tip(1003))
         assert(not Tip(1001):find("veraltet", 1, true), "frisch, aber veraltet")
         -- Unterschied innerhalb von zwei Standardfehlern: kein Upgrade.
         assert(Tip(1002):find("kein messbarer Unterschied", 1, true), Tip(1002))
@@ -35585,6 +35594,8 @@ do
         assert(Tip(2002):find("+10,0", 1, true) and Tip(2002):find("statt Finger 1", 1, true), Tip(2002))
         -- Zweihand: Waffen-DPS ueber MainHandDps; Effekt nicht bewertet.
         assert(Tip(3001):find("+10,0", 1, true) and Tip(3001):find("Effekt nicht bewertet", 1, true), Tip(3001))
+        -- Waffe ohne Werte: woher steht da, statt eines Werts, den sie nicht hat.
+        assert(Tip(3001):find("Woher: Waffenschaden (DPS) +10 (Wert +10,0)", 1, true), Tip(3001))
         -- Nicht tragbar (Maske nur Magier): keine Zeile.
         assert(Tip(4000) == "", "bewertet Stoff fuer Krieger: " .. Tip(4000))
         -- Nicht in der Tabelle: keine Zeile, kein geschaetzter Wert.
@@ -35602,7 +35613,7 @@ do
             split = { off = { Strength = 1 }, def = { Stamina = 9 }, offSe = {}, defSe = {} },
             gear = dps.gear })
         local t = Tip(1001)
-        assert(t:find("Bedrohung: besser", 1, true) and t:find("Überleben: kein messbarer", 1, true), t)
+        assert(t:find("Bedrohung: Besser", 1, true) and t:find("Überleben: kein messbarer", 1, true), t)
 
         -- Unter 60 oder ausgeschaltet: nichts.
         File(dps)
@@ -35635,17 +35646,19 @@ end
 
 -- 1.1.18.0, Phase 4: gemessen (Bulk-Sim) geht vor geschaetzt, Upgrades aus
 -- Taschen und Auktionshaus je Platz, Kandidaten nur fuer Schaden und nie im
--- Fingerabdruck, Reiter "Sim" am Auktionshaus auch ohne Verkaufsliste.
+-- Fingerabdruck, Reiter "Ausrüstung" am Auktionshaus mit Limit je Platz.
 do
     local G = _G
     local SR = WeintCodex.SimResults
     local SE = WeintCodex.SimExport
     local AS = WeintCodex.UIAuctionSell
+    local SA = WeintCodex.UISimAuction
     local AP = WeintCodex.UIAuctionPrices
     local C = WeintCodex.Charakter
     local names = { "UnitLevel", "UnitName", "UnitClass", "GetInventorySlotInfo", "GetInventoryItemID",
         "GetInventoryItemLink", "C_ClassTalents", "C_Traits", "C_Timer", "CanDualWield", "C_Container", "C_Item",
-        "WeintCodex_CompanionSim", "print" }
+        "WeintCodex_CompanionSim", "print", "AuctionHouseFrame", "AuctionHouseFrameBuyTab",
+        "AuctionHouseFrameSellTab", "AuctionHouseFrameAuctionsTab", "WeintCodexSimAuctionTab" }
     local saved = {}
     for i, n in ipairs(names) do saved[i] = G[n] end
     local savedSlots, savedSim = C.EquipSlots, WeintCodex.SavedData.sim
@@ -35680,14 +35693,15 @@ do
             end,
         }
         -- Auktionspreise: 1001, Ring 2002, 5000 mit Zufallswerten (zaehlt nicht).
-        local prices = { [1001] = 5000, [2002] = 12000, [5000] = 100 }
+        local prices = { [1001] = 50000, [2002] = 12000, [5000] = 100 }
+        local stale = {}
         AP.Store = function(side)
             if side == "Neutral" then return nil end
             local items = {}
             for id in pairs(prices) do items[id] = 1 end
             return { items = items }
         end
-        AP.Lookup = function(id) return prices[id] and { price = prices[id], fresh = true } or nil end
+        AP.Lookup = function(id) return prices[id] and { price = prices[id], fresh = not stale[id] } or nil end
 
         SE.SetEnabled(true)
         local key = SE.CharKey()
@@ -35727,7 +35741,7 @@ do
         up = SR.Upgrades("auction")
         bySlot = {}
         for _, j in ipairs(up) do bySlot[j.slot] = j end
-        assert(bySlot.HeadSlot and bySlot.HeadSlot.price == 5000, "Preis fehlt")
+        assert(bySlot.HeadSlot and bySlot.HeadSlot.price == 50000, "Preis fehlt")
         assert(bySlot.Finger0Slot and bySlot.Finger0Slot.id == 2002, "Ring nicht gegen den schwaecheren")
         for _, j in ipairs(up) do assert(j.id ~= 5000, "Zufallswerte ohne Suffix bewertet") end
 
@@ -35753,14 +35767,54 @@ do
         for _, j in ipairs(SR.Upgrades("bags")) do bySlot[j.slot] = j.id end
         assert(bySlot.MainHandSlot == nil and bySlot.HeadSlot == 1001, "gemessen schlechter als Upgrade gezeigt")
 
-        -- Reiter "Sim" am Auktionshaus, auch ohne Verkaufsliste.
-        local modes = AS.Modes()
-        local hasSim = false
-        for _, m in ipairs(modes) do if m.key == "sim" then hasSim = true end end
-        assert(hasSim, "kein Reiter Sim")
-        AS.mode = "sim"
-        local rows = AS.Rows()
-        assert(#rows >= 2 and rows[1].act and rows[1].value ~= "", "Sim-Zeilen fehlen")
+        -- Reiter "Ausrüstung" (ui/simauction.lua): je Platz gegen genau das,
+        -- was dort liegt; Limit je Platz, leer = kein Limit, nie 0 Gold.
+        assert(SA, "UISimAuction fehlt")
+        for _, m in ipairs(AS.Modes()) do assert(m.key ~= "sim", "alter Reiter Sim in der Verkaufsliste") end
+        local offers = SA.Compute()
+        assert(offers.HeadSlot and offers.HeadSlot[1].id == 1001, "Kopf fehlt")
+        assert(offers.Finger0Slot and offers.Finger0Slot[1].id == 2002, "Ring fuer Finger 1 fehlt")
+        assert(offers.Finger1Slot == nil, "Ring gegen den staerkeren Ring als Upgrade")
+        assert(offers.HeadSlot[1].cmp and offers.HeadSlot[1].cmp.parts, "Vergleich ohne Teile (Woher)")
+        SA.SetMax("HeadSlot", 4)
+        local shown, over, _, cheapest = SA.Filtered("HeadSlot")
+        assert(#shown == 0 and over == 1 and cheapest == 50000, "Limit nicht beachtet")
+        assert(SA.Max("HeadSlot") == 40000, "Limit nicht in Kupfer")
+        SA.SetMax("HeadSlot", "")
+        assert(SA.Max("HeadSlot") == nil and #(SA.Filtered("HeadSlot")) == 1, "leeres Limit ist nicht kein Limit")
+        SA.SetMax("HeadSlot", 0)
+        assert(SA.Max("HeadSlot") == nil, "0 Gold als Limit")
+        SA.SetMaxAll(20)
+        assert(SA.Max("Finger1Slot") == 200000 and SA.Max("HeadSlot") == 200000, "fuer alle Plaetze")
+        SA.SetMaxAll(nil)
+        stale[2002] = true
+        SA.Compute()
+        SA.SetFreshOnly(true)
+        local s2, _, st2 = SA.Filtered("Finger0Slot")
+        assert(#s2 == 0 and st2 == 1, "alter Preis trotz nur aktuelle Preise")
+        SA.SetFreshOnly(false)
+        assert(#(SA.Filtered("Finger0Slot")) == 1, "alter Preis ohne Filter weg")
+        assert(type(SA.Prefs(false).max) == "table", "Einstellungen nicht je Charakter")
+        assert(SA.GainText(offers.HeadSlot[1]):find("Wert +20,0", 1, true), SA.GainText(offers.HeadSlot[1]))
+
+        -- Der Reiter am Auktionshaus: rechts neben "Auktionen", eigene Flaeche,
+        -- ein Reiter des Spiels nimmt sie weg.
+        G.AuctionHouseFrame = CreateFrame("Frame", "AuctionHouseFrame")
+        for _, n in ipairs({ "AuctionHouseFrameBuyTab", "AuctionHouseFrameSellTab", "AuctionHouseFrameAuctionsTab" }) do
+            G[n] = CreateFrame("Button", n, G.AuctionHouseFrame)
+        end
+        SA.OnEvent(nil, "AUCTION_HOUSE_SHOW")
+        local tabBtn = G.WeintCodexSimAuctionTab
+        assert(tabBtn and tabBtn:IsShown(), "kein Reiter Ausrüstung")
+        assert(SA.Open() and SA.IsOpen(), "Flaeche geht nicht auf")
+        assert(SA.selected == "HeadSlot", "kein Platz mit Angebot gewaehlt: " .. tostring(SA.selected))
+        SA.selected = "Finger1Slot"
+        SA.Refresh()
+        SA.Close()
+        assert(not SA.IsOpen(), "Flaeche geht nicht zu")
+        SA.Open()
+        SA.OnEvent(nil, "AUCTION_HOUSE_CLOSED")
+        assert(not SA.IsOpen() and SA.offers == nil, "Schliessen des Auktionshauses laesst die Flaeche offen")
 
         -- Tanks und Heiler: keine Kandidaten (der Bulk-Sim ordnet nach Schaden).
         result.split = { off = {}, def = {}, offSe = {}, defSe = {} }
@@ -35771,14 +35825,17 @@ do
         -- Ohne Ergebnis: kein Reiter, keine Kandidaten.
         G.WeintCodex_CompanionSim = nil
         assert(SR.Candidates() == nil and #SR.Upgrades("bags") == 0, "ohne Ergebnis etwas vorgeschlagen")
-        for _, m in ipairs(AS.Modes()) do assert(m.key ~= "sim", "Reiter Sim ohne Ergebnis") end
+        assert(SA.On() == false, "Reiter Ausrüstung ohne Ergebnis")
+        SA.OnEvent(nil, "AUCTION_HOUSE_SHOW")
+        assert(not G.WeintCodexSimAuctionTab:IsShown(), "Reiter Ausrüstung ohne Ergebnis sichtbar")
+        assert(SA.Open() == false, "Flaeche ohne Ergebnis")
         SE.SetEnabled(false)
     end)
     for i, n in ipairs(names) do G[n] = saved[i] end
     C.EquipSlots = savedSlots
     WeintCodex.SavedData.sim = savedSim
     AP.Store, AP.Lookup, AS.mode = savedStore, savedLookup, savedMode
-    Check(ok, "Sim Phase 4: gemessen vor geschätzt, Upgrades je Platz aus Taschen und Auktionshaus, Kandidaten nur für Schaden"
+    Check(ok, "Sim Phase 4: gemessen vor geschätzt, Reiter Ausrüstung mit Limit je Platz, Kandidaten nur für Schaden"
         .. (ok and "" or (": " .. tostring(err))))
 end
 

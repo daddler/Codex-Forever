@@ -421,6 +421,7 @@ ui/auctionprices.lua
 ui/marketinfo.lua
 ui/shopping.lua
 ui/auctionsell.lua
+ui/simauction.lua
 ui/fieldjournal.lua
 ui/talentbuilds.lua
 ui/qolextra.lua

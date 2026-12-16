@@ -60,6 +60,26 @@ SR.REF_NAMES = {
     SpellDamage = "Zauberschaden", HealingPower = "Heilung", Intellect = "Intelligenz",
 }
 
+-- Werte im Tooltip, mit den Woertern des Spiels. Was fehlt, steht so da,
+-- wie wowsims es nennt.
+SR.STAT_NAMES = {
+    Strength = "Stärke", Agility = "Beweglichkeit", Stamina = "Ausdauer",
+    Intellect = "Intelligenz", Spirit = "Willenskraft",
+    AttackPower = "Angriffskraft", RangedAttackPower = "Distanzangriffskraft",
+    HitRating = "Trefferchance", CritRating = "kritische Treffer", HasteRating = "Tempo",
+    SpellDamage = "Zauberschaden", HealingPower = "Heilung", SpellPiercing = "Zauberdurchschlag",
+    Armor = "Rüstung", BonusArmor = "Rüstung", DefenseRating = "Verteidigung",
+    DodgeRating = "Ausweichen", ParryRating = "Parieren", BlockRating = "Blocken",
+    BlockValue = "Blockwert", ExpertiseRating = "Waffenkunde", MP5 = "Mana alle 5 Sek.",
+    FireDamage = "Feuerschaden", FrostDamage = "Frostschaden", ShadowDamage = "Schattenschaden",
+    ArcaneDamage = "Arkanschaden", NatureDamage = "Naturschaden", HolyDamage = "Heiligschaden",
+    FireResistance = "Feuerwiderstand", FrostResistance = "Frostwiderstand",
+    ShadowResistance = "Schattenwiderstand", ArcaneResistance = "Arkanwiderstand",
+    NatureResistance = "Naturwiderstand",
+    MainHandDps = "Waffenschaden (DPS)", OffHandDps = "Schildhand-Waffe (DPS)",
+    RangedDps = "Distanzwaffe (DPS)",
+}
+
 local function Plain(v)
     local K = WeintCodex.UIKit
     if K and K.Plain then return K.Plain(v) end
@@ -302,7 +322,9 @@ end
 
 -- Vergleich eines Gegenstands mit dem Angelegten fuer eine Gewichtstabelle.
 -- Ergebnis: { gain, var, base, slot, same } oder nil, why.
-function SR.CompareWith(entry, itemId, suffixId, ep, se)
+-- onlySlot: nur die Belegung, die diesen Platz ersetzt (Liste je Platz am
+-- Auktionshaus); sonst die beste aller Moeglichkeiten.
+function SR.CompareWith(entry, itemId, suffixId, ep, se, onlySlot)
     local options = {}
     if entry.type == 13 then
         if entry.hand == 4 then
@@ -327,6 +349,17 @@ function SR.CompareWith(entry, itemId, suffixId, ep, se)
         end
     end
 
+    if onlySlot then
+        local keep = {}
+        for _, o in ipairs(options) do
+            for _, p in ipairs(o.parts) do
+                if p.slot == onlySlot then keep[#keep + 1] = o break end
+            end
+        end
+        options = keep
+        if #options == 0 then return nil, "platz" end
+    end
+
     -- Ringe, Schmuck, Einhand mit zwei Haenden: gegen den schwaecheren
     -- Platz - dorthin wuerde man ihn legen.
     local best
@@ -342,12 +375,88 @@ function SR.CompareWith(entry, itemId, suffixId, ep, se)
         else
             local cand, cvar, us = SR.Score(entry, suffixId, ep, se, o.cand)
             local r = { gain = cand - base, var = cvar + bvar, base = base, cand = cand,
-                        slot = o.parts[1].slot, same = same, suffix = us, unknown = nil }
+                        slot = o.parts[1].slot, same = same, suffix = us, unknown = nil,
+                        parts = o.parts, role = o.cand }
             if same then return r end
             if not best or best.unknown or r.gain > best.gain then best = r end
         end
     end
     return best
+end
+
+-- Woher der Unterschied kommt: je Wert der Anteil am Gewinn, in Einheiten
+-- des Bezugswerts (Gewicht x Unterschied der Menge). Sortiert nach Betrag.
+-- Werte des Gegenstands minus Werte dessen, was er ersetzt - ein Wert, den
+-- der Gegenstand gar nicht hat, steht so mit seinem Verlust da.
+-- Wertungen (Trefferchance usw.) zaehlt wowsims in eigenen Punkten, das
+-- Spiel zeigt sie in Prozent: dort steht nur der Wert, keine Menge.
+SR.RATINGS = { HitRating = true, CritRating = true, HasteRating = true, DefenseRating = true,
+    DodgeRating = true, ParryRating = true, BlockRating = true, ExpertiseRating = true }
+
+function SR.Breakdown(entry, suffixId, cmp, ep)
+    if type(cmp) ~= "table" or type(cmp.parts) ~= "table" then return {} end
+    local sum, raw = {}, {}
+    local function Add(e, sid, role, sign)
+        local stats = SR.Stats(e, sid)
+        for name, amount in pairs(stats) do
+            local w = ep[name]
+            if type(w) == "number" and w ~= 0 and amount ~= 0 then
+                sum[name] = (sum[name] or 0) + sign * w * amount
+                raw[name] = (raw[name] or 0) + sign * amount
+            end
+        end
+        local key = role and WEAPON_EP[role]
+        local w = key and ep[key]
+        if type(w) == "number" and e.dps then
+            sum[key] = (sum[key] or 0) + sign * w * e.dps
+            raw[key] = (raw[key] or 0) + sign * e.dps
+        end
+    end
+    Add(entry, suffixId, cmp.role, 1)
+    for _, p in ipairs(cmp.parts) do
+        local eq = SR.Equipped(p.slot)
+        local e = eq and SR.Item(eq.id)
+        if e then Add(e, eq.suffix, p.role, -1) end
+    end
+    -- Ruestung und Bonusruestung heissen im Spiel gleich: zusammen.
+    if sum.BonusArmor then
+        sum.Armor = (sum.Armor or 0) + sum.BonusArmor
+        raw.Armor = (raw.Armor or 0) + raw.BonusArmor
+        sum.BonusArmor, raw.BonusArmor = nil, nil
+    end
+    local out = {}
+    for name, v in pairs(sum) do
+        if math.abs(v) >= 0.05 then
+            out[#out + 1] = { stat = name, name = SR.STAT_NAMES[name] or name, value = v,
+                              amount = not SR.RATINGS[name] and raw[name] or nil }
+        end
+    end
+    table.sort(out, function(a, b)
+        if math.abs(a.value) ~= math.abs(b.value) then return math.abs(a.value) > math.abs(b.value) end
+        return a.stat < b.stat
+    end)
+    return out
+end
+
+-- "Distanzwaffe (DPS) +3,6 (Wert +9,1) · Distanzangriffskraft +6 (Wert +2,4)
+-- · Trefferchance (Wert −0,8)" - erst die Menge, wie das Spiel sie nennt,
+-- dann was sie umgerechnet bringt. Nie nur der Wert hinter einem Namen:
+-- "Stärke +20" las sich als 20 Stärke.
+function SR.BreakdownText(list, max)
+    max = max or 3
+    local bits = {}
+    for i = 1, math.min(#list, max) do
+        local e = list[i]
+        local text = e.name
+        if type(e.amount) == "number" and e.amount ~= 0 then
+            local whole = math.abs(e.amount - math.floor(e.amount + 0.5)) < 1e-6
+            text = text .. " " .. Signed(e.amount, whole and 0 or 1)
+        end
+        bits[#bits + 1] = text .. " (Wert " .. Signed(e.value) .. ")"
+    end
+    local text = table.concat(bits, " · ")
+    if #list > max then text = text .. " · " .. (#list - max) .. " weitere" end
+    return text
 end
 
 -- Kann diese Klasse den Gegenstand tragen? (Klassenmaske der Companion)
@@ -554,6 +663,59 @@ function SR.Upgrades(where)
     return out
 end
 
+-- Plaetze, an die ein Gegenstand passt (fuer die Liste je Platz).
+function SR.SlotsOf(entry)
+    if entry.type == 13 then
+        if entry.hand == 3 then return { "SecondaryHandSlot" } end
+        if entry.hand == 2 and CanDualWield() then return { "MainHandSlot", "SecondaryHandSlot" } end
+        return { "MainHandSlot" }
+    end
+    return SR.TYPE_SLOTS[entry.type] or {}
+end
+
+-- Angebote im Auktionshaus je Platz (Reiter "Ausrüstung", ui/simauction.lua):
+-- { [slot] = { j, j, ... } }, jedes j wie in Judge plus price/fresh, nur
+-- Upgrades, bestes zuerst. Verglichen wird je Platz mit genau dem, was dort
+-- liegt - ein Ring fuer "Finger 2" gegen den Ring in Finger 2. Gemessen
+-- (Bulk-Sim) zaehlt nur, wenn er an diesem Platz gemessen wurde.
+-- Gegenstaende mit Zufallswerten zaehlen nicht (Preis je Nummer, Werte
+-- unbekannt), Preis unbekannt bleibt unbekannt (price = nil, nie 0).
+function SR.AuctionOffers()
+    local out = {}
+    local r = SR.Active()
+    local cid = ClassId()
+    local AP = WeintCodex.UIAuctionPrices
+    if not (r and cid and SR.File().items) then return out end
+    SR._eqMemo = {}
+    SR.EachAuctionItem(function(id)
+        local entry = SR.Item(id)
+        if not entry or entry.rpp or math.floor(entry.mask / 2 ^ cid) % 2 ~= 1 then return end
+        local e = AP and AP.Lookup and AP.Lookup(id)
+        for _, slot in ipairs(SR.SlotsOf(entry)) do
+            local cmp = SR.CompareWith(entry, id, 0, r.ep, r.se, slot)
+            if cmp and not cmp.unknown and not cmp.same then
+                local b = SR.Bulk(id, 0, r)
+                if b and b.slot and b.slot ~= slot then b = nil end
+                local j = { id = id, suffix = 0, slot = slot, gain = cmp.gain, sd = math.sqrt(cmp.var or 0),
+                            entry = entry, bulk = b, cmp = cmp,
+                            price = e and e.price or nil, fresh = e and e.fresh or nil }
+                if SR.IsUpgrade(j) then
+                    out[slot] = out[slot] or {}
+                    table.insert(out[slot], j)
+                end
+            end
+        end
+    end)
+    SR._eqMemo = nil
+    for _, list in pairs(out) do
+        table.sort(list, function(a, b)
+            if Better(a, b) ~= Better(b, a) then return Better(a, b) end
+            return a.id < b.id
+        end)
+    end
+    return out
+end
+
 -- Vorschlaege fuer den Bulk-Sim der Companion (in die Anfrage,
 -- modules/simexport.lua). Zuerst je Platz der beste Gegenstand mit Effekt
 -- oder Setbonus (den kein Gewicht bewertet), dann je Platz der beste nach
@@ -613,25 +775,38 @@ end
 
 -- Eine Bewertungszeile: Gewinn mit Unsicherheit, oder "kein messbarer
 -- Unterschied". label = "Bedrohung" usw. (Tanks) oder nil.
-local function VerdictLine(tt, cmp, refName, label)
+-- Ergebnis: true, wenn ein klarer Unterschied dasteht.
+-- Der Wert steht als Zahl da, umgerechnet in den Bezugswert - nicht als
+-- "entspricht +11 Beweglichkeit": das las sich, als haette der Gegenstand
+-- Beweglichkeit (Rueckmeldung des Besitzers, Dezember 2026).
+local function VerdictLine(tt, cmp, label)
     local prefix = label and (label .. ": ") or ""
     local sd = math.sqrt(cmp.var or 0)
     local slot = cmp.slot and ("statt " .. SlotName(cmp.slot)) or ""
     if cmp.same then
         Line(tt, prefix .. "angelegt")
-        return
+        return false
     end
     if math.abs(cmp.gain) <= SR.SIGMA * sd then
         Line(tt, prefix .. "kein messbarer Unterschied (" .. slot .. ")")
-        return
+        return false
     end
     local better = cmp.gain > 0
     local col = better and (C.greenBright or C.green) or (C.redBright or C.red)
-    local text = prefix .. (better and "besser" or "schlechter") .. " als angelegt: entspricht "
-        .. Signed(cmp.gain) .. " " .. refName
+    local text = prefix .. (better and "Besser" or "Schlechter") .. " als angelegt"
+    if slot ~= "" then text = text .. " (" .. slot .. ")" end
+    text = text .. ": Wert " .. Signed(cmp.gain)
     if sd > 0 then text = text .. " (±" .. SR.Num(sd) .. ")" end
-    if slot ~= "" then text = text .. ", " .. slot end
     Line(tt, text, col)
+    return true
+end
+
+-- Zwei Zeilen darunter: was die Zahl bedeutet und woher sie kommt.
+local function ExplainLines(tt, entry, suffixId, cmp, ep, refName)
+    Line(tt, "Wert = Schaden des Tauschs, umgerechnet in " .. refName
+        .. ": so viel wie " .. Signed(cmp.gain) .. " " .. refName .. ".")
+    local list = SR.Breakdown(entry, suffixId, cmp, ep)
+    if #list > 0 then Line(tt, "Woher: " .. SR.BreakdownText(list, 3)) end
 end
 
 function SR.TooltipLines(tt, itemId, suffixId)
@@ -652,11 +827,24 @@ function SR.TooltipLines(tt, itemId, suffixId)
         local a = SR.CompareWith(entry, itemId, suffixId, r.split.off, r.split.offSe)
         local b = SR.CompareWith(entry, itemId, suffixId, r.split.def, r.split.defSe)
         first = a or b
-        if a and not a.unknown then VerdictLine(tt, a, refName, "Bedrohung") end
-        if b and not b.unknown then VerdictLine(tt, b, refName, "Überleben") end
+        local clear = false
+        if a and not a.unknown and VerdictLine(tt, a, "Bedrohung") then
+            clear = true
+            Line(tt, "Woher: " .. SR.BreakdownText(SR.Breakdown(entry, suffixId, a, r.split.off), 3))
+        end
+        if b and not b.unknown and VerdictLine(tt, b, "Überleben") then
+            clear = true
+            Line(tt, "Woher: " .. SR.BreakdownText(SR.Breakdown(entry, suffixId, b, r.split.def), 3))
+        end
+        if clear then
+            Line(tt, "Wert = Bedrohung in " .. refName .. ", Überleben in "
+                .. (SR.STAT_NAMES.Armor) .. " umgerechnet.")
+        end
     else
         first = SR.CompareWith(entry, itemId, suffixId, r.ep, r.se)
-        if first and not first.unknown then VerdictLine(tt, first, refName, nil) end
+        if first and not first.unknown and VerdictLine(tt, first, nil) then
+            ExplainLines(tt, entry, suffixId, first, r.ep, refName)
+        end
     end
     if not first or first.unknown then
         Line(tt, "Angelegt: keine Werte von wowsims – kein Vergleich")
