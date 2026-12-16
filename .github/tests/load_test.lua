@@ -26054,6 +26054,104 @@ do
     Check(ok, "Dungeonkarten: Bosse an ihrer Stelle, Rechtsklick oeffnet den Codex" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.19.0 (Wunsch: "im Dungeon Journal ist auf einer Instanzkarte auch
+-- eingezeichnet, wenn man irgendwo Quests machen muss"): Questpunkte auf den
+-- Ebenen der Dungeonkarte. Lage aus dem Bestand, Stand nur vom Client;
+-- ohne Antwort ein neutraler Punkt, nie "!" oder "?".
+do
+    local oII, oGI, oWM, oQL, oFac = _G.IsInInstance, _G.GetInstanceInfo, _G.WorldMapFrame, _G.C_QuestLog, _G.UnitFactionGroup
+    local oMini, oPins = WeintCodex.DungeonMinimap, WeintCodex.DungeonQuestPins
+    local ok, err = pcall(function()
+        local DM, MD = WeintCodex.UIDungeonMap, WeintCodex.DungeonMapData
+        -- Bestand: jede Instanz hat eine Karte, jeder Punkt eine Ebene, eine
+        -- Lage auf dem Bild und mindestens eine Quest.
+        local QP = WeintCodex.DungeonQuestPins
+        assert(type(QP) == "table", "Questpunkte fehlen")
+        local n, insts = 0, 0
+        for inst, list in pairs(QP) do
+            insts = insts + 1
+            local m = MD.MAPS[inst]
+            assert(m, "Questpunkte ohne Karte: " .. inst)
+            for _, p in ipairs(list) do
+                n = n + 1
+                assert(m.floors[p[1]], "Questpunkt auf fehlender Ebene: " .. inst .. " " .. tostring(p[5]))
+                assert(p[2] >= 0 and p[2] <= 1 and p[3] >= 0 and p[3] <= 1, "Questpunkt ausserhalb: " .. tostring(p[5]))
+                assert(type(p[4]) == "number" and type(p[5]) == "string" and p[5] ~= "", "Questpunkt ohne Namen")
+                local q = #DM.QuestIds(p[6]) + #DM.QuestIds(p[7]) + #DM.QuestIds(p[8])
+                assert(q > 0, "Questpunkt ohne Quest: " .. p[5])
+            end
+        end
+        assert(n >= 25 and insts >= 10, "zu wenige Questpunkte: " .. n .. " in " .. insts)
+        print("  Questpunkte auf Dungeonkarten: " .. n .. " in " .. insts .. " Instanzen")
+
+        -- Anzeige mit festem Bestand (Todesminen, Ebene 1).
+        WeintCodex.DungeonMinimap = nil
+        WeintCodex.DungeonQuestPins = { [36] = {
+            { 1, 0.25, 0.5, 101, "Geber", { 9001 }, {}, {} },
+            { 1, 0.50, 0.5, 102, "Abgabe", {}, { 9002 }, {} },
+            { 1, 0.75, 0.5, -103, "Truhe", {}, {}, { 9003 } },
+            { 1, 0.10, 0.1, 104, "Nur Horde", { h = { 9004 } }, {}, {} },
+            { 2, 0.10, 0.1, 105, "Andere Ebene", { 9005 }, {}, {} },
+        } }
+        local done, inLog, complete = {}, {}, {}
+        _G.C_QuestLog = {
+            IsQuestFlaggedCompleted = function(id) return done[id] == true end,
+            GetLogIndexForQuestID = function(id) return inLog[id] and 1 or nil end,
+            IsComplete = function(id) return complete[id] == true end,
+            GetTitleForQuestID = function(id) return id == 9001 and "Neue Aufgabe" or nil end,
+        }
+        _G.UnitFactionGroup = function() return "Alliance" end
+        _G.WorldMapFrame = _G.WorldMapFrame or CreateFrame("Frame", "WorldMapFrame", UIParent)
+        _G.IsInInstance = function() return true, "party" end
+        _G.GetInstanceInfo = function() return "Deadmines", "party", 1, "", 5, 0, false, 36 end
+        DM.floorOf[36] = 1
+        assert(DM.Refresh() == true, "Karte nicht gezeigt")
+        DM.view.page:SetSize(1002, 668)
+        local function Art(name)
+            for _, b in ipairs(DM.qpinList) do if b:IsShown() and b.qpin[5] == name then return b.art, b end end
+        end
+        assert(DM.PlaceQuestPins() == 3, "Punkte: nur eigene Fraktion, nur diese Ebene")
+        assert(Art("Geber") == "start" and Art("Abgabe") == "done" and Art("Truhe") == "done", "Stand ohne Log falsch")
+        local _, geber = Art("Geber")
+        assert(geber.glyph:GetText() == "!" and math.abs(geber.x - 0.25 * 1002) < 1 and math.abs(geber.y + 0.5 * 668) < 1, "! nicht an seiner Stelle")
+        inLog[9002], inLog[9003] = true, true
+        assert(DM.PlaceQuestPins() == 3 and Art("Abgabe") == "turnin" and Art("Truhe") == "use", "im Log falsch")
+        complete[9002] = true
+        DM.PlaceQuestPins()
+        assert(Art("Abgabe") == "ready" and select(2, Art("Abgabe")).glyph:GetText() == "?", "abgabebereit falsch")
+        done[9001] = true
+        DM.PlaceQuestPins()
+        assert(Art("Geber") == "done", "erledigt nicht blass")
+        -- Der Client antwortet nicht: neutral, kein Zeichen.
+        _G.C_QuestLog = {}
+        DM.PlaceQuestPins()
+        local a, b = Art("Geber")
+        assert(a == "unknown" and b.glyph:GetText() == "", "ohne Antwort ein Zeichen: " .. tostring(a))
+        _G.C_QuestLog = oQL
+        -- Schalter aus: nichts.
+        K.Set("comfort", "dungeonQuests", false)
+        assert(DM.PlaceQuestPins() == 0, "Punkte trotz Schalter aus")
+        K.Set("comfort", "dungeonQuests", true)
+        -- Lageplan (Ebene 0) traegt eigene Punkte - hier keine.
+        DM.view.floor = 0
+        assert(DM.PlaceQuestPins() == 0, "Questpunkte auf dem Lageplan")
+        DM.view.floor = 1
+        -- Rechtsklick: der Dungeon im Codex.
+        local oOpen, got = DM.OpenInstance, nil
+        DM.OpenInstance = function(i) got = i end
+        _G.C_QuestLog = {}
+        DM.PlaceQuestPins()
+        b:GetScript("OnClick")(b, "RightButton")
+        DM.OpenInstance = oOpen
+        assert(got == 36, "Rechtsklick oeffnet nicht den Dungeon")
+    end)
+    WeintCodex.UIDungeonMap.floorOf[36] = nil
+    _G.IsInInstance, _G.GetInstanceInfo, _G.WorldMapFrame, _G.C_QuestLog, _G.UnitFactionGroup = oII, oGI, oWM, oQL, oFac
+    WeintCodex.DungeonMinimap, WeintCodex.DungeonQuestPins = oMini, oPins
+    if WeintCodex.UIDungeonMap.view then WeintCodex.UIDungeonMap.view:Hide() end
+    Check(ok, "Dungeonkarten: Quests an ihrer Stelle, Stand nur vom Client" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.11.0: Lageplan aus den Minikarten-Bildern des Spiels (ui/dungeonmm.lua).
 do
     local oII, oGI, oWM, oMini = _G.IsInInstance, _G.GetInstanceInfo, _G.WorldMapFrame, WeintCodex.DungeonMinimap

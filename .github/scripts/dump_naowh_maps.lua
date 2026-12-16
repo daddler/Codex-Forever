@@ -14,4 +14,23 @@ for _, k in ipairs(keys) do
   for npc, p in pairs(m.pins or {}) do
     print(table.concat({ "P", k, npc, p[1], p[2], p[3] }, "\t"))
   end
+  -- 1.1.19.0: Questgeber und Questobjekte in der Instanz (Spalten: Karte,
+  -- NPC oder -Objekt, Name, beginnt, beendet, benutzen; je Quest "id" oder
+  -- "A:id"/"H:id" fuer eine Fraktion, durch Komma getrennt).
+  local function ids(list)
+    local out = {}
+    for _, e in ipairs(list or {}) do
+      if type(e) == "number" then out[#out + 1] = tostring(e)
+      elseif type(e) == "table" then
+        for fac, id in pairs(e) do out[#out + 1] = fac .. ":" .. tostring(id) end
+      end
+    end
+    return table.concat(out, ",")
+  end
+  for _, q in ipairs(m.quests or {}) do
+    local id = q.npc or (q.object and -q.object)
+    if id then
+      print(table.concat({ "Q", k, id, q.name or "", ids(q.start), ids(q.finish), ids(q.use) }, "\t"))
+    end
+  end
 end

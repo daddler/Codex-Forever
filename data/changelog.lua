@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.19.0",
+        date    = "16.12.2026",
+        notes   = {
+            "|cff7C6CFFQuests auf der Dungeonkarte|r: in vielen Dungeons zeigt die Karte jetzt, wo eine Quest beginnt, wo du sie abgibst und wo du etwas tun musst – gelbes ! für eine neue Quest, gelbes ? zum Abgeben, ein blauer Punkt, wo du für eine Quest im Log etwas benutzen musst. Grau heißt: noch nicht fertig oder Stufe zu niedrig, blass: erledigt. Den Stand sagt dein Spiel, Quests der anderen Fraktion stehen nicht da. Maus darauf zeigt die Quests, Rechtsklick öffnet den Dungeon im Codex. Abschalten unter Dungeonkarten → Feineinstellungen.",
+        },
+    },
+    {
         version = "1.1.18.1",
         date    = "16.12.2026",
         notes   = {

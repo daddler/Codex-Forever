@@ -1361,3 +1361,37 @@ Routes“ (Checkov23, MIT), bei den neuen Dungeons `approx` (blasser);
 `MM.DrawExtras` (`ui/dungeonmm.lua`) über `MM.WorldToPage`, also mit Zoom,
 Verschieben und gestapelter Ansicht; Schalter `dungeonRoutes`, `dungeonNpcs`
 (Feineinstellungen der Dungeonkarten, ab Werk an).
+
+## Quests auf den Ebenen der Dungeonkarte (1.1.19.0)
+
+Wunsch: „im Dungeon Journal ist auf einer Instanzkarte auch eingezeichnet,
+wenn man irgendwo Quests machen muss“. „Dungeon Journal“ (Exehn,
+ForeverDungeonJournal) hat **keine Lizenz** – daraus ist nichts übernommen,
+weder Daten noch Code; seine Punkte liegen ohnehin auf eigenen Bildern.
+
+`data/dungeonquestpins.lua` (erzeugt von `.github/scripts/import_dungeonquestpins.py`):
+`DungeonQuestPins[Instanz] = { { Ebene, x, y, NPC/-Objekt, Name, beginnt,
+beendet, benutzen } }`, Questlisten mit `a = {}`/`h = {}` für eine Fraktion.
+Quelle Naowh Forever (`Data/Maps.lua`, `quests` + `pins`) – wie bei den
+Bosspunkten nur die Tatsache, wo jemand steht und welche Quests dort
+beginnen, enden oder etwas benutzen. Die Lage geht über denselben
+Bildabgleich (`register_naowh_maps.py`, `dump_naowh_maps.lua` gibt dafür jetzt
+auch `Q`-Zeilen aus), Mindestübereinstimmung 0,90 wie bei den Bossen; Art
+`community`. Stand 2.2.0: 37 Punkte in 16 Instanzen; 22 Einträge ohne Lage
+bei Naowh (u. a. Düsterbruch West/Nord, Scholomance, Teile der
+Schwarzfelsspitze) und die Ebenen 2–5 des Tempels (Zeichnungen, Abgleich
+scheitert) bleiben ohne Punkt. Gegenprobe: Gnomeregan, Tiefschwarze Grotte und
+Uldaman als Bild mit eingezeichneten Punkten – alle auf Gängen und Räumen.
+
+Anzeige (`DM.PlaceQuestPins`, `ui/dungeonmap.lua`, nur Ebenen ≥ 1 – der
+Lageplan hat seine eigenen Punkte): je Punkt der Stand **nur vom Client**
+über `DungeonPages.QuestState` – gelbes „!“ beginnt hier, gelbes „?“
+abgabebereit, blaue Scheibe „hier etwas tun“ für eine Quest im Log, graues
+„?“/„!“ nicht fertig bzw. Stufe zu niedrig, blass erledigt. Antwortet der
+Client nicht: neutraler Punkt ohne Zeichen. Nur Quests der eigenen Fraktion
+(`UnitFactionGroup`); ein Punkt ohne eigene Quest fehlt. Tooltip mit Titel
+vom Client und Stand je Quest, Rechtsklick öffnet den Dungeon im Codex.
+Neu eingefärbt bei `QUEST_LOG_UPDATE`/`QUEST_ACCEPTED`/`QUEST_TURNED_IN`/
+`QUEST_REMOVED`, nur bei offener Karte. Schalter `dungeonQuests`
+(Feineinstellungen, ab Werk an). Ziele, die Beute von Gegnern oder Truhen
+sind („Pitted Iron Chest“), führt Naowh nicht – dafür gibt es keinen Punkt.

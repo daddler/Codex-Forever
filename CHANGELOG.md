@@ -9,6 +9,18 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.19.0] – 2026-12-16
+
+Wunsch: „im Dungeon Journal ist auf einer Instanzkarte auch eingezeichnet, wenn man irgendwo Quests machen muss – das wäre für meine Karten in Codex auch gut“.
+
+### Neu
+- **Quests auf den Ebenen der Dungeonkarte** (`DM.PlaceQuestPins`, `ui/dungeonmap.lua`): Questgeber und Questobjekte in der Instanz mit Stand **nur vom Client** (`DungeonPages.QuestState`): gelbes „!“ neu, gelbes „?“ abgabebereit, blaue Scheibe „hier etwas tun“ (Quest im Log), grau nicht fertig/Stufe zu niedrig, blass erledigt; ohne Antwort des Clients ein neutraler Punkt ohne Zeichen. Nur Quests der eigenen Fraktion. Tooltip mit Titel und Stand je Quest, Rechtsklick öffnet den Dungeon im Codex; neu eingefärbt bei Questereignissen, nur bei offener Karte. Schalter `dungeonQuests` (Feineinstellungen, ab Werk an).
+- **`data/dungeonquestpins.lua`** (erzeugt von `.github/scripts/import_dungeonquestpins.py`, `community`): aus Naowh Forever 2.2.0 nur die Lage und welche Quests dort beginnen, enden oder etwas benutzen, über denselben Bildabgleich wie die Bosspunkte auf unsere Ebenen gelegt (`dump_naowh_maps.lua` gibt dafür `Q`-Zeilen aus), Mindestübereinstimmung 0,90. 37 Punkte in 16 Instanzen. „Dungeon Journal“ (Exehn) hat keine Lizenz – daraus nichts.
+
+### Bekannt
+- 22 Questgeber/-objekte ohne Lage bei Naowh (u. a. Düsterbruch, Scholomance, Teile der Schwarzfelsspitze) und die gezeichneten Ebenen 2–5 des Tempels von Atal'Hakkar haben keinen Punkt. Questziele aus Beute (Truhen, Gegner) führt die Quelle nicht.
+- Im Spiel nicht geprüft; die Lage ist am Bild geprüft (Gnomeregan, Tiefschwarze Grotte, Uldaman).
+
 ## [1.1.18.1] – 2026-12-16
 
 Fehlerbericht (10×, 14.–16.12., Jäger, Terrasse des Formers, im Kampf): `ChatFrameUtil.lua:638: attempt to compare local 'value' (a secret string value, while execution tainted by 'WeintCodex')` in `GetLastTellTarget` nach `ReplyTell` (Taste R). Dazu der Wunsch: „wenn ich bei jemandem auf Flüstern klicke, dass der Messenger aufgeht und ich dort dann schreiben kann. Auch im Kampf.“

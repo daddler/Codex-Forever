@@ -35,7 +35,8 @@ DM.HEAD = 30
 -- WeintCodex verunreinigt und beim Oeffnen im Kampf blockiert. Abhilfe:
 -- K.QuietMap schaltet alle Hoerer stumm, ui/dungeonpos.lua haelt an, sobald
 -- die Karte trotzdem verunreinigt wird (DP.halted, Hinweis auf der Karte).
-DM.DEFAULTS = { dungeonMaps = true, dungeonPinSize = 100, dungeonPos = true, mapMovable = false, dungeonRoutes = true, dungeonNpcs = true }
+DM.DEFAULTS = { dungeonMaps = true, dungeonPinSize = 100, dungeonPos = true, mapMovable = false, dungeonRoutes = true, dungeonNpcs = true,
+                dungeonQuests = true }
 -- 1.0.10.6 (Wunsch: "sehen, wo man in der Dungeon gerade steht"): eigene
 -- Lage aus ui/dungeonpos.lua, nur bei offener Karte und ausserhalb des Kampfes.
 DM.POS_SIZE = 22
@@ -497,8 +498,208 @@ function DM.PlacePins()
             b:Show()
         end
     end
+    if DM.PlaceQuestPins then pcall(DM.PlaceQuestPins) end
     return n
 end
+
+--------------------------------------------------
+-- Quests auf der Dungeonkarte (1.1.19.0)
+--------------------------------------------------
+-- Wunsch: "im Dungeon Journal ist auf einer Instanzkarte auch eingezeichnet,
+-- wenn man irgendwo Quests machen muss - das waere fuer meine Karten in Codex
+-- auch gut". WO: data/dungeonquestpins.lua (von Spielern gesammelt, auf
+-- unsere Ebenen gelegt). WAS GERADE ANSTEHT: nur der Client
+-- (DungeonPages.QuestState) - antwortet er nicht, steht ein neutraler Punkt,
+-- nie ein "!" oder "?", das niemand gemessen hat.
+--   !  gelb   eine Quest beginnt hier, noch nicht angenommen
+--   ?  gelb   hier abgeben, die Quest ist fertig
+--   ●  blau   hier etwas tun (benutzen, ansehen) fuer eine Quest im Log
+--             (gefuellte Scheibe, kein Zeichen - die Schriften des Spiels
+--             kennen nicht jedes Symbol)
+--   ?  grau   hier abgeben, die Quest ist noch nicht fertig
+--   !  grau   beginnt hier, Stufe noch zu niedrig
+--   ·  blass  alles hier erledigt
+DM.QPIN = 22
+DM.qpinList = {}
+DM.QUEST_GLYPH = {
+    start   = { "!", "warningBright", 1 },
+    ready   = { "?", "warningBright", 2 },
+    use     = { "", "blueBright", 3 },
+    turnin  = { "?", "textMuted", 4 },
+    later   = { "!", "textMuted", 5 },
+    unknown = { "", "textMuted", 6 },
+    done    = { "", "textFaint", 7 },
+}
+
+local function Faction()
+    local f = _G.UnitFactionGroup
+    if type(f) ~= "function" then return nil end
+    local ok, v = pcall(f, "player")
+    v = ok and K.Plain(v) or nil
+    return (v == "Alliance" and "a") or (v == "Horde" and "h") or nil
+end
+
+-- Quests einer Liste fuer die eigene Fraktion; Fraktion unbekannt: alle.
+function DM.QuestIds(list, fac)
+    local out = {}
+    for _, id in ipairs(list or {}) do out[#out + 1] = id end
+    for _, side in ipairs({ "a", "h" }) do
+        if fac == nil or fac == side then
+            for _, id in ipairs(list and list[side] or {}) do out[#out + 1] = id end
+        end
+    end
+    return out
+end
+
+local function QuestTitle(id)
+    local ql = _G.C_QuestLog
+    local ok, t = pcall(ql and ql.GetTitleForQuestID or function() return nil end, id)
+    t = ok and K.Plain(t) or nil
+    return (type(t) == "string" and t ~= "") and t or nil
+end
+DM.QuestTitle = QuestTitle
+
+-- Zustand eines Punkts: { art = Schluessel aus QUEST_GLYPH, rows = { { id, Rolle, Zustand }, ... } }.
+-- Rolle: "beginnt", "beendet", "benutzen". Leer (keine Quest der eigenen
+-- Fraktion): nil - dann kein Punkt.
+function DM.QuestPinState(p, fac)
+    local DP = WeintCodex.DungeonPages
+    local State = DP and DP.QuestState or function() return nil end
+    local rows, best = {}, nil
+    local function Want(kind)
+        local g = DM.QUEST_GLYPH[kind]
+        if not best or g[3] < DM.QUEST_GLYPH[best][3] then best = kind end
+    end
+    local roles = { { p[6], "beginnt" }, { p[7], "beendet" }, { p[8], "benutzen" } }
+    for _, r in ipairs(roles) do
+        for _, id in ipairs(DM.QuestIds(r[1], fac)) do
+            local st = State({ id = id })
+            rows[#rows + 1] = { id, r[2], st }
+            if st == nil then Want("unknown")
+            elseif st == "done" or st == "missed" then Want("done")
+            elseif r[2] == "beginnt" then
+                if st == "open" then Want("start") elseif st == "later" then Want("later") else Want("done") end
+            elseif r[2] == "beendet" then
+                if st == "ready" then Want("ready") elseif st == "active" then Want("turnin") else Want("done") end
+            else
+                if st == "active" or st == "ready" then Want("use") else Want("done") end
+            end
+        end
+    end
+    if #rows == 0 then return nil end
+    return { art = best, rows = rows }
+end
+
+local ROLE_ORDER = { beginnt = 1, beendet = 2, benutzen = 3 }
+local function QuestTip(self)
+    local gt = _G.GameTooltip
+    local p, st = self.qpin, self.qstate
+    if not (gt and p and st) then return end
+    gt:SetOwner(self, "ANCHOR_RIGHT")
+    local b, n, m = C.textBright, C.textNormal, C.textMuted
+    gt:SetText(p[5], b[1], b[2], b[3])
+    gt:AddLine(p[4] < 0 and "Gegenstand in der Welt" or "Person", m[1], m[2], m[3])
+    local Q = (WeintCodex.DungeonPages or {}).QUEST_STATE or {}
+    table.sort(st.rows, function(x, y) return ROLE_ORDER[x[2]] < ROLE_ORDER[y[2]] end)
+    for _, r in ipairs(st.rows) do
+        local title = QuestTitle(r[1]) or ("Quest " .. r[1])
+        local info = r[3] and Q[r[3]]
+        local word = info and info.text and (string.find(info.text, "%d", 1, true) and "Stufe zu niedrig" or info.text) or "Status unbekannt"
+        local col = info and C[info.color] or m
+        local role = r[2] == "beginnt" and "Beginnt" or (r[2] == "beendet" and "Abgabe" or "Hier tun")
+        gt:AddDoubleLine(role .. ": „" .. title .. "“", word, n[1], n[2], n[3], col[1], col[2], col[3])
+    end
+    gt:AddLine("Lage von Spielern gesammelt · Rechtsklick: Dungeon im Codex", m[1], m[2], m[3], true)
+    gt:Show()
+end
+
+local function QuestPin(i)
+    local b = DM.qpinList[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, view.page)
+    b:RegisterForClicks("RightButtonUp")
+    b.rim = b:CreateTexture(nil, "ARTWORK")
+    b.rim:SetAllPoints(b)
+    b.rim:SetTexture(K.MEDIA .. "disc_hd")
+    b.disc = b:CreateTexture(nil, "ARTWORK", nil, 1)
+    b.disc:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
+    b.disc:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+    b.disc:SetTexture(K.MEDIA .. "disc_hd")
+    local s0 = C.surface0 or C.surface1
+    b.disc:SetVertexColor(s0[1], s0[2], s0[3], 1)
+    b.glyph = K.NewText(b, 14)
+    b.glyph:SetPoint("CENTER", b, "CENTER", 0, 0)
+    b:SetScript("OnEnter", QuestTip)
+    b:SetScript("OnLeave", function() if _G.GameTooltip then _G.GameTooltip:Hide() end end)
+    b:SetScript("OnClick", function(self) DM.OpenInstance(self.inst) end)
+    DM.qpinList[i] = b
+    return b
+end
+
+-- Rechtsklick auf einen Questpunkt: der Dungeon der Instanz im Codex.
+function DM.OpenInstance(inst)
+    for _, p in ipairs(type(WeintCodex.DungeonPins) == "table" and WeintCodex.DungeonPins[inst] or {}) do
+        local D = WeintCodex.DungeonData
+        if D and D.Get and D.Get(p[1]) then
+            local CL = WeintCodex.UICodexLinks
+            local function pre()
+                local DP = WeintCodex.DungeonPages
+                if DP and DP.Select then DP.Select(p[1]) end
+            end
+            if CL and CL.Open then return CL.Open("dungeons", pre) end
+            return false
+        end
+    end
+    return false
+end
+
+function DM.PlaceQuestPins()
+    for _, b in ipairs(DM.qpinList) do b:Hide() end
+    if not view or not view.floor or view.floor == 0 or K.Get(KEY, "dungeonQuests") == false then return 0 end
+    local all = WeintCodex.DungeonQuestPins
+    local list = type(all) == "table" and all[view.inst] or nil
+    if not list then return 0 end
+    local w, h = K.Plain(view.page:GetWidth()), K.Plain(view.page:GetHeight())
+    if type(w) ~= "number" or type(h) ~= "number" or w <= 0 or h <= 0 then return 0 end
+    local scale = math.max(0.7, PinSize())
+    local fac = Faction()
+    local n = 0
+    for _, p in ipairs(list) do
+        if p[1] == view.floor then
+            local st = DM.QuestPinState(p, fac)
+            if st then
+                n = n + 1
+                local b = QuestPin(n)
+                local g = DM.QUEST_GLYPH[st.art]
+                local col = C[g[2]] or C.textMuted
+                local size = math.floor(DM.QPIN * scale * (st.art == "done" and 0.6 or 1) + 0.5)
+                b:SetSize(size, size)
+                b.rim:SetVertexColor(col[1], col[2], col[3], st.art == "done" and 0.6 or 1)
+                local inner = st.art == "use" and col or (C.surface0 or C.surface1)
+                b.disc:SetVertexColor(inner[1], inner[2], inner[3], 1)
+                b.glyph:SetText(g[1])
+                b.glyph:SetTextColor(col[1], col[2], col[3], 1)
+                b.qpin, b.qstate, b.inst, b.art = p, st, view.inst, st.art
+                b.x, b.y = p[2] * w, -p[3] * h
+                b:ClearAllPoints()
+                b:SetPoint("CENTER", view.page, "TOPLEFT", b.x, b.y)
+                b:SetFrameLevel((K.Plain(view.page:GetFrameLevel()) or 1) + 7)
+                b:Show()
+            end
+        end
+    end
+    return n
+end
+
+-- Questlog geaendert, Quest abgegeben: Punkte neu einfaerben (nur bei
+-- offener Karte; ein Durchgang ueber hoechstens ein Dutzend Punkte).
+local questEv = CreateFrame("Frame")
+for _, e in ipairs({ "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_REMOVED" }) do
+    pcall(questEv.RegisterEvent, questEv, e)
+end
+questEv:SetScript("OnEvent", function()
+    if view and view:IsShown() then pcall(DM.PlaceQuestPins) end
+end)
 
 -- Eigene Lage auf der gezeigten Ebene: misst (ui/dungeonpos.lua) und setzt
 -- den Pfeil. Ohne Lage kein Pfeil - nie ein geratener.
@@ -900,6 +1101,9 @@ function DM.BuildRows(B)
             description = "Linien durch den Dungeon von Boss zu Boss, hell der Hauptweg, blass Nebenwege. Bei den neuen Dungeons nur ungefähr." },
           { type = "toggle", label = "Questgeber und Seltene auf dem Lageplan", key = "dungeonNpcs",
             description = "Goldene Punkte für Questgeber und Gegenstände, die Quests beginnen oder beenden, rote für seltene Gegner. Maus darauf: welche Quests." })
+    -- 1.1.19.0: Quests auf den Ebenen der Dungeonkarte.
+    B:Row({ type = "toggle", label = "Quests auf der Dungeonkarte", key = "dungeonQuests",
+            description = "Wo in der Instanz eine Quest beginnt, abgegeben wird oder wo du etwas tun musst. Gelbes ! = neue Quest, gelbes ? = abgeben, blauer Punkt = hier etwas tun, grau = noch nicht fertig oder Stufe zu niedrig. Den Stand sagt das Spiel; die Lage ist von Spielern gesammelt." })
     if B.EndAdvanced then B:EndAdvanced() end
 end
 

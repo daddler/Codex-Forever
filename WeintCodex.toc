@@ -3,7 +3,7 @@
 ## Notes: Raid Guide & Intelligence System — Forever Edition
 ## Author: Fabian
 ## IconTexture: Interface\AddOns\WeintCodex\media\ui\logo_64
-## Version: 1.1.18.1
+## Version: 1.1.19.0
 ## SavedVariables: WeintCodex_SavedData, WeintCompanionDB, WeintCompanionInboxDB, WeintCodex_WhispersAccount
 ## SavedVariablesPerCharacter: WeintCodex_Whispers, WeintCodex_Backup
 
@@ -183,6 +183,7 @@ data/dungeonpingeo.lua
 # Wege und NPCs auf dem Lageplan (1.0.12.2, erzeugt von .github/scripts/import_dungeonroutes.py); gelesen von ui/dungeonmm.lua.
 data/dungeonroutes.lua
 data/dungeonpins.lua
+data/dungeonquestpins.lua
 data/dungeonmarks.lua
 # Karten der neuen Forever-Dungeons (Santiago Reyes, 1.0.5.43).
 data/dungeonmaps_forever.lua
