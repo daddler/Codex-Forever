@@ -609,67 +609,28 @@ function MS.ResolveBN(c)
     return true
 end
 
+-- 1.1.18.0 (Fehlerbericht, 10x seit 14.12.: "ChatFrameUtil.lua:638: attempt
+-- to compare local 'value' (a secret string value, while execution tainted by
+-- 'WeintCodex')" in GetLastTellTarget, Taste R im Kampf): OEFFNET WeintCodex
+-- die Chatzeile des Spiels (OpenChat, SendBNetTell), schreibt das Spiel dabei
+-- LAST_ACTIVE_CHAT_EDIT_BOX/ACTIVE_CHAT_EDIT_BOX aus WeintCodex heraus. Jeder
+-- spaetere Zugriff des Spiels liest sie - und schreibt sie wieder, nun selbst
+-- verunreinigt. Das heilt bis zum Neuladen nicht. Im Kampf ist der Name des
+-- letzten Fluesternden geheim, und ReplyTell scheitert am Vergleich (Code des
+-- Spiels: ChooseBoxForSend liest LAST_ACTIVE..., GetLastTellTarget vergleicht
+-- value ~= ""). Darum oeffnet der Messenger die Chatzeile des Spiels NIE
+-- mehr - auch nicht ausserhalb des Kampfes. Antworten: direkt aus dem Fenster
+-- oder mit R im Chat (das Spiel selbst). Was nicht gesendet werden konnte,
+-- bleibt im Feld.
 local function OpenGameReply(c, text)
+    if Fighting() then MS.stats.combatKept = (MS.stats.combatKept or 0) + 1 end
+    if text and text ~= "" and input then input:SetText(text) end
+    MS.stats.chatLineKept = (MS.stats.chatLineKept or 0) + 1
+    MS.Log("Antwort über die Chatzeile: nicht geöffnet (WeintCodex fasst sie nicht an)")
     if Fighting() then
-        MS.stats.combatKept = (MS.stats.combatKept or 0) + 1
-        if text and text ~= "" and input then input:SetText(text) end
-        MS.Note("Im Kampf sperrt das Spiel das Senden – nach dem Kampf mit Enter senden.")
-        return false
-    end
-    if not c then return false end
-    if c.bn then MS.ResolveBN(c) end
-    -- 1.0.2.1 (Lua-Fehler "GetAutoCompletePresenceID (Usage ...)" beim
-    -- Absenden): Battle.net-Gespraeche aus dem Verlauf haben kein Ziel mehr
-    -- (die Kennung gilt nur eine Sitzung, darum nie gespeichert). Eine
-    -- Fluesterzeile ohne Empfaenger liess den Chat des Spiels beim Senden
-    -- abstuerzen. Ohne Ziel: keine Zeile, ein Hinweis.
-    if type(c.target) ~= "string" and type(c.target) ~= "number" or c.target == "" then
-        print(WeintCodex.ColorText("accent", "[WeintCodex]") .. " "
-            .. tostring(c.name or "?") .. ": In deiner Battle.net-Freundesliste nicht eindeutig zu finden."
-            .. " Antworten geht wieder, sobald eine neue Nachricht kommt – oder flüstere über die Freundesliste.")
-        return false
-    end
-    -- 1.1.7.0: nur Kodes, die der Server annimmt, und nie laenger als die
-    -- Chatzeile - sonst meldet das Spiel beim Enter "Invalid escape code"
-    -- und schreibt den Fehler WeintCodex zu.
-    local rest
-    if text and text ~= "" then
-        local head = c.bn and "" or ("/w " .. tostring(c.target) .. " ")
-        text, rest = K.ChatSafe(text, K.CHAT_MAX - #head)
-    end
-    if c.bn then
-        -- 1.1.12.1 (Meldung mit Bild: "'6' kann nicht angefluestert werden",
-        -- bei jedem Battle.net-Fluestern, Antworten geht nicht): die Chatzeile
-        -- des Spiels will den NAMEN des Kontos (wie ChatFrame_ReplyTell mit
-        -- dem Absender), nicht die Nummer. Mit der Nummer zielte sie auf
-        -- einen Spieler "6" - beim Enter kam die Meldung des Spiels.
-        local name = MS.BNetName(c)
-        MS.Log("Antwort über die Chatzeile: Battle.net " .. (name and "mit Namen" or "OHNE Namen – nicht geöffnet"))
-        if not name then
-            MS.stats.bnNoName = (MS.stats.bnNoName or 0) + 1
-            print(WeintCodex.ColorText("accent", "[WeintCodex]") .. " "
-                .. tostring(c.name or "?") .. ": Das Spiel nennt den Battle.net-Namen gerade nicht – antworte im Messenger oder mit R.")
-            return false
-        end
-        local f = (_G.ChatFrameUtil and _G.ChatFrameUtil.SendBNetTell) or _G.ChatFrame_SendBNetTell
-        if f and pcall(f, name) then
-            MS.Leftover(rest)
-            if text and text ~= "" then
-                local eb = (_G.ChatFrameUtil and _G.ChatFrameUtil.GetActiveWindow and _G.ChatFrameUtil.GetActiveWindow())
-                    or (_G.ChatEdit_GetActiveWindow and _G.ChatEdit_GetActiveWindow())
-                if eb and eb.Insert then eb:Insert(text) end
-            end
-            return true
-        end
-        return false
-    end
-    local line = "/w " .. c.target .. " " .. (text or "")
-    MS.Log("Antwort über die Chatzeile: Spieler")
-    local open = (_G.ChatFrameUtil and _G.ChatFrameUtil.OpenChat) or _G.ChatFrame_OpenChat
-    if open then
-        local ok = pcall(open, line)
-        if ok then MS.Leftover(rest) end
-        return ok
+        MS.Note("Im Kampf sperrt das Spiel das Senden – nach dem Kampf mit Enter senden, oder antworte mit R im Chat.")
+    else
+        MS.Note("Senden aus dem Fenster geht gerade nicht – antworte mit R im Chat. Dein Text steht noch im Messenger.")
     end
     return false
 end
@@ -874,10 +835,11 @@ local function Build()
     ib:SetColorTexture(s1[1], s1[2], s1[3], 1)
     input:SetScript("OnEditFocusGained", function(self)
         MS.MarkRead(MS.current)
-        -- Ohne "direkt senden": gleich die Chatzeile des Spiels.
+        -- Ohne "direkt senden": hier laesst sich nicht senden, und die
+        -- Chatzeile des Spiels oeffnet WeintCodex nicht (s. OpenGameReply).
         if not Get("direct") then
             self:ClearFocus()
-            OpenGameReply(conv[MS.current])
+            MS.Note("Senden aus dem Fenster ist aus – antworte mit R im Chat.")
         end
     end)
     input:SetScript("OnEnterPressed", function(self)
@@ -1202,7 +1164,7 @@ function MS.Redraw()
     end
     local m = C.textMuted
     markBtn.t:SetTextColor(m[1], m[2], m[3])
-    local hint = (Get("direct") and "Enter sendet" or "Klick: antworten in der Chatzeile") .. "  ·  Alt+Klick links: anheften"
+    local hint = (Get("direct") and "Enter sendet" or "Antworten: mit R im Chat") .. "  ·  Alt+Klick links: anheften"
     if MS.locked > 0 then
         hint = hint .. "  ·  " .. MS.locked .. " während einer Sperre nur im Chat"
     end
@@ -1504,6 +1466,15 @@ function MS.Send(key, text)
     if not c or type(text) ~= "string" or text == "" then return false end
     if c.bn then MS.ResolveBN(c) end
     if not Get("direct") then return OpenGameReply(c, text) end
+    -- 1.1.18.1: sperrt das Spiel den Chat fuer Addons gerade (Bosskampf,
+    -- gewertete Instanz), gar nicht erst versuchen - der Text bleibt im Feld,
+    -- und "direkt senden" bleibt an.
+    if MS.ChatLockdown() then
+        if input then input:SetText(text) end
+        MS.stats.lockdownKept = (MS.stats.lockdownKept or 0) + 1
+        MS.Note("Das Spiel sperrt den Chat für Addons gerade (Bosskampf) – dein Text steht noch hier, nach dem Kampf mit Enter senden.")
+        return false
+    end
     -- 1.1.7.0: ein ungueltiger |-Kode liess das direkte Senden scheitern
     -- (pcall), der Text ging dann unveraendert in die Chatzeile des Spiels -
     -- und dort kam der Fehler mit "Lua Taint: WeintCodex". Jetzt vorher
@@ -1558,11 +1529,10 @@ end
 -- WeintCodex.
 MS.ENTER_FOR = 600
 -- Zur Chatzeile des Spiels, wie ein normales Enter (1.0.7.20).
+-- 1.1.18.0: oeffnet sie nicht mehr selbst (s. OpenGameReply) - das naechste
+-- Enter gehoert wieder dem Spiel.
 function MS.ToGameChat()
     MS.enterKey = nil
-    if Fighting() then return end
-    local open = (_G.ChatFrameUtil and _G.ChatFrameUtil.OpenChat) or _G.ChatFrame_OpenChat
-    if open then pcall(open, "") end
 end
 function MS.EnterTarget(now)
     local key = MS.enterKey
@@ -1585,8 +1555,6 @@ function MS.OnEnterKey()
             local f = (type(util) == "table" and util.GetActiveWindow) or _G.ChatEdit_GetActiveWindow
             local eb = f and f()
             if not MS.TakeFocus(eb) then MS.FocusOrReply(key) end
-        elseif not MS.EditAimsAt(key) then
-            OpenGameReply(conv[key])
         end
     end
     local t = _G.C_Timer
@@ -1606,10 +1574,20 @@ function MS.OnBlocked(addon)
     if addon ~= "WeintCodex" or Clock() - sendAt > MS.BLOCK_WINDOW then return false end
     MS.blockedNow = true
     MS.lastDirect = "gesperrt"
+    -- 1.1.18.1: im Kampf gesperrt sagt nichts ueber danach - nicht
+    -- abschalten, der Text bleibt im Feld (MS.Send -> OpenGameReply).
+    if MS.fighting or Fighting() then
+        MS.stats.combatBlocked = (MS.stats.combatBlocked or 0) + 1
+        return true
+    end
     local ui = WeintCodex.SavedData and WeintCodex.SavedData.ui
     if type(ui) == "table" then ui.msgDirectBlocked = Time() end
     K.Set(KEY, "msgDirect", false)
-    Say("Das Spiel lässt WeintCodex nicht selbst flüstern – Antworten gehen ab jetzt über die Chatzeile (Enter sendet).")
+    -- Ohne direktes Senden verbirgt der Chat nichts mehr (MS.WantFilter):
+    -- sonst kennte R den Letzten nicht.
+    local after = _G.C_Timer and _G.C_Timer.After
+    if type(after) == "function" then pcall(after, 0, MS.SyncFilter) end
+    Say("Das Spiel lässt WeintCodex nicht selbst flüstern – Geflüstertes steht ab jetzt wieder im Chat, antworte dort mit R.")
     return true
 end
 
@@ -1978,8 +1956,28 @@ local function FilterApi()
     return nil
 end
 
+-- 1.1.18.0: dazu nur mit "direkt senden" (sonst ist R im Chat der einzige
+-- Weg zu antworten, und R kennt nur, was der Chat gezeigt hat), nie in einer
+-- Instanz und nie in der Chatsperre des Spiels - dort kann Geflüstertes
+-- auch ausserhalb des Kampfes geheim sein. Ein geheimer Absender, den unser
+-- Filter durchlaesst, merkt sich das Spiel aus WeintCodex heraus - genau der
+-- Name, an dem R spaeter scheitert.
+function MS.InInstance()
+    local f = _G.IsInInstance
+    if type(f) ~= "function" then return false end
+    local ok, inside = pcall(f)
+    return ok and K.Bool(K.Plain(inside), false) or false
+end
+function MS.ChatLockdown()
+    local ci = _G.C_ChatInfo
+    local f = type(ci) == "table" and ci.InChatMessagingLockdown
+    if type(f) ~= "function" then return false end
+    local ok, locked = pcall(f)
+    return ok and K.Bool(K.Plain(locked), false) or false
+end
 function MS.WantFilter()
-    return MS.Active() and Get("hide") and not MS.fighting and not Fighting() and not MS.secretOutside and true or false
+    return MS.Active() and Get("hide") and Get("direct") and not MS.fighting and not Fighting()
+        and not MS.secretOutside and not MS.InInstance() and not MS.ChatLockdown() and true or false
 end
 
 local function SyncFilter()
@@ -1997,6 +1995,7 @@ local function SyncFilter()
         for _, e in ipairs(FILTER_EVENTS) do pcall(remove, e, MS.ChatFilter) end
         MS.filterOn = false
     end
+    if MS.SyncReplyKey then MS.SyncReplyKey() end
     return MS.filterOn
 end
 MS.SyncFilter = SyncFilter
@@ -2085,9 +2084,13 @@ function MS.SafeFocus(box)
     return true
 end
 -- Ins eigene Feld, sonst die Chatzeile des Spiels auf das Gespraech.
+-- 1.1.18.0: ist die Chatzeile des Spiels offen, bleibt sie, wie sie ist -
+-- WeintCodex richtet sie nicht mehr selbst aus (s. OpenGameReply).
 function MS.FocusOrReply(key)
     if input and MS.SafeFocus(input) then return true end
-    if conv[key] and not MS.EditAimsAt(key) then OpenGameReply(conv[key]) end
+    if conv[key] and not MS.EditAimsAt(key) then
+        MS.Note("Die Chatzeile des Spiels ist offen – schreib dort oder schließe sie mit Esc und antworte im Fenster.")
+    end
     return false
 end
 
@@ -2122,11 +2125,7 @@ function MS.OnReply(_, src)
     local function Hand()
         if not (MS.Active() and conv[key]) then return end
         if Fighting() then return end   -- Fenster ja, Chatzeile des Spiels nie
-        if Get("direct") then
-            MS.FocusOrReply(key)
-            return
-        end
-        if not MS.EditAimsAt(key) then OpenGameReply(conv[key]) end
+        if Get("direct") then MS.FocusOrReply(key) end
     end
     local t = _G.C_Timer
     if type(t) == "table" and type(t.After) == "function" then t.After(0, Hand) else Hand() end
@@ -2156,7 +2155,9 @@ function MS.OnChatEdit(eb)
         MS.Select(key)
     else
         MS.current = key
-        Pop(key)
+        -- 1.1.18.1 (Wunsch: "auch im Kampf"): selbst gefluestert heisst
+        -- gewollt - auch im Kampf auf, nicht erst danach.
+        if Fighting() then MS.Show(key) else Pop(key) end
     end
     -- 6.30.35.0 (Beta-Test: "Rechtsklick > Fluestern oeffnet den Messenger,
     -- aber unten ist trotzdem die Eingabe"): mit "direkt senden" schreibt
@@ -2213,6 +2214,116 @@ local function HookChatEdit()
 end
 MS.HookChatEdit = HookChatEdit
 
+--------------------------------------------------
+-- "Im Messenger fluestern" im Rechtsklickmenue (1.1.18.1)
+--------------------------------------------------
+-- Wunsch: "wenn ich bei jemandem auf Fluestern klicke, dass der Messenger
+-- aufgeht und ich dort dann schreiben kann. Auch im Kampf." Der Eintrag
+-- "Fluestern" des Spiels oeffnet immer die Chatzeile des Spiels - umlenken
+-- liesse er sich nur, indem WeintCodex Code des Spiels ersetzt (verunreinigt
+-- den Chat, s. OpenGameReply). Darum ein EIGENER Eintrag darunter, ueber
+-- Menu.ModifyMenu (wie im Aufspuermenue, ui/gathertrack.lua): Fenster auf,
+-- auch im Kampf, Schreibmarke ins eigene Feld. Die Chatzeile des Spiels
+-- bleibt dabei unberuehrt.
+MS.MENU_TAGS = { "MENU_UNIT_PLAYER", "MENU_UNIT_TARGET", "MENU_UNIT_FOCUS", "MENU_UNIT_PARTY", "MENU_UNIT_RAID_PLAYER",
+                 "MENU_UNIT_RAID", "MENU_UNIT_FRIEND", "MENU_UNIT_BN_FRIEND", "MENU_UNIT_GUILD",
+                 "MENU_UNIT_COMMUNITIES_GUILD_MEMBER", "MENU_UNIT_COMMUNITIES_WOW_MEMBER", "MENU_UNIT_CHAT_ROSTER" }
+MS.MENU_LABEL = "Im Messenger flüstern"
+MS.menu = { hooked = 0, built = 0, used = 0 }
+
+local function PlainString(v)
+    v = K.Plain(v)
+    return (type(v) == "string" and v ~= "") and v or nil
+end
+
+-- Wen meint das Menue? Name (mit Realm) oder Battle.net-Konto - nur, was
+-- der Client offen sagt; Geheimes oder Unklares: kein Eintrag.
+function MS.MenuTarget(data)
+    if type(data) ~= "table" then return nil end
+    local bnID = K.Plain(data.bnetIDAccount)
+    if type(bnID) ~= "number" and type(data.accountInfo) == "table" then bnID = K.Plain(data.accountInfo.bnetAccountID) end
+    if type(bnID) == "number" then
+        local name = PlainString(data.name)
+            or (type(data.accountInfo) == "table" and PlainString(data.accountInfo.accountName))
+        if not name then return nil end
+        return { bn = true, id = bnID, name = name }
+    end
+    local unit = PlainString(data.unit)
+    if unit then
+        local isPlayer = _G.UnitIsPlayer
+        if type(isPlayer) == "function" then
+            local ok, yes = pcall(isPlayer, unit)
+            if not (ok and K.Bool(yes, false)) then return nil end
+        end
+        local isMe = _G.UnitIsUnit
+        if type(isMe) == "function" then
+            local ok, me = pcall(isMe, unit, "player")
+            if ok and K.Bool(me, true) then return nil end
+        end
+    end
+    local name, realm = PlainString(data.name), PlainString(data.server)
+    if not name and unit and type(_G.UnitName) == "function" then
+        local ok, n, r = pcall(_G.UnitName, unit)
+        if ok then name, realm = PlainString(n), PlainString(r) end
+    end
+    if not name then return nil end
+    if not realm and name:find("-", 1, true) then name, realm = name:match("^(.-)%-(.+)$") end
+    local full = realm and (name .. "-" .. realm) or name
+    if full == MS.Me() or (name .. "-" .. (MyRealm() or "")) == MS.Me() and (not realm or realm == MyRealm()) then return nil end
+    return { name = name, target = full }
+end
+
+-- Fenster beim Gespraech auf - ausdruecklich gewollt, also auch im Kampf -
+-- und die Schreibmarke ins eigene Feld (im naechsten Bild: der Klick ist
+-- dann fertig, das Menue zu).
+function MS.WhisperTo(who)
+    if not MS.Active() or type(who) ~= "table" then return false end
+    local key
+    if who.bn then
+        key = "bn:" .. who.id
+        MS.Ensure(key, who.name, who.id, true)
+    else
+        key = KeyFor(who.target)
+        MS.Ensure(key, MS.Short(who.target) or who.name, who.target, nil)
+    end
+    conv[key].live = true
+    MS.historyMode = false
+    MS.menu.used = MS.menu.used + 1
+    MS.Show(key)
+    local function Focus()
+        if not (MS.Active() and conv[key] and win and win:IsShown()) then return end
+        if not Get("direct") then
+            MS.Note("Senden aus dem Fenster ist aus – schalte „Direkt aus dem Fenster senden“ ein.")
+            return
+        end
+        MS.FocusOrReply(key)
+    end
+    local t = _G.C_Timer
+    if type(t) == "table" and type(t.After) == "function" then t.After(0, Focus) else Focus() end
+    return true
+end
+
+function MS.FillMenu(root, data)
+    if not MS.Active() or type(root) ~= "table" or type(root.CreateButton) ~= "function" then return false end
+    local who = MS.MenuTarget(data)
+    if not who then return false end
+    MS.menu.built = MS.menu.built + 1
+    if root.CreateDivider then root:CreateDivider() end
+    root:CreateButton(MS.MENU_LABEL, function() MS.WhisperTo(who) end)
+    return true
+end
+
+function MS.HookMenus()
+    local M = _G.Menu
+    if MS.menu.hooked > 0 or type(M) ~= "table" or type(M.ModifyMenu) ~= "function" then return MS.menu.hooked end
+    for _, tag in ipairs(MS.MENU_TAGS) do
+        if pcall(M.ModifyMenu, tag, function(_, root, data) MS.FillMenu(root, data) end) then
+            MS.menu.hooked = MS.menu.hooked + 1
+        end
+    end
+    return MS.menu.hooked
+end
+
 -- Tastenwaechter (6.90.0.0, Wunsch: "Wenn ich auf R druecke ... soll sich
 -- der Messenger auch oeffnen. Belege ich das auf eine andere Taste, dann
 -- auch"): der Haken an ReplyTell feuert auf Forever nicht verlaesslich.
@@ -2235,16 +2346,74 @@ if keyWatch.EnableKeyboard then
     pcall(keyWatch.EnableKeyboard, keyWatch, true)
     if keyWatch.SetPropagateKeyboardInput then pcall(keyWatch.SetPropagateKeyboardInput, keyWatch, true) end
     keyWatch:SetScript("OnKeyDown", function(_, key)
-        if MS.KeyIsReply(key) then MS.OnReply(nil, "key")
+        -- Liegt R gerade auf unserem Knopf (MS.SyncReplyKey), antwortet der.
+        if MS.KeyIsReply(key) then
+            if not MS.replyKeys then MS.OnReply(nil, "key") end
         elseif MS.KeyIsOpenChat(key) then MS.OnEnterKey() end
     end)
+end
+
+-- 1.1.18.0: im Kampf liest WeintCodex keine Taste mit - die Taste R gehoert
+-- dort ganz dem Spiel (Fehlerbericht GetLastTellTarget, s. OpenGameReply).
+-- PLAYER_REGEN_DISABLED kommt vor der Sperre.
+function MS.WatchKeys(on)
+    if not keyWatch.EnableKeyboard then return end
+    pcall(keyWatch.EnableKeyboard, keyWatch, on and true or false)
+end
+
+-- Die Taste "Antworten", solange der Chat Geflüstertes verbirgt (1.1.18.0).
+-- Dann kennt das Spiel den letzten Fluesternden nicht (verborgen heisst: nie
+-- gemerkt), und R zielte auf einen Alten. Statt die Chatzeile danach selbst
+-- umzustellen (verunreinigt sie, s. OpenGameReply), belegt WeintCodex jede
+-- Taste mit "Auf Fluestern antworten" vorrangig mit einem eigenen Knopf:
+-- Fenster beim Letzten auf, Fokus ins eigene Feld. Nur ausserhalb des Kampfes
+-- (Vorrang-Belegungen sind im Kampf gesperrt); vor dem Kampf (PLAYER_REGEN_
+-- DISABLED, noch ohne Sperre) faellt sie weg - im Kampf verbirgt der Chat
+-- nichts, und R ist wieder ganz die Taste des Spiels.
+local replyButton = CreateFrame("Button", "WeintCodexReplyButton", UIParent)
+MS.replyButton = replyButton
+replyButton:SetScript("OnClick", function() MS.OnReply(nil, "button") end)
+
+function MS.ReplyBindingKeys()
+    local f = _G.GetBindingKey
+    if type(f) ~= "function" then return {} end
+    local ok, a, b = pcall(f, "REPLY")
+    local out = {}
+    if ok then
+        a, b = K.Plain(a), K.Plain(b)
+        if type(a) == "string" and a ~= "" then out[#out + 1] = a end
+        if type(b) == "string" and b ~= "" then out[#out + 1] = b end
+    end
+    return out
+end
+
+function MS.SyncReplyKey()
+    if Fighting() then return false end
+    local set, clear = _G.SetOverrideBindingClick, _G.ClearOverrideBindings
+    if type(set) ~= "function" or type(clear) ~= "function" then return false end
+    local want = MS.filterOn and MS.WantFilter() or false
+    local keys = want and MS.ReplyBindingKeys() or {}
+    local sig = table.concat(keys, ",")
+    if want and #keys > 0 then
+        if MS.replyKeys == sig then return true end
+        pcall(clear, replyButton)
+        for _, key in ipairs(keys) do pcall(set, replyButton, true, key, "WeintCodexReplyButton") end
+        MS.replyKeys = sig
+        return true
+    end
+    if MS.replyKeys then
+        pcall(clear, replyButton)
+        MS.replyKeys = nil
+    end
+    return false
 end
 
 local ev = CreateFrame("Frame")
 MS.events = ev
 local EVENTS = { "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_BN_WHISPER", "CHAT_MSG_BN_WHISPER_INFORM",
                  "CHAT_MSG_AFK", "CHAT_MSG_DND", "CHAT_MSG_SYSTEM", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
-                 "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "GUILD_ROSTER_UPDATE" }
+                 "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "GUILD_ROSTER_UPDATE",
+                 "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "UPDATE_BINDINGS" }
 
 local function OnEvent(_, event, a1, a2, ...)
     if event == "CHAT_MSG_WHISPER" or event == "CHAT_MSG_WHISPER_INFORM" then
@@ -2258,13 +2427,21 @@ local function OnEvent(_, event, a1, a2, ...)
     elseif event == "PLAYER_REGEN_DISABLED" then
         -- vor der Sperre: InCombatLockdown ist hier noch falsch
         MS.fighting = true
+        MS.WatchKeys(false)
         SyncFilter()
         MS.OnCombat(true)
     elseif event == "PLAYER_REGEN_ENABLED" then
         MS.fighting = false
+        MS.WatchKeys(true)
         SyncFilter()
         MS.ResetNote()
         MS.OnCombat(false)
+    elseif event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" or event == "UPDATE_BINDINGS" then
+        -- Instanz betreten/verlassen, Tasten neu belegt.
+        if not Fighting() then
+            if event == "UPDATE_BINDINGS" then MS.replyKeys = nil end
+            SyncFilter()
+        end
     elseif event == "GUILD_ROSTER_UPDATE" then
         if not Fighting() then MS.ScanGuild() end
     elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
@@ -2283,7 +2460,8 @@ local function Apply()
         if on then pcall(ev.RegisterEvent, ev, e) else pcall(ev.UnregisterEvent, ev, e) end
     end
     SyncFilter()
-    if on then HookChatEdit() end
+    if on then HookChatEdit() MS.HookMenus() end
+    MS.WatchKeys(on and not Fighting())
     if K.SetMoverEnabled and win then K.SetMoverEnabled("messenger", on) end
     if K.SetMoverEnabled and icon then K.SetMoverEnabled("messengerIcon", on and Get("icon")) end
     if not on then
@@ -2324,6 +2502,13 @@ function MS.StatusLines()
         .. (api and api or (api == false and "fehlt – Flüstern bleibt im Chat" or "noch nicht angemeldet"))
         .. (api and (MS.filterOn and " · angemeldet" or (MS.secretOutside and " · aus (Geheimes außerhalb des Kampfes)"
             or (MS.fighting and " · im Kampf aus" or " · nicht angemeldet"))) or "")
+        .. (MS.InInstance() and " · in einer Instanz aus" or "") .. (MS.ChatLockdown() and " · Chatsperre" or "")
+        .. (not Get("direct") and Get("hide") and " · aus, weil direkt senden aus ist" or "")
+    out[#out + 1] = "Taste R auf dem Fenster: " .. (MS.replyKeys and ("ja (" .. MS.replyKeys .. ")") or "nein – R antwortet im Chat")
+        .. " · Chatzeile nicht geöffnet: " .. (MS.stats.chatLineKept or 0)
+        .. " · Menüeintrag „" .. MS.MENU_LABEL .. "“: " .. (MS.menu.hooked > 0 and (MS.menu.hooked .. " Menüs") or "nicht möglich")
+        .. ", gezeigt " .. MS.menu.built .. "×, genutzt " .. MS.menu.used .. "×"
+        .. " · im Kampf/Sperre behalten: " .. ((MS.stats.combatBlocked or 0) + (MS.stats.lockdownKept or 0))
     return out
 end
 
@@ -2337,24 +2522,24 @@ local function BuildPage(B)
     B:Row({ type = "toggle", label = "Flüstern im eigenen Fenster", key = "msgOn",
             description = "Auch Battle.net-Flüstern. Das Symbol oder /wcui flüstern öffnet es jederzeit." },
           { type = "toggle", label = "Nur im Fenster, nicht im Chat", key = "msgHideChat", disabled = off,
-            description = "Was das Fenster nicht lesen darf (Sperre des Spiels), bleibt im Chat; im Kampf steht Geflüstertes auch dort. Die Taste „Antworten“ (R) öffnet das Fenster beim Letzten, der dir geflüstert hat, und richtet die Chatzeile auf ihn." })
+            description = "Nur mit „Direkt aus dem Fenster senden“. Im Kampf, in Instanzen und bei einer Sperre des Spiels steht Geflüstertes auch im Chat. Solange es nur im Fenster steht, öffnet die Taste „Antworten“ (R) das Fenster beim Letzten, der dir geflüstert hat; sonst antwortet R im Chat wie im Spiel." })
     B:Row({ type = "toggle", label = "Verlauf 7 Tage behalten", key = "msgKeep", disabled = off,
             description = "Wer dir geschrieben hat und was – für alle Charaktere des Kontos, mit dem Namen des Empfängers. Liegt in der Datei von WeintCodex im Konto-Ordner. Aus: alles Gespeicherte wird beim Ausloggen gelöscht." })
     B:Row({ type = "toggle", label = "Im Kampf offen lassen", key = "msgCombat", disabled = off,
             description = "Sonst klappt es im Kampf ein und geht danach wieder auf." },
           { type = "toggle", label = "Bei eigenem Flüstern aufgehen", key = "msgOutgoing", disabled = off,
-            description = "„/w Name“ in der Chatzeile oder ein Klick auf einen Namen öffnet das Gespräch." })
+            description = "„/w Name“ in der Chatzeile oder ein Klick auf einen Namen öffnet das Gespräch, auch im Kampf. Schreiben im Fenster: Rechtsklick auf einen Spieler, „Im Messenger flüstern“." })
     B:Row({ type = "toggle", label = "Symbol zeigen", key = "msgIcon", disabled = off,
             description = "Klick öffnet das Fenster, die Zahl zeigt Ungelesenes. Ziehen verschiebt." },
           { type = "toggle", label = "Uhrzeit", key = "msgStamps", disabled = off })
     B:Row({ type = "toggle", label = "Direkt aus dem Fenster senden", key = "msgDirect", disabled = off,
-            description = "Schreiben und Enter direkt im Fenster. Sperrt das Spiel es, schaltet sich das von selbst ab, und Antworten gehen über die Chatzeile." },
+            description = "Schreiben und Enter direkt im Fenster. Sperrt das Spiel es, schaltet sich das von selbst ab – Geflüstertes steht dann wieder im Chat, und du antwortest dort mit R. WeintCodex öffnet die Chatzeile des Spiels nie selbst." },
           { type = "toggle", label = "Nach dem Senden weiterschreiben", key = "msgStayTyping",
             disabled = function() return off() or not K.Get(KEY, "msgDirect") end,
             description = "Aus: Enter sendet und gibt die Tastatur frei, du kannst sofort laufen. An: das Feld bleibt aktiv für die nächste Nachricht." })
     B:Row({ type = "toggle", label = "Enter führt zurück ins Gespräch", key = "msgEnterBack",
             disabled = function() return off() or not K.Get(KEY, "msgDirect") end,
-            description = "An: hast du eben aus dem Fenster geflüstert, öffnet das nächste Enter wieder dieses Gespräch (bis 10 Minuten). Aus: Enter öffnet die Chatzeile wie gewohnt – für Gruppe, Gilde und Sagen." })
+            description = "An: hast du eben aus dem Fenster geflüstert, öffnet das nächste Enter wieder dieses Gespräch (bis 10 Minuten, nicht im Kampf). Aus: Enter öffnet die Chatzeile wie gewohnt – für Gruppe, Gilde und Sagen." })
     B:Section("Schrift", "Gilt für Verlauf und Eingabe im Fenster.")
     B:Row({ type = "dropdown", label = "Schriftart", key = "msgFont", items = MS.FONTS, disabled = off },
           { type = "slider", label = "Größe", key = "msgSize", min = 9, max = 20, step = 1, disabled = off,

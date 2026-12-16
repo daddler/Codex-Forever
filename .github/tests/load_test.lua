@@ -2315,7 +2315,9 @@ do
     local savedMenu, savedCM = G.Menu, G.C_Minimap
     local ok, err = pcall(function()
         local fn, tag
-        G.Menu = { ModifyMenu = function(t, f) tag, fn = t, f end }
+        -- Nur das Aufspuermenue: andere Helfer (Messenger, 1.1.18.1) haengen
+        -- sich beim Umschalten in ihre eigenen Menues.
+        G.Menu = { ModifyMenu = function(t, f) if t == "MENU_MINIMAP_TRACKING" then tag, fn = t, f end end }
         G.C_Minimap = { GetNumTrackingTypes = function() return 0 end,
                         GetTrackingInfo = function() end, SetTracking = function() end }
         GT.menu.hooked = false
@@ -10381,26 +10383,21 @@ do
         MS.markBtn:GetScript("OnClick")(MS.markBtn)
         assert(not MS.copyMode, "Knopf Markieren zurueck")
 
-        -- Antworten ueber die Chatzeile des Spiels (ohne "direkt senden";
-        -- seit 6.30.34.0 ist direkt ab Werk an).
+        -- 1.1.18.1: ohne "direkt senden" oeffnet der Messenger die Chatzeile
+        -- des Spiels NIE (sie bliebe bis zum Neuladen verunreinigt, und R
+        -- scheitert im Kampf an GetLastTellTarget). Der Text bleibt im Feld.
         K.Set("comfort", "msgDirect", false)
         MS.Select("w:Anna")
+        local nOpen0, nBn0 = #opened, #bnTell
         MS.input:GetScript("OnEditFocusGained")(MS.input)
-        assert(opened[#opened] == "/w Anna-Testrealm ", "Klick in die Antwortzeile: " .. tostring(opened[#opened]))
-        assert(MS.Send("w:Anna", "gleich") == true and opened[#opened] == "/w Anna-Testrealm gleich", "Chatzeile: " .. tostring(opened[#opened]))
+        assert(#opened == nOpen0, "Klick in die Antwortzeile oeffnet die Chatzeile: " .. tostring(opened[#opened]))
+        assert(MS.Send("w:Anna", "gleich") == false and #opened == nOpen0 and MS.input:GetText() == "gleich",
+            "ohne direkt: Chatzeile geoeffnet oder Text verloren")
         MS.Send("bn:42", "ok")
-        -- 1.1.12.1: der Name, nie die Nummer ("'6' kann nicht angefluestert werden").
-        assert(bnTell[#bnTell] == MS.conv["bn:42"].name and type(bnTell[#bnTell]) == "string",
-            "Battle.net-Antwort zielt auf " .. tostring(bnTell[#bnTell]))
-        do
-            local savedBN = G.C_BattleNet
-            G.C_BattleNet = { GetAccountInfoByID = function(id) return id == 42 and { accountName = "|Kq42|k" } or nil end }
-            MS.Send("bn:42", "ok")
-            assert(bnTell[#bnTell] == "|Kq42|k", "Name vom Client nicht genommen")
-            G.C_BattleNet = savedBN
-        end
+        assert(#bnTell == nBn0 and #opened == nOpen0, "Battle.net: Chatzeile des Spiels geoeffnet")
+        MS.input:SetText("")
 
-        -- Direkt: gesendet; gesperrt -> abgeschaltet, gemerkt, Text in die Chatzeile.
+        -- Direkt: gesendet; gesperrt -> abgeschaltet, gemerkt, Text bleibt im Feld.
         local sentDirect = {}
         G.C_ChatInfo = { SendChatMessage = function(t, kind, _, to) sentDirect[#sentDirect + 1] = { t, kind, to } end }
         K.Set("comfort", "msgDirect", true)
@@ -10410,7 +10407,9 @@ do
         G.C_ChatInfo.SendChatMessage = function() MS.OnEvent(nil, "ADDON_ACTION_BLOCKED", "WeintCodex", "SendChatMessage()") end
         assert(MS.Send("w:Anna", "gesperrt") == false, "Sperre nicht erkannt")
         assert(K.Get("comfort", "msgDirect") == false and WeintCodex.SavedData.ui.msgDirectBlocked
-            and opened[nOpen + 1] == "/w Anna-Testrealm gesperrt" and lines[#lines]:find("nicht selbst", 1, true), "nach der Sperre")
+            and #opened == nOpen and MS.input:GetText() == "gesperrt" and lines[#lines]:find("nicht selbst", 1, true), "nach der Sperre")
+        MS.input:SetText("")
+        K.Set("comfort", "msgDirect", true)
         -- Eine Sperre eines anderen Addons zaehlt nicht.
         assert(MS.OnBlocked("AnderesAddon") == false, "fremde Sperre gezaehlt")
 
@@ -10595,6 +10594,9 @@ do
         local function W(text, sender) MS.OnEvent(nil, "CHAT_MSG_WHISPER", text, sender, "", "", "", "", 0, 0, "", 0, 1, nil) end
         local function Filter(event, text, sender, ...) return filters[event](nil, event, text, sender, ...) end
 
+        -- 1.1.18.1: der Chat verbirgt Gefluestertes nur, wenn aus dem Fenster
+        -- direkt gesendet werden kann (sonst bliebe nur R im Chat).
+        K.Set("comfort", "msgDirect", true)
         K.Set("comfort", "msgOn", false)
         K.Set("comfort", "msgOn", true)
         MS.Build()
@@ -10804,7 +10806,8 @@ do
         eb:SetAttribute("chatType", "WHISPER")
         eb:SetAttribute("tellTarget", "Pia")
         eb:GetScript("OnTextChanged")(eb, true)
-        assert(not MS.win:IsShown() and MS.pending == "w:Pia", "im Kampf aufgegangen")
+        -- 1.1.18.1 (Wunsch: "auch im Kampf"): selbst gefluestert = gewollt.
+        assert(MS.win:IsShown() and MS.current == "w:Pia" and MS.pending == nil, "im Kampf nicht aufgegangen")
         combat = false
         MS.OnEvent(nil, "PLAYER_REGEN_ENABLED")
         assert(MS.win:IsShown() and MS.current == "w:Pia", "nach dem Kampf nicht bei Pia")
@@ -10845,63 +10848,47 @@ do
         eb:SetAttribute("chatType", "WHISPER")
         eb:SetAttribute("tellTarget", "Altbekannt")
         local nOpen = #opened
-        replyHook()
-        assert(MS.win:IsShown() and #opened == nOpen, "Chatzeile im selben Augenblick wie die Taste geoeffnet (das r landet darin)")
-        Next()
-        assert(MS.win:IsShown() and MS.current == "w:Rita" and MS.conv["w:Rita"].unread == 0 and MS.order[1] == "w:Rita",
-            "R oeffnet nicht bei Rita: " .. tostring(MS.current))
-        assert(#opened == nOpen + 1 and opened[#opened] == "/w Rita ", "Chatzeile nicht auf Rita: " .. tostring(opened[#opened]))
-        -- Zielt sie schon auf Rita: nicht noch einmal.
-        eb:SetAttribute("tellTarget", "Rita-Testrealm")
-        R()
-        assert(#opened == nOpen + 1, "Chatzeile doppelt geoeffnet")
-        -- Im Kampf: ausdruecklich gedrueckt, also auf.
-        MS.win:Hide()
-        combat = true
-        R()
-        assert(MS.win:IsShown(), "R im Kampf: Fenster bleibt zu")
-        combat = false
-        -- Direkt senden: die Antwortzeile des Fensters, nicht die Chatzeile.
+        -- 1.1.18.1 (Fehlerbericht GetLastTellTarget, Taste R im Kampf): die
+        -- Chatzeile des Spiels oeffnet WeintCodex nie - auch nicht, wenn sie
+        -- auf einen Alten zielt. Das Fenster geht beim Letzten auf, der Fokus
+        -- ins eigene Feld (direkt senden).
         K.Set("comfort", "msgDirect", true)
         local focused
         MS.input.SetFocus = function() focused = true end
-        eb:SetAttribute("tellTarget", "Altbekannt")
-        replyHook()
-        assert(not focused, "direkt: Fokus im selben Augenblick wie die Taste (das r landet darin)")
-        Next()
-        -- 1.1.11.4: die Chatzeile des Spiels ist offen (R oeffnet sie) - nie
-        -- ihr den Fokus nehmen (secret number beim Schliessen), sondern sie
-        -- auf das Gespraech richten.
-        assert(not focused and #opened == nOpen + 2 and opened[#opened] == "/w Rita ",
-            "direkt: offener Chatzeile den Fokus genommen oder nicht auf Rita gerichtet")
-        -- Keine Chatzeile offen: ins eigene Feld.
         local oldAW = G.ChatEdit_GetActiveWindow
         G.ChatEdit_GetActiveWindow = function() return nil end
         replyHook()
+        assert(MS.win:IsShown() and #opened == nOpen and not focused, "im selben Augenblick wie die Taste (das r landet darin)")
         Next()
-        assert(focused and #opened == nOpen + 2, "direkt ohne Chatzeile: Fokus nicht im Fenster")
+        assert(MS.win:IsShown() and MS.current == "w:Rita" and MS.conv["w:Rita"].unread == 0 and MS.order[1] == "w:Rita",
+            "R oeffnet nicht bei Rita: " .. tostring(MS.current))
+        assert(focused and #opened == nOpen, "R: Fokus nicht im Fenster oder Chatzeile geoeffnet")
+        -- Die Chatzeile des Spiels ist offen (R des Spiels): nie ihr den
+        -- Fokus nehmen, nie sie umrichten - nur ein Hinweis.
         G.ChatEdit_GetActiveWindow = oldAW
-        nOpen = #opened - 1
-        MS.input.SetFocus = nil
+        focused = nil
+        R()
+        assert(not focused and #opened == nOpen, "offene Chatzeile angefasst")
+        -- Im Kampf: ausdruecklich gedrueckt, also auf - mehr nicht.
+        MS.win:Hide()
+        combat = true
+        G.ChatEdit_GetActiveWindow = function() return nil end
+        R()
+        assert(MS.win:IsShown() and not focused and #opened == nOpen, "R im Kampf: Fenster zu oder Fokus/Chatzeile")
+        combat = false
+        -- Ohne direkt senden: Fenster ja, Chatzeile nie.
         K.Set("comfort", "msgDirect", false)
-        -- Zwischen Taste und naechstem Bild abgeschaltet: nichts mehr anfassen.
-        eb:SetAttribute("chatType", "WHISPER")
-        eb:SetAttribute("tellTarget", "Altbekannt")
-        replyHook()
-        K.Set("comfort", "msgOn", false)
-        Next()
-        K.Set("comfort", "msgOn", true)
-        assert(#opened == nOpen + 1, "nach dem Abschalten noch die Chatzeile geoeffnet")
-        -- Battle.net: Ziel ueber den Namen.
+        R()
+        assert(not focused and #opened == nOpen, "ohne direkt: Chatzeile oder Fokus")
+        G.ChatEdit_GetActiveWindow = oldAW
+        MS.input.SetFocus = nil
+        K.Set("comfort", "msgDirect", true)
+        -- Battle.net: Fenster beim Freund, keine Chatzeile.
         MS.OnEvent(nil, "CHAT_MSG_BN_WHISPER", "bn?", "Bnfreund", "", "", "", "", 0, 0, "", 0, 1, "", 31)
         eb:SetAttribute("chatType", "BN_WHISPER")
-        eb:SetAttribute("tellTarget", "Bnfreund")
-        R()
-        assert(MS.current == "bn:31" and #opened == nOpen + 1, "Battle.net: Chatzeile zielte schon richtig")
         eb:SetAttribute("tellTarget", "Jemandanders")
         R()
-        assert(#opened == nOpen + 2 and opened[#opened] == "bn:Bnfreund", "Battle.net: Chatzeile nicht neu gezielt: " .. tostring(opened[#opened]))
-        nOpen = #opened
+        assert(MS.current == "bn:31" and #opened == nOpen, "Battle.net: " .. tostring(MS.current))
         -- Gespraech inzwischen geschlossen: nichts, und nicht neu angelegt.
         MS.Close("bn:31")
         MS.win:Hide()
@@ -32057,7 +32044,16 @@ do
         G.ChatFrameUtil = nil
         G.ChatFrame_OpenChat = function(t) got = t end
         G.IsInGuild = function() return true end
+        -- 1.1.18.1: ab Werk aus (die Chatzeile aus WeintCodex heraus
+        -- geoeffnet laesst R im Kampf bis zum Neuladen scheitern).
+        local K = WeintCodex.UIKit
+        local was = K.Get("chat", "rightGuild")
+        assert(K.Module("chat").defaults.rightGuild == false, "Rechtsklick an die Gilde ab Werk an")
+        K.Set("chat", "rightGuild", false)
+        assert(not CH.RightGuild({}, "RightButton") and got == nil, "Rechtsklick trotz Schalter aus geoeffnet")
+        K.Set("chat", "rightGuild", true)
         assert(CH.RightGuild({}, "RightButton") and got == "/g ", "Rechtsklick öffnet nicht /g")
+        K.Set("chat", "rightGuild", was)
         got = nil
         assert(not CH.RightGuild({}, "LeftButton") and got == nil, "Linksklick schreibt an die Gilde")
         G.IsInGuild = function() return false end
@@ -33515,14 +33511,199 @@ do
         MS.enterKey, MS.enterAt = "x", 0
         assert(MS.OnEnterKey() == false, "Enter im Kampf vom Messenger genommen")
         assert(MS.TakeFocus({ GetText = function() return "" end }) == false, "im Kampf Fokus aus der Chatzeile genommen")
+        -- 1.1.18.1: auch ausserhalb des Kampfes nie (verunreinigt die
+        -- Chatzeile bis zum Neuladen, R scheitert dann im Kampf).
         G.InCombatLockdown = function() return false end
-        MS.OpenGameReply({ target = "Anna", name = "Anna" }, "hallo")
-        assert(opened == 1, "ausserhalb des Kampfes keine Chatzeile mehr")
+        assert(MS.OpenGameReply({ target = "Anna", name = "Anna" }, "hallo") == false and opened == 0,
+            "ausserhalb des Kampfes die Chatzeile des Spiels geoeffnet")
+        MS.ToGameChat()
+        assert(opened == 0 and MS.enterKey == nil, "ToGameChat oeffnet die Chatzeile")
     end)
     G.InCombatLockdown, G.ChatFrame_OpenChat, G.ChatFrameUtil, G.print = oL, oO, oU, oP
     MS.enterKey = nil
     MS.ResetNote()
     Check(ok, "Messenger: im Kampf nie die Chatzeile des Spiels" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.18.1 (Fehlerbericht GetLastTellTarget, 10x, Taste R im Kampf in einer
+-- Instanz): der Chat verbirgt Gefluestertes nur mit "direkt senden", nie in
+-- Instanzen und nie in der Chatsperre. Solange er verbirgt, liegt R auf dem
+-- eigenen Knopf - vor dem Kampf (PLAYER_REGEN_DISABLED) faellt die Belegung
+-- weg, und der Tastenwaechter liest im Kampf nichts mit.
+do
+    local G = _G
+    local K = WeintCodex.UIKit
+    local MS = WeintCodex.UIMessenger
+    local names = { "InCombatLockdown", "IsInInstance", "C_ChatInfo", "SetOverrideBindingClick", "ClearOverrideBindings",
+                    "GetBindingKey", "ChatFrame_AddMessageEventFilter", "ChatFrame_RemoveMessageEventFilter", "ChatFrameUtil" }
+    local saved = {}
+    for i, n in ipairs(names) do saved[i] = G[n] end
+    local was = { K.Get("comfort", "msgOn"), K.Get("comfort", "msgDirect"), K.Get("comfort", "msgHideChat") }
+    local ok, err = pcall(function()
+        local combat, inside, lockdown = false, false, false
+        local over, filters = {}, {}
+        G.InCombatLockdown = function() return combat end
+        G.IsInInstance = function() return inside, inside and "party" or "none" end
+        G.C_ChatInfo = { InChatMessagingLockdown = function() return lockdown end }
+        G.ChatFrameUtil = nil
+        G.ChatFrame_AddMessageEventFilter = function(e, f) filters[e] = f end
+        G.ChatFrame_RemoveMessageEventFilter = function(e) filters[e] = nil end
+        G.GetBindingKey = function(a) if a == "REPLY" then return "R", "SHIFT-R" end end
+        G.SetOverrideBindingClick = function(owner, prio, key, btn)
+            assert(owner == MS.replyButton and prio == true and btn == "WeintCodexReplyButton", "Belegung falsch")
+            over[key] = btn
+        end
+        G.ClearOverrideBindings = function(owner) if owner == MS.replyButton then over = {} end end
+        local function Sync() MS.SyncFilter() return filters.CHAT_MSG_WHISPER ~= nil end
+
+        K.Set("comfort", "msgOn", true)
+        K.Set("comfort", "msgHideChat", true)
+        K.Set("comfort", "msgDirect", true)
+        MS.secretOutside, MS.fighting = nil, false
+        assert(Sync() and over.R and over["SHIFT-R"] and MS.replyKeys == "R,SHIFT-R", "R nicht auf dem eigenen Knopf")
+        -- Der Knopf: Fenster beim Letzten (wie R).
+        local replied
+        local oR = MS.OnReply
+        MS.OnReply = function(_, src) replied = src end
+        MS.replyButton:GetScript("OnClick")(MS.replyButton)
+        MS.OnReply = oR
+        assert(replied == "button", "Knopf antwortet nicht")
+        -- Vor dem Kampf: Filter und Belegung weg, Tastenwaechter aus.
+        local kb
+        local oE = MS.keyWatch.EnableKeyboard
+        MS.keyWatch.EnableKeyboard = function(_, on) kb = on end
+        MS.OnEvent(nil, "PLAYER_REGEN_DISABLED")
+        assert(not filters.CHAT_MSG_WHISPER and next(over) == nil and MS.replyKeys == nil and kb == false,
+            "vor dem Kampf: Filter/Belegung/Tastenwaechter bleiben")
+        -- Im Kampf wird nichts belegt.
+        combat = true
+        assert(MS.SyncReplyKey() == false and next(over) == nil, "im Kampf belegt")
+        combat = false
+        MS.OnEvent(nil, "PLAYER_REGEN_ENABLED")
+        assert(filters.CHAT_MSG_WHISPER and over.R and kb == true, "nach dem Kampf nicht zurueck")
+        -- Instanz: der Chat zeigt alles, R gehoert dem Spiel.
+        inside = true
+        MS.OnEvent(nil, "PLAYER_ENTERING_WORLD")
+        assert(not filters.CHAT_MSG_WHISPER and next(over) == nil, "in der Instanz verborgen oder R belegt")
+        inside = false
+        MS.OnEvent(nil, "ZONE_CHANGED_NEW_AREA")
+        assert(filters.CHAT_MSG_WHISPER and over.R, "nach der Instanz nicht zurueck")
+        -- Chatsperre des Spiels.
+        lockdown = true
+        assert(not Sync() and next(over) == nil, "in der Chatsperre verborgen")
+        lockdown = false
+        -- Ohne direkt senden: nichts verbergen (sonst bliebe nur R im Chat).
+        K.Set("comfort", "msgDirect", false)
+        assert(not Sync() and next(over) == nil, "ohne direkt senden verborgen")
+        K.Set("comfort", "msgDirect", true)
+        assert(Sync() and over.R, "direkt wieder an: nicht zurueck")
+        -- Taste neu belegt.
+        G.GetBindingKey = function(a) if a == "REPLY" then return "F" end end
+        MS.OnEvent(nil, "UPDATE_BINDINGS")
+        assert(over.F and not over.R and MS.replyKeys == "F", "neue Taste nicht uebernommen")
+        -- Helfer aus: alles weg.
+        K.Set("comfort", "msgOn", false)
+        assert(not filters.CHAT_MSG_WHISPER and next(over) == nil and MS.replyKeys == nil, "Helfer aus: Belegung bleibt")
+        MS.keyWatch.EnableKeyboard = oE
+        local sc = table.concat(MS.StatusLines(), "\n")
+        assert(sc:find("Taste R", 1, true), "Selbstpruefung nennt die Taste R nicht")
+    end)
+    for i, n in ipairs(names) do G[n] = saved[i] end
+    K.Set("comfort", "msgOn", was[1])
+    K.Set("comfort", "msgDirect", was[2])
+    K.Set("comfort", "msgHideChat", was[3])
+    MS.fighting = false
+    Check(ok, "Messenger: R auf eigenem Knopf nur ausserhalb von Kampf/Instanz, Filter nur mit direkt senden"
+        .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.18.1 (Wunsch: "wenn ich bei jemandem auf Fluestern klicke, dass der
+-- Messenger aufgeht und ich dort dann schreiben kann. Auch im Kampf"): eigener
+-- Eintrag im Rechtsklickmenue, Fenster auch im Kampf, Schreibmarke ins eigene
+-- Feld; nie die Chatzeile des Spiels. Gesperrt im Kampf: Text bleibt,
+-- "direkt senden" bleibt an.
+do
+    local G = _G
+    local K = WeintCodex.UIKit
+    local MS = WeintCodex.UIMessenger
+    local names = { "Menu", "InCombatLockdown", "UnitIsPlayer", "UnitIsUnit", "UnitName", "C_Timer", "C_ChatInfo",
+                    "ChatFrame_OpenChat", "ChatFrameUtil", "ChatEdit_GetActiveWindow", "print" }
+    local saved = {}
+    for i, n in ipairs(names) do saved[i] = G[n] end
+    local was = { K.Get("comfort", "msgOn"), K.Get("comfort", "msgDirect") }
+    local ok, err = pcall(function()
+        local combat, opened, mods = false, 0, {}
+        G.print = function() end
+        G.InCombatLockdown = function() return combat end
+        G.ChatFrameUtil = nil
+        G.ChatFrame_OpenChat = function() opened = opened + 1 end
+        G.ChatEdit_GetActiveWindow = function() return nil end
+        G.C_Timer = { After = function(_, fn) fn() end, NewTicker = function() return {} end }
+        G.Menu = { ModifyMenu = function(tag, fn) mods[tag] = fn end }
+        G.UnitIsPlayer = function(u) return u ~= "npc" end
+        G.UnitIsUnit = function(a, b) return a == b end
+        G.UnitName = function(u) if u == "party1" then return "Lara", "Anderswo" end end
+        MS.menu.hooked = 0
+        K.Set("comfort", "msgOn", false)
+        K.Set("comfort", "msgOn", true)
+        K.Set("comfort", "msgDirect", true)
+        assert(mods.MENU_UNIT_PLAYER and mods.MENU_UNIT_PARTY and mods.MENU_UNIT_BN_FRIEND and MS.menu.hooked == #MS.MENU_TAGS,
+            "Menues nicht erweitert: " .. MS.menu.hooked)
+        local function Root()
+            local r = { buttons = {} }
+            function r:CreateDivider() end
+            function r:CreateButton(label, fn) self.buttons[#self.buttons + 1] = { label, fn } end
+            return r
+        end
+        -- Ziele: Name/Realm, Einheit, Battle.net; nicht man selbst, keine NPCs, nichts Geheimes.
+        local r = Root()
+        mods.MENU_UNIT_FRIEND(nil, r, { name = "Marek", server = nil })
+        assert(#r.buttons == 1 and r.buttons[1][1] == "Im Messenger flüstern", "kein Eintrag")
+        local t = MS.MenuTarget({ unit = "party1" })
+        assert(t and t.target == "Lara-Anderswo", "Einheit: " .. tostring(t and t.target))
+        assert(MS.MenuTarget({ unit = "npc", name = "Eber" }) == nil, "NPC bekommt einen Eintrag")
+        assert(MS.MenuTarget({ unit = "player", name = "Ich" }) == nil, "man selbst bekommt einen Eintrag")
+        assert(MS.MenuTarget({ name = "Name-Realm" }).target == "Name-Realm", "Name mit Realm")
+        local bn = MS.MenuTarget({ bnetIDAccount = 77, name = "Kumpel" })
+        assert(bn and bn.bn and bn.id == 77 and bn.name == "Kumpel", "Battle.net")
+        local oS = K.IsSecret
+        K.IsSecret = function(v) return v == "Geheim" end
+        assert(MS.MenuTarget({ name = "Geheim" }) == nil, "geheimer Name bekommt einen Eintrag")
+        K.IsSecret = oS
+        -- Klick im Kampf: Fenster auf, Fokus im Feld, keine Chatzeile.
+        local focused
+        MS.input.SetFocus = function() focused = true end
+        MS.win:Hide()
+        combat = true
+        r.buttons[1][2]()
+        assert(MS.win:IsShown() and MS.current == "w:Marek" and focused and opened == 0,
+            "im Kampf: Fenster/Fokus/Chatzeile " .. tostring(MS.current))
+        -- Senden in der Chatsperre: nicht versucht, Text bleibt, direkt bleibt an.
+        local tried = 0
+        G.C_ChatInfo = { InChatMessagingLockdown = function() return true end, SendChatMessage = function() tried = tried + 1 end }
+        assert(MS.Send("w:Marek", "gleich da") == false and tried == 0 and MS.input:GetText() == "gleich da"
+            and K.Get("comfort", "msgDirect") == true, "Chatsperre: versucht oder Text weg")
+        MS.input:SetText("")
+        -- Im Kampf gesperrt: Text bleibt, direkt senden bleibt an.
+        G.C_ChatInfo = { SendChatMessage = function() MS.OnEvent(nil, "ADDON_ACTION_BLOCKED", "WeintCodex", "SendChatMessage()") end }
+        assert(MS.Send("w:Marek", "kampf") == false and K.Get("comfort", "msgDirect") == true
+            and MS.input:GetText() == "kampf" and opened == 0, "im Kampf gesperrt: abgeschaltet oder Text weg")
+        MS.input:SetText("")
+        combat = false
+        MS.input.SetFocus = nil
+        -- Helfer aus: kein Eintrag.
+        K.Set("comfort", "msgOn", false)
+        r = Root()
+        mods.MENU_UNIT_FRIEND(nil, r, { name = "Marek" })
+        assert(#r.buttons == 0, "Eintrag trotz abgeschaltetem Helfer")
+        MS.Close("w:Marek")
+    end)
+    for i, n in ipairs(names) do G[n] = saved[i] end
+    K.Set("comfort", "msgOn", was[1])
+    K.Set("comfort", "msgDirect", was[2])
+    MS.ResetNote()
+    Check(ok, "Messenger: „Im Messenger flüstern“ im Rechtsklickmenü, auch im Kampf; Sperre im Kampf schaltet nicht ab"
+        .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.0.8.4: Taschen, gemeinsame Ansicht - belegte Plaetze oben in der
@@ -34502,9 +34683,11 @@ do
         local opened
         G.ChatFrameUtil = nil
         G.ChatFrame_OpenChat = function(t) opened = t end
+        -- 1.1.18.1: das naechste Enter gehoert wieder dem Spiel - geoeffnet
+        -- wird die Chatzeile nicht aus WeintCodex heraus.
         MS.enterKey = "x"
         MS.ToGameChat()
-        assert(opened == "" and MS.enterKey == nil, "Chatzeile nicht freigegeben")
+        assert(opened == nil and MS.enterKey == nil, "Chatzeile nicht freigegeben oder selbst geoeffnet")
         G.ChatFrame_OpenChat, G.ChatFrameUtil = oc, cu
         MS.enterKey = saved[1]
         G.GetBindingAction = gb
@@ -34564,14 +34747,13 @@ do
         local text = string.rep("x", 250) .. " " .. link
         assert(MS.Send("wcescape", text) == true and #sent[2] <= 255 and not sent[2]:find("|", 1, true)
             and MS.input:GetText() == link, "zu lang: " .. tostring(MS.input:GetText()))
-        -- Gesperrt: ganze Nachricht in die Chatzeile, gekuerzt nur an ganzen Stuecken.
+        -- Gesperrt: nie die Chatzeile des Spiels (1.1.18.1), die ganze
+        -- Nachricht bleibt im Feld.
         MS.input:SetText("")
         G.C_ChatInfo.SendChatMessage = function() error("SendChatMessage(): Invalid escape code in chat message") end
         assert(MS.Send("wcescape", text) == false, "Fehler beim Senden nicht erkannt")
-        local line = opened[#opened] or ""
-        assert(line:find("^/w Wcescape%-Realm ") and #line <= 255 and not line:find("|", 1, true)
-            and line .. MS.input:GetText() == "/w Wcescape-Realm " .. text,
-            "Chatzeile: " .. #line .. " / " .. tostring(MS.input:GetText()))
+        assert(#opened == 0 and MS.input:GetText() == K.ChatSafe(text),
+            "gesperrt: Chatzeile geoeffnet oder Text verloren: " .. #opened .. " / " .. tostring(MS.input:GetText()))
         MS.input:SetText("")
         MS.Close("wcescape")
         G.C_ChatInfo, G.ChatFrame_OpenChat, G.ChatFrameUtil = ci, oc, cu

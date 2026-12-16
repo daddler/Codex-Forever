@@ -22,6 +22,16 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.18.1",
+        date    = "16.12.2026",
+        notes   = {
+            "|cff7C6CFFFlüstern im Messenger, auch im Kampf|r: Rechtsklick auf einen Spieler – im Ziel, in der Gruppe, bei Freunden oder in der Gilde – zeigt den neuen Eintrag „Im Messenger flüstern“. Das Fenster geht auf, auch mitten im Kampf, und du schreibst gleich darin. Auch der Eintrag „Flüstern“ des Spiels öffnet den Messenger jetzt im Kampf; geschrieben wird dort aber in der Chatzeile des Spiels.",
+            "|cff7C6CFF„Antworten“ (R) im Kampf geht wieder|r: WeintCodex öffnet die Chatzeile des Spiels nie mehr selbst – genau das ließ R im Kampf bis zum Neuladen scheitern. Was nicht gesendet werden kann, bleibt im Messenger stehen. In Instanzen und im Kampf steht Geflüstertes immer auch im Chat, und R gehört dort ganz dem Spiel.",
+            "|cff7C6CFFSperrt das Spiel das Senden im Kampf|r, bleibt dein Text im Feld, und „Direkt aus dem Fenster senden“ bleibt an – nach dem Kampf mit Enter senden.",
+            "|cff7C6CFFRechtsklick in den Chat schreibt an die Gilde|r ist ab Werk aus: auch das öffnete die Chatzeile aus WeintCodex heraus. Wer es will, schaltet es unter Chat wieder ein.",
+        },
+    },
+    {
         version = "1.1.18.0",
         date    = "16.12.2026",
         notes   = {

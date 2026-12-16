@@ -1746,6 +1746,25 @@ erst im nächsten Bild (`C_Timer.After(0, …)`): sofort geöffnet, fing die
 Zeile das Zeichen der Taste („r“) auf – „/w Name“ ersetzt jetzt, was darin
 steht. Ungemessen: ob ein Bild reicht.
 
+**Seit 1.1.18.1 öffnet WeintCodex die Chatzeile des Spiels nie mehr**
+(Fehlerbericht, 10×: `GetLastTellTarget` vergleicht einen geheimen Namen,
+„tainted by WeintCodex“, Taste R im Kampf). Wer `OpenChat`/`SendBNetTell`
+aus Addon-Code ruft, lässt das Spiel `LAST_ACTIVE_CHAT_EDIT_BOX` verunreinigt
+schreiben – bis zum Neuladen; `ReplyTell` → `ChooseBoxForSend` scheitert dann
+im Kampf. Darum: `OpenGameReply` lässt den Text im Feld, R hängt nur noch
+das Fenster auf (Fokus ins eigene Feld, nur wenn keine Chatzeile offen ist),
+der Chatfilter läuft nur mit „direkt senden“, nie in Instanzen
+(`MS.InInstance`), nie in der Chatsperre (`MS.ChatLockdown`), nie im Kampf –
+ein durchgelassenes (geheimes) Flüstern schriebe sonst einen verunreinigten
+`SetLastTellTarget`. Solange er verbirgt, liegt die Taste „Antworten“ per
+`SetOverrideBindingClick` auf `WeintCodexReplyButton` (`MS.SyncReplyKey`),
+gelöst bei `PLAYER_REGEN_DISABLED`. Statt „Flüstern“ des Spiels umzulenken
+(nur durch Ersetzen von Code des Spiels möglich) steht im Rechtsklickmenü
+„Im Messenger flüstern“ (`MS.HookMenus`, `Menu.ModifyMenu`, auch im Kampf).
+Eine Sperre im Kampf schaltet „direkt senden“ nicht ab. **Noch offen:**
+Schadensanzeige (Melden), Flugspiele, Danke und die Link-Rettung im Chat
+öffnen die Chatzeile auf Klick weiter selbst.
+
 **Zeit in der Liste geht weiter (1.1.16.2).** Meldung mit Bild: bei offenem
 Fenster stand „jetzt“, bis man klickte (`MS.Preview` rechnet nur beim
 Zeichnen). Das `OnUpdate` des Fensters ruft alle `MS.AGE_EVERY` (15) s

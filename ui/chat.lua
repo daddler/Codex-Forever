@@ -67,7 +67,10 @@ local defaults = {
     -- 1.0.7.12 (Wunsch einer Spielerin: "Rechtsklick auf den Chat, direkt in
     -- die Gilde schreiben"): Rechtsklick in ein Chatfenster oeffnet die
     -- Eingabe mit /g. Ohne Gilde passiert nichts.
-    rightGuild  = true,
+    -- 1.1.18.0 ab Werk aus: oeffnet die Chatzeile des Spiels aus WeintCodex
+    -- heraus - danach kann die Taste R im Kampf scheitern, bis zum Neuladen
+    -- (s. ui/messenger.lua, OpenGameReply).
+    rightGuild  = false,
 }
 local INFO_H = 22
 
@@ -1705,7 +1708,7 @@ K.Register({
                         { value = "hide",   text = "Ausblenden" },
                         { value = "game",   text = "Wie im Spiel" } } },
                   { type = "toggle", label = "Rechtsklick schreibt an die Gilde", key = "rightGuild",
-                    description = "Rechtsklick in ein Chatfenster öffnet die Eingabe gleich für den Gildenchat. Rechtsklick auf Namen und Links bleibt wie im Spiel." })
+                    description = "Rechtsklick in ein Chatfenster öffnet die Eingabe gleich für den Gildenchat. Rechtsklick auf Namen und Links bleibt wie im Spiel. Ab Werk aus: danach kann „Antworten“ (R) im Kampf bis zum Neuladen scheitern." })
             B:Section("Infozeile und Eingabe")
             B:Row({ type = "toggle", label = "Infozeile", key = "infoBar",
                     description = "Uhrzeit, Gold, freie Taschenplätze, Haltbarkeit, Bildrate, Latenz und mehr – was genau, steht auf der Seite „Infozeile“." },

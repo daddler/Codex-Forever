@@ -9,6 +9,25 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.18.1] – 2026-12-16
+
+Fehlerbericht (10×, 14.–16.12., Jäger, Terrasse des Formers, im Kampf): `ChatFrameUtil.lua:638: attempt to compare local 'value' (a secret string value, while execution tainted by 'WeintCodex')` in `GetLastTellTarget` nach `ReplyTell` (Taste R). Dazu der Wunsch: „wenn ich bei jemandem auf Flüstern klicke, dass der Messenger aufgeht und ich dort dann schreiben kann. Auch im Kampf.“
+
+### Behoben
+- **Ursache 1: WeintCodex öffnete die Chatzeile des Spiels** (`OpenChat`/`SendBNetTell` aus `OpenGameReply`, `ToGameChat`, `FocusOrReply`). Dabei schreibt das Spiel `LAST_ACTIVE_CHAT_EDIT_BOX`/`ACTIVE_CHAT_EDIT_BOX` aus WeintCodex heraus; jeder spätere Zugriff liest und schreibt sie wieder verunreinigt – bis zum Neuladen. Im Kampf ist der Name des letzten Flüsternden geheim, `ReplyTell` → `ChooseBoxForSend` → `GetLastTellTarget` scheitert am Vergleich. Der Messenger öffnet die Chatzeile **nie** mehr; was nicht gesendet werden kann, bleibt im Feld (`MS.stats.chatLineKept`).
+- **Ursache 2: der Chatfilter ließ Geheimes durch** (Rückgabe `false`): der Rest von `MessageEventHandler` lief dann verunreinigt, `SetLastTellTarget` schrieb einen verunreinigten (geheimen) Eintrag. Der Filter läuft jetzt nur mit „direkt senden“, außerhalb von Instanzen (`MS.InInstance`) und außerhalb der Chatsperre (`MS.ChatLockdown`), wie bisher nie im Kampf.
+- **Taste R, solange der Chat verbirgt**: das Spiel kennt den letzten Flüsternden dann nicht. Statt die Chatzeile umzurichten, liegt jede Taste „Antworten“ per `SetOverrideBindingClick` auf `WeintCodexReplyButton` (Fenster beim Letzten, Fokus ins eigene Feld) – nur außerhalb des Kampfes; bei `PLAYER_REGEN_DISABLED` (vor der Sperre) fällt sie weg, ebenso beim Betreten einer Instanz. `UPDATE_BINDINGS` belegt neu. Der Tastenwächter liest im Kampf nichts mit (`MS.WatchKeys`).
+- **Gesperrt im Kampf schaltet „direkt senden“ nicht mehr ab** (`MS.OnBlocked`): eine Sperre im Kampf sagt nichts über danach; der Text bleibt. In der Chatsperre des Spiels wird gar nicht erst gesendet.
+- **„Rechtsklick schreibt an die Gilde“ ab Werk aus** (`ui/chat.lua`, `rightGuild`): es öffnet die Chatzeile aus WeintCodex heraus, mit derselben Folge.
+
+### Neu
+- **„Im Messenger flüstern“ im Rechtsklickmenü** (`MS.HookMenus` über `Menu.ModifyMenu`, wie das Aufspürmenü): Spieler, Ziel, Fokus, Gruppe, Schlachtzug, Freunde, Battle.net, Gilde, Communitys, Chatliste. Öffnet das Fenster auch im Kampf und setzt die Schreibmarke ins eigene Feld; nie die Chatzeile. Kein Eintrag für NPCs, für sich selbst oder bei geheimem Namen. Der Eintrag „Flüstern“ des Spiels lässt sich nicht umlenken, ohne Code des Spiels zu ersetzen – er öffnet den Messenger jetzt aber auch im Kampf (bisher erst danach).
+- `/wcui prüfen` nennt die Belegung von R, die Menüs und wie oft der Eintrag genutzt wurde.
+
+### Bekannt
+- Andere Funktionen öffnen die Chatzeile auf Klick weiter selbst (Schadensanzeige → Melden an Gilde/Sagen/Flüstern, Flugspiele → an die Gilde, Danke-Flüstern, Rettung eines Links beim Shift-Klick). Danach kann R im Kampf bis zum Neuladen wieder scheitern.
+- Ob direktes Flüstern im Kampf in der offenen Welt durchgeht, ist nicht gemessen; gesperrt bleibt der Text im Feld.
+
 ## [1.1.18.0] – 2026-12-16
 
 Sim mit der Companion (Wunsch des Besitzers: „geschlossener Kreislauf“), Phasen 1, 3 und 4: Das Addon legt die Anfrage bereit, die Companion 1.0.12 rechnet sie mit wowsims, das Ergebnis steht im Tooltip und am Auktionshaus, und Gegenstände mit Effekten misst der Bulk-Sim. Dazu Update_16_12: Umbrinoth als optionaler neunter Boss der Barrow Deeps, Fähigkeiten und Zeiten für weitere Raidbosse.
