@@ -276,11 +276,120 @@ function SE.Professions()
     return skills
 end
 
+--------------------------------------------------
+-- 1.1.23.0: Begleiter, Munition und Koecher des Jaegers
+--------------------------------------------------
+-- Spieler (Dezember 2026, Jaeger mit Tier und ohne „Einsamer Wolf“): die
+-- Vorlage von wowsims rechnete ohne Tier - der Sim war deutlich zu
+-- niedrig. Die Companion setzt deshalb, was hier steht, in die Vorlage:
+--   pet   = { f = Familie (englischer Schluessel aus data/beasts.lua),
+--             n = Name der Familie, wie der Client ihn nennt,
+--             away = true, wenn gerade keines draussen ist (dann das
+--             zuletzt gesehene) } - nil: nie eines gesehen (unbekannt).
+--   ammo  = Gegenstandsnummer im Munitionsplatz (Platz 0), false = leer,
+--           nil = der Client antwortet nicht.
+--   quiver = Gegenstandsnummer des angelegten Koechers/Munitionsbeutels,
+--           false = keiner angelegt, nil = der Client antwortet nicht.
+-- Nur fuer Jaeger: nur dort kennt wowsims diese Angaben.
+SE.AMMO_SLOT = 0
+SE.QUIVER_CLASS = 11            -- Gegenstandsklasse „Köcher“ (auch Munitionsbeutel)
+
+local function FamilyKey(name)
+    local D = WeintCodex.BeastData
+    if type(name) ~= "string" or name == "" or not (D and D.F) then return nil end
+    for _, f in ipairs(D.F) do
+        if f[1] == name or f[2] == name then return f[1] end
+    end
+    return nil
+end
+
+-- Die Familie des Tieres, das gerade draussen ist; merkt sie sich je
+-- Charakter. nil, wenn keines draussen ist oder der Client sie nicht nennt.
+-- Eine Familie, die data/beasts.lua nicht kennt, kommt nur mit Namen (ohne
+-- `f`) - die Companion sagt dann, dass sie sie nicht rechnen kann.
+function SE.PetNow()
+    if Plain(Call(_G.UnitExists, "pet")) ~= true then return nil end
+    local name = Plain(Call(_G.UnitCreatureFamily, "pet"))
+    if type(name) ~= "string" or name == "" then return nil end
+    local rec = { f = FamilyKey(name), n = name }
+    local m = SE.Memory(true)
+    if m then m.pet = { f = rec.f, n = rec.n } end
+    return rec
+end
+
+function SE.Pet()
+    local now = SE.PetNow()
+    if now then return now end
+    local m = SE.Memory(false)
+    local was = m and type(m.pet) == "table" and m.pet or nil
+    if was and (type(was.f) == "string" or type(was.n) == "string") then
+        return { f = type(was.f) == "string" and was.f or nil, n = type(was.n) == "string" and was.n or nil, away = true }
+    end
+    return nil
+end
+
+function SE.Ammo()
+    if type(_G.GetInventoryItemID) ~= "function" then return nil end
+    local ok, id = pcall(_G.GetInventoryItemID, "player", SE.AMMO_SLOT)
+    if not ok then return nil end
+    id = Plain(id)
+    if type(id) == "number" and id > 0 then return id end
+    return false
+end
+
+function SE.Quiver()
+    local cc, ci = _G.C_Container, _G.C_Item
+    local toInv = cc and cc.ContainerIDToInventoryID
+    local idFn = _G.GetInventoryItemID
+    local instant = (ci and ci.GetItemInfoInstant) or _G.GetItemInfoInstant
+    if type(toInv) ~= "function" or type(idFn) ~= "function" or type(instant) ~= "function" then
+        return nil
+    end
+    local answered = false
+    for bag = 1, (_G.NUM_BAG_SLOTS or 4) do
+        local inv = Plain(Call(toInv, bag))
+        if type(inv) == "number" then
+            answered = true
+            local id = Plain(Call(idFn, "player", inv))
+            if type(id) == "number" then
+                local ok, _, _, _, _, _, classID = pcall(instant, id)
+                if ok and Plain(classID) == SE.QUIVER_CLASS then return id end
+            end
+        end
+    end
+    if not answered then return nil end
+    return false
+end
+
+local function ItemName(id)
+    if type(id) ~= "number" then return nil end
+    local ci = _G.C_Item
+    local n = ci and ci.GetItemNameByID and Plain(Call(ci.GetItemNameByID, id)) or nil
+    if type(n) ~= "string" or n == "" then n = Plain(Call(_G.GetItemInfo, id)) end
+    return type(n) == "string" and n ~= "" and n or nil
+end
+
+-- { pet, ammo, quiver, ammoN, quiverN } fuer Jaeger, sonst nil. Die Namen
+-- nur zum Anzeigen, wie der Client sie nennt (sonst fehlen sie).
+function SE.Hunter(classFile)
+    if classFile ~= "HUNTER" then return nil end
+    local ammo, quiver = SE.Ammo(), SE.Quiver()
+    return { pet = SE.Pet(), ammo = ammo, quiver = quiver, ammoN = ItemName(ammo), quiverN = ItemName(quiver) }
+end
+
 -- Kurzer Fingerabdruck aus Ausruestung und Talenten: aendert er sich,
 -- ist ein Ergebnis zu dieser Anfrage veraltet (Phase 3 zeigt das an).
-function SE.Fingerprint(gear, talents)
+-- 1.1.23.0: beim Jaeger auch Tier, Munition und Koecher (`hunter`) -
+-- sie aendern das Ergebnis. Ohne `hunter` bleibt er wie vorher.
+function SE.Fingerprint(gear, talents, hunter)
     local parts = {}
     for k, v in pairs(gear or {}) do parts[#parts + 1] = k .. "=" .. v end
+    if type(hunter) == "table" then
+        local pet = type(hunter.pet) == "table" and (hunter.pet.f or hunter.pet.n) or "-"
+        parts[#parts + 1] = "~pet=" .. pet
+        parts[#parts + 1] = "~ammo=" .. tostring(hunter.ammo or "-")
+        parts[#parts + 1] = "~quiver=" .. tostring(hunter.quiver or "-")
+    end
     local defs = {}
     for d, r in pairs(talents or {}) do defs[#defs + 1] = d .. ":" .. r end
     table.sort(parts)
@@ -299,6 +408,7 @@ function SE.BuildRequest()
     local faction = Call(_G.UnitFactionGroup, "player")
     local talents = SE.Talents()
     classFile, raceFile, faction = Plain(classFile), Plain(raceFile), Plain(faction)
+    local hunter = SE.Hunter(classFile)
     return {
         v = SE.VERSION,
         updated = Now(),
@@ -316,7 +426,9 @@ function SE.BuildRequest()
         -- 1.1.22.0: Namen/Beschreibungen aller Talente, nicht im Fingerabdruck.
         talentInfo = SE.TalentInfo(),
         professions = SE.Professions(),
-        fingerprint = SE.Fingerprint(gear, talents),
+        -- 1.1.23.0: Tier, Munition, Koecher (nur Jaeger), im Fingerabdruck.
+        hunter = hunter,
+        fingerprint = SE.Fingerprint(gear, talents, hunter),
         -- Phase 4: Gegenstaende fuer den Bulk-Sim (Taschen, Auktionshaus);
         -- nicht im Fingerabdruck - neue Kandidaten machen das Ergebnis
         -- nicht veraltet. Nur mit Ergebnis und nur fuer Schaden.
@@ -486,7 +598,7 @@ local ev = CreateFrame("Frame")
 SE.events = ev
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP",
                      "TRAIT_CONFIG_UPDATED", "ACTIVE_COMBAT_CONFIG_CHANGED", "PLAYER_TALENT_UPDATE",
-                     "PLAYER_LOGOUT" }) do
+                     "PLAYER_LOGOUT", "UNIT_PET" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 local started = false
@@ -500,6 +612,12 @@ ev:SetScript("OnEvent", WeintCodex.Measured("Sim-Anfrage", function(_, event, a)
         SE.Schedule("ausruestung")
     elseif event == "PLAYER_LEVEL_UP" then
         SE.Schedule("stufe")
+    elseif event == "UNIT_PET" then
+        -- 1.1.23.0: anderes Tier gerufen - nur beim Jaeger und nur fuer
+        -- den Spieler selbst.
+        if a ~= "player" then return end
+        local _, cf = Call(_G.UnitClass, "player")
+        if Plain(cf) == "HUNTER" then SE.Schedule("begleiter") end
     elseif event == "PLAYER_LOGOUT" then
         -- Gespeichert wird erst jetzt: die Kandidaten aus den Taschen von
         -- dieser Sitzung kommen so mit (Phase 4). Sofort, ohne Timer.

@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.23.0",
+        date    = "17.12.2026",
+        notes   = {
+            "|cff7C6CFFDer Sim rechnet beim Jäger mit deinem Tier|r: Die Sim-Anfrage nennt jetzt die Art deines Tieres, deine Munition und deinen Köcher, so wie das Spiel sie kennt. Die Companion rechnet damit, statt mit dem Tier der Vorlage – wer mit Tier spielt, wurde bisher ohne gerechnet und kam deutlich zu niedrig heraus. Ältere Ergebnisse eines Jägers gelten deshalb einmal als veraltet.",
+        },
+    },
+    {
         version = "1.1.22.0",
         date    = "17.12.2026",
         notes   = {

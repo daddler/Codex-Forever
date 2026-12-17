@@ -9,12 +9,20 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.23.0] – 2026-12-17
+
+Spieler (Jäger mit Tier, ohne „Einsamer Wolf“): „Mich irritiert die Auswahl in der Companion, wenn man sich meine Skillung anschaut.“ Nachgemessen: die Vorlage rechnete ohne Tier, der Sim war deutlich zu niedrig.
+
+### Neu
+- **Sim-Anfrage des Jägers nennt Tier, Munition und Köcher** (`modules/simexport.lua`, `SE.Hunter`): `hunter = { pet = { f, n, away }, ammo, quiver, ammoN, quiverN }`. Die Familie (`UnitCreatureFamily("pet")`) wird über die Familientabelle des Forever-Clients in `data/beasts.lua` auf den englischen Schlüssel gelegt; eine unbekannte Familie kommt nur mit Namen, nie geraten. Ist kein Tier draußen, das zuletzt gesehene mit `away = true` (je Charakter in `SavedData.sim[…].pet`); nie eines gesehen = fehlt. Munition aus dem Munitionsplatz (Platz 0), Köcher = angelegte Tasche der Gegenstandsklasse 11; `false` = leer, fehlend = der Client antwortet nicht. Namen nur zum Anzeigen. Neu geschrieben auch bei `UNIT_PET`.
+- **Fingerabdruck des Jägers** enthält Tierfamilie, Munition und Köcher – ein anderes Tier ändert das Ergebnis. Ältere Ergebnisse eines Jägers gelten nach dem Update deshalb einmal als veraltet; für andere Klassen bleibt der Abdruck gleich. Vertrag: `../Companion-Forever/docs/sim-bridge.md` (ab Companion 1.5.0).
+
 ## [1.1.22.0] – 2026-12-17
 
 Wunsch (Companion, Sim): „Die Sims, die vollzogen wurden kann man anklicken und sieht dann, welches Equip angelegt war. Auch Talente sollen einsehbar sein. Ggf wäre es super, wenn man sich auch hier durchklicken kann und vielleicht andere Talente auswählen und einfach mal durchsimmen kann.“
 
 ### Neu
-- **Sim-Anfrage nennt, was das Spiel über jedes angelegte Teil sagt** (`modules/simexport.lua`, `SE.ItemInfo`): `items[Platz] = { n = Name aus dem Link, q = Qualität, l = Gegenstandsstufe, e = Verzauberung }` – nur was der Client beantwortet, fehlende Felder bleiben weg (unbekannt ≠ 0). Die Verzauberung liest `WeintCodex.UIEnchants.EnchantText` wie im Charakterfenster. Nicht Teil des Fingerabdrucks: ein neuer Name macht keinen neuen Sim nötig. Vertrag: `../Companion-Forever/docs/sim-bridge.md` (ab Companion 1.1.0).
+- **Sim-Anfrage nennt, was das Spiel über jedes angelegte Teil sagt** (`modules/simexport.lua`, `SE.ItemInfo`): `items[Platz] = { n = Name aus dem Link, q = Qualität, l = Gegenstandsstufe, e = Verzauberung }` – nur was der Client beantwortet, fehlende Felder bleiben weg (unbekannt ≠ 0). Die Verzauberung liest `WeintCodex.UIEnchants.EnchantText` wie im Charakterfenster. Nicht Teil des Fingerabdrucks: ein neuer Name macht keinen neuen Sim nötig. Vertrag: `../Companion-Forever/docs/sim-bridge.md` (ab Companion 1.5.0).
 - **Sim-Anfrage nennt alle Talente der Klasse mit Namen und Beschreibung** (`modules/simexport.lua`, `SE.TalentInfo`): `talentInfo[definitionID] = { n = Name, d = Beschreibung für Rang 1 }` – auch ungelernte Talente, damit die Companion die ganzen Bäume auf Deutsch zeigen kann. Name aus `C_Traits.GetDefinitionInfo` (`overrideName`, sonst Zaubername), Beschreibung aus `C_Traits.GetTraitDescription`, sonst `C_Spell.GetSpellDescription`; nur was der Client beantwortet, einmal je Sitzung gelesen. Nicht im Fingerabdruck.
 
 ## [1.1.21.0] – 2026-12-17

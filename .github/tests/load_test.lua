@@ -35817,7 +35817,8 @@ do
     local C = WeintCodex.Charakter
     local names = { "UnitLevel", "UnitName", "UnitClass", "UnitRace", "UnitFactionGroup", "GetInventoryItemID",
         "GetInventoryItemLink", "C_ClassTalents", "C_Traits", "C_Timer", "StaticPopup_Show", "InCombatLockdown",
-        "WeintCodex_CompanionSim", "GetItemInfo", "GetDetailedItemLevelInfo", "C_Item", "C_TooltipInfo" }
+        "WeintCodex_CompanionSim", "GetItemInfo", "GetDetailedItemLevelInfo", "C_Item", "C_TooltipInfo",
+        "UnitExists", "UnitCreatureFamily", "C_Container", "GetItemInfoInstant" }
     local saved = {}
     for i, n in ipairs(names) do saved[i] = G[n] end
     local savedSlots, savedSim = C.EquipSlots, WeintCodex.SavedData.sim
@@ -35945,6 +35946,59 @@ do
         assert(r.fingerprint == fpT, "Talentnamen aendern den Fingerabdruck")
         links[1] = "|Hitem:19019:0:0|h"
         assert(SE.Capture("ausruestung") and SE.Memory(false).request.fingerprint ~= r.fingerprint, "Fingerabdruck folgt der Ausruestung nicht")
+
+        -- 1.1.23.0: Krieger ohne Jaegerangaben; Jaeger mit Tier, Munition, Koecher.
+        assert(SE.Memory(false).request.hunter == nil, "Jaegerangaben beim Krieger")
+        G.UnitClass = function() return "Jäger", "HUNTER", 3 end
+        G.UnitExists = function() return false end
+        G.UnitCreatureFamily = function() return nil end
+        G.C_Container, G.GetItemInfoInstant = nil, nil
+        local baseGet = G.GetInventoryItemID
+        assert(SE.Capture("jaeger"))
+        local h = SE.Memory(false).request.hunter
+        assert(h and h.pet == nil, "Tier erfunden, obwohl nie eines gesehen")
+        assert(h.ammo == false, "leerer Munitionsplatz ist nicht false: " .. tostring(h.ammo))
+        assert(h.quiver == nil, "Koecher ohne Taschen-API nicht unbekannt")
+        local fpH = SE.Memory(false).request.fingerprint
+        local pet = "Katze"
+        G.UnitExists = function(u) return u == "pet" and pet ~= nil end
+        G.UnitCreatureFamily = function(u) if u == "pet" then return pet end end
+        G.GetInventoryItemID = function(_, slot)
+            if slot == 0 then return 18042 end
+            if slot == 31 then return 2662 end
+            if slot == 32 then return 4500 end
+            return baseGet(_, slot)
+        end
+        G.C_Container = { ContainerIDToInventoryID = function(bag) return 30 + bag end }
+        G.GetItemInfoInstant = function(id)
+            if id == 2662 then return id, "Köcher", "Köcher", "INVTYPE_BAG", 1, 11, 2 end
+            return id, "Behälter", "Tasche", "INVTYPE_BAG", 1, 1, 0
+        end
+        assert(SE.Capture("begleiter"))
+        h = SE.Memory(false).request.hunter
+        assert(h.pet and h.pet.f == "Cat" and h.pet.n == "Katze" and not h.pet.away, "Tier nicht erkannt")
+        assert(h.ammo == 18042 and h.quiver == 2662, "Munition/Koecher: " .. tostring(h.ammo) .. "/" .. tostring(h.quiver))
+        assert(h.ammoN == nil and h.quiverN == nil, "Namen ohne Antwort des Clients erfunden")
+        assert(SE.Memory(false).request.fingerprint ~= fpH, "Fingerabdruck folgt Tier/Munition nicht")
+        local gii = G.GetItemInfo
+        G.GetItemInfo = function(x) if x == 18042 then return "Pfeil mit Thoriumspitze" end return gii(x) end
+        assert(SE.Capture("namen"))
+        h = SE.Memory(false).request.hunter
+        assert(h.ammoN == "Pfeil mit Thoriumspitze" and h.quiverN == nil, "Name der Munition fehlt")
+        G.GetItemInfo = gii
+        local fpCat = SE.Memory(false).request.fingerprint
+        -- Tier weggeschickt: das zuletzt gesehene, als "away", gleicher Abdruck.
+        pet = nil
+        assert(SE.Capture("weg"))
+        h = SE.Memory(false).request.hunter
+        assert(h.pet and h.pet.f == "Cat" and h.pet.away == true, "zuletzt gesehenes Tier fehlt")
+        assert(SE.Memory(false).request.fingerprint == fpCat, "Wegschicken aendert den Abdruck")
+        -- Unbekannte Familie wird nicht geraten: nur der Name, ohne Schluessel.
+        pet = "Drache"
+        assert(SE.Capture("fremd"))
+        h = SE.Memory(false).request.hunter
+        assert(h.pet.f == nil and h.pet.n == "Drache" and not h.pet.away, "unbekannte Familie geraten")
+        G.UnitClass = function() return "Krieger", "WARRIOR", 1 end
 
         -- Unter 60 bleibt die alte Anfrage stehen, es wird nichts geschrieben.
         lvl = 50
