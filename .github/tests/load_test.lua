@@ -35817,7 +35817,7 @@ do
     local C = WeintCodex.Charakter
     local names = { "UnitLevel", "UnitName", "UnitClass", "UnitRace", "UnitFactionGroup", "GetInventoryItemID",
         "GetInventoryItemLink", "C_ClassTalents", "C_Traits", "C_Timer", "StaticPopup_Show", "InCombatLockdown",
-        "WeintCodex_CompanionSim" }
+        "WeintCodex_CompanionSim", "GetItemInfo", "GetDetailedItemLevelInfo", "C_Item", "C_TooltipInfo" }
     local saved = {}
     for i, n in ipairs(names) do saved[i] = G[n] end
     local savedSlots, savedSim = C.EquipSlots, WeintCodex.SavedData.sim
@@ -35839,6 +35839,10 @@ do
         G.GetInventoryItemLink = function(_, slot) return links[slot] end
         G.GetInventoryItemID = function(_, slot) if slot == 1 or slot == 2 then return 100 + slot end end
         G.C_ClassTalents, G.C_Traits = nil, nil
+        G.C_Item, G.C_TooltipInfo, G.GetDetailedItemLevelInfo = nil, nil, nil
+        G.GetItemInfo = function(link)
+            if tostring(link):find("19019", 1, true) then return "Donnerzorn", link, 5, 80 end
+        end
         local popups = 0
         G.StaticPopup_Show = function(which) if which == "WEINTCODEX_SIM_OPTIN" then popups = popups + 1 end end
 
@@ -35885,6 +35889,19 @@ do
         assert(r.unknown[1] == "NeckSlot" and #r.unknown == 1, "Nummer ohne Link ist nicht unbekannt")
         assert(r.empty[1] == "RangedSlot" and #r.empty == 1, "leerer Platz")
         assert(r.talents == nil, "Talente ohne Antwort sind nicht nil")
+        -- 1.1.22.0: was der Client ueber den Gegenstand sagt, fuer die Companion
+        local it = r.items and r.items.HeadSlot
+        assert(it and it.n == "Donnerzorn" and it.q == 5 and it.l == 80, "Name/Qualitaet/Stufe fehlen")
+        assert(it.e == nil, "Verzauberung ohne Antwort des Clients erfunden")
+        assert(r.items.NeckSlot == nil and r.items.RangedSlot == nil, "Angaben ohne Gegenstand")
+        G.C_TooltipInfo = { GetInventoryItem = function(_, slot)
+            if slot == 1 then return { lines = { { leftText = "Donnerzorn" }, { leftText = "Verzaubert: +15 Beweglichkeit" } } } end
+        end }
+        local fp0 = r.fingerprint
+        assert(SE.Capture("verzauberung"))
+        r = SE.Memory(false).request
+        assert(r.items.HeadSlot.e == "+15 Beweglichkeit", "Verzauberung nicht gelesen: " .. tostring(r.items.HeadSlot.e))
+        assert(r.fingerprint == fp0, "Anzeigeangaben aendern den Fingerabdruck")
 
         -- Talente aus C_Traits: definitionID -> Rang.
         G.C_ClassTalents = { GetActiveConfigID = function() return 7 end }

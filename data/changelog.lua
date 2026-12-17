@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.22.0",
+        date    = "17.12.2026",
+        notes   = {
+            "|cff7C6CFFDie Companion zeigt deinen Charakter mit deutschen Namen|r: Wer einen Sim anfordert, gibt jetzt auch Name, Qualität, Stufe und Verzauberung jedes angelegten Teils mit, so wie das Spiel sie nennt. In der Charakteransicht der Companion stehen dann die Namen aus deinem Spiel statt der englischen.",
+        },
+    },
+    {
         version = "1.1.21.0",
         date    = "17.12.2026",
         notes   = {

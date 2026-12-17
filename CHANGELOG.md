@@ -9,6 +9,13 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.22.0] – 2026-12-17
+
+Wunsch (Companion, Sim): „Die Sims, die vollzogen wurden kann man anklicken und sieht dann, welches Equip angelegt war.“ – mit Charakteransicht wie im Spiel.
+
+### Neu
+- **Sim-Anfrage nennt, was das Spiel über jedes angelegte Teil sagt** (`modules/simexport.lua`, `SE.ItemInfo`): `items[Platz] = { n = Name aus dem Link, q = Qualität, l = Gegenstandsstufe, e = Verzauberung }` – nur was der Client beantwortet, fehlende Felder bleiben weg (unbekannt ≠ 0). Die Verzauberung liest `WeintCodex.UIEnchants.EnchantText` wie im Charakterfenster. Nicht Teil des Fingerabdrucks: ein neuer Name macht keinen neuen Sim nötig. Vertrag: `../Companion-Forever/docs/sim-bridge.md` (ab Companion 1.0.15).
+
 ## [1.1.21.0] – 2026-12-17
 
 Wunsch: „Schau auch noch mal im hochgeladenen Zip, wo die einzelnen Berufslehrer zu finden sind. Das muss ENDLICH in Codex enthalten sein.“

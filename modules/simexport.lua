@@ -116,29 +116,66 @@ function SE.ItemString(link)
     return link:match("item:[%-%d:]*")
 end
 
--- gear = { [Platzname] = Itemstring }, empty / unknown = { Platzname, ... }.
+-- 1.1.22.0: was das Spiel selbst ueber einen angelegten Gegenstand sagt -
+-- fuer die Charakteransicht der Companion, die sonst nur englische Namen
+-- aus wowsims haette. { n = Name, q = Qualitaet, l = Gegenstandsstufe,
+-- e = Text der Verzauberung }; was der Client nicht beantwortet, fehlt
+-- (nie 0, nie ein geratener Name).
+function SE.ItemInfo(slotId, link)
+    link = Plain(link)
+    if type(link) ~= "string" then return nil end
+    local out = {}
+    local name = link:match("|h%[(.-)%]|h") or link:match("%[(.-)%]")
+    if type(name) == "string" and name ~= "" then out.n = name end
+    local ci = _G.C_Item
+    -- Call() reicht nur drei Werte durch; die Stufe ist der vierte.
+    local quality, baseLevel
+    if type(_G.GetItemInfo) == "function" then
+        local ok, _, _, q, l = pcall(_G.GetItemInfo, link)
+        if ok then quality, baseLevel = Plain(q), Plain(l) end
+    end
+    if type(quality) ~= "number" and ci and ci.GetItemQualityByID then
+        quality = Plain(Call(ci.GetItemQualityByID, link))
+    end
+    if type(quality) == "number" and quality >= 0 then out.q = quality end
+    local level = Plain(Call((ci and ci.GetDetailedItemLevelInfo) or _G.GetDetailedItemLevelInfo, link))
+    if type(level) ~= "number" or level <= 0 then level = baseLevel end
+    if type(level) == "number" and level > 0 then out.l = level end
+    local EN = WeintCodex.UIEnchants
+    if EN and EN.EnchantText then
+        local ok, text = pcall(EN.EnchantText, slotId)
+        text = ok and Plain(text) or nil
+        if type(text) == "string" and text ~= "" then out.e = text end
+    end
+    return next(out) and out or nil
+end
+
+-- gear = { [Platzname] = Itemstring }, empty / unknown = { Platzname, ... },
+-- info = { [Platzname] = SE.ItemInfo(...) }.
 -- Die Plaetze nennt der Client (GetInventorySlotInfo ueber
 -- Charakter.EquipSlots), nicht eine Liste hier.
 function SE.Gear()
     local C = WeintCodex.Charakter
     local slots = C and C.EquipSlots and C.EquipSlots() or {}
-    local gear, empty, unknown = {}, {}, {}
+    local gear, empty, unknown, info = {}, {}, {}, {}
     local idFn, linkFn = _G.GetInventoryItemID, _G.GetInventoryItemLink
     if #slots == 0 or type(idFn) ~= "function" or type(linkFn) ~= "function" then
         return nil
     end
     for _, s in ipairs(slots) do
         local id = Plain(Call(idFn, "player", s.id))
-        local str = SE.ItemString(Call(linkFn, "player", s.id))
+        local link = Call(linkFn, "player", s.id)
+        local str = SE.ItemString(link)
         if str then
             gear[s.key] = str
+            info[s.key] = SE.ItemInfo(s.id, link)
         elseif type(id) == "number" then
             unknown[#unknown + 1] = s.key
         else
             empty[#empty + 1] = s.key
         end
     end
-    return gear, empty, unknown
+    return gear, empty, unknown, info
 end
 
 -- { [definitionID] = Rang } aus dem aktiven Talentbaum (C_Traits), nil
@@ -198,7 +235,7 @@ function SE.Fingerprint(gear, talents)
 end
 
 function SE.BuildRequest()
-    local gear, empty, unknown = SE.Gear()
+    local gear, empty, unknown, info = SE.Gear()
     if not gear then return nil end
     local _, classFile = Call(_G.UnitClass, "player")
     local _, raceFile = Call(_G.UnitRace, "player")
@@ -213,6 +250,9 @@ function SE.BuildRequest()
         race = type(raceFile) == "string" and raceFile or nil,
         faction = type(faction) == "string" and faction or nil,
         gear = gear,
+        -- 1.1.22.0: Name, Qualitaet, Stufe, Verzauberung - nur zum Anzeigen,
+        -- nicht im Fingerabdruck (dieselbe Ausruestung bleibt dieselbe).
+        items = next(info or {}) and info or nil,
         empty = empty,
         unknown = unknown,
         talents = talents,
