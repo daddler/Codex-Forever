@@ -12,7 +12,7 @@ WeintCodex = WeintCodex or {}
 -- "v" plus diese Zahl sein. Die CI prueft alle vier gegeneinander und
 -- bricht sonst ab - siehe .github/scripts/release_notes.py und
 -- docs/development/releases.md.
-WeintCodex.Version = "1.1.23.0"
+WeintCodex.Version = "1.1.24.0"
 
 -- /wcui speicher (1.0.5.43): Messhuelle fuer Teile, die vor ui/kit.lua
 -- laden (core, modules) oder bisher ohne Messung liefen. Kostet ohne
@@ -181,7 +181,21 @@ local function SlashCodex(msg)
         local SE = WeintCodex.SimExport
         if not SE then return end
         if rest == "an" or rest == "ein" then SE.SetEnabled(true)
-        elseif rest == "aus" then SE.SetEnabled(false) end
+        elseif rest == "aus" then SE.SetEnabled(false)
+        -- 1.1.24.0: Hinweisfenster von Hand / ein- und ausschalten
+        -- (modules/simprompt.lua).
+        elseif rest == "bereit" or rest == "bereitlegen" then
+            local SP = WeintCodex.SimPrompt
+            if SP then SP.Open() end
+            return
+        elseif rest == "hinweis an" or rest == "hinweis aus" then
+            local SP = WeintCodex.SimPrompt
+            if SP then
+                SP.SetEnabled(rest == "hinweis an")
+                print(WeintCodex.AC .. "[WeintCodex]|r Hinweis auf neue Sims: " .. (rest == "hinweis an" and "an" or "aus"))
+            end
+            return
+        end
         SE.Print()
         return
     end

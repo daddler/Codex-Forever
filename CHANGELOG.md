@@ -9,6 +9,16 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.24.0] – 2026-12-18
+
+Wunsch: „Ein Fenster bei Codex, wenn man lange nicht mehr gesimmt hat oder Items gewechselt hat. Codex bereitet alles für einen Sim vor, mit einem Knopfdruck, damit man in der Companion weitermachen kann.“ Umgesetzt ohne „lange nicht gesimmt“ als Grund: ein alter Sim mit gleicher Ausrüstung und gleichen Talenten ist nicht falsch.
+
+### Neu
+- **Hinweisfenster „Neuer Sim empfohlen“** (`modules/simprompt.lua`, `WeintCodex.SimPrompt`): Gründe nur, was das Ergebnis ändert – noch kein Sim, ab `SR.STALE_SLOTS` (3) gewechselten Teilen, geänderte Talente, beim Jäger Tier/Munition/Köcher anders als im Sim (oder unbekannt, womit er rechnete), neuere wowsims-Fassung in der Companion-Datei. Nur mit eingeschalteter Sim-Anfrage, ab Stufe 60 und rechnender Companion. Höchstens einmal je Sitzung, nie im Kampf, im Bosskampf oder tot (danach erneut versucht). Ersetzt die Chatzeile von `SR.Remind`; „Nicht mehr anzeigen“ schaltet es je Charakter ab (`SavedData.sim[…].prompt = false`), dann bleibt die Chatzeile.
+- **„Bereitlegen & neu laden“**: legt die Anfrage an, merkt `asked` (Zeitpunkt des Knopfdrucks, bleibt bis zum nächsten Druck) und lädt über den sicheren Makroknopf neu (`WeintCodex.AttachReload`) – erst dann steht sie in der Datei. Die Companion (ab 1.6.0) bemerkt die Anfrage von selbst. `/wc sim bereit` öffnet das Fenster von Hand, `/wc sim hinweis an|aus` schaltet es; Schalter auch unter Einstellungen → Sim mit der Companion.
+- **Jäger: Fingerabdruck von Tier, Munition, Köcher je Sim gemerkt** (`SavedData.sim[…].hprints`), damit ein Tierwechsel als Grund erkannt wird.
+- Talentänderungen (`TRAIT_CONFIG_UPDATED`, `CHARACTER_POINTS_CHANGED`) lösen die Prüfung aus, nicht erst der nächste Teilewechsel.
+
 ## [1.1.23.0] – 2026-12-17
 
 Spieler (Jäger mit Tier, ohne „Einsamer Wolf“): „Mich irritiert die Auswahl in der Companion, wenn man sich meine Skillung anschaut.“ Nachgemessen: die Vorlage rechnete ohne Tier, der Sim war deutlich zu niedrig.

@@ -453,6 +453,10 @@ function SE.Capture(why)
     if not req then return false, "client" end
     local m = SE.Memory(true)
     if not m then return false, "client" end
+    -- 1.1.24.0: von Hand bereitgelegt (Knopf im Hinweisfenster, /wc sim
+    -- bereit) - bleibt stehen, auch wenn beim Abmelden neu geschrieben wird.
+    -- Die Companion meldet daran eine Anfrage, die sie schon kennt.
+    if type(m.asked) == "number" then req.asked = m.asked end
     m.request = req
     -- Phase 3: welche Talente zu welchem Fingerabdruck gehoerten. Damit
     -- erkennt modules/simresults.lua neue Talente, ohne dass die Companion
@@ -463,6 +467,16 @@ function SE.Capture(why)
         for _ in pairs(m.prints) do n = n + 1 end
         if n >= SE.PRINTS then m.prints = {} end
         m.prints[req.fingerprint] = SE.Fingerprint({}, req.talents)
+    end
+    -- 1.1.24.0: ebenso Tier/Munition/Koecher des Jaegers je Fingerabdruck.
+    if type(req.hunter) == "table" then
+        m.hprints = type(m.hprints) == "table" and m.hprints or {}
+        if not m.hprints[req.fingerprint] then
+            local n = 0
+            for _ in pairs(m.hprints) do n = n + 1 end
+            if n >= SE.PRINTS then m.hprints = {} end
+            m.hprints[req.fingerprint] = SE.Fingerprint({}, nil, req.hunter)
+        end
     end
     SE.lastWhy = why
     return true

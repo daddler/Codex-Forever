@@ -589,6 +589,17 @@ local function ViewAccess(y)
                 get = function() return SE.Enabled() == true end,
                 set = function(v) SE.SetEnabled(v) end,
             })
+            -- 1.1.24.0: Hinweisfenster (modules/simprompt.lua)
+            local SP = WeintCodex.SimPrompt
+            if SP and SE.Enabled() == true then
+                y = Toggle(y, {
+                    label = "Hinweis, wenn ein neuer Sim fällig ist",
+                    description = "Ein Fenster nach Teilewechsel, neuen Talenten oder neuem wowsims, mit Knopf"
+                        .. " zum Bereitlegen. Höchstens einmal je Sitzung, nie im Kampf. Von Hand: /wc sim bereit",
+                    get = function() return SP.Enabled() end,
+                    set = function(v) SP.SetEnabled(v) end,
+                })
+            end
         end
         local lines = SE.StatusLines()
         for i = 2, #lines do y = Note(y, lines[i], "textMuted") end

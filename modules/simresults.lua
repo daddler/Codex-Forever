@@ -553,7 +553,23 @@ function SR.Staleness(r)
     end
     local req = m and m.request
     local stale = type(req) == "table" and req.fingerprint ~= nil and req.fingerprint ~= r.fingerprint
-    return { stale = stale or changed > 0 or talents, slots = changed, talents = talents }
+    -- 1.1.24.0: Jaeger - Tier, Munition, Koecher. "changed" = anders als
+    -- beim gesimten Fingerabdruck; "unknown" = zu diesem Ergebnis ist nicht
+    -- gemerkt, womit es rechnete: kein Fingerabdruck hier (Ergebnis vor
+    -- 1.1.24.0) und kein `hunter` in der Datei (reicht die Companion erst
+    -- ab 1.6.0 durch).
+    local hunter = false
+    if m and type(req) == "table" and type(req.hunter) == "table" and SE.Hunter then
+        local printH = type(m.hprints) == "table" and m.hprints[r.fingerprint] or nil
+        if printH then
+            local now = SE.Hunter("HUNTER")
+            if now and SE.Fingerprint({}, nil, now) ~= printH then hunter = "changed" end
+        elseif stale and r.hunter == nil then
+            hunter = "unknown"
+        end
+    end
+    return { stale = stale or changed > 0 or talents or hunter ~= false, slots = changed, talents = talents,
+             hunter = hunter }
 end
 
 function SR.ShouldRecommend(r)
@@ -562,7 +578,12 @@ function SR.ShouldRecommend(r)
 end
 
 local told = false
+SR._resetRemind = function() told = false end   -- nur fuer den Ladetest
 function SR.Remind()
+    -- 1.1.24.0: statt der Chatzeile das Hinweisfenster (modules/simprompt.lua),
+    -- solange der Spieler es nicht abgeschaltet hat.
+    local SP = WeintCodex.SimPrompt
+    if SP and SP.Enabled() then return SP.Offer() end
     if told then return false end
     if not SR.Active() then return false end
     local yes, s = SR.ShouldRecommend()
@@ -1032,6 +1053,9 @@ local ev = CreateFrame("Frame")
 SR.events = ev
 pcall(ev.RegisterEvent, ev, "PLAYER_ENTERING_WORLD")
 pcall(ev.RegisterEvent, ev, "PLAYER_EQUIPMENT_CHANGED")
+-- 1.1.24.0: neue Talente sind ein Grund fuer den Hinweis (modules/simprompt.lua).
+pcall(ev.RegisterEvent, ev, "TRAIT_CONFIG_UPDATED")
+pcall(ev.RegisterEvent, ev, "CHARACTER_POINTS_CHANGED")
 local pending = false
 ev:SetScript("OnEvent", WeintCodex.Measured("Sim-Ergebnis", function(_, event)
     if event == "PLAYER_ENTERING_WORLD" then

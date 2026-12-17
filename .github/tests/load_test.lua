@@ -36166,6 +36166,9 @@ do
         lvl = 60
 
         -- Veraltet ab dem ersten Wechsel, Hinweis erst ab SR.STALE_SLOTS Teilen, einmal.
+        -- (Chatzeile nur mit abgeschaltetem Fenster, 1.1.24.0 - das Fenster
+        -- prueft der naechste Block.)
+        WeintCodex.SimPrompt.SetEnabled(false)
         worn[1] = "item:1001:0:0:0:0:0:0"
         assert(Tip(1002):find("veraltet", 1, true), "Wechsel nicht als veraltet erkannt")
         assert(SR.Remind() == false and #printed == 0, "Hinweis schon nach einem Teil")
@@ -36185,6 +36188,158 @@ do
     C.EquipSlots = savedSlots
     WeintCodex.SavedData.sim = savedSim
     Check(ok, "Sim-Ergebnis: Tooltip vergleicht mit dem Angelegten, Rauschen ist kein Upgrade, Tanks getrennt, Hinweis ab 3 Teilen"
+        .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.24.0: Hinweis "Neuer Sim empfohlen" (modules/simprompt.lua) - nur
+-- echte Gruende, einmal je Sitzung, nie im Kampf, Bereitlegen merkt
+-- `asked`, abgeschaltet bleibt die Chatzeile; Jaeger: Tier geaendert.
+do
+    local G = _G
+    local SR = WeintCodex.SimResults
+    local SE = WeintCodex.SimExport
+    local SP = WeintCodex.SimPrompt
+    local C = WeintCodex.Charakter
+    local names = { "UnitLevel", "UnitName", "UnitClass", "GetInventorySlotInfo", "GetInventoryItemID",
+        "GetInventoryItemLink", "C_ClassTalents", "C_Traits", "C_Timer", "CanDualWield",
+        "WeintCodex_CompanionSim", "print", "InCombatLockdown", "IsEncounterInProgress", "UnitIsDeadOrGhost",
+        "time", "UnitCreatureFamily", "UnitExists", "UnitName" }
+    local saved = {}
+    for i, n in ipairs(names) do saved[i] = G[n] end
+    local savedSlots, savedSim = C.EquipSlots, WeintCodex.SavedData.sim
+    local ok, err = pcall(function()
+        assert(SP, "SimPrompt fehlt")
+        WeintCodex.SavedData.sim = nil
+        SP._reset()
+        local lvl = 60
+        G.UnitLevel = function() return lvl end
+        G.UnitName = function() return "Testa" end
+        G.UnitClass = function() return "Krieger", "WARRIOR", 1 end
+        G.C_ClassTalents, G.C_Traits = nil, nil
+        G.C_Timer = { After = function(_, f) f() end }
+        G.CanDualWield = function() return false end
+        local clock = 1000
+        G.time = function() return clock end
+        local fight, boss, dead = false, false, false
+        G.InCombatLockdown = function() return fight end
+        G.IsEncounterInProgress = function() return boss end
+        G.UnitIsDeadOrGhost = function() return dead end
+        local ids = { HeadSlot = 1, Finger0Slot = 11, Finger1Slot = 12, MainHandSlot = 16 }
+        C.EquipSlots = function()
+            return { { id = 1, key = "HeadSlot", name = "Kopf" }, { id = 11, key = "Finger0Slot", name = "Finger 1" },
+                { id = 12, key = "Finger1Slot", name = "Finger 2" }, { id = 16, key = "MainHandSlot", name = "Haupthand" } }
+        end
+        G.GetInventorySlotInfo = function(k) return ids[k] end
+        local worn = { [1] = "item:1000:0:0:0:0:0:0", [11] = "item:2000:0:0:0:0:0:0",
+            [12] = "item:2001:0:0:0:0:0:0", [16] = "item:3000:0:0:0:0:0:0" }
+        G.GetInventoryItemLink = function(_, slot) return worn[slot] and ("|H" .. worn[slot] .. "|h[x]|h") or nil end
+        G.GetInventoryItemID = function(_, slot) return worn[slot] and tonumber(worn[slot]:match("item:(%d+)")) or nil end
+        local printed = {}
+        G.print = function(...) printed[#printed + 1] = table.concat({ ... }, " ") end
+
+        -- Aus oder ohne rechnende Companion: keine Gruende, kein Fenster.
+        G.WeintCodex_CompanionSim = nil
+        assert(#SP.Reasons() == 0 and SP.Offer() == false, "Fenster ohne Sim-Anfrage")
+        SE.SetEnabled(true)
+        assert(#SP.Reasons() == 0, "Gruende ohne Companion")
+        local key = SE.CharKey()
+        local fp = SE.Memory(false).request.fingerprint
+        G.WeintCodex_CompanionSim = { v = 1, wowsims = "v1", results = {} }
+        -- Noch kein Sim: genau dieser Grund.
+        local r = SP.Reasons()
+        assert(#r == 1 and r[1]:find("noch keinen Sim", 1, true), table.concat(r, " / "))
+        -- Frisches Ergebnis: kein Grund, kein Fenster.
+        local res = { fingerprint = fp, title = "Furor", wowsims = "v1", ref = "AttackPower", ep = {}, se = {},
+            gear = { HeadSlot = 1000, Finger0Slot = 2000, Finger1Slot = 2001, MainHandSlot = 3000 } }
+        G.WeintCodex_CompanionSim.results[key] = res
+        assert(#SP.Reasons() == 0 and SP.Offer() == false, "Fenster ohne Grund")
+        -- Ein Teil allein ist kein Grund; "lange her" auch nicht.
+        worn[1] = "item:1001:0:0:0:0:0:0"
+        clock = clock + 90 * 86400
+        assert(#SP.Reasons() == 0, "ein Teil oder Alter als Grund: " .. table.concat(SP.Reasons(), " / "))
+        -- Neueres wowsims: Grund, und der eine Teil wird dazu erwaehnt.
+        G.WeintCodex_CompanionSim.wowsims = "v2"
+        r = SP.Reasons()
+        assert(#r == 2 and r[1]:find("v2", 1, true) and r[2]:find("1 Teil gewechselt", 1, true), table.concat(r, " / "))
+        G.WeintCodex_CompanionSim.wowsims = "v1"
+        -- Drei Teile: Grund.
+        worn[11] = "item:2002:0:0:0:0:0:0"
+        worn[16] = "item:3001:0:0:0:0:0:0"
+        r = SP.Reasons()
+        assert(#r == 1 and r[1]:find("3 Teile", 1, true), table.concat(r, " / "))
+
+        -- Nie im Kampf, im Bosskampf oder tot; danach einmal je Sitzung.
+        fight = true
+        assert(SP.Offer() == false, "Fenster im Kampf")
+        fight, boss = false, true
+        assert(SP.Offer() == false, "Fenster im Bosskampf")
+        boss, dead = false, true
+        assert(SP.Offer() == false, "Fenster tot")
+        dead = false
+        assert(SR.Remind() == true, "Fenster nicht ueber SR.Remind")
+        local f = G.WeintCodexSimPrompt
+        assert(f and f:IsShown(), "Fenster nicht sichtbar")
+        assert(#printed == 0, "Chatzeile neben dem Fenster")
+        f:Hide()
+        assert(SP.Offer() == false and not f:IsShown(), "zweimal in einer Sitzung")
+        -- Von Hand geht immer, auch ohne Grund.
+        assert(SP.Open() == true and f:IsShown(), "/wc sim bereit")
+        f:Hide()
+
+        -- Bereitlegen: `asked` bleibt in der Anfrage, auch nach dem Schreiben beim Abmelden.
+        clock = clock + 5
+        local okp = SP.Prepare()
+        assert(okp, "Bereitlegen ohne Anfrage")
+        local req = SE.Memory(false).request
+        assert(req.asked == clock, "asked fehlt: " .. tostring(req.asked))
+        clock = clock + 5
+        SE.Capture("logout")
+        assert(SE.Memory(false).request.asked == clock - 5, "asked beim Abmelden verloren")
+
+        -- Abgeschaltet: die alte Chatzeile, je Charakter gemerkt.
+        SP.SetEnabled(false)
+        assert(SP.Enabled() == false and SE.Memory(false).prompt == false, "nicht abgeschaltet")
+        SP._reset()
+        SR._resetRemind()
+        assert(SP.Offer() == false, "Fenster trotz aus")
+        assert(SR.Remind() == true and printed[1] and printed[1]:find("3 Teile", 1, true), tostring(printed[1]))
+        SP.SetEnabled(true)
+        assert(SE.Memory(false).prompt == nil, "an nicht als nil gemerkt")
+        SE.SetEnabled(false)
+
+        -- Jaeger: Tier gewechselt ist ein Grund, gleiches Tier keiner.
+        WeintCodex.SavedData.sim = nil
+        SP._reset()
+        worn = { [1] = "item:1000:0:0:0:0:0:0", [11] = "item:2000:0:0:0:0:0:0",
+            [12] = "item:2001:0:0:0:0:0:0", [16] = "item:3000:0:0:0:0:0:0" }
+        G.UnitClass = function() return "Jäger", "HUNTER", 3 end
+        local fam = "Katze"
+        G.UnitExists = function(u) return u == "pet" and fam ~= nil end
+        G.UnitCreatureFamily = function(u) if u == "pet" then return fam end end
+        SE.SetEnabled(true)
+        local hreq = SE.Memory(false).request
+        assert(type(hreq.hunter) == "table", "Jaegerangaben fehlen")
+        res.fingerprint = hreq.fingerprint
+        G.WeintCodex_CompanionSim.results[key] = res
+        assert(#SP.Reasons() == 0, "gleiches Tier als Grund: " .. table.concat(SP.Reasons(), " / "))
+        fam = "Bär"
+        SE.Capture("test")
+        r = SP.Reasons()
+        assert(#r == 1 and r[1]:find("Tier", 1, true), table.concat(r, " / "))
+        -- Ergebnis ohne gemerkten Fingerabdruck und ohne `hunter`: unbekannt, nicht "gleich".
+        SE.Memory(false).hprints = nil
+        r = SP.Reasons()
+        assert(#r == 1 and r[1]:find("nicht gemerkt", 1, true), table.concat(r, " / "))
+        -- ... mit `hunter` aus der Companion (ab 1.6.0): kein Grund behauptet.
+        res.hunter = { pet = "cat", text = "Katze" }
+        assert(#SP.Reasons() == 0, "hunter in der Datei nicht beachtet")
+        SE.SetEnabled(false)
+    end)
+    for i, n in ipairs(names) do G[n] = saved[i] end
+    C.EquipSlots = savedSlots
+    WeintCodex.SavedData.sim = savedSim
+    SP._reset()
+    Check(ok, "Sim-Hinweis: nur echte Gruende, einmal je Sitzung, nie im Kampf, Bereitlegen merkt asked, Jaegertier"
         .. (ok and "" or (": " .. tostring(err))))
 end
 

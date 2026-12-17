@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.24.0",
+        date    = "18.12.2026",
+        notes   = {
+            "|cff7C6CFFCodex sagt dir, wann ein neuer Sim fällig ist|r: Hast du seit deinem letzten Sim mehrere Teile gewechselt, neue Talente gelernt, beim Jäger ein anderes Tier dabei, oder rechnet die Companion inzwischen mit einer neueren wowsims-Fassung, öffnet sich ein kleines Fenster mit den Gründen. Höchstens einmal je Sitzung und nie im Kampf. Nur „lange her“ ist kein Grund – ein alter Sim mit derselben Ausrüstung stimmt noch.",
+            "|cff7C6CFFEin Knopf legt alles für die Companion bereit|r: „Bereitlegen & neu laden“ schreibt Ausrüstung, Talente und Taschen und lädt die Oberfläche neu, damit die Datei sofort aktuell ist. Die Companion bemerkt die neue Anfrage dann von selbst. Von Hand jederzeit mit /wc sim bereit; abschalten mit „Nicht mehr anzeigen“ oder in den Einstellungen.",
+        },
+    },
+    {
         version = "1.1.23.0",
         date    = "17.12.2026",
         notes   = {

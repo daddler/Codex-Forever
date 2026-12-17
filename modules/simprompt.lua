@@ -1,0 +1,279 @@
+--------------------------------------------------
+-- WeintCodex :: Hinweis „Neuer Sim empfohlen“ (1.1.24.0)
+--------------------------------------------------
+-- Wunsch des Besitzers (Dezember 2026): „Ein Fenster bei Codex, wenn man
+-- lange nicht mehr gesimmt hat oder Items gewechselt hat. Codex bereitet
+-- alles für einen Sim vor, mit einem Knopfdruck, damit man in der
+-- Companion weitermachen kann.“
+--
+-- Was das Fenster tut: es nennt die Gruende fuer einen neuen Sim und hat
+-- einen Knopf „Bereitlegen & neu laden“. Der legt die Anfrage an
+-- (SE.Prepare, mit `asked` = jetzt) und laedt neu - erst dann steht sie in
+-- der Datei, denn WoW schreibt SavedVariables nur beim Neuladen oder
+-- Abmelden. Neu geladen wird ueber den sicheren Makroknopf
+-- (WeintCodex.AttachReload); ReloadUI() aus Addon-Code ist auf Forever
+-- gesperrt. Die Companion bemerkt die Anfrage von selbst (ab 1.6.0).
+--
+-- Bewusst NICHT „lange nicht gesimmt“: ein alter Sim mit derselben
+-- Ausruestung und denselben Talenten ist nicht falsch, nur alt. Gruende
+-- sind nur, was das Ergebnis wirklich aendert (SP.Reasons).
+--
+-- Wann es erscheint: hoechstens einmal je Sitzung, nie im Kampf, nie in
+-- einem Bosskampf, nie tot. „Später“ = diese Sitzung nicht mehr; „Nicht
+-- mehr anzeigen“ = je Charakter aus (SavedData.sim[…].prompt = false),
+-- dann bleibt die alte Chatzeile (SR.Remind). Wieder an: Einstellungen →
+-- Zugriff & Daten oder /wc sim hinweis an. Von Hand: /wc sim bereit.
+--------------------------------------------------
+
+WeintCodex.SimPrompt = {}
+local SP = WeintCodex.SimPrompt
+local SE = WeintCodex.SimExport
+local SR = WeintCodex.SimResults
+local C = WeintCodex.Colors
+
+SP.WIDTH = 440
+
+local function Plain(v)
+    local K = WeintCodex.UIKit
+    if K and K.Plain then return K.Plain(v) end
+    return v
+end
+local function Call(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local ok, a, b = pcall(fn, ...)
+    if not ok then return nil end
+    return a, b
+end
+local function Now() return (_G.time and _G.time()) or 0 end
+
+-- An, solange der Spieler es nicht abgeschaltet hat (je Charakter).
+function SP.Enabled()
+    local m = SE and SE.Memory and SE.Memory(false)
+    return not (m and m.prompt == false)
+end
+
+function SP.SetEnabled(on)
+    local m = SE and SE.Memory and SE.Memory(true)
+    if not m then return false end
+    -- (nicht `x and false or nil` - das ergibt nie false)
+    if on == false then m.prompt = false else m.prompt = nil end
+    return true
+end
+
+--------------------------------------------------
+-- Gruende
+--------------------------------------------------
+
+-- Liste von Saetzen - leer, wenn kein neuer Sim noetig ist oder keiner
+-- moeglich ist (aus, unter 60, Companion kann nicht rechnen).
+function SP.Reasons()
+    local out = {}
+    if not (SE and SR) or SE.Enabled() ~= true then return out end
+    local lvl = SE.Level()
+    if type(lvl) ~= "number" or lvl < SE.LEVEL then return out end
+    if not SE.CompanionCanSim() then return out end
+
+    local r = SR.Result()
+    if not r then
+        out[#out + 1] = "Für diesen Charakter gibt es noch keinen Sim."
+        return out
+    end
+    local s = SR.Staleness(r) or {}
+    -- Weniger als SR.STALE_SLOTS Teile allein sind noch kein Grund - mit
+    -- einem anderen Grund zusammen aber erwaehnenswert (unten).
+    if (s.slots or 0) >= SR.STALE_SLOTS then
+        out[#out + 1] = "Seit deinem letzten Sim hast du " .. s.slots .. " Teile gewechselt."
+    end
+    if s.talents then
+        out[#out + 1] = "Deine Talente haben sich geändert."
+    end
+    if s.hunter == "changed" then
+        out[#out + 1] = "Dein Tier, deine Munition oder dein Köcher haben sich geändert."
+    elseif s.hunter == "unknown" then
+        out[#out + 1] = "Zu deinem letzten Sim ist nicht gemerkt, mit welchem Tier, welcher Munition"
+            .. " und welchem Köcher er gerechnet hat."
+    end
+    local f = SR.File()
+    if f and type(f.wowsims) == "string" and type(r.wowsims) == "string" and f.wowsims ~= r.wowsims then
+        out[#out + 1] = "Die Companion rechnet inzwischen mit einer neueren Fassung von wowsims ("
+            .. f.wowsims .. ", dein Sim: " .. r.wowsims .. ")."
+    end
+    if #out > 0 and (s.slots or 0) > 0 and (s.slots or 0) < SR.STALE_SLOTS then
+        out[#out + 1] = "Außerdem " .. s.slots .. (s.slots == 1 and " Teil" or " Teile") .. " gewechselt."
+    end
+    return out
+end
+
+--------------------------------------------------
+-- Bereitlegen
+--------------------------------------------------
+
+-- Legt die Anfrage jetzt an und merkt, dass der Spieler gefragt hat
+-- (`asked`, bleibt bis zur naechsten Anfrage von Hand - auch durch das
+-- Schreiben beim Abmelden). Gibt zurueck, ob etwas bereitliegt.
+function SP.Prepare()
+    if not SE then return false, "client" end
+    local m = SE.Memory(true)
+    if m and SE.Enabled() == true then m.asked = Now() end
+    return SE.Capture("knopf")
+end
+
+--------------------------------------------------
+-- Fenster
+--------------------------------------------------
+
+local frame, title, body, prepare, later, never
+local shownThisSession = false
+SP._reset = function() shownThisSession = false end
+
+local function NewText(parent, size, fontKey, color)
+    local fs = parent:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(WeintCodex.Fonts[fontKey or "sans"], size, "")
+    local c = C[color or "textNormal"]
+    fs:SetTextColor(c[1], c[2], c[3])
+    fs:SetJustifyH("LEFT")
+    fs:SetJustifyV("TOP")
+    return fs
+end
+
+local function Ensure()
+    if frame then return frame end
+    frame = CreateFrame("Frame", "WeintCodexSimPrompt", UIParent)
+    frame:SetSize(SP.WIDTH, 220)
+    frame:SetPoint("TOP", UIParent, "TOP", 0, -160)
+    frame:SetFrameStrata("DIALOG")
+    frame:EnableMouse(true)
+    frame:SetMovable(true)
+    frame:RegisterForDrag("LeftButton")
+    frame:SetScript("OnDragStart", frame.StartMoving)
+    frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+    frame:SetClampedToScreen(true)
+    WeintCodex.SetSolidBg(frame, C.surface2[1], C.surface2[2], C.surface2[3], 0.97)
+    WeintCodex.DrawBorder(frame, C.borderStrong[1], C.borderStrong[2], C.borderStrong[3], 1.0, 1)
+    if type(_G.UISpecialFrames) == "table" then tinsert(_G.UISpecialFrames, "WeintCodexSimPrompt") end
+    frame:Hide()
+
+    local edge = frame:CreateTexture(nil, "ARTWORK")
+    edge:SetHeight(1)
+    edge:SetPoint("TOPLEFT", frame, "TOPLEFT", 8, 0)
+    edge:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -8, 0)
+    edge:SetColorTexture(C.accent[1], C.accent[2], C.accent[3], 0.5)
+
+    title = NewText(frame, 16, "sansBold", "textBright")
+    title:SetPoint("TOPLEFT", frame, "TOPLEFT", 18, -16)
+
+    body = NewText(frame, 12, "sans", "textNormal")
+    body:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
+    body:SetWidth(SP.WIDTH - 36)
+    body:SetWordWrap(true)
+
+    prepare = WeintCodex.CreateButton(frame, {
+        text = "Bereitlegen & neu laden", width = 200, height = 30, kind = "primary",
+    })
+    prepare:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", 18, 16)
+    -- Neuladen nur ueber den sicheren Makroknopf; vorher die Anfrage.
+    WeintCodex.AttachReload(prepare, function()
+        SP.Prepare()
+        frame:Hide()
+    end)
+
+    later = WeintCodex.CreateButton(frame, {
+        text = "Später", width = 90, height = 30, kind = "secondary",
+        onClick = function() frame:Hide() end,
+    })
+    later:SetPoint("LEFT", prepare, "RIGHT", 8, 0)
+
+    never = WeintCodex.CreateButton(frame, {
+        text = "Nicht mehr anzeigen", width = 120, height = 30, kind = "ghost", size = 11,
+        onClick = function()
+            SP.SetEnabled(false)
+            frame:Hide()
+            print(WeintCodex.AC .. "[WeintCodex]|r Hinweis auf neue Sims aus. Wieder an: /wc sim hinweis an"
+                .. " oder Einstellungen → Zugriff & Daten.")
+        end,
+    })
+    never:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -18, 16)
+    return frame
+end
+
+-- Text und Hoehe fuer die Gruende; ohne Gruende (von Hand geoeffnet)
+-- sagt das Fenster, dass keiner noetig ist.
+function SP.Fill(reasons)
+    Ensure()
+    if #reasons > 0 then
+        title:SetText("Neuer Sim empfohlen")
+    else
+        title:SetText("Sim bereitlegen")
+    end
+    local lines = {}
+    for _, r in ipairs(reasons) do lines[#lines + 1] = "•  " .. r end
+    if #reasons == 0 then
+        lines[#lines + 1] = "Dein letzter Sim passt noch zu Ausrüstung und Talenten. Bereitlegen kannst du trotzdem."
+    end
+    lines[#lines + 1] = ""
+    lines[#lines + 1] = WeintCodex.ColorText("textMuted",
+        "„Bereitlegen“ schreibt Ausrüstung, Talente und Taschen für die Companion"
+        .. " und lädt dafür die Oberfläche neu. Danach rechnest du in der Companion unter „Sim“.")
+    body:SetText(table.concat(lines, "\n"))
+    local h = (body.GetStringHeight and body:GetStringHeight()) or 0
+    if type(h) ~= "number" or h <= 0 then
+        -- Ohne Messung (kopflos): grob je Zeile - nur fuer die Hoehe.
+        h = (#lines + 2) * 15
+    end
+    frame:SetHeight(16 + 20 + 10 + h + 16 + 30 + 18)
+    return lines
+end
+
+-- Darf jetzt ein Fenster aufgehen?
+function SP.Calm()
+    if Plain(Call(_G.InCombatLockdown)) == true then return false, "kampf" end
+    if Plain(Call(_G.IsEncounterInProgress)) == true then return false, "boss" end
+    if Plain(Call(_G.UnitIsDeadOrGhost, "player")) == true then return false, "tot" end
+    return true
+end
+
+-- Von Hand (/wc sim bereit): immer, mit oder ohne Gruende.
+function SP.Open()
+    if not SE or SE.Enabled() ~= true then
+        print(WeintCodex.AC .. "[WeintCodex]|r Die Sim-Anfrage ist für diesen Charakter aus – erst einschalten: /wc sim an")
+        return false
+    end
+    if SP.Calm() ~= true then
+        print(WeintCodex.AC .. "[WeintCodex]|r Nicht im Kampf – danach noch einmal /wc sim bereit.")
+        return false
+    end
+    SP.Fill(SP.Reasons())
+    frame:Show()
+    return true
+end
+
+-- Von selbst: einmal je Sitzung, wenn es Gruende gibt und Ruhe ist. Im
+-- Kampf wird es nach dem Kampf noch einmal versucht.
+local waiter
+function SP.Offer()
+    if shownThisSession or not SP.Enabled() then return false end
+    local reasons = SP.Reasons()
+    if #reasons == 0 then return false end
+    local calm = SP.Calm()
+    if calm ~= true then
+        if not waiter and CreateFrame then
+            waiter = CreateFrame("Frame")
+            waiter:SetScript("OnEvent", WeintCodex.Measured("Sim-Hinweis", function(self)
+                self:UnregisterAllEvents()
+                local t = _G.C_Timer
+                if t and t.After then t.After(3, SP.Offer) else SP.Offer() end
+            end))
+        end
+        if waiter then
+            -- Nach Kampf, Bosskampf oder Tod noch einmal.
+            for _, e in ipairs({ "PLAYER_REGEN_ENABLED", "ENCOUNTER_END", "PLAYER_UNGHOST", "PLAYER_ALIVE" }) do
+                pcall(waiter.RegisterEvent, waiter, e)
+            end
+        end
+        return false
+    end
+    shownThisSession = true
+    SP.Fill(reasons)
+    frame:Show()
+    return true
+end
