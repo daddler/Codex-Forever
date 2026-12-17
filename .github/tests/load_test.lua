@@ -35921,7 +35921,7 @@ do
         assert(r.fingerprint ~= fp, "Fingerabdruck folgt den Talenten nicht")
         assert(r.talentInfo == nil, "Talentnamen ohne GetDefinitionInfo erfunden")
 
-        -- 1.1.23.0: Namen/Beschreibungen aller Talente (auch ungelernter),
+        -- 1.1.22.0: Namen/Beschreibungen aller Talente (auch ungelernter),
         -- nur was der Client nennt, nicht im Fingerabdruck.
         local savedSpell = _G.C_Spell
         G.C_Traits.GetNodeInfo = function(_, node)

@@ -211,7 +211,7 @@ function SE.Talents()
     return out
 end
 
--- 1.1.23.0: Name und Beschreibung aller Talente der Klasse, wie das Spiel
+-- 1.1.22.0: Name und Beschreibung aller Talente der Klasse, wie das Spiel
 -- sie nennt - fuer die Talentansicht der Companion (dort sonst englisch aus
 -- wowsims). { [definitionID] = { n = Name, d = Beschreibung } }; nur was der
 -- Client beantwortet. Einmal je Sitzung gelesen: die Klasse wechselt nicht.
@@ -313,7 +313,7 @@ function SE.BuildRequest()
         empty = empty,
         unknown = unknown,
         talents = talents,
-        -- 1.1.23.0: Namen/Beschreibungen aller Talente, nicht im Fingerabdruck.
+        -- 1.1.22.0: Namen/Beschreibungen aller Talente, nicht im Fingerabdruck.
         talentInfo = SE.TalentInfo(),
         professions = SE.Professions(),
         fingerprint = SE.Fingerprint(gear, talents),
