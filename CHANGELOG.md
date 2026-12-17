@@ -9,6 +9,13 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.23.0] – 2026-12-17
+
+Wunsch (Companion, Sim): „Auch Talente sollen einsehbar sein. Ggf wäre es super, wenn man sich auch hier durchklicken kann und vielleicht andere Talente auswählen und einfach mal durchsimmen kann.“
+
+### Neu
+- **Sim-Anfrage nennt alle Talente der Klasse mit Namen und Beschreibung** (`modules/simexport.lua`, `SE.TalentInfo`): `talentInfo[definitionID] = { n = Name, d = Beschreibung für Rang 1 }` – auch ungelernte Talente, damit die Companion die ganzen Bäume auf Deutsch zeigen kann. Name aus `C_Traits.GetDefinitionInfo` (`overrideName`, sonst Zaubername), Beschreibung aus `C_Traits.GetTraitDescription`, sonst `C_Spell.GetSpellDescription`; nur was der Client beantwortet, einmal je Sitzung gelesen. Nicht im Fingerabdruck. Vertrag: `../Companion-Forever/docs/sim-bridge.md` (ab Companion 1.0.16).
+
 ## [1.1.22.0] – 2026-12-17
 
 Wunsch (Companion, Sim): „Die Sims, die vollzogen wurden kann man anklicken und sieht dann, welches Equip angelegt war.“ – mit Charakteransicht wie im Spiel.

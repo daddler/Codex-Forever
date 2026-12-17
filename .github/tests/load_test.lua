@@ -35919,6 +35919,30 @@ do
         r = SE.Memory(false).request
         assert(r.talents[1110] == 3 and r.talents[1210] == nil, "Talente falsch gelesen")
         assert(r.fingerprint ~= fp, "Fingerabdruck folgt den Talenten nicht")
+        assert(r.talentInfo == nil, "Talentnamen ohne GetDefinitionInfo erfunden")
+
+        -- 1.1.23.0: Namen/Beschreibungen aller Talente (auch ungelernter),
+        -- nur was der Client nennt, nicht im Fingerabdruck.
+        local savedSpell = _G.C_Spell
+        G.C_Traits.GetNodeInfo = function(_, node)
+            if node == 11 then return { activeRank = 3, activeEntry = { entryID = 111 }, entryIDs = { 111 } } end
+            return { activeRank = 0, entryIDs = { 121 } }
+        end
+        G.C_Traits.GetDefinitionInfo = function(d) return { spellID = d + 1 } end
+        G.C_Traits.GetTraitDescription = function(e, rank) if e == 111 then return "Erhöht den Schaden um 1%." end end
+        _G.C_Spell = {
+            GetSpellName = function(id) if id == 1111 then return "Tödliche Schüsse" end end,
+            GetSpellDescription = function(id) if id == 1211 then return "Aus dem Zauber." end return "" end,
+        }
+        local fpT = r.fingerprint
+        assert(SE.Capture("talentnamen"))
+        r = SE.Memory(false).request
+        _G.C_Spell = savedSpell
+        assert(r.talentInfo and r.talentInfo[1110] and r.talentInfo[1110].n == "Tödliche Schüsse"
+            and r.talentInfo[1110].d == "Erhöht den Schaden um 1%.", "Talentname/-text des Gelernten fehlt")
+        assert(r.talentInfo[1210] and r.talentInfo[1210].n == nil and r.talentInfo[1210].d == "Aus dem Zauber.",
+            "ungelerntes Talent: Text aus dem Zauber, Name ohne Antwort nil")
+        assert(r.fingerprint == fpT, "Talentnamen aendern den Fingerabdruck")
         links[1] = "|Hitem:19019:0:0|h"
         assert(SE.Capture("ausruestung") and SE.Memory(false).request.fingerprint ~= r.fingerprint, "Fingerabdruck folgt der Ausruestung nicht")
 

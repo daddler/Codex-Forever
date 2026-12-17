@@ -211,6 +211,63 @@ function SE.Talents()
     return out
 end
 
+-- 1.1.23.0: Name und Beschreibung aller Talente der Klasse, wie das Spiel
+-- sie nennt - fuer die Talentansicht der Companion (dort sonst englisch aus
+-- wowsims). { [definitionID] = { n = Name, d = Beschreibung } }; nur was der
+-- Client beantwortet. Einmal je Sitzung gelesen: die Klasse wechselt nicht.
+local talentInfo
+
+local function TalentText(tr, cs, entry, def)
+    local d
+    if tr.GetTraitDescription then
+        d = Plain(Call(tr.GetTraitDescription, entry, 1))
+    end
+    if (type(d) ~= "string" or d == "") and type(def) == "table" and cs and cs.GetSpellDescription then
+        local sid = Plain(def.spellID)
+        if type(sid) == "number" then d = Plain(Call(cs.GetSpellDescription, sid)) end
+    end
+    return type(d) == "string" and d ~= "" and d or nil
+end
+
+function SE.TalentInfo()
+    if talentInfo then return talentInfo end
+    local ct, tr, cs = _G.C_ClassTalents, _G.C_Traits, _G.C_Spell
+    if not (ct and tr and ct.GetActiveConfigID and tr.GetConfigInfo and tr.GetTreeNodes
+            and tr.GetNodeInfo and tr.GetEntryInfo and tr.GetDefinitionInfo) then return nil end
+    local cfg = Plain(Call(ct.GetActiveConfigID))
+    if type(cfg) ~= "number" then return nil end
+    local info = Call(tr.GetConfigInfo, cfg)
+    if type(info) ~= "table" or type(info.treeIDs) ~= "table" then return nil end
+    local out = {}
+    for _, tree in ipairs(info.treeIDs) do
+        local nodes = Call(tr.GetTreeNodes, tree)
+        for _, node in ipairs(type(nodes) == "table" and nodes or {}) do
+            local ni = Call(tr.GetNodeInfo, cfg, node)
+            for _, eid in ipairs(type(ni) == "table" and type(ni.entryIDs) == "table" and ni.entryIDs or {}) do
+                eid = Plain(eid)
+                local ei = type(eid) == "number" and Call(tr.GetEntryInfo, cfg, eid) or nil
+                local defID = type(ei) == "table" and Plain(ei.definitionID) or nil
+                if type(defID) == "number" and not out[defID] then
+                    local def = Call(tr.GetDefinitionInfo, defID)
+                    local name = type(def) == "table" and Plain(def.overrideName) or nil
+                    if (type(name) ~= "string" or name == "") and type(def) == "table" then
+                        local sid = Plain(def.spellID)
+                        if type(sid) == "number" and cs and cs.GetSpellName then name = Plain(Call(cs.GetSpellName, sid)) end
+                    end
+                    local rec = {
+                        n = type(name) == "string" and name ~= "" and name or nil,
+                        d = TalentText(tr, cs, eid, def),
+                    }
+                    if rec.n or rec.d then out[defID] = rec end
+                end
+            end
+        end
+    end
+    if not next(out) then return nil end
+    talentInfo = out
+    return out
+end
+
 function SE.Professions()
     local PRO = WeintCodex.Professions
     if not (PRO and PRO.Skills) then return nil end
@@ -256,6 +313,8 @@ function SE.BuildRequest()
         empty = empty,
         unknown = unknown,
         talents = talents,
+        -- 1.1.23.0: Namen/Beschreibungen aller Talente, nicht im Fingerabdruck.
+        talentInfo = SE.TalentInfo(),
         professions = SE.Professions(),
         fingerprint = SE.Fingerprint(gear, talents),
         -- Phase 4: Gegenstaende fuer den Bulk-Sim (Taschen, Auktionshaus);

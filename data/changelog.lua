@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.23.0",
+        date    = "17.12.2026",
+        notes   = {
+            "|cff7C6CFFDie Talente in der Companion heißen wie im Spiel|r: Mit der Sim-Anfrage gehen jetzt auch Name und Beschreibung jedes Talents deiner Klasse mit. In der Companion kannst du damit deine Talentbäume ansehen, Punkte umverteilen und mit den neuen Talenten simmen – auf Deutsch statt auf Englisch.",
+        },
+    },
+    {
         version = "1.1.22.0",
         date    = "17.12.2026",
         notes   = {
