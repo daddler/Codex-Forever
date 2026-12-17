@@ -566,6 +566,30 @@ local function PlayerPos()
     return m, WorldPos(m, x, y)
 end
 
+-- Berufslehrer aus den Stadt-Pins (data/towns.lua) im Format der Listen:
+-- { npc, Name, Karte, x, y, Fraktion, Rang = nil }. Gemerkt je Beruf.
+local TOWN_FAC = { A = "Alliance", H = "Horde" }
+local townTrainers
+function PRO.TownTrainers(key)
+    if not townTrainers then
+        townTrainers = {}
+        local td = WeintCodex.TownData
+        local maps = {}
+        for m in pairs(td and td.maps or {}) do maps[#maps + 1] = m end
+        table.sort(maps)
+        for _, m in ipairs(maps) do
+            for _, e in ipairs(td.maps[m]) do
+                if e[3] == "profession" and e.p and e.npc then
+                    local l = townTrainers[e.p] or {}
+                    townTrainers[e.p] = l
+                    l[#l + 1] = { e.npc, e.n or ("Lehrer " .. e.npc), m, e[1], e[2], TOWN_FAC[e[4]], nil, town = true }
+                end
+            end
+        end
+    end
+    return townTrainers[key] or {}
+end
+
 -- Lehrer eines Berufs fuer eine Fraktion. Wer deinen naechsten Rang lehrt,
 -- steht vorn; darin der naechste zuerst (Entfernung vom Client, nur auf
 -- demselben Kontinent), ohne Entfernung die eigene Karte, dann der
@@ -590,6 +614,17 @@ function PRO.Trainers(key, faction, max)
         for _, t in ipairs(P and P.NF_TRAINERS and P.NF_TRAINERS[key] or {}) do
             list[#list + 1] = { t[1], t[2], t[4], t[5], t[6], t[3] or nil, nil }
         end
+    end
+    -- 1.1.21.0 (Wunsch: "wo die einzelnen Berufslehrer zu finden sind. Das
+    -- muss ENDLICH in Codex enthalten sein"): Lehrer aus den Stadt-Pins
+    -- (data/towns.lua, `p`/`npc`/`n`), die keine der Listen oben kennt -
+    -- Kraeuterkunde und Kuerschnerei hatten nur Classic, die neuen Lehrer
+    -- von Forever fehlten. Rang unbekannt: der Titel (Journeyman/Expert ...)
+    -- widerspricht dem gemessenen Rang fast immer und zaehlt nicht.
+    local seen = {}
+    for _, t in ipairs(list) do seen[t[1]] = true end
+    for _, t in ipairs(PRO.TownTrainers(key)) do
+        if not seen[t[1]] then seen[t[1]] = true list[#list + 1] = t end
     end
     for _, t in ipairs(list) do
         local fr = t[6]

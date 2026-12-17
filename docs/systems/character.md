@@ -426,6 +426,20 @@ Tooltip (vorher schnitt er den Ort ab). „Karte“ setzt die Marke
 (`QuestMap.Show`). Annora (Verzauberkunst, Fachmann, in Uldaman) steht
 ohne Lage – ohne Karte.
 
+**Lehrer aus den Stadt-Pins** (1.1.21.0, Wunsch: „wo die einzelnen
+Berufslehrer zu finden sind. Das muss ENDLICH in Codex enthalten sein“):
+`PRO.TownTrainers(key)` liest die Berufslehrer aus `data/towns.lua`
+(Felder `p` Beruf, `npc`, `n` Name; erzeugt von
+`.github/scripts/import_naowh_qol.lua` aus Naowhs `Towns.lua`) und
+`PRO.Trainers` hängt an, wen keine der Listen nach NPC-Nummer kennt –
+**ohne Rang** („Rang unbekannt“). Der Titel („Journeyman/Expert/Artisan
+…“) wird nicht als Rang gelesen: er widerspricht dem Rang aus Naowhs
+RecipeData (`data/proftrainers_nf.lua`) in 119 von 121 Fällen.
+Kräuterkunde und Kürschnerei fehlen in RecipeData ganz – dort bleiben die
+Lehrer aus Classic mit ihren Rängen, plus die neuen von Forever ohne Rang.
+Auf der Weltkarte stehen dieselben Lehrer seit 1.1.21.0 ab Werk
+(`comfort.mapProfTrainers`, `docs/systems/ui.md`).
+
 **Grenzen statt Zahlen** (6.14.0.1): Ohne Blick ins Berufsfenster nennt
 der Detailbereich „Jetzt lernbar: bis zu 4“ (manches kannst du vielleicht
 schon) und „Bringt Fertigkeit: mind. 6“ (was der Client als gelernt

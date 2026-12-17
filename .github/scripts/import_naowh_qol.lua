@@ -1,6 +1,10 @@
 -- Stadt-NPCs, Briefkaesten, Daemonenbuecher, Schliesskassetten aus Naowh Forever.
---   lua5.1 .github/scripts/import_naowh_qol.lua <Ordner mit den NaowhForever_*-Ordnern>
--- Nur Fakten (Lagen, Kategorien, Nummern, Stufen, Preise), keine Texte, kein Code.
+-- Seit 1.1.21.0 (Wunsch: "wo die einzelnen Berufslehrer zu finden sind"):
+-- Berufslehrer mit Beruf (aus dem Titel), NPC-Nummer und Namen - der Titel
+-- selbst (Journeyman/Expert/...) NICHT: er widerspricht in 119 von 121
+-- Faellen dem Rang, den RecipeData nennt (data/proftrainers_nf.lua).
+--   lua5.1 .github/scripts/import_naowh_qol.lua <Ordner mit den NaowhForever_*-Ordnern> <Fassung>
+-- Nur Fakten (Lagen, Kategorien, Nummern, Stufen, Preise, Namen der Lehrer), kein Code.
 -- Schreibt data/towns.lua, data/grimoires.lua, data/lockboxes.lua.
 local root = assert(arg[1], "Ordner fehlt")
 _G.NaowhForever = {}
@@ -9,12 +13,13 @@ assert(loadfile(root .. "/NaowhForever_QoL/Interface/TownMailboxes.lua"))()
 assert(loadfile(root .. "/NaowhForever_Training/Data/TrainingGrimoires.lua"))()
 assert(loadfile(root .. "/NaowhForever_QoL/Loot/LockboxData.lua"))()
 local ns = NaowhForever
+local VERSION = assert(arg[2], "Fassung von Naowh Forever fehlt (z. B. 2.2.0)")
 local HEAD = function(title, what)
     return {
         "--------------------------------------------------",
         "-- WeintCodex :: " .. title,
         "--------------------------------------------------",
-        "-- ERZEUGT von .github/scripts/import_naowh_qol.lua aus Naowh Forever 1.2.33",
+        "-- ERZEUGT von .github/scripts/import_naowh_qol.lua aus Naowh Forever " .. VERSION,
         "-- - nicht von Hand aendern. Herkunft `community`. " .. what,
         "--------------------------------------------------",
         "",
@@ -27,11 +32,31 @@ local function q(s) return s and string.format("%q", s) or "nil" end
 -- Staedte: je Karte { x, y, Art, Fraktion } - Namen der NPCs nicht (Englisch).
 local KEEP = { vendor = 1, repair = 1, profession = 1, class = 1, trade = 1, food = 1, flight = 1,
     stable = 1, inn = 1, bank = 1, auction = 1, reagents = 1, ammo = 1 }
+-- Beruf aus dem Titel (ohne Journeyman/Expert/Artisan/Master davor);
+-- pet/riding/portal/weapon sind keine Berufe, stehen bei Naowh aber dort.
+local PROF_TITLE = {
+    { "^Alchemist", "alchemy" }, { "^Blacksmith", "blacksmithing" },
+    { "^Tailor", "tailoring" }, { "^Clothier", "tailoring" },
+    { "Leatherwork", "leatherworking" }, { "^Leathercrafter", "leatherworking" }, { "^Leather Goods", "leatherworking" },
+    { "^Enchant", "enchanting" }, { "Engineer", "engineering" },
+    { "^Herbalis", "herbalism" }, { "^Mining", "mining" }, { "^Miner", "mining" },
+    { "^Skinn", "skinning" }, { "^Cook", "cooking" }, { "^First Aid", "first-aid" },
+    { "Fisher", "fishing" }, { "^Fishing", "fishing" },
+    { "^Pet Trainer", "pet" }, { "Riding", "riding" }, { "^Portal Trainer", "portal" }, { "^Weapon Master", "weapon" },
+}
+local function ProfOf(title)
+    local t = tostring(title or ""):gsub("^Journeyman ", ""):gsub("^Expert ", ""):gsub("^Artisan ", ""):gsub("^Master ", "")
+    for _, m in ipairs(PROF_TITLE) do if t:find(m[1]) then return m[2] end end
+    return nil
+end
+local unknownTitles = {}
 local maps = {}
 for m in pairs(ns.TownNPCs) do maps[#maps + 1] = m end
 for m in pairs(ns.TownMailboxes) do if not ns.TownNPCs[m] then maps[#maps + 1] = m end end
 table.sort(maps)
 local out = HEAD("Stadt-Pins: Dienste und Briefkaesten", "{ x, y, Art, Fraktion (A/H/AH), Klasse }")
+out[#out + 1] = "-- Berufslehrer zusaetzlich: p = Beruf (Schluessel aus data/professions.lua, sonst"
+out[#out + 1] = "-- pet/riding/portal/weapon), npc = NPC-Nummer, n = Name (Englisch, wie bei Naowh)."
 out[#out + 1] = "WeintCodex.TownData = {"
 out[#out + 1] = "    capitals = { " .. (function() local t = {} for m in pairs(ns.TownCapitals) do t[#t + 1] = "[" .. m .. "] = true" end table.sort(t) return table.concat(t, ", ") end)() .. " },"
 out[#out + 1] = "    maps = {"
@@ -46,7 +71,14 @@ for _, m in ipairs(maps) do
             or tostring(e[5] or ""):find("Auctioneer", 1, true))
         if KEEP[e[3]] and not fake then
             n = n + 1
-            out[#out + 1] = string.format("            { %.1f, %.1f, %q, %s%s },", e[1], e[2], e[3], q(e[7]), e[6] and (", " .. q(e[6])) or "")
+            local extra = ""
+            if e[3] == "profession" then
+                local p = ProfOf(e[5])
+                if p then extra = string.format(", p = %q, npc = %d, n = %q", p, e[8], e[4])
+                else unknownTitles[#unknownTitles + 1] = tostring(e[5]) end
+            end
+            out[#out + 1] = string.format("            { %.1f, %.1f, %q, %s%s%s },", e[1], e[2], e[3], q(e[7]),
+                e[6] and (", " .. q(e[6])) or (extra ~= "" and ", nil" or ""), extra)
         end
     end
     for _, e in ipairs(ns.TownMailboxes[m] or {}) do
@@ -79,4 +111,5 @@ table.sort(ids)
 for _, id in ipairs(ids) do out[#out + 1] = string.format("    [%d] = %d,", id, ns.LockboxSkills[id]) end
 out[#out + 1] = "}"
 write("data/lockboxes.lua", out)
+if #unknownTitles > 0 then print("Berufslehrer ohne Beruf: " .. table.concat(unknownTitles, ", ")) end
 print(n .. " Stadt-Pins, " .. #ns.TrainingGrimoires .. " Dämonen, " .. #ids .. " Kassetten")

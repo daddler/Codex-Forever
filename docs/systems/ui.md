@@ -2031,6 +2031,21 @@ beide ab Werk aus.
   `WorldMapFrame:EnumeratePinsByTemplate`) und die Schicht von „Ganze Karte“,
   + 20; Eingänge + 10 darüber; höchstens einmal je Sekunde gelesen.
   `/wcui prüfen` → „Karte“ zeigt die Ebenen.
+- **Berufslehrer (1.1.21.0**, Wunsch: „wo die einzelnen Berufslehrer zu
+  finden sind. Das muss ENDLICH in Codex enthalten sein“): eigener Schalter
+  `mapProfTrainers`, **ab Werk an** und unabhängig von `mapTown` (der
+  Stadt-Filter „Berufslehrer“ `mapTown_profession` ist damit ohne Wirkung
+  und steht nicht mehr im Filter an der Karte – oben dort „Berufslehrer“).
+  Daten: Einträge `profession` in `data/towns.lua` mit `p` (Beruf aus dem
+  englischen Titel, sonst `pet`/`riding`/`portal`/`weapon`), `npc`, `n`
+  (Name). Bild: das Buch der Stadt-Pins, bei einem einzelnen Lehrer unten
+  rechts das Symbol des Berufs vom Client (`MK.ProfIcon`, Zauber aus
+  `P.PROFS`; ohne Antwort nur das Buch). Tooltip: Beruf (`MK.ProfText`,
+  Deutsch über `PRO.ProfName`), Name, „Berufslehrer · von Spielern
+  gesammelt“; zusammengefasste Pins nennen jeden Lehrer (`profs` in
+  `MK.ClusterTowns`). Fraktionsfilter wie die Städte. Nicht auf dem
+  Kontinent und nicht auf der Minikarte. Ränge nennt nur die Berufsseite
+  (`docs/systems/character.md`, *Lehrer aus den Stadt-Pins*).
 
 ### Gespräche im Codex-Stil (`ui/dialogue.lua`, 6.23.0.0)
 

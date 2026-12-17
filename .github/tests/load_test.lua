@@ -11232,6 +11232,8 @@ do
         wm:Show()
         K.Set("comfort", "mapSpirit", false)
         K.Set("comfort", "mapCrossings", false)
+        -- 1.1.21.0: Berufslehrer ab Werk an - hier aus, gezaehlt wird anderes.
+        K.Set("comfort", "mapProfTrainers", false)
         assert(MK.Place() == 0 and not MK.Active(), "Symbole, obwohl aus")
         K.Set("comfort", "mapSpirit", true)
         assert(MK.driver and MK.driver:GetParent() == wm, "kein Taktgeber an der Karte")
@@ -11393,6 +11395,7 @@ do
     stub.Methods.SetVertexColor, stub.Methods.GetVertexColor = svc, gvc
     K.Set("comfort", "mapSpirit", false)
     K.Set("comfort", "mapCrossings", false)
+    K.Set("comfort", "mapProfTrainers", true)
     MK.Forget()
     Check(ok, "Karte: Geistheiler und Uebergaenge - Bestand, Lage, Pfeilrichtung, Ziel nur mit Namen vom Client, Tooltip, nur Zonen, kein Schreiben in die Karte"
         .. (ok and "" or (": " .. tostring(err))))
@@ -32140,6 +32143,48 @@ do
         assert(#PRO.Trainers("herbalism") > 0, "Kräuterkunde ohne Lehrer")
     end)
     Check(ok, "Berufslehrer: Ränge von Forever" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.21.0: alle Berufslehrer mit Ort - die Stadt-Pins (data/towns.lua)
+-- ergaenzen die Listen um fehlende Lehrer (Kraeuterkunde, Kuerschnerei, neue
+-- Lehrer von Forever), ohne Rang; auf der Karte mit Beruf und Namen.
+do
+    local ok, err = pcall(function()
+        local PRO, MK = WeintCodex.Professions, WeintCodex.UIMapMarks
+        local function ids(list) local t = {} for _, x in ipairs(list) do t[x.id] = x end return t end
+        -- Kuerschnerei: Classic kannte nur die alten Lehrer.
+        local sk = ids(PRO.Trainers("skinning"))
+        local town = PRO.TownTrainers("skinning")
+        assert(#town >= 9, "Kürschnerei: zu wenige Lehrer aus den Städten: " .. #town)
+        for _, t in ipairs(town) do assert(sk[t[1]], "Kürschner " .. tostring(t[2]) .. " fehlt in der Liste") end
+        -- Neue Lehrer von Forever: Taliaa Brightsky (Schneiderei, Karte 2521).
+        local tl = ids(PRO.Trainers("tailoring"))
+        assert(tl[271480] and tl[271480].map == 2521 and tl[271480].rank == nil, "Taliaa Brightsky fehlt oder hat erfundenen Rang")
+        -- Keiner doppelt.
+        local seen = {}
+        for _, t in ipairs(PRO.Trainers("alchemy")) do assert(not seen[t.id], "doppelt: " .. t.id) seen[t.id] = true end
+        -- Fraktion: Horde sieht keine Allianz-Lehrer aus den Städten.
+        for _, t in ipairs(PRO.Trainers("herbalism", "Horde")) do assert(t.faction ~= "Alliance", "Allianz-Kräuterlehrer für die Horde") end
+        -- Kein Titel als Rang: jeder Stadt-Lehrer ohne Rang.
+        for _, t in ipairs(town) do assert(t[7] == nil, "Rang aus dem Titel") end
+        -- Karte: ab Werk an, ohne "Städte".
+        assert(MK.DEFAULTS.mapProfTrainers == true and MK.DEFAULTS.mapTown == false, "Berufslehrer auf der Karte nicht ab Werk an")
+        assert(MK.ProfText("herbalism") == "Kräuterkunde" and MK.ProfText("pet"):find("Tierausbilder"), "Name des Berufs falsch")
+        local cl = MK.ClusterTowns({ { x = 0.5, y = 0.5, cat = "profession", prof = "alchemy", who = "A" },
+            { x = 0.505, y = 0.5, cat = "profession", prof = "mining", who = "B" } })
+        assert(#cl == 1 and #cl[1].profs == 2 and cl[1].profs[2][1] == "mining", "Berufe einer Gruppe fehlen")
+        local one = MK.ClusterTowns({ { x = 0.5, y = 0.5, cat = "profession", prof = "skinning", who = "C" } })
+        assert(one[1].profs[1][2] == "C", "Name des Lehrers fehlt")
+        -- Jeder Berufslehrer in den Stadtdaten hat Beruf, Nummer und Namen.
+        local n = 0
+        for _, list in pairs(WeintCodex.TownData.maps) do
+            for _, e in ipairs(list) do
+                if e[3] == "profession" then n = n + 1 assert(e.p and e.npc and e.n, "Lehrer ohne Beruf/Nummer/Name") end
+            end
+        end
+        assert(n >= 250, "zu wenige Berufslehrer: " .. n)
+    end)
+    Check(ok, "Berufslehrer: alle mit Ort, auf der Karte mit Beruf und Namen" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.0.7.1: Debuff-Felder - Nummern von Forever und gelernte Nummern.

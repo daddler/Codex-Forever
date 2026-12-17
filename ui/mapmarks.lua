@@ -48,6 +48,10 @@ MK.DEFAULTS = {
     -- 1.0.7.0 (Vergleich mit Naowh Forever "Town Pins"): Dienste in Staedten
     -- und Briefkaesten (data/towns.lua, erzeugt, `community`).
     mapTown      = false,
+    -- 1.1.21.0 (Wunsch: "wo die einzelnen Berufslehrer zu finden sind. Das
+    -- muss ENDLICH in Codex enthalten sein"): Berufslehrer mit Beruf und
+    -- Namen (data/towns.lua, `p`/`n`) - ab Werk AN und ohne "Staedte".
+    mapProfTrainers = true,
     -- 1.0.12.1: Kraftorte der Skyborne (data/skyborne.lua). "auto": an fuer
     -- Skyborne (Volk 95/96), aus fuer alle anderen; ein Klick legt es fest.
     mapSkyborne  = "auto",
@@ -56,6 +60,30 @@ MK.TOWN_TEXT = { vendor = "Gemischtwaren", repair = "Reparieren", profession = "
     trade = "Handwerkswaren", food = "Essen und Trinken", flight = "Flugmeister", stable = "Stallmeister",
     inn = "Gasthaus", bank = "Bank", auction = "Auktionshaus", reagents = "Reagenzien", ammo = "Munition", mail = "Briefkasten" }
 MK.TOWN = 20
+-- Lehrer, die bei Naowh unter "profession" stehen, aber kein Beruf sind.
+MK.PROF_TEXT = { pet = "Tierausbilder (Jäger)", riding = "Reitlehrer", portal = "Portallehrer (Magier)", weapon = "Waffenmeister" }
+-- Name des Berufs eines Lehrers (Deutsch aus dem Bestand bzw. vom Client).
+function MK.ProfText(key)
+    if MK.PROF_TEXT[key] then return MK.PROF_TEXT[key] end
+    local PRO = WeintCodex.Professions
+    return PRO and PRO.ProfName and PRO.ProfName(key) or key
+end
+-- Symbol des Berufs vom Client (Zauber des Berufs); nil = keins.
+local profIcon = {}
+function MK.ProfIcon(key)
+    if profIcon[key] ~= nil then return profIcon[key] or nil end
+    local P = WeintCodex.ProfessionData
+    local spell
+    for _, pr in ipairs(P and P.PROFS or {}) do if pr.key == key then spell = pr.spell end end
+    local cs, tex = _G.C_Spell, nil
+    if spell and cs and cs.GetSpellTexture then
+        local ok, t = pcall(cs.GetSpellTexture, spell)
+        t = ok and K.Plain(t) or nil
+        if type(t) == "number" or type(t) == "string" then tex = t end
+    end
+    profIcon[key] = tex or false
+    return tex
+end
 -- 1.0.7.3 (Bild: "das sieht echt nicht geil aus"): Pins, die naeher als
 -- MK.TOWN_MERGE (Kartenanteil) beieinander liegen, werden ein Pin mit Zahl;
 -- das Symbol nennt die wichtigste Art, der Tooltip alle.
@@ -141,7 +169,7 @@ MK.HALO = 0.35       -- dunkler Hof
 MK.RIM = 0.7         -- heller Rand
 MK.TICK = 0.05
 
-local WANT = { spirit = "mapSpirit", crossing = "mapCrossings", flight = "mapFlight", travel = "mapTravel", town = "mapTown", sky = "mapSkyborne" }
+local WANT = { spirit = "mapSpirit", crossing = "mapCrossings", flight = "mapFlight", travel = "mapTravel", town = "mapTown", sky = "mapSkyborne", prof = "mapProfTrainers" }
 MK.SKYBORNE_RACES = { [95] = true, [96] = true }
 function MK.IsSkyborne()
     if not _G.UnitRace then return false end
@@ -154,7 +182,7 @@ function MK.Wants(kind)
     if v == "auto" then return MK.IsSkyborne() end
     return v and true or false
 end
-function MK.Active() return MK.Wants("spirit") or MK.Wants("crossing") or MK.Wants("flight") or MK.Wants("travel") or MK.Wants("town") or MK.Wants("sky") end
+function MK.Active() return MK.Wants("spirit") or MK.Wants("crossing") or MK.Wants("flight") or MK.Wants("travel") or MK.Wants("town") or MK.Wants("sky") or MK.Wants("prof") end
 
 -- Eigene Fraktion: 1 Allianz, 2 Horde, nil unbekannt (dann alle).
 local function MyFaction()
@@ -214,9 +242,14 @@ function MK.ClusterTowns(raw, radius)
             hit.n = hit.n + 1
             if not hit.cats[p.cat] then hit.order[#hit.order + 1] = p.cat end
             hit.cats[p.cat] = (hit.cats[p.cat] or 0) + 1
+            if p.prof then
+                hit.profs = hit.profs or {}
+                hit.profs[#hit.profs + 1] = { p.prof, p.who }
+            end
         else
             out[#out + 1] = { kind = "town", x = p.x, y = p.y, cat = p.cat, n = 1,
-                              cats = { [p.cat] = 1 }, order = { p.cat } }
+                              cats = { [p.cat] = 1 }, order = { p.cat },
+                              profs = p.prof and { { p.prof, p.who } } or nil }
         end
     end
     return out
@@ -257,7 +290,8 @@ local function AddZone(out, d, zone, x0, x1, y0, y1)
             end
         end
     end
-    if not small and MK.Wants("town") then
+    local wantTown, wantProf = MK.Wants("town"), MK.Wants("prof")
+    if not small and (wantTown or wantProf) then
         local towns = WeintCodex.TownData and WeintCodex.TownData.maps[zone]
         local me = MyFaction()
         local cls = _G.UnitClass and select(2, _G.UnitClass("player"))
@@ -267,9 +301,13 @@ local function AddZone(out, d, zone, x0, x1, y0, y1)
             local ok = K.Get(KEY, "mapMarksOther") or fac == nil or fac == "AH" or me == nil
                 or (me == 1 and fac == "A") or (me == 2 and fac == "H")
             -- Klassenlehrer nur der eigenen Klasse; Flugmeister zeichnet die eigene Art.
-            if ok and t[3] ~= "flight" and (t[3] ~= "class" or t[5] == cls) and MK.TownWants(t[3]) then
+            -- Berufslehrer (1.1.21.0) haengen am eigenen Schalter, nicht an "Staedte".
+            local want
+            if t[3] == "profession" then want = wantProf
+            else want = wantTown and t[3] ~= "flight" and (t[3] ~= "class" or t[5] == cls) and MK.TownWants(t[3]) end
+            if ok and want then
                 local x, y = P(t[1] / 100, t[2] / 100)
-                raw[#raw + 1] = { x = x, y = y, cat = t[3] }
+                raw[#raw + 1] = { x = x, y = y, cat = t[3], prof = t.p, who = t.n }
             end
         end
         -- Roh (nach Rang sortiert); zusammengefasst wird je Zoom in MK.Visible.
@@ -357,6 +395,7 @@ function MK.Visible(mapID, px)
 end
 
 function MK.Forget()
+    for k in pairs(profIcon) do profIcon[k] = nil end
     for k in pairs(visible) do visible[k] = nil end
     for k in pairs(forMap) do forMap[k] = nil end
     for k in pairs(names) do names[k] = nil end
@@ -399,17 +438,32 @@ function Tooltip(self)
         local z = MK.MapName(e.zone)
         if z then gt:AddLine(z, C.textNormal[1], C.textNormal[2], C.textNormal[3]) end
     elseif e.kind == "town" then
-        gt:SetText(MK.TOWN_TEXT[e.cat] or e.cat, t[1], t[2], t[3])
         local n, cats = e.n, e.cats
         local inf = mmInfo[self]
         if inf and inf.n > 0 then n, cats = inf.n, inf.cats end
+        local nrm, mut = C.textNormal, C.textMuted
+        -- 1.1.21.0: ein Berufslehrer nennt Beruf und Namen.
+        if e.profs and #e.profs == 1 and (n or 1) == 1 then
+            local pr = e.profs[1]
+            gt:SetText(MK.ProfText(pr[1]), t[1], t[2], t[3])
+            if pr[2] then gt:AddLine(pr[2], nrm[1], nrm[2], nrm[3]) end
+            gt:AddLine("Berufslehrer · von Spielern gesammelt", mut[1], mut[2], mut[3])
+        else
+            gt:SetText(MK.TOWN_TEXT[e.cat] or e.cat, t[1], t[2], t[3])
+        end
         if n and n > 1 and cats then
-            local nrm = C.textNormal
             for _, cat in ipairs(MK.TOWN_ORDER) do
                 local k = cats[cat]
                 if k then
                 gt:AddLine("|T" .. MK.Icon(cat) .. ":14:14|t " .. (MK.TOWN_TEXT[cat] or cat) .. (k > 1 and (" ×" .. k) or ""),
                     nrm[1], nrm[2], nrm[3])
+                    if cat == "profession" and e.profs then
+                        for _, pr in ipairs(e.profs) do
+                            local ic = MK.ProfIcon(pr[1])
+                            gt:AddLine("    " .. (ic and ("|T" .. ic .. ":12:12|t ") or "") .. MK.ProfText(pr[1])
+                                .. (pr[2] and (" – " .. pr[2]) or ""), mut[1], mut[2], mut[3])
+                        end
+                    end
                 end
             end
         end
@@ -491,6 +545,19 @@ local function NewPin(canvas)
     count:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 4, -3)
     count:SetShadowOffset(1, -1)
     p.townCount = count
+    -- 1.1.21.0: Berufslehrer - kleines Symbol des Berufs unten rechts (vom
+    -- Client; ohne Symbol bleibt nur das Buch).
+    local badgeBg = p:CreateTexture(nil, "OVERLAY", nil, 5)
+    badgeBg:SetSize(13, 13)
+    badgeBg:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 4, -4)
+    badgeBg:SetColorTexture(BLACK[1], BLACK[2], BLACK[3], 1)
+    local badge = p:CreateTexture(nil, "OVERLAY", nil, 6)
+    badge:SetPoint("TOPLEFT", badgeBg, "TOPLEFT", 1, -1)
+    badge:SetPoint("BOTTOMRIGHT", badgeBg, "BOTTOMRIGHT", -1, 1)
+    badge:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    badgeBg:Hide()
+    badge:Hide()
+    p.profBadge, p.profBadgeBg = badge, badgeBg
     p.town = { icon }
     p.rim, p.dot = p.spirit[1], p.spirit[1]
     p.shade, p.arrow = p.crossing[1], p.crossing[1]
@@ -520,6 +587,10 @@ local function Dress(p, e)
         p.townIcon:SetTexture(MK.Icon(e.cat))
         p.townCount:SetText(e.n and e.n > 1 and tostring(e.n) or "")
     end
+    local badge = e.kind == "town" and e.n == 1 and e.profs and MK.ProfIcon(e.profs[1][1]) or nil
+    if badge then p.profBadge:SetTexture(badge) end
+    p.profBadge:SetShown(badge ~= nil)
+    p.profBadgeBg:SetShown(badge ~= nil)
     if e.kind ~= "town" then p.townCount:SetText("") end
     for _, kind in ipairs({ "spirit", "crossing", "flight", "travel", "town", "sky" }) do
         for _, t in ipairs(p[kind]) do t:SetShown(false) end
@@ -611,7 +682,8 @@ function MK.FilterMenu(owner)
     MU.CreateContextMenu(owner, function(_, root)
         if root.CreateTitle then root:CreateTitle("Auf der Karte zeigen") end
         for _, it in ipairs({ { "mapSpirit", "Geistheiler" }, { "mapCrossings", "Übergänge" },
-            { "mapFlight", "Flugmeister" }, { "mapTravel", "Schiffe, Zeppeline, Portale" }, { "mapTown", "Städte" },
+            { "mapFlight", "Flugmeister" }, { "mapTravel", "Schiffe, Zeppeline, Portale" },
+            { "mapProfTrainers", "Berufslehrer" }, { "mapTown", "Städte" },
             { "mapSkyborne", "Kraftorte der Skyborne" } }) do
             local k = it[1]
             local kind = k == "mapSkyborne" and "sky" or nil
@@ -625,12 +697,15 @@ function MK.FilterMenu(owner)
         if root.CreateDivider then root:CreateDivider() end
         if root.CreateTitle then root:CreateTitle("In Städten") end
         for _, cat in ipairs(MK.TOWN_ORDER) do
-            local k = "mapTown_" .. cat
-            local label = "|T" .. MK.Icon(cat) .. ":14:14|t " .. MK.TOWN_TEXT[cat]
-            root:CreateCheckbox(label, function() return K.Get(KEY, k) and true or false end, function()
-                toggle(k)
-                if not K.Get(KEY, "mapTown") and K.Get(KEY, k) then K.Set(KEY, "mapTown", true) end
-            end)
+            -- Berufslehrer stehen seit 1.1.21.0 oben (eigener Schalter).
+            if cat ~= "profession" then
+                local k = "mapTown_" .. cat
+                local label = "|T" .. MK.Icon(cat) .. ":14:14|t " .. MK.TOWN_TEXT[cat]
+                root:CreateCheckbox(label, function() return K.Get(KEY, k) and true or false end, function()
+                    toggle(k)
+                    if not K.Get(KEY, "mapTown") and K.Get(KEY, k) then K.Set(KEY, "mapTown", true) end
+                end)
+            end
         end
     end)
 end
@@ -667,8 +742,13 @@ MK.EnsureFilterButton = EnsureFilterButton
 local function EnsureDriver()
     local wm0 = _G.WorldMapFrame
     if type(wm0) == "table" then pcall(EnsureFilterButton, wm0) end
-    if driver then return driver end
     local wm = _G.WorldMapFrame
+    -- Seit 1.1.21.0 ist die Karte ab Werk an (Berufslehrer) - der Taktgeber
+    -- entsteht frueh; haengt er an einem anderen Rahmen, zieht er um.
+    if driver then
+        if type(wm) == "table" and driver:GetParent() ~= wm then driver:SetParent(wm) end
+        return driver
+    end
     if type(wm) ~= "table" then return nil end
     driver = CreateFrame("Frame", nil, wm)
     local acc = 0
@@ -855,16 +935,20 @@ function MK.BuildRows(B)
             description = "Eine Raute in der Farbe der Fraktion." },
           { type = "toggle", label = "Schiffe, Zeppeline, Trams, Portale", key = "mapTravel",
             description = "Ein Kreis in der Farbe der Fraktion. Maus darauf: wohin." })
-    B:Row({ type = "toggle", label = "Auch die der anderen Fraktion", key = "mapMarksOther",
-            description = "Sonst nur deine und die neutralen." },
-          { type = "toggle", label = "Reisen auch auf der Kontinentkarte", key = "mapMarksContinent",
-            description = "Dort nur Schiffe, Zeppeline, Trams und Portale, etwas kleiner. Der Rest erst in der Zone." })
+    -- 1.1.21.0: Berufslehrer sichtbar; dafuer die Kontinentkarte unter
+    -- "Erweitert" (hoechstens 15 sichtbare Einstellungen je Seite).
+    B:Row({ type = "toggle", label = "Berufslehrer", key = "mapProfTrainers",
+            description = "Wo jeder Lehrer steht – Buch mit dem Symbol des Berufs. Maus darauf: Beruf und Name. Auch ohne „Städte“." },
+          { type = "toggle", label = "Auch die der anderen Fraktion", key = "mapMarksOther",
+            description = "Sonst nur deine und die neutralen." })
     B:Advanced()
+    B:Row({ type = "toggle", label = "Reisen auch auf der Kontinentkarte", key = "mapMarksContinent",
+            description = "Dort nur Schiffe, Zeppeline, Trams und Portale, etwas kleiner. Der Rest erst in der Zone." })
     B:Row({ type = "toggle", label = "Reisen auch auf der Minikarte", key = "mapTravelMinimap",
             description = "Schiffe, Zeppeline, Trams und Portale in deiner Nähe. Maus darauf: wohin.",
             disabled = function() return not K.Get(KEY, "mapTravel") end },
           { type = "toggle", label = "Städte: Händler, Lehrer, Briefkästen", key = "mapTown",
-            description = "Kleine Punkte für Händler, Reparieren, Lehrer, Bank, Auktionshaus, Gasthaus – Briefkästen in eigener Farbe. Maus darauf: was es ist." })
+            description = "Kleine Punkte für Händler, Reparieren, Klassenlehrer, Bank, Auktionshaus, Gasthaus – Briefkästen in eigener Farbe. Maus darauf: was es ist." })
     B:Row({ type = "toggle", label = "Städte auch auf der Minikarte", key = "mapTownMinimap",
             description = "Bank, Auktionshaus, Briefkasten, Gasthaus und Reparieren in deiner Nähe; dicht beieinander mit Zahl. Maus darauf: was es ist.",
             disabled = function() return not K.Get(KEY, "mapTown") end },

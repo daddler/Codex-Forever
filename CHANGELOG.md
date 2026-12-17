@@ -9,6 +9,21 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.21.0] – 2026-12-17
+
+Wunsch: „Schau auch noch mal im hochgeladenen Zip, wo die einzelnen Berufslehrer zu finden sind. Das muss ENDLICH in Codex enthalten sein.“
+
+### Neu
+- **Berufslehrer auf der Weltkarte** (`comfort.mapProfTrainers`, ab Werk **an**, unabhängig von „Städte“; `ui/mapmarks.lua`): je Lehrer das Buch der Stadt-Pins mit dem Symbol des Berufs vom Client (`C_Spell.GetSpellTexture` des Berufszaubers aus `data/professions.lua`), Tooltip Beruf + Name; zusammengefasste Pins nennen jeden Lehrer. Tierausbilder, Reit-, Portallehrer und Waffenmeister (bei Naowh unter „profession“) mit eigenem Namen. Im Filter an der Karte oben statt unter „In Städten“.
+- **Berufsseite:** `PRO.TownTrainers(key)` ergänzt `PRO.Trainers` um Lehrer, die weder `data/proftrainers_nf.lua` noch Classic kennen (nach NPC-Nummer), **ohne Rang**.
+
+### Daten
+- `data/towns.lua` neu aus Naowh Forever 2.2.0 (`import_naowh_qol.lua`, jetzt mit Fassung als zweitem Argument): Berufslehrer tragen `p` (Beruf aus dem Titel), `npc`, `n` (Name), 255 Einträge. Lagen gegenüber 1.2.33 unverändert; Grimoires/Kassetten ohne Änderung außer der Kopfzeile.
+- Neu in den Lehrerlisten (zehn, ohne Rang): Halassa Fernbreeze (Kräuterkunde), Ishlee Breezewhisper und Mendalass Tattermend (Kürschnerei), Taliaa Brightsky (Schneiderei), Ergaan Eastwind und Caryssia Moonhunter (Lederverarbeitung), Melanie Sable (Verzauberkunst), Melbin Powderfuse (Ingenieurskunst), Patricia Egan und Alchemist Narett (Alchemie). Die übrigen Lehrer für Kräuterkunde und Kürschnerei kannte Codex schon aus Classic, an denselben Stellen.
+
+### Bewusst nicht
+- **Kein Rang aus dem Titel.** „Journeyman/Expert/Artisan/Master …“ widerspricht dem Rang, den Naowhs RecipeData je Lehrer nennt, in 119 von 121 Fällen (z. B. „Journeyman Tailor“ Lawrence Schneider lehrt bis 225). Wo RecipeData nichts sagt – Kräuterkunde und Kürschnerei fehlen dort ganz –, bleibt der Rang unbekannt.
+
 ## [1.1.20.1] – 2026-12-16
 
 Spieler mit Bild: „Die Nachricht von Ari Goldfeather ist möglicherweise anstößig. [Nachricht anzeigen]“ – „Der Schimpfwortfilter von Blizzard ist aber nicht an. Nachricht anzeigen ist auch nicht klickbar.“

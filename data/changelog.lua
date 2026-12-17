@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.21.0",
+        date    = "17.12.2026",
+        notes   = {
+            "|cff7C6CFFJeder Berufslehrer steht jetzt auf der Weltkarte|r: ein Buch mit dem Symbol des Berufs, Maus darauf nennt Beruf und Namen; liegen mehrere beieinander, stehen alle im Tooltip. Ab Werk an, auch ohne die Stadt-Symbole – abschalten an der Karte (Knopf oben rechts) oder unter Komfort → Karte.",
+            "|cff7C6CFFZehn Lehrer mehr auf der Berufsseite|r: neue Lehrer von Forever, die bisher fehlten – unter anderem für Kräuterkunde, Kürschnerei, Schneiderei, Lederverarbeitung und Ingenieurskunst. Bei ihnen steht „Rang unbekannt“, solange niemand weiß, bis wohin sie lehren; „Karte“ zeigt, wo sie stehen.",
+        },
+    },
+    {
         version = "1.1.20.1",
         date    = "16.12.2026",
         notes   = {
