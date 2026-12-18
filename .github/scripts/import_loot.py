@@ -355,6 +355,66 @@ def lua_str(s):
 
 # --------------------------------------------------------------------------
 
+# 1.1.25.0 (Update_18_12): Beute, die AtlasLoot in einem Forever-Raid unter
+# "Boss noch unbekannt" fuehrt, kommt zu dem Boss, den OneForAll
+# (Data/Dungeons/<Raid>.lua, GPL-3.0, nur Daten) fuer genau diesen Gegenstand
+# nennt. NUR die Unbekannten: wo AtlasLoot selbst einen Boss nennt, bleibt er,
+# auch wenn OneForAll widerspricht. Ein Gegenstand, den OneForAll nicht kennt,
+# bleibt unbekannt. Der Boss muss in AtlasLoot unter gleichem Namen stehen.
+OFA_RAIDS = {"BarrowDeepsRaid": "BarrowDeeps.lua", "MountHyjal": "HyjalSummit.lua"}
+OFA_ALIAS = {"Umbrinoth": "Umbrinoth (optional)"}
+
+
+def ofa_raid_bosses(path):
+    out = {}
+    if not os.path.isfile(path):
+        return out
+    cur = None
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            m = re.search(r'name\s*=\s*"([^"]+)"', line)
+            if m:
+                cur = m.group(1)
+            if cur:
+                for iid in re.findall(r"\{(\d{4,7}), \"", line):
+                    out.setdefault(int(iid), cur)
+    return out
+
+
+def place_unknown_raid_loot(root, insts):
+    moved = 0
+    for n, (key, cat, kind, area, name, levels, bosses) in enumerate(insts):
+        fname = OFA_RAIDS.get(key)
+        if not fname:
+            continue
+        owner = ofa_raid_bosses(os.path.join(root, "OneForAll", "Data", "Dungeons", fname))
+        names = [b[0] for b in bosses]
+        if "Boss noch unbekannt" not in names:
+            continue
+        ui = names.index("Boss noch unbekannt")
+        keep, add = [], {}
+        for part in bosses[ui][2].split(","):
+            iid = int(re.match(r"\d+", part).group(0))
+            boss = owner.get(iid)
+            boss = OFA_ALIAS.get(boss, boss)
+            if boss in names and boss != "Boss noch unbekannt":
+                add.setdefault(boss, []).append(part)
+                moved += 1
+            else:
+                keep.append(part)
+        new = []
+        for b in bosses:
+            if b[0] == "Boss noch unbekannt":
+                if keep:
+                    new.append((b[0], b[1], ",".join(keep)))
+            elif b[0] in add:
+                new.append((b[0], b[1], ",".join([b[2]] + add[b[0]]) if b[2] else ",".join(add[b[0]])))
+            else:
+                new.append(b)
+        insts[n] = (key, cat, kind, area, name, levels, new)
+    print("Unbekannte Raidbeute ueber OneForAll zugeordnet:", moved)
+
+
 def main():
     if len(sys.argv) < 2:
         print(__doc__)
@@ -405,6 +465,10 @@ def main():
                 # als englischer Zuruf im Spiel.
                 if "UNCONFIRMED" in bname.upper():
                     bname = "Boss noch unbekannt"
+                # 1.1.25.0: AtlasLoot 1.7.3 nennt den optionalen Boss der
+                # Barrow Deeps "Umbrinoth (Bonus Boss)". Codex sagt dazu
+                # "optional" (data/raids.lua) - kein englischer Zusatz im Spiel.
+                bname = re.sub(r"\s*\(Bonus Boss\)\s*$", " (optional)", bname)
                 npc = get(g, "npcID")
                 npc = int(npc) if isinstance(npc, float) else (int(npc["arr"][0]) if isinstance(npc, dict) and npc["arr"] and isinstance(npc["arr"][0], float) else None)
                 its = merge_diffs(g)
@@ -426,6 +490,7 @@ def main():
     seen = set()
     add_raid_tables(os.path.join(dr, "data.lua"), seen)
     add_raid_tables(os.path.join(dr, "forever.lua"), seen)
+    place_unknown_raid_loot(root, insts)
 
     # Ruf
     for key, t in data_tables(os.path.join(root, "AtlasLootClassic_Factions", "data.lua")):
@@ -514,6 +579,9 @@ def main():
     L.append("--   GPL-2.0. Nur Daten, kein Code, keine Grafik; TBC/Wrath/SoD nicht.")
     L.append("--   Art `classic` fuer Classic-Inhalte, `community` fuer neue Inhalte")
     L.append("--   von Forever (Instanzen und Gegenstaende ab Nummer %d)." % FOREVER_ITEM_MIN)
+    L.append("--   Seit 1.1.25.0: was AtlasLoot in Forever-Raids unter \"Boss noch")
+    L.append("--   unbekannt\" fuehrt, steht beim Boss, den OneForAll (Data/Dungeons,")
+    L.append("--   GPL-3.0, nur Daten) fuer diesen Gegenstand nennt.")
     L.append("-- Namen, Symbole und Qualitaet der Gegenstaende liefert der Client.")
     L.append("-- %d Bereiche, %d Bosse/Gruppen, %d Eintraege, %d Gegenstaende." % (len(insts), n_boss, n_items, len(uniq)))
     L.append("-- FORMAT:")

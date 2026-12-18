@@ -3,7 +3,7 @@
 --------------------------------------------------
 -- ERZEUGT von .github/scripts/import_naowh_bossids.py - nicht von Hand
 -- aendern; neu erzeugen. Herkunft (nur fuer Betreuer): Naowh Forever
--- Dungeon Journal 1.2.33 (Daten vom 9 Dec 2026, Build 1.60.1.71346),
+-- Dungeon Journal 1.2.33 (Daten vom 15 Dec 2026, Build 1.60.2.71347),
 -- Bosse mit NPC- und Encounter-Nummern aus den Clienttabellen, deutsche
 -- Namen aus Data/Names/deDE.lua; die Sieben der Blackrocktiefen aus Classic.
 -- Art `community`. Gelesen von modules/bossid.lua.

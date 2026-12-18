@@ -1,7 +1,7 @@
 --------------------------------------------------
 -- WeintCodex :: Schliesskassetten
 --------------------------------------------------
--- ERZEUGT von .github/scripts/import_naowh_qol.lua aus Naowh Forever 2.2.0
+-- ERZEUGT von .github/scripts/import_naowh_qol.lua aus Naowh Forever 2.4.0
 -- - nicht von Hand aendern. Herkunft `community`. [Gegenstand] = noetige Fertigkeit Schlossknacken
 --------------------------------------------------
 

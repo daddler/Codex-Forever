@@ -9,6 +9,22 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.25.0] – 2026-12-18
+
+Update_18_12: neue Fassungen der Datenquellen (Naowh Forever 2.4.0, BigWigs_Forever 12.1.16, DBM-Raids-Forever r845, AtlasLootClassic 1.7.3, MapUtils 1.10.63, OneForAll 6.18.0, WhatsTraining 12.1.0, Questie 12.21.0) mit allen Importern neu eingelesen.
+
+### Geändert
+- **Raidbeute:** AtlasLoot 1.7.3 führt Barrow Deeps jetzt je Boss; was dort noch unter „Boss noch unbekannt“ steht, legt `import_loot.py` zu dem Boss, den OneForAll (`Data/Dungeons/<Raid>.lua`, GPL-3.0, nur Daten) für genau diesen Gegenstand nennt – nur die Unbekannten, nie gegen eine Zuordnung von AtlasLoot (16 Gegenstände; je einer in Barrow Deeps und Hyjal bleibt unbekannt). „Umbrinoth (Bonus Boss)“ heißt im Spiel „Umbrinoth (optional)“.
+- **Bosszeiten** (`data/boss_timers_live.lua`, nur Zahlen): BigWigs_Forever 12.1.16 – Tangleclaw Summon Totem ab 13,0/42,4 s, Ravus Primal Attraction als Abklingzeit (24,8–25,4, dann 39,5–40,15 s), Umbrinoth Rain of Chaos 30,1/30,7 s; DBM r845 – Ancient of Decay Abstand bis 53,5 s, neu Bandalar (Force of Nature als Kanalisieren, Uhr stellt sich nach) und Old Gloomlurker (Mournful Blow 35,2, dann 35,1–36,3 s). Priestess of the Eclipse (Phasen) und Sylvestris (nach Wirkende) nicht übernommen.
+- **Fähigkeiten:** Sonya 1292832 (Assimilate), Umbrinoth 1295983 (Cave In) aus Naowh Forever 2.4.0, beide auch in BigWigs_Forever.
+- **Raidkarte:** Umbrinoth auf den Ebenen 3 und 4 (MapUtils 1.10.63).
+- Neu erzeugt: Dropchancen und Bossnummern (Naowh, Build 1.60.2.71347), Questdatenbank (neue Sperrlisten von Questie: einige Quests, die es auf Forever nicht gibt, fallen weg), Rezeptherkunft (WhatsTraining 12.1.0), Berufe/Rufbelohnungen/Dungeonquests aus OneForAll 6.18.0.
+
+### Nicht übernommen
+- DBM r845 nennt Ravus and Darlissa „Torment of the Sayaad“ (gleiche Encounter-Nummer, dort selbst „CHECK“); Naowh, BigWigs und Dungeon Journal bleiben beim alten Namen – der Name bleibt.
+- Deutsche Bossnamen der Raids aus der neuen deutschen Übersetzung von DBM: nur eine Quelle, teils mit „CHECK“ markiert oder halb übersetzt („Ältester Tangleclaw“).
+- DungeonNav 2.9.5, ForeverDungeonJournal 3.0.12 (ohne Lizenz), ProfessionMaster 7.3.11 (nur Code), NaowhForever_Bags (Funktion, keine Daten).
+
 ## [1.1.24.0] – 2026-12-18
 
 Wunsch: „Ein Fenster bei Codex, wenn man lange nicht mehr gesimmt hat oder Items gewechselt hat. Codex bereitet alles für einen Sim vor, mit einem Knopfdruck, damit man in der Companion weitermachen kann.“ Umgesetzt ohne „lange nicht gesimmt“ als Grund: ein alter Sim mit gleicher Ausrüstung und gleichen Talenten ist nicht falsch.

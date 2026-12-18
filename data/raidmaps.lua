@@ -2,7 +2,7 @@
 -- WeintCodex :: Karten der Forever-Schlachtzuege (Bildnummern des Clients)
 --------------------------------------------------
 -- ERZEUGT von .github/scripts/import_raidmaps.py - nicht von Hand aendern.
--- HERKUNFT (nur fuer Betreuer): MapUtils 1.10.54 (GPL-3.0),
+-- HERKUNFT (nur fuer Betreuer): MapUtils 1.10.63 (GPL-3.0),
 -- data/forever/instances.lua - nur Zahlen: welche Kachel des Clients an
 -- welcher Stelle einer Ebene liegt. Art `community`. Die Bilder liegen im
 -- Client; WeintCodex liefert keines aus. Laesst sich eine Kachel nicht
@@ -193,6 +193,7 @@ WeintCodex.RaidPins = {
         { "barrow_deeps", "dellynar_songwood", 2, 0.379, 0.270, "n" },
         { "barrow_deeps", "ravus_and_darlissa", 2, 0.398, 0.840, "n" },
         { "barrow_deeps", "sonya_darkhallow", 3, 0.491, 0.591, "n" },
+        { "barrow_deeps", "umbrinoth", 3, 0.494, 0.215, "n" },
         { "barrow_deeps", "well_of_sorrow", 4, 0.228, 0.373, "n" },
         { "barrow_deeps", "khalith_dreadspinner", 4, 0.370, 0.235, "n" },
         { "barrow_deeps", "deepscar_matriarch", 4, 0.388, 0.510, "n" },
@@ -201,6 +202,7 @@ WeintCodex.RaidPins = {
         { "barrow_deeps", "dellynar_songwood", 4, 0.543, 0.386, "n" },
         { "barrow_deeps", "ravus_and_darlissa", 4, 0.553, 0.640, "n" },
         { "barrow_deeps", "sonya_darkhallow", 4, 0.710, 0.346, "n" },
+        { "barrow_deeps", "umbrinoth", 4, 0.712, 0.166, "n" },
     },
 }
 

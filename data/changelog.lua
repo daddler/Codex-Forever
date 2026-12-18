@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.25.0",
+        date    = "18.12.2026",
+        notes   = {
+            "|cff7C6CFFBeute der Barrow Deeps je Boss|r: Was bisher unter „Boss noch unbekannt“ stand, steht jetzt fast vollständig beim richtigen Boss – Del'lynar Songwood, Ravus and Darlissa, Sonya Darkhallow und der optionale Umbrinoth haben ihre Listen. In Hyjal ist nur noch ein Teil ohne Boss.",
+            "|cff7C6CFFBosskämpfe genauer|r: Neue gemessene Zeiten für Bandalar und Old Gloomlurker, nachgezogene Zeiten für Elder Tangleclaw, Ravus and Darlissa, Umbrinoth und Ancient of Decay. Umbrinoth hat seine Fähigkeit „Cave In“ in der Liste, Sonya „Assimilate“, und Umbrinoth steht auf der Raidkarte.",
+            "|cff7C6CFFFrische Daten|r: Dropchancen der Dungeons, Quests, Berufsrezepte und ihre Herkunft auf dem neuesten Stand der Spieler-Sammlungen.",
+        },
+    },
+    {
         version = "1.1.24.0",
         date    = "18.12.2026",
         notes   = {

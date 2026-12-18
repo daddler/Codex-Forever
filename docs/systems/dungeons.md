@@ -1349,6 +1349,17 @@ Punkt hätte die Luft für den nächsten Bereich aufgebraucht. Siehe
   (Alchemie-Mengen). BigWigs_Forever 12.1.7 nur Onyxia (ohne Zeiten von
   Hand). DungeonNav 2.7.0 (neu mit Taktiken für Hyjal/Onyxia, All Rights
   Reserved), ForeverDungeonJournal 3.0.10 (keine Lizenz) – nichts übernommen.
+- **Update_18_12 (1.1.25.0):** Naowh Forever 2.4.0 (Dropchancen, Build
+  1.60.2.71347; Fähigkeiten Sonya/Umbrinoth), BigWigs_Forever 12.1.16 und
+  DBM-Raids-Forever r845 (kleine Zeitkorrekturen; neu Bandalar und Old
+  Gloomlurker, nur was den Aufzeichnungen fehlt), AtlasLoot 1.7.3 (Barrow
+  Deeps je Boss), MapUtils 1.10.63 (Umbrinoth auf der Raidkarte), OneForAll
+  6.18.0 – seine Raidbeute je Boss legt seit 1.1.25.0 die Gegenstände, die
+  AtlasLoot unter „Boss noch unbekannt“ führt, zum richtigen Boss
+  (`place_unknown_raid_loot` in `import_loot.py`; AtlasLoot geht vor).
+  DBM nennt Ravus and Darlissa „Torment of the Sayaad“ – eine Quelle gegen
+  drei, nicht übernommen. DungeonNav 2.9.5, ForeverDungeonJournal 3.0.12 –
+  nichts übernommen.
 
 ## Wege und NPCs auf dem Lageplan (1.0.12.2)
 

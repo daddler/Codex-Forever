@@ -110,6 +110,9 @@ local LIVE = WeintCodex.Sources.LIVE_RAIDS
 -- wie eine schon gefuehrte Nummer (Snowlder Toss 1302766, Debilitate 1288447,
 -- Haunt 1269554, Freezing Arrow 1288847) - Zauber und Wirkung, sonst stuende
 -- die Faehigkeit doppelt in der Liste der Bossseite.
+-- 1.1.25.0 (Update_18_12): Naowh Forever 2.4.0 (Raids.lua) nennt neu
+-- Sonya 1292832 (Assimilate, auch in BigWigs_Forever 12.1.12) und Umbrinoth
+-- 1295983 (Cave In, auch in BigWigs_Forever 12.1.16) - nur Nummern.
 -- DIE REIHENFOLGE (`order`) bleibt die des Beta-Clients: Naowh nennt die
 -- seine ausdruecklich "die des Erfolgs, nicht bestaetigt", DBM fuehrt
 -- keine. Eine bessere Quelle gibt es nicht.
@@ -162,10 +165,10 @@ WeintCodex_Raids = {
             { id = "dellynar_songwood",    name = "Del'lynar Songwood",     order = 7, npc = 259911, encounter = 3487,
                 abilities = { 1295752, 1296873, 1297898 } },
             { id = "sonya_darkhallow",     name = "Sonya Darkhallow",       order = 8, npc = 259912, encounter = 3490,
-                abilities = { 1292753, 1292396, 1292989, 1305053, 1308908, 1292836 } },
+                abilities = { 1292753, 1292396, 1292989, 1305053, 1308908, 1292836, 1292832 } },
             -- 1.1.18.0: optionaler Boss, ohne Platz in der Reihenfolge (siehe oben).
             { id = "umbrinoth",            name = "Umbrinoth",              optional = true, npc = 259913, encounter = 3488,
-                abilities = { 1295903, 1296016, 1295719, 1295984 } },
+                abilities = { 1295903, 1296016, 1295719, 1295984, 1295983 } },
         },
     },
 

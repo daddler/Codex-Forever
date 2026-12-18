@@ -18,6 +18,12 @@
 -- Darlissa und der optionale Umbrinoth. Sonya Darkhallow und Del'lynar
 -- Songwood laufen dort in Phasen bzw. Zyklen - als einfache Uhr nicht
 -- abbildbar, darum nicht uebernommen.
+-- Seit 1.1.25.0 (Update_18_12) BigWigs_Forever 12.1.16 und DBM-Raids-Forever
+-- r845 nachgezogen (kleine Verschiebungen) und dazu Bandalar und Old
+-- Gloomlurker aus DBM r845 (nur, was den Aufzeichnungen fehlt). Priestess of
+-- the Eclipse laeuft dort in Phasen, Sylvestris nach Wirkende - nicht
+-- uebernommen. Die neuen DBM-Module fuer Del'lynar, Sonya und Umbrinoth sind
+-- noch leer.
 -- Art `community` ("von Spielern gesammelt").
 --
 -- NICHT uebernommen:
@@ -94,17 +100,25 @@ WeintCodex.BossTimersLive = {
     -- Elder Tangleclaw (1.1.17.0): DBM r844 (6 Pulls). Summon Totem 13,4-15,6 s
     -- nach dem Pull, dann 42,6-52,3 s Abstand (spaet im Kampf manchmal
     -- frueher - das Fenster sagt "jederzeit", nicht "genau"). Chain Lightning
-    -- bleibt aus den Aufzeichnungen (dieselben Zahlen).
+    -- bleibt aus den Aufzeichnungen (dieselben Zahlen). 1.1.25.0 (Update_18_12):
+    -- BigWigs_Forever 12.1.16 nennt 13,0 s und 42,4 s - die untere Grenze
+    -- folgt dem.
     ["barrow_deeps/elder_tangleclaw"] = {
-        { 1298801, 13.4, 15.6, 42.6, 52.3, 100, sync = false },           -- Summon Totem
+        { 1298801, 13, 15.6, 42.4, 52.3, 100, sync = false },             -- Summon Totem
     },
     -- Ravus and Darlissa (1.1.18.0, Update_16_12): BigWigs_Forever 12.1.12
     -- (nur Zahlen). Out With a Bang und Primal Attraction laufen dort auf
     -- fester Uhr (15,65 s, dann alle 30,4 s; 25,4 s, dann alle 40,15 s);
     -- Passion Nova ist eine Abklingzeit (15,4 s, dann fruehestens 17,0 s).
+    -- 1.1.25.0 (Update_18_12): BigWigs_Forever 12.1.16 fuehrt Primal
+    -- Attraction als Abklingzeit - fruehestens 24,8 s nach dem Pull bzw.
+    -- 39,5 s nach dem letzten, die alte feste Uhr als spaeteste Zeit.
+    -- DBM-Raids-Forever r845 nennt den Kampf "Torment of the Sayaad" (gleiche
+    -- Encounter-Nummer 3485, dort selbst "CHECK"); Naowh, BigWigs und das
+    -- Dungeon Journal bleiben bei "Ravus and Darlissa" - der Name bleibt.
     ["barrow_deeps/ravus_and_darlissa"] = {
         { 1292397, 15.65, 15.65, 30.4, 30.4, 100, sync = false },        -- Out With a Bang
-        { 1292375, 25.4, 25.4, 40.15, 40.15, 100, sync = false },        -- Primal Attraction
+        { 1292375, 24.8, 25.4, 39.5, 40.15, 100, sync = false },         -- Primal Attraction
         { 1293180, 15.4, 15.4, 17, 17, 100, sync = false },              -- Passion Nova
     },
     -- Umbrinoth (1.1.18.0, optionaler Boss): BigWigs_Forever 12.1.12 (nur
@@ -113,13 +127,32 @@ WeintCodex.BossTimersLive = {
     -- 31,5 s. Faellt einer in das Wirken eines anderen, schiebt BigWigs ihn
     -- dahinter - das kann diese Uhr nicht; die eigene Messung korrigiert.
     -- Nether Tear hat dort keine feste Zeit: nicht aufgenommen.
+    -- 1.1.25.0 (Update_18_12): BigWigs_Forever 12.1.16 - Rain of Chaos 30,1 s,
+    -- dann 30,7 s (vorher 30,2/31,5). Cave In (1295983, neu) folgt dort einem
+    -- Wirken ohne Ziel, nicht einer Uhr: nur in der Faehigkeitenliste.
     ["barrow_deeps/umbrinoth"] = {
         { 1295903, 10, 10, 16.9, 16.9, 100, sync = false },              -- Infernal Slash
         { 1296016, 15.6, 15.6, 40.1, 40.1, 100, sync = false },          -- Marks of the Legion
-        { 1295719, 30.2, 30.2, 31.5, 31.5, 100, sync = false },          -- Rain of Chaos
+        { 1295719, 30.1, 30.1, 30.7, 30.7, 100, sync = false },          -- Rain of Chaos
     },
     -- Ancient of Decay: Putrefaction ist sein einziges Kanalisieren.
+    -- 1.1.25.0: DBM r845 (4 Pulls) - Abstand bis 53,5 s.
     ["hyjal_summit/ancient_of_decay"] = {
-        { 1258974, 24.6, 28.3, 49.3, 53.3, 100, sync = "channel" },      -- Putrefaction
+        { 1258974, 24.6, 28.3, 49.3, 53.5, 100, sync = "channel" },      -- Putrefaction
+    },
+    -- Bandalar (1.1.25.0, Update_18_12): DBM-Raids-Forever r845 (2 Pulls) und
+    -- BigWigs_Forever 12.1.16 - ein Zyklus von 60,7 s, Force of Nature ab
+    -- 20,3 s ist sein einziges Kanalisieren; daran stellt sich die Uhr nach.
+    -- Die uebrigen Zauber und Zeiten kommen aus den Aufzeichnungen (dieselben
+    -- Zahlen, 29 Kaempfe).
+    ["hyjal_summit/bandalar"] = {
+        { 1250316, 20.3, 20.9, 60.3, 60.9, 100, sync = "channel" },      -- Force of Nature
+    },
+    -- Old Gloomlurker (1.1.25.0): DBM r845 (3 Pulls) - Mournful Blow (Tank)
+    -- ist sofort und regelmaessig: 35,2 s, dann 35,1-36,3 s Abstand. Die
+    -- Aufzeichnungen fuehren ihn nicht; Beseech the Mists und Gruesome Wail
+    -- kommen von dort (dieselben Zahlen).
+    ["hyjal_summit/old_gloomlurker"] = {
+        { 1306438, 35.2, 35.2, 35.1, 36.3, 100, sync = false },          -- Mournful Blow
     },
 }

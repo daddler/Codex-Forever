@@ -25871,7 +25871,8 @@ do
         assert(bd == 3 and D.MAPS[3052].floors[4].place, "Zeichnungen von Barrow Deeps: " .. bd)
         local onFloor = {}
         for _, p in ipairs(WeintCodex.RaidPins[3052]) do onFloor[p[3]] = (onFloor[p[3]] or 0) + 1 end
-        assert(onFloor[1] == 5 and onFloor[2] == 2 and onFloor[3] == 1 and onFloor[4] == 8,
+        -- 1.1.25.0: MapUtils 1.10.63 setzt Umbrinoth auf Ebene 3 und 4 (je ein Punkt).
+        assert(onFloor[1] == 5 and onFloor[2] == 2 and onFloor[3] == 2 and onFloor[4] == 9,
             "Bosse Barrow Deeps je Ebene: " .. tostring(onFloor[1]) .. "/" .. tostring(onFloor[2]) .. "/" .. tostring(onFloor[3]) .. "/" .. tostring(onFloor[4]))
         assert(DM.view.credit:GetText():find("Santiago Reyes", 1, true) and DM.view.tiles[1]:IsShown()
             and DM.view.tiles[2]:IsShown() and not DM.view.tiles[3]:IsShown(), "Zeichnung von Hyjal nicht gezeigt")
@@ -25885,7 +25886,7 @@ do
                 assert(p[4] > 0 and p[4] < 1 and p[5] > 0 and p[5] < 1 and p[6] == "n", "Raidpunkt falsch: " .. p[2])
             end
         end
-        assert(rn == 42, "Raidpunkte: " .. rn)
+        assert(rn == 44, "Raidpunkte: " .. rn)   -- 1.1.25.0: +2 Umbrinoth
         local seen1 = 0
         for _, p in ipairs(RP[2981]) do if p[3] == 1 then seen1 = seen1 + 1 end end
         DM.view.page:SetSize(640, 512)
