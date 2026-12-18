@@ -115,14 +115,82 @@ function SR.File()
     return nil
 end
 
--- Ergebnis des eingeloggten Charakters oder nil.
-function SR.Result()
+local function Valid(r) return type(r) == "table" and type(r.ep) == "table" end
+
+-- 1.1.24.0: alle Sim-Profile des eingeloggten Charakters und der Standard
+-- (`results[key]`). Ohne `profiles` (Companion vor 1.6.0 oder nur eines)
+-- ist der Standard das einzige.
+function SR.Profiles()
     local cs = SR.File()
     local key = SE and SE.CharKey and SE.CharKey()
-    if not (cs and key and type(cs.results) == "table") then return nil end
-    local r = cs.results[key]
-    if type(r) ~= "table" or type(r.ep) ~= "table" then return nil end
-    return r
+    if not (cs and key) then return {}, nil end
+    local active = type(cs.results) == "table" and cs.results[key] or nil
+    if not Valid(active) then active = nil end
+    local list = {}
+    local own = type(cs.profiles) == "table" and cs.profiles[key] or nil
+    if type(own) == "table" then
+        for _, r in ipairs(own) do
+            if Valid(r) then list[#list + 1] = r end
+        end
+    end
+    if #list == 0 and active then list[1] = active end
+    return list, active
+end
+
+-- Talentabdruck eines Ergebnisses: aus der Companion (`tfp`), sonst der,
+-- den das Addon zur Anfrage gemerkt hat (`prints`), sonst unbekannt.
+function SR.PrintOf(r)
+    if type(r) ~= "table" then return nil end
+    if type(r.tfp) == "string" and r.tfp ~= "" then return r.tfp end
+    local m = SE and SE.Memory and SE.Memory(false)
+    return m and type(m.prints) == "table" and m.prints[r.fingerprint] or nil
+end
+
+-- Talentabdruck jetzt; nil, wenn der Client die Talente nicht nennt.
+function SR.TalentPrint()
+    if not (SE and SE.Talents) then return nil end
+    local t = SE.Talents()
+    if not t then return nil end
+    return SE.Fingerprint({}, t)
+end
+
+local function SameName(a, b)
+    return type(a) == "string" and type(b) == "string" and a:lower() == b:lower()
+end
+
+-- Ergebnis des eingeloggten Charakters oder nil. Seit 1.1.24.0 das
+-- Profil, das zu den gerade gelernten Talenten passt: genau eines ->
+-- dieses; mehrere -> der Standard, falls darunter, sonst das neueste;
+-- keines oder Talente unbekannt -> der Standard. Dieselbe Regel steht in
+-- der Companion (core/sim/profiles.py, for_request).
+function SR.Result()
+    local list, active = SR.Profiles()
+    if #list <= 1 then return list[1] end
+    local now = SR.TalentPrint()
+    if now then
+        local hits = {}
+        for _, r in ipairs(list) do
+            if SR.PrintOf(r) == now then hits[#hits + 1] = r end
+        end
+        if #hits == 1 then return hits[1] end
+        if #hits > 1 then
+            for _, r in ipairs(hits) do
+                if active and SameName(r.profile, active.profile) then return r end
+            end
+            table.sort(hits, function(a, b) return (tonumber(a.at) or 0) > (tonumber(b.at) or 0) end)
+            return hits[1]
+        end
+    end
+    return active or list[1]
+end
+
+-- Namen der Profile ausser `r` (fuer Hinweise).
+function SR.OtherProfiles(r)
+    local out = {}
+    for _, p in ipairs((SR.Profiles())) do
+        if p ~= r and type(p.profile) == "string" then out[#out + 1] = p.profile end
+    end
+    return out
 end
 
 -- Darf im Tooltip etwas stehen? Ergebnis da, Sim nicht ausgeschaltet,
@@ -546,7 +614,7 @@ function SR.Staleness(r)
     end
     local talents = false
     local m = SE and SE.Memory and SE.Memory(false)
-    local printThen = m and type(m.prints) == "table" and m.prints[r.fingerprint]
+    local printThen = SR.PrintOf(r)
     if printThen and SE.Talents then
         local t = SE.Talents()
         if t then talents = SE.Fingerprint({}, t) ~= printThen end
@@ -920,7 +988,11 @@ function SR.TooltipLines(tt, itemId, suffixId)
     if not entry or not SR.Wearable(entry) then return false end
 
     local st = SR.Staleness(r)
+    -- 1.1.24.0: mit Profilen nennt die Kopfzeile, welches gilt.
     local head = "Sim: " .. (r.title or "?")
+    if type(r.profile) == "string" and #SR.OtherProfiles(r) > 0 then
+        head = "Sim „" .. r.profile .. "“: " .. (r.title or "?")
+    end
     if st and st.stale then head = head .. " – veraltet" end
     Line(tt, head, (st and st.stale) and (C.goldBright or C.gold) or C.textMuted)
 
@@ -1030,7 +1102,14 @@ function SR.StatusLines()
         return lines
     end
     local when = (_G.date and type(r.at) == "number") and _G.date("%d.%m.%Y %H:%M", r.at) or "?"
-    lines[#lines + 1] = "Letzter Sim: " .. (r.title or "?") .. ", " .. when .. "."
+    local others = SR.OtherProfiles(r)
+    if #others > 0 and type(r.profile) == "string" then
+        lines[#lines + 1] = "Sim-Profil „" .. r.profile .. "“: " .. (r.title or "?") .. ", " .. when .. "."
+        lines[#lines + 1] = "Weitere Profile: " .. table.concat(others, ", ")
+            .. " – gewählt wird nach deinen gelernten Talenten."
+    else
+        lines[#lines + 1] = "Letzter Sim: " .. (r.title or "?") .. ", " .. when .. "."
+    end
     local s = SR.Staleness(r)
     if s and s.stale then
         local bits = {}

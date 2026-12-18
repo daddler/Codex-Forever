@@ -27,6 +27,7 @@ WeintCodex_ChangelogData = {
         notes   = {
             "|cff7C6CFFCodex sagt dir, wann ein neuer Sim fällig ist|r: Hast du seit deinem letzten Sim mehrere Teile gewechselt, neue Talente gelernt, beim Jäger ein anderes Tier dabei, oder rechnet die Companion inzwischen mit einer neueren wowsims-Fassung, öffnet sich ein kleines Fenster mit den Gründen. Höchstens einmal je Sitzung und nie im Kampf. Nur „lange her“ ist kein Grund – ein alter Sim mit derselben Ausrüstung stimmt noch.",
             "|cff7C6CFFEin Knopf legt alles für die Companion bereit|r: „Bereitlegen & neu laden“ schreibt Ausrüstung, Talente und Taschen und lädt die Oberfläche neu, damit die Datei sofort aktuell ist. Die Companion bemerkt die neue Anfrage dann von selbst. Von Hand jederzeit mit /wc sim bereit; abschalten mit „Nicht mehr anzeigen“ oder in den Einstellungen.",
+            "|cff7C6CFFMehrere Sims je Charakter, passend zur Skillung|r: In der Companion lassen sich Sims jetzt benennen, etwa „Schutz“ und „Furor“. WeintCodex nimmt im Tooltip von selbst den Sim, der zu deinen gerade gelernten Talenten passt – umskillen genügt, umschalten musst du nichts. Die erste Zeile im Tooltip nennt, welcher gilt. Passt keiner, gilt der Standard aus der Companion, und das Hinweisfenster sagt, dass für diese Skillung noch ein Sim fehlt.",
         },
     },
     {

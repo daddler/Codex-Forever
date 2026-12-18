@@ -429,6 +429,9 @@ function SE.BuildRequest()
         -- 1.1.23.0: Tier, Munition, Koecher (nur Jaeger), im Fingerabdruck.
         hunter = hunter,
         fingerprint = SE.Fingerprint(gear, talents, hunter),
+        -- 1.1.24.0: Abdruck nur der Talente - damit waehlt SR.Result das
+        -- Sim-Profil, das zur gerade gelernten Skillung passt.
+        tfp = talents and SE.Fingerprint({}, talents) or nil,
         -- Phase 4: Gegenstaende fuer den Bulk-Sim (Taschen, Auktionshaus);
         -- nicht im Fingerabdruck - neue Kandidaten machen das Ergebnis
         -- nicht veraltet. Nur mit Ergebnis und nur fuer Schaden.

@@ -34938,7 +34938,7 @@ do
     Check(ok, "Messenger: Enter öffnet nach eigenem Flüstern" .. (ok and "" or (": " .. tostring(err))))
 end
 
--- 1.1.7.0 (Fehlerbericht: "SendChatMessage(): Invalid escape code in chat
+-- 1.1.6.0 (Fehlerbericht: "SendChatMessage(): Invalid escape code in chat
 -- message", Lua Taint: WeintCodex, Chatzeile des Spiels, Messenger offen):
 -- nur Kodes, die der Server annimmt; nie mitten in einem Link gekuerzt.
 do
@@ -36340,6 +36340,94 @@ do
     WeintCodex.SavedData.sim = savedSim
     SP._reset()
     Check(ok, "Sim-Hinweis: nur echte Gruende, einmal je Sitzung, nie im Kampf, Bereitlegen merkt asked, Jaegertier"
+        .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.24.0: Sim-Profile - Codex nimmt das Profil, das zu den gelernten
+-- Talenten passt; mehrere/keines -> Standard; Kopfzeile nennt das Profil.
+do
+    local G = _G
+    local SR = WeintCodex.SimResults
+    local SE = WeintCodex.SimExport
+    local SP = WeintCodex.SimPrompt
+    local C = WeintCodex.Charakter
+    local names = { "UnitLevel", "UnitName", "UnitClass", "GetInventorySlotInfo", "GetInventoryItemID",
+        "GetInventoryItemLink", "C_Timer", "CanDualWield", "WeintCodex_CompanionSim", "print" }
+    local saved = {}
+    for i, n in ipairs(names) do saved[i] = G[n] end
+    local savedSlots, savedSim, savedTalents = C.EquipSlots, WeintCodex.SavedData.sim, SE.Talents
+    local ok, err = pcall(function()
+        WeintCodex.SavedData.sim = nil
+        SP._reset()
+        G.UnitLevel = function() return 60 end
+        G.UnitName = function() return "Testa" end
+        G.UnitClass = function() return "Krieger", "WARRIOR", 1 end
+        G.C_Timer = { After = function(_, f) f() end }
+        G.CanDualWield = function() return false end
+        G.print = function() end
+        C.EquipSlots = function() return { { id = 1, key = "HeadSlot", name = "Kopf" } } end
+        G.GetInventorySlotInfo = function(k) return k == "HeadSlot" and 1 or nil end
+        G.GetInventoryItemLink = function(_, slot) return slot == 1 and "|Hitem:1000:0:0:0:0:0:0|h[x]|h" or nil end
+        G.GetInventoryItemID = function(_, slot) return slot == 1 and 1000 or nil end
+        local talents = { [101] = 5 }
+        SE.Talents = function() return talents end
+        local A, B = { [101] = 5 }, { [202] = 3 }
+        local tA, tB = SE.Fingerprint({}, A), SE.Fingerprint({}, B)
+
+        SE.SetEnabled(true)
+        local key = SE.CharKey()
+        local req = SE.Memory(false).request
+        assert(req.tfp == tA, "tfp fehlt in der Anfrage")
+
+        local function Res(name, tfp, at)
+            return { profile = name, tfp = tfp, at = at, title = name .. " (Schlachtzug)", ref = "AttackPower",
+                ep = { Strength = 1 }, se = {}, gear = { HeadSlot = 1000 }, fingerprint = "x" .. name }
+        end
+        local furor, schutz = Res("Furor", tA, 1), Res("Schutz", tB, 2)
+        G.WeintCodex_CompanionSim = { v = 1, results = { [key] = schutz },
+            profiles = { [key] = { schutz, furor } }, items = { ["1000"] = "2|1|0||||Strength=10" } }
+
+        -- Talente A: Furor, obwohl Schutz der Standard ist.
+        assert(SR.Result() == furor, "nicht nach Talenten gewaehlt")
+        assert(SR.Staleness().talents == false, "passendes Profil als veraltet")
+        local lines = {}
+        SR.TooltipLines({ AddLine = function(_, t) lines[#lines + 1] = t end }, 1000, 0)
+        assert(lines[1] and lines[1]:find("Sim „Furor“", 1, true), tostring(lines[1]))
+        local st = table.concat(SR.StatusLines(), "\n")
+        assert(st:find("Sim-Profil „Furor“", 1, true) and st:find("Weitere Profile: Schutz", 1, true), st)
+        -- Umgeskillt auf B: Schutz.
+        talents = B
+        assert(SR.Result() == schutz, "Umskillen waehlt nicht um")
+        -- Keine passt: Standard, und der Hinweis sagt es.
+        talents = { [303] = 1 }
+        assert(SR.Result() == schutz, "ohne Treffer nicht der Standard")
+        local r = SP.Reasons()
+        assert(#r == 1 and r[1]:find("noch kein Sim-Profil", 1, true) and r[1]:find("Furor", 1, true), table.concat(r, " / "))
+        -- Talente unbekannt: Standard.
+        talents = nil
+        assert(SR.Result() == schutz, "unbekannte Talente nicht der Standard")
+        -- Zwei passen: der Standard, wenn darunter, sonst das neueste.
+        talents = A
+        local zwei = Res("Zwei", tA, 9)
+        G.WeintCodex_CompanionSim.profiles[key] = { schutz, furor, zwei }
+        assert(SR.Result() == zwei, "von zweien nicht das neueste")
+        G.WeintCodex_CompanionSim.results[key] = furor
+        assert(SR.Result() == furor, "von zweien nicht der Standard")
+        -- Companion vor 1.6.0: nur results - wie bisher, ohne Profilnamen.
+        G.WeintCodex_CompanionSim.profiles = nil
+        local old = Res("x", nil, 1); old.profile = nil
+        G.WeintCodex_CompanionSim.results[key] = old
+        assert(SR.Result() == old, "ohne Profile kein Ergebnis")
+        lines = {}
+        SR.TooltipLines({ AddLine = function(_, t) lines[#lines + 1] = t end }, 1000, 0)
+        assert(lines[1] and lines[1]:find("^Sim: "), tostring(lines[1]))
+        SE.SetEnabled(false)
+    end)
+    for i, n in ipairs(names) do G[n] = saved[i] end
+    C.EquipSlots, SE.Talents = savedSlots, savedTalents
+    WeintCodex.SavedData.sim = savedSim
+    SP._reset()
+    Check(ok, "Sim-Profile: nach Talenten gewaehlt, Standard bei keinem/mehreren, Tooltip nennt das Profil"
         .. (ok and "" or (": " .. tostring(err))))
 end
 

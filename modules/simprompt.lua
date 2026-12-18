@@ -85,7 +85,16 @@ function SP.Reasons()
         out[#out + 1] = "Seit deinem letzten Sim hast du " .. s.slots .. " Teile gewechselt."
     end
     if s.talents then
-        out[#out + 1] = "Deine Talente haben sich geändert."
+        -- 1.1.24.0: mit Profilen heisst das, keines passt zur Skillung.
+        local others = SR.OtherProfiles and SR.OtherProfiles(r) or {}
+        if #others > 0 then
+            local names = { r.profile or "?" }
+            for _, n in ipairs(others) do names[#names + 1] = n end
+            out[#out + 1] = "Für deine jetzige Skillung gibt es noch kein Sim-Profil (gerechnet: "
+                .. table.concat(names, ", ") .. ")."
+        else
+            out[#out + 1] = "Deine Talente haben sich geändert."
+        end
     end
     if s.hunter == "changed" then
         out[#out + 1] = "Dein Tier, deine Munition oder dein Köcher haben sich geändert."
