@@ -9,6 +9,17 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.26.0] – 2026-12-19
+
+Rückmeldung eines Spielers zu den Profilen der Oberfläche: „Wenn ich den Kopie-Button klicke, legt er Profile an, die ich nicht auswählen kann, und individuelle Namen scheinen auch nicht möglich.“
+
+### Behoben
+- **Profil anlegen und wählen ohne Realm vom Client:** Hatte das Konto Charaktere auf mehreren Realms und nannte der Client keinen Realm, gab es keinen Schlüssel für den Charakter – „Als Kopie anlegen“ legte „Profil“, „Profil 2“ … an, die Auswahl tat still nichts. Jetzt gilt in diesem Fall der Name allein als Schlüssel (`K.RawCharKey`, `WeintCodex.Names.RealmUnknown`); kommt der Realm zurück, zieht die Profilwahl auf „Name-Realm“ um. Ohne jeden Namen wird nichts angelegt und eine Meldung erscheint im Chat.
+
+### Geändert
+- **Namen beim Anlegen:** „Als Kopie anlegen …“ und „Neues Profil frisch …“ öffnen einen Dialog mit Eingabefeld, vorbelegt mit dem Namen des Charakters. Ein leerer, vergebener oder zu langer Name lässt den Dialog offen und nennt den Grund.
+- **Umbenennen:** Statt des Eingabefelds „Name des Profils“ (nur für das gewählte Profil, bei „Standard“ gesperrt, änderte bei jedem Buchstaben) eine Auswahl „Profil umbenennen“ für jedes Profil außer „Standard“, mit demselben Dialog.
+
 ## [1.1.25.0] – 2026-12-18
 
 Update_18_12: neue Fassungen der Datenquellen (Naowh Forever 2.4.0, BigWigs_Forever 12.1.16, DBM-Raids-Forever r845, AtlasLootClassic 1.7.3, MapUtils 1.10.63, OneForAll 6.18.0, WhatsTraining 12.1.0, Questie 12.21.0) mit allen Importern neu eingelesen.

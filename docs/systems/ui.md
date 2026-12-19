@@ -320,10 +320,22 @@ teilen. Beim ersten Laden zieht, was bis 6.11.0.4 unter `ui.modules`/
 - Wer direkt in den Speicher greift, nimmt `UIKit.Profile().modules`/
   `.positions` – nie `Root().modules` (gibt es nicht mehr).
 - Seite: Allgemein → Profile, auch `/wcui profil`. Wählen, „Als Kopie
-  anlegen“ (Name des Charakters), Name ändern (bei jeder Eingabe; leer
-  oder vergeben ändert nichts), Einstellungen übernehmen von, Profil
-  zurücksetzen, Profil löschen (beide mit Rückfrage), dazu wer es nutzt
-  und ob ein Neuladen aussteht.
+  anlegen …“ und „Neues Profil frisch …“ (seit 1.1.26.0 mit Namensdialog
+  `PR.AskName`, vorbelegt mit dem Namen des Charakters; leer, vergeben
+  oder zu lang lässt den Dialog offen und sagt warum), „Profil
+  umbenennen“ (Auswahl aller außer „Standard“, nicht nur des gewählten),
+  Einstellungen übernehmen von, Profil zurücksetzen, Profil löschen
+  (beide mit Rückfrage), dazu wer es nutzt und ob ein Neuladen aussteht.
+- **Charakter ohne Realm (1.1.26.0, Bericht: „Kopie legt Profile an, die
+  ich nicht auswählen kann“):** nennt der Client keinen Realm und hat das
+  Konto Charaktere auf mehreren Realms, gab `K.CharKey()` nil – `PR.New`
+  legte „Profil“, „Profil 2“ … an, `PR.Choose` tat still nichts. Steht
+  fest, dass der Realm sich nicht bestimmen lässt
+  (`WeintCodex.Names.RealmUnknown`), ist der **Name allein** der
+  Schlüssel (`K.RawCharKey`; zwei gleichnamige Charaktere auf zwei Realms
+  teilen dann die Wahl – geraten wird der Realm trotzdem nicht). Kommt der
+  Realm wieder, zieht `K.CharKey` die Profilwahl auf „Name-Realm“ um. Ohne
+  jeden Namen legt `PR.New` nichts an und `PR.NO_CHAR` sagt es im Chat.
 - **Frage beim Einloggen (seit 6.12.0.1):** einmal je Charakter ohne
   eigene Wahl und ohne Antwort (`ui.profileAsked["Name-Realm"]`), nur mit
   Oberfläche, nie vor oder neben dem Willkommen, nicht neben dem Hinweis

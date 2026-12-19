@@ -34107,6 +34107,60 @@ do
         sd.lastRealm = nil
         setup({ ["Una-A"] = { enabled = true }, ["Yuna-B"] = { enabled = true } })
         assert(WeintCodex.RealmName() == nil, "neuer Charakter: zwischen zwei Realms des Kontos geraten")
+        -- 1.1.26.0 (Bericht: "Als Kopie anlegen" legt "Profil", "Profil 2" an,
+        -- waehlen geht nicht): ohne Realm gilt der Name allein - Profil
+        -- anlegen, waehlen und umbenennen geht.
+        do
+            local PR = WeintCodex.UIProfiles
+            local keepProfiles, keepActive = ui.profiles, K.ActiveProfile()
+            ui.profiles = { Standard = {} }
+            assert(K.CharKey() == "Sam", "ohne Realm kein Schluessel: " .. tostring(K.CharKey()))
+            assert(K.CharName("Sam") == "Sam" and K.CharName("Sam-CAMWOW EU5") == "Sam", "Name aus dem Schluessel")
+            local made = PR.New()
+            assert(made == "Sam" and ui.profileOf.Sam == "Sam" and PR.Chosen() == "Sam", "Anlegen ohne Realm: " .. tostring(made))
+            assert(PR.New("Mein Jäger") == "Mein Jäger" and PR.Chosen() == "Mein Jäger", "eigener Name beim Anlegen")
+            assert(PR.Choose("Sam") and PR.Chosen() == "Sam", "Waehlen ohne Realm")
+            -- Umbenennen auch eines nicht gewaehlten Profils.
+            local okR, newName = PR.Rename("Mein Jäger", "Bank")
+            assert(okR and newName == "Bank" and ui.profiles.Bank and not ui.profiles["Mein Jäger"], "Umbenennen")
+            -- Der Dialog legt mit dem eingegebenen Namen an (ohne Dialog des
+            -- Spiels gilt der Vorschlag).
+            local oSP, oShow = G.StaticPopupDialogs, G.StaticPopup_Show
+            local shown
+            G.StaticPopupDialogs = {}
+            G.StaticPopup_Show = function(which, text, _, data) shown = { which = which, text = text, data = data } end
+            PR.AskNewName(true)
+            assert(shown and shown.data.suggestion == "Sam 2", "Vorschlag: " .. tostring(shown and shown.data.suggestion))
+            local okA, why = shown.data.fn("Bank")
+            assert(not okA and tostring(why):find("gibt es schon", 1, true), "vergebener Name angenommen")
+            assert(shown.data.fn("Twink") and ui.profiles.Twink and next(ui.profiles.Twink) == nil
+                and PR.Chosen() == "Twink", "Anlegen ueber den Dialog")
+            local dlg = G.StaticPopupDialogs.WEINTCODEX_UI_PROFILE_NAME
+            assert(dlg and dlg.hasEditBox and dlg.OnAccept, "Namensdialog")
+            PR.AskRename("Twink")
+            assert(shown.data.suggestion == "Twink" and shown.data.fn("Twink neu") and ui.profiles["Twink neu"]
+                and ui.profileOf.Sam == "Twink neu", "Umbenennen ueber den Dialog")
+            G.StaticPopupDialogs, G.StaticPopup_Show = oSP, oShow
+            local a = PR.AskFrame()
+            if a then a:Hide() end
+            -- Kommt der Realm wieder, zieht die Wahl mit.
+            G.GetRealmName = function() return "B" end
+            K.ForgetCharKey()
+            assert(K.CharKey() == "Sam-B" and ui.profileOf["Sam-B"] == "Twink neu" and ui.profileOf.Sam == nil,
+                "Wahl nicht zum Schluessel mit Realm: " .. tostring(K.CharKey()))
+            G.GetRealmName = function() return nil end
+            -- Kein Name vom Client: nichts anlegen, aber sagen.
+            G.UnitName = function() return nil end
+            G.GetUnitName = nil
+            K.ForgetCharKey()
+            local none, msg = PR.New("X")
+            assert(none == nil and msg == PR.NO_CHAR and not ui.profiles.X, "ohne Charakter angelegt")
+            G.UnitName = function() return "Sam" end
+            G.GetUnitName = function() return "Sam Arrowsmith" end
+            ui.profiles = keepProfiles
+            K._SetActiveProfile(keepActive)
+            K.ForgetCharKey()
+        end
         G.UnitName = function() return "Shooty" end
         sd.lastRealm, sd.inventory = keepLast, keepInv
         G.GetUnitName, G.UnitFullName = nil, nil

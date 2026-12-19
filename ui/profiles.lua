@@ -46,6 +46,15 @@ local function Changed()
     K.Fire("setting", "general", "profile")
 end
 
+local function Say(text)
+    print(WeintCodex.ColorText("accent", "[WeintCodex]") .. " " .. text)
+end
+
+-- 1.1.26.0: ohne Schluessel fuer diesen Charakter laesst sich nichts je
+-- Charakter waehlen - sagen statt still nichts tun (vorher entstanden dabei
+-- Profile, die keinem Charakter gehoerten).
+PR.NO_CHAR = "WeintCodex erkennt diesen Charakter gerade nicht (das Spiel nennt keinen Namen). Nach dem Neuladen noch einmal versuchen."
+
 -- Alle Namen, "Standard" zuerst, dann nach dem Alphabet.
 function PR.List()
     local ui = K.Root()
@@ -79,7 +88,8 @@ function PR.Users(name)
     for char, prof in pairs(ui.profileOf) do
         if prof == name then
             local n, r = char:match("^(.-)%-(.+)$")
-            out[#out + 1] = (n and r == realm) and n or char
+            -- Ohne Realm im Schluessel (1.1.26.0) ist er der Name.
+            out[#out + 1] = (not n or r == realm) and K.CharName(char) or char
         end
     end
     table.sort(out)
@@ -110,6 +120,7 @@ end
 -- Dieser Charakter nutzt `name`. Wirkt nach dem Neuladen.
 function PR.Choose(name)
     local ui, key = K.Root(), K.CharKey()
+    if ui and not key then Say(PR.NO_CHAR) return false end
     if not (ui and key and type(name) == "string" and ui.profiles[name]) then return false end
     -- "Standard" ist der Platz ohne Wahl - kein Eintrag noetig.
     ui.profileOf[key] = (name ~= K.DEFAULT_PROFILE) and name or nil
@@ -125,10 +136,10 @@ end
 function PR.New(name, fresh)
     local ui = K.Root()
     if not ui then return nil end
-    if not name then
-        local key = K.CharKey()
-        name = PR.FreeName(key and key:match("^(.-)%-") or nil)
-    end
+    -- 1.1.26.0: ohne Charakter kein Profil - es liesse sich nicht waehlen.
+    local key = K.CharKey()
+    if not key then return nil, PR.NO_CHAR end
+    if not name then name = PR.FreeName(K.CharName(key)) end
     local ok, clean = PR.Check(name)
     if not ok then return nil, clean end
     ui.profiles[clean] = fresh and {} or DeepCopy(ui.profiles[PR.Chosen()] or {})
@@ -232,6 +243,67 @@ function PR.Confirm(text, fn)
 end
 
 --------------------------------------------------
+-- Name eingeben (1.1.26.0)
+--------------------------------------------------
+-- Wunsch: "individuelle Namen scheinen nicht moeglich". Ein Dialog mit
+-- Eingabefeld, vorbelegt mit einem Vorschlag. Ein ungueltiger Name (leer,
+-- vergeben, zu lang) laesst ihn offen und sagt, warum. Ohne Dialog des
+-- Spiels (Prueflauf) gilt der Vorschlag.
+
+local NAME_POPUP = "WEINTCODEX_UI_PROFILE_NAME"
+
+function PR.AskName(text, suggestion, fn)
+    local SP = _G.StaticPopupDialogs
+    if not (SP and _G.StaticPopup_Show) then return fn(suggestion) end
+    SP[NAME_POPUP] = SP[NAME_POPUP] or {
+        text = "%s", button1 = "Speichern", button2 = "Abbrechen",
+        hasEditBox = true, maxLetters = PR.MAX_NAME, timeout = 0, whileDead = true, hideOnEscape = true,
+        OnShow = function(self, data)
+            local eb = self.editBox or (self.GetEditBox and self:GetEditBox())
+            if eb and data then
+                eb:SetText(data.suggestion or "")
+                if eb.HighlightText then eb:HighlightText() end
+                if eb.SetFocus then eb:SetFocus() end
+            end
+        end,
+        -- true = offen lassen (der Name taugt nicht).
+        OnAccept = function(self, data)
+            local eb = self.editBox or (self.GetEditBox and self:GetEditBox())
+            local ok, why = data.fn(eb and eb:GetText() or "")
+            if not ok then Say(tostring(why or "Name nicht angenommen.")) return true end
+        end,
+        EditBoxOnEnterPressed = function(eb, data)
+            local ok, why = data.fn(eb:GetText() or "")
+            if ok then eb:GetParent():Hide() else Say(tostring(why or "Name nicht angenommen.")) end
+        end,
+        EditBoxOnEscapePressed = function(eb) eb:GetParent():Hide() end,
+    }
+    _G.StaticPopup_Show(NAME_POPUP, text, nil, { suggestion = suggestion, fn = fn })
+end
+
+-- Neues Profil: nach dem Namen fragen, anlegen, waehlen; danach derselbe
+-- Hinweis wie beim ersten Mal (mit "Jetzt neu laden").
+function PR.AskNewName(fresh)
+    local key = K.CharKey()
+    if not key then Say(PR.NO_CHAR) return end
+    local text = fresh and "Name des neuen Profils (Grundeinstellungen):"
+        or ("Name des neuen Profils (Kopie von „" .. tostring(PR.Chosen()) .. "“):")
+    PR.AskName(text, PR.FreeName(K.CharName(key)), function(name)
+        local created, why = PR.New(name, fresh)
+        if not created then return false, why end
+        PR.ShowAsk("angelegt", created, fresh)
+        return true
+    end)
+end
+
+function PR.AskRename(old)
+    if old == K.DEFAULT_PROFILE then return end
+    PR.AskName("Neuer Name für „" .. tostring(old) .. "“:", old, function(name)
+        return PR.Rename(old, name)
+    end)
+end
+
+--------------------------------------------------
 -- Seite in /wcui (Allgemein -> Profile)
 --------------------------------------------------
 
@@ -279,23 +351,28 @@ function PR.BuildPage(B)
             end,
             get = PR.Chosen, set = function(v) PR.Choose(v) end,
             tooltip = "Welches Profil dieser Charakter nutzt. Ein Wechsel wirkt nach dem Neuladen." },
-          { type = "button", label = "Neues Profil", text = "Als Kopie anlegen",
-            tooltip = "Legt ein Profil mit dem Namen dieses Charakters an – eine Kopie des gewählten – und wählt es. Wirkt nach dem Neuladen.",
-            onClick = function() PR.New() end })
+          { type = "button", label = "Neues Profil", text = "Als Kopie anlegen …",
+            tooltip = "Fragt nach einem Namen und legt das Profil als Kopie des gewählten an – für diesen Charakter gewählt. Wirkt nach dem Neuladen.",
+            onClick = function() PR.AskNewName(false) end })
     -- 1.0.0.7 (Wunsch: "auch im Nachhinein ein Profil erstellen, so wie am
     -- Anfang"): dieselben Wege wie die Frage beim ersten Einloggen.
-    B:Row({ type = "button", label = "Frisch beginnen", text = "Neues Profil frisch",
-            tooltip = "Legt ein eigenes Profil mit den Grundeinstellungen von WeintCodex an – alle Leisten sichtbar, wie beim ersten Mal – und wählt es. Hilft, wenn ein importiertes Profil nicht passt. Wirkt nach dem Neuladen.",
-            onClick = function() PR.AskCreate(true) end },
+    B:Row({ type = "button", label = "Frisch beginnen", text = "Neues Profil frisch …",
+            tooltip = "Fragt nach einem Namen und legt ein eigenes Profil mit den Grundeinstellungen von WeintCodex an – alle Leisten sichtbar, wie beim ersten Mal – und wählt es. Hilft, wenn ein importiertes Profil nicht passt. Wirkt nach dem Neuladen.",
+            onClick = function() PR.AskNewName(true) end },
           { type = "button", label = "Wie beim ersten Mal", text = "Profil-Frage zeigen",
             tooltip = "Zeigt die Frage vom ersten Einloggen noch einmal: eigenes Profil als Kopie, frisch beginnen oder Standard behalten.",
             onClick = function() PR.ShowAsk("frage") end })
-    B:Row({ type = "input", label = "Name des Profils",
-            get = PR.Chosen,
-            -- Bei jeder Eingabe: ein ungueltiger Name (leer, vergeben)
-            -- aendert nichts, der naechste Buchstabe versucht es wieder.
-            set = function(text) PR.Rename(PR.Chosen(), text) end,
-            disabled = function() return PR.Chosen() == K.DEFAULT_PROFILE end },
+    -- 1.1.26.0: Umbenennen jedes eigenen Profils, nicht nur des gewaehlten
+    -- (vorher ein Eingabefeld, das bei "Standard" gesperrt war), mit Namen
+    -- im Dialog statt bei jedem Buchstaben.
+    B:Row({ type = "dropdown", label = "Profil umbenennen",
+            items = Items(function(n) return n ~= K.DEFAULT_PROFILE end, "Profil wählen …"),
+            get = function() return PICK end,
+            set = function(v)
+                if v == PICK then return end
+                PR.AskRename(v)
+            end,
+            tooltip = "„Standard“ behält seinen Namen. Wer das Profil nutzt, behält es unter dem neuen Namen." },
           { type = "custom", height = 52, create = function(parent)
                 local f = CreateFrame("Frame", nil, parent)
                 local fs = K.NewText(f)
@@ -398,8 +475,7 @@ function PR.ShouldAsk()
 end
 
 local function Name()
-    local key = K.CharKey()
-    return key and key:match("^(.-)%-") or "dieser Charakter"
+    return K.CharName(K.CharKey()) or "dieser Charakter"
 end
 
 local function Label(parent, size, color)
@@ -503,7 +579,8 @@ end
 
 function PR.AskCreate(fresh)
     -- Angelegt heisst gewaehlt (ui.profileOf) - damit beantwortet.
-    local created = PR.New(nil, fresh)
+    local created, why = PR.New(nil, fresh)
+    if not created and why then Say(why) end
     if created then
         PR.ShowAsk("angelegt", created, fresh)
     elseif ask then

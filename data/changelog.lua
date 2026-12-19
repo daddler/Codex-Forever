@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.26.0",
+        date    = "19.12.2026",
+        notes   = {
+            "|cff7C6CFFProfile je Charakter funktionieren wieder|r: Auf Konten mit Charakteren auf mehreren Realms entstanden beim Anlegen Profile wie „Profil 2“, die sich nicht auswählen ließen. Jetzt gehört ein neues Profil sofort dem Charakter, und lässt sich der Charakter einmal gar nicht erkennen, sagt WeintCodex das im Chat.",
+            "|cff7C6CFFEigene Namen für Profile|r: „Als Kopie anlegen“ und „Neues Profil frisch“ fragen nach einem Namen. Unter „Profil umbenennen“ bekommt jedes eigene Profil einen neuen Namen – nicht nur das gerade gewählte.",
+        },
+    },
+    {
         version = "1.1.25.0",
         date    = "18.12.2026",
         notes   = {

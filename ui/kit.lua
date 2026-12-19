@@ -452,14 +452,34 @@ function K.Root() return Root() end
 
 -- "Name-Realm" des Spielers; nil, solange der Client ihn nicht nennt.
 -- Der Schluessel, wie er bis 1.0.8.1 allein galt: UnitName-GetRealmName.
+-- 1.1.26.0 (Bericht: "Als Kopie anlegen" legt "Profil", "Profil 2", ... an,
+-- auswaehlen geht nicht): nennt der Client keinen Realm und hat das Konto
+-- Charaktere auf mehreren Realms, gab es KEINEN Schluessel - jede Wahl je
+-- Charakter (Profil, Oberflaeche an/aus) lief ins Leere. Steht das fest
+-- (WeintCodex.Names.RealmUnknown), gilt der Name allein. Kommt der Realm
+-- spaeter wieder, zieht K.CharKey die Wahl des Profils mit.
 function K.RawCharKey()
     local okN, name = pcall(_G.UnitName, "player")
-    local realm = WeintCodex.RealmName and WeintCodex.RealmName() or nil
     name = okN and K.Plain(name) or nil
-    if type(name) == "string" and name ~= "" and type(realm) == "string" and realm ~= "" then
+    if type(name) ~= "string" or name == "" then
+        local okG, g = pcall(_G.GetUnitName or function() end, "player", false)
+        name = okG and K.Plain(g) or nil
+    end
+    if type(name) ~= "string" or name == "" then return nil end
+    local realm = WeintCodex.RealmName and WeintCodex.RealmName() or nil
+    if type(realm) == "string" and realm ~= "" then
         return name .. "-" .. realm
     end
+    local N = WeintCodex.Names
+    if N and N.RealmUnknown and N.RealmUnknown() then return name end
     return nil
+end
+
+-- Der Name aus einem Schluessel ("Shooty-Realm" -> "Shooty"; ohne Realm
+-- der Schluessel selbst). Namen im Spiel haben keinen Bindestrich.
+function K.CharName(key)
+    if type(key) ~= "string" then return nil end
+    return key:match("^([^%-]+)%-") or key
 end
 
 -- Alle Schreibweisen von Name und Realm, die der Client gerade anbietet.
@@ -555,6 +575,22 @@ function K.CharKey()
     if count == 1 then
         local w = Weight(hit, false)
         if w > bestW then best, bestW = hit, w end
+    end
+    -- 1.1.26.0: Gespeichertes unter dem Namen allein (Realm war unbekannt,
+    -- siehe K.RawCharKey). Mit Realm wird die Wahl des Profils mitgenommen,
+    -- wenn der Schluessel mit Realm noch keine hat.
+    if best:find("-", 1, true) then
+        for _, n in ipairs(names) do
+            local prof = profileOf[n]
+            -- names sind Schreibweisen DIESES Spielers ("Shooty", "Shooty Peng").
+            if type(prof) == "string" and n ~= best and not n:find("-", 1, true) then
+                if not profileOf[best] then profileOf[best] = prof end
+                profileOf[n] = nil
+            end
+        end
+    else
+        -- Ohne Realm: der Name allein ist der Schluessel.
+        best = base
     end
     -- Nur merken, wenn der Name schon da ist (frueh beim Laden kann er fehlen).
     cachedFrom, cachedKey = base, best

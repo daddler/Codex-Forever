@@ -227,6 +227,16 @@ function WeintCodex.Names.Realm()
     return fallback or nil
 end
 
+-- 1.1.26.0: Steht fest, dass sich der Realm nicht bestimmen laesst? Der
+-- Client nennt keinen, und der Rueckfall hat schon gesucht (Name und
+-- SavedData waren da) und nichts Eindeutiges gefunden - zwei Realms auf dem
+-- Konto. Nicht "noch nicht da": dann ist es nil, nicht false.
+function WeintCodex.Names.RealmUnknown()
+    if ClientRealm() then return false end
+    if fallback == nil then WeintCodex.Names.Realm() end
+    return fallback == false
+end
+
 -- Fuer Pruefungen und nach einer Anmeldung: neu bestimmen.
 function WeintCodex.Names.ForgetRealm() savedRealm, fallback = nil, nil end
 
