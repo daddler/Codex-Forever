@@ -27,20 +27,6 @@ local P = WeintCodex.ProfessionData
 P.NF_SOURCE = { kind = "community", label = "Herkunft, Kosten und Ränge: im Spiel gesammelt" }
 
 P.NF_ADD = {
-    ["cooking"] = [[
-1225758 238637 250 260 270 280 n - 238645 -|12202:2,239016:1|Prowler Steak
-1225759 238638 250 260 270 280 n - 238646 -|12203:2,239016:1|Filet o' Flank
-1225760 238639 250 260 270 280 n - 238647 -|12207:2,239016:1|Sunrise Omelette
-1225762 238641 280 290 300 310 n - 238649 -|4603:12,12184:4,6362:3,239017:1|Specklefin Feast
-1225763 238642 280 290 300 310 n - 238650 -|13888:12,3712:4,3404:3,239017:1|Grand Lobster Banquet
-]],
-    ["engineering"] = [[
-1228088 237023 250 255 257 260 n - 239222 -|15994:1,10560:1,4382:1|Pop-Up Shrub
-]],
-    ["tailoring"] = [[
-1227723 239147 250 260 262 265 n - 239149 -|12811:1,14048:14,2604:8,14227:3|Crusader's Knapsack
-1227724 239148 290 300 302 305 n - 239150 -|12938:1,14048:24,2604:4,12808:2,12811:2|Crimson Dawnwoven Bag
-]],
 }
 
 P.NF_FIX = {

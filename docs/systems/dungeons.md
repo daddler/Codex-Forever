@@ -1360,6 +1360,18 @@ Punkt hätte die Luft für den nächsten Bereich aufgebraucht. Siehe
   DBM nennt Ravus and Darlissa „Torment of the Sayaad“ – eine Quelle gegen
   drei, nicht übernommen. DungeonNav 2.9.5, ForeverDungeonJournal 3.0.12 –
   nichts übernommen.
+- **Update_21_12 (1.1.27.0):** Naowh Forever 2.6.1 (Build 1.60.2.71567;
+  Drakkisath ein Teil mehr), AtlasLoot 1.7.4 (ordnet die Raidbeute jetzt
+  selbst je Boss zu – `place_unknown_raid_loot` hat nichts mehr zu tun; 278943
+  steht dort bei Del'lynar statt Sonya, AtlasLoot geht vor; Onyxia drei
+  Classic-Teile mehr), Crafter's Journal 0.80.6 (strich acht neue
+  Forever-Rezepte, die Naowh mit Herkunft „unbekannt“ und ohne Namen weiter
+  führt – ohne Namen kein Eintrag, sie fallen aus `professions_nf.lua`),
+  OneForAll 6.19.1, MapUtils 1.10.77, WhatsTraining 12.1.1, QuestieDB
+  (Sperrlisten). Neu: Undermine Reals (`data/reals.lua`, siehe
+  `docs/systems/character.md`, *Endgame*). Nicht übernommen: „Biome“ von
+  Naowh (neue Funktion, kein Bestand), DungeonNav 2.9.6 und ForeverDungeonJournal
+  3.0.14 (keine Lizenz), ProfessionMaster 7.3.12 (nur Code).
 
 ## Wege und NPCs auf dem Lageplan (1.0.12.2)
 

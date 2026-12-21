@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.27.0",
+        date    = "21.12.2026",
+        notes   = {
+            "|cff7C6CFFReals im Endgame|r: Ein neuer Reiter „Reals (täglich)“ zeigt je Dungeon, welche Bosse dir heute noch einen Real werfen – für jeden Charakter, bis zum täglichen Neustart. Dazu, wie viele du hast und was Pix Xizzix in Beutebucht dafür anbietet; sprichst du einmal mit ihm, gelten seine Preise.",
+            "|cff7C6CFFFrische Daten|r: Beute, Dropchancen, Raidbeute je Boss, Berufe, Quests und Karten auf dem neuesten Stand der Spieler-Sammlungen. Einige Kochrezepte ohne bekannte Herkunft fallen weg.",
+        },
+    },
+    {
         version = "1.1.26.0",
         date    = "19.12.2026",
         notes   = {

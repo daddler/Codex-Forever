@@ -49,6 +49,8 @@ EG.CATS = {
     { key = "t05",  label = "Tier 0.5 (Questreihe)" },
     { key = "tier", label = "Tier 0" },
     { key = "dung", label = "Dungeons ab Stufe 55" },
+    -- 1.1.27.0: Reals - welcher Boss heute noch einen wirft (modules/reals.lua).
+    { key = "reals", label = "Reals (täglich)" },
     { key = "rep",  label = "Ruf" },
 }
 
@@ -1249,6 +1251,30 @@ function EG.Lines(cat)
                     if DP and DP.Select then DP.Select(d.id) end
                 end } }
         end
+    elseif cat == "reals" then
+        local RL = WeintCodex.Reals
+        if not RL then return out end
+        for _, e in ipairs(RL.ByDungeon()) do
+            local d = EG.DungeonById(e.id)
+            local n = #e.bosses
+            local sub
+            if e.unknown > 0 then
+                sub = n .. (n == 1 and " Boss" or " Bosse") .. " · heute: Stand unbekannt"
+            elseif e.open == 0 then
+                sub = "heute alle " .. n .. " besiegt"
+            else
+                sub = e.open .. " von " .. n .. " werfen heute noch einen"
+            end
+            out[#out + 1] = { key = "reals:" .. e.id, name = d and EG.DungeonName(d) or e.id, sub = sub,
+                color = (e.unknown > 0 and "textMuted") or (e.open > 0 and "accent") or "success",
+                reals = e, go = { text = "Zum Dungeon", fn = function() EG.GoDungeon(e.id) end } }
+        end
+        local wares = RL.Wares()
+        if #wares > 0 then
+            out[#out + 1] = { key = "reals:vendor", name = "Händler in Beutebucht",
+                sub = #wares .. " Angebote · du hast " .. (RL.Count() and tostring(RL.Count()) or "?"),
+                color = "textNormal", realsVendor = true }
+        end
     elseif cat == "rep" then
         local BP = WeintCodex.BooksPage
         for _, e in ipairs(EG.Factions()) do
@@ -1287,6 +1313,12 @@ local function SidebarItems()
             return { text = d .. "/" .. #p, color = (#p > 0 and d == #p) and "success" or "accent" }
         end)(),
     }
+    local RL = WeintCodex.Reals
+    if RL then
+        local open, _, total = RL.Today()
+        status.reals = { text = open and (open .. "/" .. total) or "?",
+                         color = (open and open > 0) and "accent" or "textMuted" }
+    end
     local t5 = EG.Tier05()
     if t5 then
         status.t05 = { text = (t5.known and t5.done or "?") .. "/" .. t5.total,
@@ -1417,6 +1449,43 @@ function EG.Inspector(line)
             blocks[#blocks + 1] = { type = "text", text = "Der Dungeon braucht einen Schlüssel: " .. (ItemName(line.needKey.item) or ("Gegenstand " .. line.needKey.item))
                 .. (EG.Owned(line.needKey.item) == true and " – hast du." or " – fehlt dir. Den Weg dahin zeigt der „Fahrplan“.") }
         end
+    elseif line.reals then
+        local e = line.reals
+        local d = EG.DungeonById(e.id)
+        local names = {}
+        for _, b in ipairs(d and d.bosses or {}) do names[b.id] = b.name end
+        local items = {}
+        for _, b in ipairs(e.bosses) do
+            items[#items + 1] = { label = names[b.boss] or b.boss,
+                value = (b.today == true and "heute besiegt") or (b.today == false and "wirft heute einen") or "?",
+                labelColor = b.today == true and "textMuted" or "textNormal",
+                valueColor = (b.today == true and "green") or (b.today == false and "accent") or "textDim" }
+        end
+        blocks[#blocks + 1] = { type = "list", title = "Bosse", items = items }
+        local seen, listed = 0, 0
+        for _, b in ipairs(e.bosses) do
+            if b.seen then seen = seen + 1 end
+            if b.listed then listed = listed + 1 end
+        end
+        blocks[#blocks + 1] = { type = "text", text = "Welche Bosse einen werfen: von Spielern gesammelt"
+            .. (seen > 0 and ("; bei " .. seen .. " von dir gesehen") or "")
+            .. (listed < #e.bosses and ("; " .. (#e.bosses - listed) .. " nur von dir gesehen") or "")
+            .. ". „Heute besiegt“ zählt je Charakter bis zum täglichen Neustart." }
+    elseif line.realsVendor then
+        local RL = WeintCodex.Reals
+        local items = {}
+        for _, w in ipairs(RL and RL.Wares() or {}) do
+            items[#items + 1] = { label = ItemName(w.item) or ("lädt … (" .. w.item .. ")"),
+                value = w.cost and (w.cost .. (w.read and "" or " ~")) or "?",
+                valueColor = w.read and "accent" or "textDim" }
+        end
+        local count = RL and RL.Count()
+        blocks[#blocks + 1] = { type = "rows", rows = {
+            { label = "Wo", value = "Pix Xizzix, Beutebucht" },
+            { label = "Du hast", value = count and tostring(count) or "unbekannt" },
+        }}
+        blocks[#blocks + 1] = { type = "list", title = "Angebote (Preis in Reals)", items = items }
+        blocks[#blocks + 1] = { type = "text", text = "„~“: von Spielern gesammelt. Ohne „~“: so beim Händler gelesen – sprich einmal mit ihm, dann stimmen alle." }
     elseif line.entry and line.entry.quests then
         local items = {}
         for _, q in ipairs(line.entry.quests) do
@@ -1539,6 +1608,8 @@ function EG.Show()
         goal = "Dungeons, deren Stufenbereich bis mindestens " .. EG.MIN_DUNGEON .. " reicht, mit dem Stand ihrer Quests."
     elseif EG.cat == "rep" then
         goal = "Fraktionen mit Belohnungen beim Rüstmeister – Klick: alle Belohnungen."
+    elseif EG.cat == "reals" then
+        goal = "Einige Endgame-Bosse werfen einmal am Tag einen Real – welche heute noch einen werfen (je Charakter), und was der Händler in Beutebucht dafür hat."
     end
     f.Goal:SetText(goal)
 

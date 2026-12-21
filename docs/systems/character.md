@@ -574,6 +574,23 @@ Nächstes“). Wer schon 60 ist, bekommt den Kasten einmal je Charakter beim
 Einloggen (`SavedData.endgame.greeted`), ohne Feuerwerk. `/wc feuerwerk`
 spielt beides ab.
 
+- **Reals (täglich)** (seit 1.1.27.0, `modules/reals.lua`, Bestand
+  `data/reals.lua` **erzeugt** von `.github/scripts/import_reals.py`):
+  einige Endgame-Bosse werfen einmal am Tag einen „Tarnished Undermine Real“
+  (Währung 3469, Gegenstand 226404), Pix Xizzix in Beutebucht nimmt sie. Je
+  Dungeon: wie viele Bosse heute noch einen werfen – je Charakter, aus
+  `ENCOUNTER_END` mit Erfolg bis zum täglichen Neustart
+  (`C_DateAndTime.GetSecondsUntilDailyReset`; ohne ihn „Stand unbekannt“, nie
+  „offen“). Welche Bosse einen werfen, ist **umstritten** (Naowh nennt feste
+  56, OneForAll lernt aus der Beute, Anleitungen sagen „ab Bossstufe 52“ oder
+  „55“): die Liste ist Naowhs (`community`), dazu was WeintCodex selbst sieht –
+  steigt die Währung höchstens `R.LEARN_WINDOW` (300 s) nach einem Sieg, wirft
+  dieser Boss einen (`SavedData.reals.seen`, ganzes Konto; ein Boss außerhalb
+  der Liste kommt so dazu). Preise aus Naowh und OneForAll, nur wo sie sich
+  nicht widersprechen („~“); was der Händler selbst zeigt (`MERCHANT_SHOW`,
+  `SavedData.reals.costs`), geht vor. Wie viele man hat: Währung + Gegenstand
+  vom Client, sonst unbekannt – nie 0. Namen der Angebote vom Client.
+
 ## Entdecken: Bücher und Gemütlicher Schlafsack
 
 **Seit 1.5.0.0** heißt der Eintrag in der Navigation „Entdecken“ (Kennung

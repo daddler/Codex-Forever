@@ -9,6 +9,23 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.27.0] – 2026-12-21
+
+Update_21_12: neue Fassungen der Datenquellen (Naowh Forever 2.6.1, AtlasLootClassic 1.7.4, Crafter's Journal 0.80.6, OneForAll 6.19.1, MapUtils 1.10.77, WhatsTraining 12.1.1) mit allen Importern neu eingelesen.
+
+### Neu
+- **Undermine Reals** (Endgame, Reiter „Reals (täglich)“, `modules/reals.lua`): je Dungeon, welche Bosse heute noch einen Real werfen – je Charakter aus `ENCOUNTER_END` bis zum täglichen Neustart, ohne Neustart-Zeit „Stand unbekannt“. Bossliste aus Naowh Forever (`data/reals.lua`, erzeugt von `.github/scripts/import_reals.py`, `community`); was WeintCodex selbst sieht (Währung steigt bis 5 Minuten nach einem Sieg), geht vor und ergänzt die Liste. Händler Pix Xizzix (Beutebucht): Preise aus Naowh und OneForAll, wo sie übereinstimmen; beim Händler Gelesenes geht vor. Zahl der Reals aus Währung + Gegenstand, unbekannt ≠ 0.
+
+### Geändert
+- **Raidbeute:** AtlasLoot 1.7.4 ordnet die Beute von Barrow Deeps und Hyjal selbst je Boss zu; OneForAll muss nichts mehr nachtragen. 278943 steht jetzt bei Del'lynar Songwood (vorher Sonya), Umbrinoth hat seine ganze Liste, Onyxia drei Classic-Teile mehr.
+- Neu erzeugt: Dropchancen und Bossnummern (Naowh, Build 1.60.2.71567; ein Teil mehr bei General Drakkisath), Rezeptherkunft, Rufbelohnungen, Truhen, Questdatenbank-Abgleich, Skyborne-Orte.
+
+### Entfernt
+- Acht neue Forever-Rezepte (u. a. Prowler Steak, Grand Lobster Banquet, Crusader's Knapsack): Crafter's Journal 0.80.6 führt sie nicht mehr; Naowh nennt sie mit Herkunft „unbekannt“ und ohne Namen – ohne Namen kein Eintrag.
+
+### Nicht übernommen
+- „Biome“ aus Naowh Forever 2.6.0 (neue Funktion ohne Bestand in Codex), DungeonNav 2.9.6 und ForeverDungeonJournal 3.0.14 (keine Lizenz), ProfessionMaster 7.3.12 (nur Code).
+
 ## [1.1.26.0] – 2026-12-19
 
 Rückmeldung eines Spielers zu den Profilen der Oberfläche: „Wenn ich den Kopie-Button klicke, legt er Profile an, die ich nicht auswählen kann, und individuelle Namen scheinen auch nicht möglich.“

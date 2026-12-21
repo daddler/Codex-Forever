@@ -13474,9 +13474,12 @@ do
             seen[k] = true
         end
         assert(ribs.learn == 180, "Raptorrippchen ab " .. tostring(ribs.learn))
+        -- 1.1.27.0: Crafter's Journal 0.80.6 strich acht neue Forever-Rezepte
+        -- (darunter das Grosse Hummerbankett); Naowh nennt ihre Herkunft
+        -- "unbekannt" und keinen Namen - ohne Namen kein Eintrag.
         local found = false
         for _, r in ipairs(PRO.Recipes("cooking")) do if r.spell == 1225763 then found = true end end
-        assert(found, "Grosses Hummerbankett fehlt")
+        assert(not found, "Grosses Hummerbankett ohne zweite Quelle")
         local src = io.open((arg and arg[1] or ".") .. "/modules/professions.lua"):read("*a")
         assert(src:find("if child ~= page then child:Hide() end", 1, true), "Berufe-Seite versteckt sich selbst")
     end)
@@ -36678,6 +36681,98 @@ do
     WeintCodex.SavedData.sim = savedSim
     AP.Store, AP.Lookup, AS.mode = savedStore, savedLookup, savedMode
     Check(ok, "Sim Phase 4: gemessen vor geschätzt, Reiter Ausrüstung mit Limit je Platz, Kandidaten nur für Schaden"
+        .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.27.0: Undermine Reals (modules/reals.lua, Endgame-Reiter "Reals").
+do
+    local G = _G
+    local RL, EG = WeintCodex.Reals, WeintCodex.Endgame
+    local names = { "C_DateAndTime", "C_CurrencyInfo", "GetItemCount", "C_Item", "time",
+                    "GetMerchantNumItems", "GetMerchantItemLink", "GetMerchantItemCostInfo", "GetMerchantItemCostItem" }
+    local saved = {}
+    for i, n in ipairs(names) do saved[i] = G[n] end
+    local sd = WeintCodex.SavedData
+    local savedStore = sd.reals
+    local ok, err = pcall(function()
+        sd.reals = nil
+        local D = WeintCodex.RealsData
+        assert(D and #D.BOSSES >= 50 and D.CURRENCY == 3469 and D.SOURCE.kind == "community", "Bestand fehlt")
+        for _, b in ipairs(D.BOSSES) do
+            assert(EG.DungeonById(b[1]), "Dungeon unbekannt: " .. b[1])
+        end
+        local now = 1000000
+        G.time = function() return now end
+        -- Ohne Neustart-Zeit: unbekannt, nie "offen".
+        G.C_DateAndTime = nil
+        assert(RL.KilledToday(234) == nil, "Tag unbekannt, aber Stand gemeldet")
+        local open, _, total = RL.Today()
+        assert(open == nil and total == #D.BOSSES, "ohne Tag offen gezaehlt")
+        -- Mit Neustart in 2 Stunden: alles offen.
+        local resetAt = now + 7200
+        G.C_DateAndTime = { GetSecondsUntilDailyReset = function()
+            local l = (resetAt - now) % 86400
+            return l == 0 and 86400 or l
+        end }
+        open = RL.Today()
+        assert(open == #D.BOSSES, "nicht alles offen: " .. tostring(open))
+        -- Sieg ueber Fineous (234): heute besiegt; ein Fehlversuch zaehlt nicht.
+        RL.OnEncounterEnd(232, 0)
+        assert(RL.KilledToday(232) == false, "Wipe als Sieg gezaehlt")
+        RL.OnEncounterEnd(234, 1)
+        assert(RL.KilledToday(234) == true, "Sieg nicht gezaehlt")
+        assert(RL.Today() == #D.BOSSES - 1, "Summe nach dem Sieg")
+        -- Waehrung steigt kurz danach: gesehen (ganzes Konto).
+        RL.OnCurrency(3469, 1)
+        assert(sd.reals.seen[234] == true, "Real nicht dem Boss zugeordnet")
+        -- Ein Boss ausserhalb der Liste, der einen wirft: kommt dazu.
+        local extra
+        for enc, e in pairs(WeintCodex.BossIds.ENCOUNTER) do
+            local listed = false
+            for _, b in ipairs(D.BOSSES) do if b[3] == enc then listed = true end end
+            if not listed then extra = enc break end
+        end
+        RL.OnEncounterEnd(extra, 1)
+        RL.OnCurrency(3469, 1)
+        local found
+        for _, b in ipairs(RL.Bosses()) do if b.enc == extra then found = b end end
+        assert(found and found.listed == false and found.seen == true, "gesehener Boss fehlt")
+        -- Spaeter als das Fenster: niemandem zugeordnet.
+        RL.OnEncounterEnd(232, 1)
+        now = now + RL.LEARN_WINDOW + 1
+        RL.OnCurrency(3469, 1)
+        assert(not sd.reals.seen[232], "spaeten Real zugeordnet")
+        -- Am naechsten Tag ist alles wieder offen.
+        now = now + 7200
+        assert(RL.KilledToday(234) == false, "Neustart nicht beachtet")
+        -- Zahl: unbekannt ohne Antwort, sonst Waehrung + Gegenstand.
+        G.C_CurrencyInfo, G.GetItemCount, G.C_Item = nil, nil, nil
+        assert(RL.Count() == nil, "unbekannte Zahl als 0")
+        G.C_CurrencyInfo = { GetCurrencyInfo = function(id) if id == 3469 then return { quantity = 7 } end end }
+        G.GetItemCount = function(id) if id == 226404 then return 2 end return 0 end
+        assert(RL.Count() == 9, "Zahl: " .. tostring(RL.Count()))
+        -- Preise: Sammlung mit "~", beim Haendler gelesen ohne.
+        local c, read = RL.Cost(272393)
+        assert(c == 100 and read == false, "Preis aus der Sammlung")
+        G.GetMerchantNumItems = function() return 1 end
+        G.GetMerchantItemLink = function() return "|cff|Hitem:272393:::|h[x]|h|r" end
+        G.GetMerchantItemCostInfo = function() return 1 end
+        G.GetMerchantItemCostItem = function() return nil, 90, "|cff|Hcurrency:3469|h[Real]|h|r" end
+        assert(RL.ReadMerchant() == 1, "Haendler nicht gelesen")
+        c, read = RL.Cost(272393)
+        assert(c == 90 and read == true, "gelesener Preis geht nicht vor")
+        -- Endgame: Reiter mit Zeilen je Dungeon und dem Haendler.
+        local lines = EG.Lines("reals")
+        assert(#lines >= 6 and lines[#lines].realsVendor, "Zeilen fehlen: " .. #lines)
+        local blocks = EG.Inspector(lines[1])
+        assert(blocks[2] and blocks[2].type == "list" and #blocks[2].items > 0, "Bosse rechts fehlen")
+        local hasCat = false
+        for _, cat in ipairs(EG.CATS) do if cat.key == "reals" then hasCat = true end end
+        assert(hasCat, "Reiter fehlt")
+    end)
+    for i, n in ipairs(names) do G[n] = saved[i] end
+    sd.reals = savedStore
+    Check(ok, "Reals: heute je Charakter, unbekannt ohne Tag, Gesehenes geht vor, Haendlerpreis vor Sammlung"
         .. (ok and "" or (": " .. tostring(err))))
 end
 

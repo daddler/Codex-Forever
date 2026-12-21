@@ -3,7 +3,7 @@
 ## Notes: Raid Guide & Intelligence System — Forever Edition
 ## Author: Fabian
 ## IconTexture: Interface\AddOns\WeintCodex\media\ui\logo_64
-## Version: 1.1.26.0
+## Version: 1.1.27.0
 ## SavedVariables: WeintCodex_SavedData, WeintCompanionDB, WeintCompanionInboxDB, WeintCodex_WhispersAccount
 ## SavedVariablesPerCharacter: WeintCodex_Whispers, WeintCodex_Backup
 
@@ -233,6 +233,8 @@ data/questspots_nf.lua
 data/attunements.lua
 # Tier-0.5-Questreihe (erzeugt, community), gelesen von modules/endgame.lua (1.0.10.0).
 data/tier05.lua
+# Undermine Reals (erzeugt, community), gelesen von modules/reals.lua (1.1.27.0).
+data/reals.lua
 data/fieldjournal.lua
 data/reprewards.lua
 data/talenttrees.lua
@@ -310,6 +312,7 @@ modules/books.lua
 modules/reppage.lua
 # Endgame: Einstimmungen, Tier 0, Dungeons ab 55, Ruf (1.0.10.0).
 modules/weeklyshare.lua
+modules/reals.lua
 modules/endgame.lua
 # Stufe 60: Feuerwerk und Begruessung (1.0.10.0).
 modules/fireworks.lua

@@ -5,7 +5,7 @@
 -- neu erzeugen. Ergaenzt data/dungeon_journal.lua und den Abgleich mit
 -- ForeverGuide (data/dungeon_journal_fg.lua) ueber J.MergeNaowh().
 --
--- Stand: Daten des Addons vom 15 Dec 2026, Client-Build 1.60.2.71347.
+-- Stand: Daten des Addons vom 19 Dec 2026, Client-Build 1.60.2.71567.
 -- HERKUNFT (nur fuer Betreuer): Beute und Dropchancen von Wowhead Forever
 -- und wowsrc.com, Bosse und Stufen aus den Clienttabellen, "noch nicht im
 -- Spiel" aus ItemSparse und dem, was der Server schickt. Im Spiel steht nur
@@ -1855,6 +1855,7 @@ J.NF_LOOT = {
             { 12592, "Blackblade of Shahram", "Zweihändig, Schwert", 4, chance = 2 },
             { 15730, "Pattern: Red Dragonscale Breastplate", "Lederverarbeitung (Muster)", nil },
             { 13519, "Recipe: Flask of the Titans", "Alchemie (Rezept)", nil },
+            { 278476, nil, nil, nil },
         },
         goraluk_anvilcrack = {
             { 13498, "Handcrafted Mastersmith Leggings", "Beine, Platte", 3, chance = 28 },
