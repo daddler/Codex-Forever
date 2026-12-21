@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.27.1] – 2026-12-21
+
+### Behoben
+- **Chat-Knöpfe, Fehlermeldung ohne Fehler** (Meldung einer Spielerin: „Knöpfe oben rechts im Chat verdeckt von (Rahmen) (FULLSCREEN_DIALOG) – nicht angehoben“, nach einem einzigen Klick): Über Schicht HIGH liegen Menüs und Dialoge – hier sehr wahrscheinlich das Menü des Spiels, das ein Chat-Knopf selbst geöffnet hatte (namenlos, ohne Eltern, FULLSCREEN_DIALOG/521). Ein sichtbares Menü oder ein Dialog über der Knopfleiste wird nicht mehr gemeldet; gemeldet wird dort nur noch ein leerer Rahmen (unsichtbar, durchsichtig oder ohne Inhalt – ein Klickfänger), der auch den nächsten Klick binnen 10 Sekunden fängt. „Derselbe Rahmen“ heißt jetzt derselbe Rahmen, nicht derselbe Name (namenlose hießen alle „(Rahmen)“). Das Protokoll nennt zusätzlich Art, Größe, Sichtbarkeit, Durchsichtigkeit und Eltern des verdeckenden Rahmens.
+
 ## [1.1.27.0] – 2026-12-21
 
 Update_21_12: neue Fassungen der Datenquellen (Naowh Forever 2.6.1, AtlasLootClassic 1.7.4, Crafter's Journal 0.80.6, OneForAll 6.19.1, MapUtils 1.10.77, WhatsTraining 12.1.1) mit allen Importern neu eingelesen.

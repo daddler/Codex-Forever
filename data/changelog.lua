@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.27.1",
+        date    = "21.12.2026",
+        notes   = {
+            "|cff7C6CFFKeine falsche Fehlermeldung mehr am Chat|r: Liegt ein Menü des Spiels über den Knöpfen oben rechts im Chat – etwa das, das ein Chat-Knopf gerade selbst geöffnet hat –, gehört der Klick dem Menü. WeintCodex meldet das nicht mehr als Fehler.",
+        },
+    },
+    {
         version = "1.1.27.0",
         date    = "21.12.2026",
         notes   = {

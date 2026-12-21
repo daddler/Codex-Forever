@@ -14352,11 +14352,33 @@ do
         -- Derselbe Rahmen faengt wieder: gemeldet.
         CH.OnMouseDown()
         assert(#reported == 1 and reported[1]:find("IrgendeinRahmen", 1, true), "verdeckt nicht gemeldet")
-        -- Ueber Menues/Dialoge nie: gemeldet, nicht angehoben.
+        -- Ueber Menues/Dialoge nie anheben. 1.1.27.1 (Meldung "verdeckt von
+        -- (Rahmen) (FULLSCREEN_DIALOG)" nach einem Klick): ein sichtbares
+        -- Menue darueber ist richtig so - nie gemeldet, auch nicht zweimal.
         CH.buttonCovered = nil
-        G.GetMouseFoci = function() return { Fake("EinMenue", "FULLSCREEN_DIALOG", 5) } end
+        local menu = Fake(nil, "FULLSCREEN_DIALOG", 521)
+        menu.GetParent = function() return nil end
+        menu.GetObjectType = function() return "Frame" end
+        menu.IsVisible = function() return true end
+        menu.GetNumRegions = function() return 4 end
+        menu.GetNumChildren = function() return 3 end
+        G.GetMouseFoci = function() return { menu } end
         CH.OnMouseDown()
-        assert(row:GetFrameStrata() == "HIGH" and #reported == 2, "ueber ein Menue gehoben")
+        CH.OnMouseDown()
+        assert(row:GetFrameStrata() == "HIGH" and #reported == 1, "sichtbares Menue gemeldet oder darueber gehoben")
+        assert(CH.DescribeCover(menu):find("Eltern keine", 1, true), "Beschreibung: " .. CH.DescribeCover(menu))
+        -- Ein leerer Faenger (keine Bilder, keine Kinder), der auch den
+        -- naechsten Klick faengt: gemeldet - erst beim zweiten.
+        CH.buttonCovered = nil
+        local catcher = Fake(nil, "FULLSCREEN_DIALOG", 5)
+        catcher.GetNumRegions = function() return 0 end
+        catcher.GetNumChildren = function() return 0 end
+        G.GetMouseFoci = function() return { catcher } end
+        CH.OnMouseDown()
+        assert(#reported == 1, "leerer Faenger schon beim ersten Klick gemeldet")
+        CH.OnMouseDown()
+        assert(row:GetFrameStrata() == "HIGH" and #reported == 2 and reported[2]:find("leer", 1, true),
+            "leerer Faenger nicht gemeldet")
         assert(#CH.ButtonLines() >= 2, "Stand der Knoepfe fehlt")
         CH.buttonCovered = nil
         G.GeneralDockManager, G.GetMouseFoci, ER.Record, ER.Announce = saved[1], saved[2], saved[3], saved[4]

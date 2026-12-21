@@ -664,19 +664,94 @@ function CH.OnMouseDown()
     if type(top) ~= "table" then return end           -- Luecke zwischen den Knoepfen
     CH.buttonStats.covered = CH.buttonStats.covered + 1
     local name = FrameName(top)
-    CH.Log(string.format("Knopfleiste verdeckt von %s (%s/%d), Leiste %s/%d", name, StrataOf(top), LevelOf(top),
-        StrataOf(tabrow), LevelOf(tabrow)))
-    if CH.buttonCovered == name then
+    CH.Log(string.format("Knopfleiste verdeckt von %s (%s/%d), Leiste %s/%d; %s", name, StrataOf(top), LevelOf(top),
+        StrataOf(tabrow), LevelOf(tabrow), CH.DescribeCover(top)))
+    -- Derselbe Rahmen (nicht derselbe Name - namenlose heissen alle
+    -- "(Rahmen)") faengt den naechsten Klick binnen CH.AGAIN_WINDOW Sekunden:
+    -- erst dann ist es ein Fehler.
+    local now = (type(_G.GetTime) == "function" and K.Plain(_G.GetTime())) or 0
+    local again = CH.buttonCovered == top and (now - (CH.buttonCoveredAt or 0)) <= CH.AGAIN_WINDOW
+    CH.buttonCovered, CH.buttonCoveredAt = top, now
+    -- 1.1.27.1 (Meldung: "verdeckt von (Rahmen) (FULLSCREEN_DIALOG) – nicht
+    -- angehoben", ein einziger Klick): ueber Schicht HIGH liegen Menues und
+    -- Dialoge - meist das Menue des Spiels, das ein Chat-Knopf eben selbst
+    -- geoeffnet hat und das ueber den Knoepfen haengt. Der Klick gehoert dann
+    -- dem Menue, und das ist richtig so: ein sichtbares Menue oder ein Dialog
+    -- wird nie gemeldet. Gemeldet wird nur ein Rahmen, der nichts zeigt
+    -- (unsichtbar, durchsichtig oder ohne Inhalt - ein Klickfaenger) und
+    -- auch den naechsten Klick faengt.
+    if CH.STRATA[StrataOf(top)] > CH.STRATA[CH.LIFT_MAX] then
+        if not CH.LooksEmpty(top) then
+            CH.Log("Menü oder Dialog liegt über der Knopfleiste – richtig so, nicht angehoben, nicht gemeldet")
+        elseif again then
+            CH.FailButtons("Knöpfe oben rechts im Chat verdeckt von " .. name .. " (" .. StrataOf(top) .. ", leer) – nicht angehoben")
+        else
+            CH.Log("Leerer Rahmen über der Knopfleiste – gemeldet, wenn er auch den nächsten Klick fängt")
+        end
+        return
+    end
+    if again then
         CH.FailButtons("Knöpfe oben rechts im Chat verdeckt von " .. name .. " – Anheben hilft nicht")
         return
     end
-    CH.buttonCovered = name
     if CH.LiftTabRow(top) then
         CH.buttonStats.lifted = CH.buttonStats.lifted + 1
         CH.Log("Knopfleiste angehoben auf " .. StrataOf(tabrow) .. "/" .. LevelOf(tabrow) .. " – nächster Klick sollte gehen")
     else
         CH.FailButtons("Knöpfe oben rechts im Chat verdeckt von " .. name .. " (" .. StrataOf(top) .. ") – nicht angehoben")
     end
+end
+
+CH.AGAIN_WINDOW = 10
+
+-- Zeigt der Rahmen nichts? Unsichtbar, (fast) durchsichtig oder ganz ohne
+-- Bilder und Kinder - so sieht ein Klickfaenger aus, kein Menue.
+function CH.LooksEmpty(f)
+    local function Num(method)
+        local fn = f[method]
+        if type(fn) ~= "function" then return nil end
+        local ok, v = pcall(fn, f)
+        v = ok and K.Plain(v) or nil
+        return v
+    end
+    local vis = Num("IsVisible")
+    if vis == false then return true end
+    local alpha = Num("GetEffectiveAlpha")
+    if type(alpha) == "number" and alpha < 0.05 then return true end
+    local regions, children = Num("GetNumRegions"), Num("GetNumChildren")
+    return regions == 0 and children == 0
+end
+
+-- Was ist der verdeckende Rahmen? Art, Groesse, sichtbar, Eltern - damit eine
+-- Meldung sagt, ob es ein Menue, ein Dialog oder ein unsichtbarer Faenger war.
+function CH.DescribeCover(f)
+    local function Call(method, ...)
+        local fn = f[method]
+        if type(fn) ~= "function" then return nil end
+        local ok, a, b = pcall(fn, f, ...)
+        if not ok then return nil end
+        return K.Plain(a), K.Plain(b)
+    end
+    local parts = {}
+    local kind = Call("GetObjectType")
+    parts[#parts + 1] = type(kind) == "string" and kind or "?"
+    local w, h = Call("GetWidth"), Call("GetHeight")
+    if type(w) == "number" and type(h) == "number" then
+        parts[#parts + 1] = string.format("%dx%d", math.floor(w + 0.5), math.floor(h + 0.5))
+    end
+    local vis = Call("IsVisible")
+    if type(vis) == "boolean" then parts[#parts + 1] = vis and "sichtbar" or "unsichtbar" end
+    local alpha = Call("GetEffectiveAlpha")
+    if type(alpha) == "number" and alpha < 0.99 then parts[#parts + 1] = string.format("Alpha %.2f", alpha) end
+    local chain, p = {}, f
+    for _ = 1, 4 do
+        local ok, parent = pcall(function() return p.GetParent and p:GetParent() end)
+        if not ok or type(parent) ~= "table" then break end
+        chain[#chain + 1] = FrameName(parent)
+        p = parent
+    end
+    parts[#parts + 1] = "Eltern " .. (#chain > 0 and table.concat(chain, " < ") or "keine")
+    return table.concat(parts, ", ")
 end
 
 function CH.FailButtons(reason)
