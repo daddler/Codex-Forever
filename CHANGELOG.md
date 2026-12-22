@@ -13,6 +13,7 @@ nicht zusammen.
 
 ### Geändert
 - **Gruppenbuffs von allen** (Wunsch): HoT-Felder mit Arkaner Intelligenz, Machtwort: Seelenstärke, Göttlichem Willen, Schattenschutz oder Mal der Wildnis (samt Gruppenfassung) zeigen den Buff unabhängig davon, wer ihn gewirkt hat (`GF.FROM_ANYONE`, `GF.HotFilter`: `HELPFUL` statt `HELPFUL|PLAYER`). HoTs und Segen bleiben die eigenen. Der Tooltip des Rahmens nennt dieselben Buffs, nichts doppelt.
+- Schattenschutz steht beim Priester jetzt in der Auswahl der HoT-Felder (`GF.CLASS_HOTS`); bisher war er dort nicht wählbar.
 
 ## [1.1.30.2] – 2026-12-23
 

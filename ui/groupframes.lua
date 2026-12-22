@@ -128,7 +128,7 @@ local defaults = {
 -- Zaubers zaehlen (Rangketten aus data/trainer.lua). Vorschlaege je Klasse:
 -- Zaubernummern aus Classic (Art classic); der Name kommt vom Client.
 GF.CLASS_HOTS = {
-    PRIEST  = { 139, 17, 6346, 1243, 14752 },
+    PRIEST  = { 139, 17, 6346, 1243, 14752, 976 },
     DRUID   = { 774, 8936, 1126, 467, 29166 },
     PALADIN = { 1022, 6940, 1044, 19740, 19742, 20217 },
     MAGE    = { 1459, 1008, 604, 130 },

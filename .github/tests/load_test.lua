@@ -1920,6 +1920,9 @@ do
             _G.UnitClass = function() return class, class end
             for base, ids in pairs(want) do
                 local s = GF.RankSet(base)
+                local pick = false
+                for _, it in ipairs(GF.HotItems(1)) do pick = pick or it.value == base end
+                assert(pick, class .. ": " .. base .. " nicht auswaehlbar")
                 for _, x in ipairs(ids) do assert(s[x], class .. ": " .. base .. " ohne " .. x) end
             end
         end
