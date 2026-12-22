@@ -29957,10 +29957,12 @@ do
         _G.UnitGUID = function() return nil end
         _G.UnitIsUnit = function(a, b) return a == "target" and b == "boss1" end
         _G.UnitIsBossMob = nil
+        BT.EndFight()
         BM.fight = { codex = { dungeon = "the_stockade", boss = "targorr" } }
         local c, key = BT.FromGame()
         assert(c and c.boss == "targorr" and key == "enc:the_stockade/targorr", "Bossrahmen + Encounter")
         BM.fight = nil
+        _G.UnitIsUnit = function() return false end
         local c2 = BT.FromGame()
         assert(not c2 and BT.last == "Spiel sagt nicht, ob Boss", "ohne Kampf nichts geraten: " .. tostring(BT.last))
         _G.UnitIsBossMob = function() return false end
@@ -36097,15 +36099,15 @@ do
         assert(found, "Targorr fehlt")
         assert(BTg.Candidates(34, 70) == 0, "Kandidat bei falscher Stufe")
         assert(BTg.BossName("the_stockade", "targorr"), "kein deutscher Name")
-        local oldF, oldB = DPx.OnFloor, DPx.Bounds
-        DPx.Bounds = function() return { 0, 100, 0, 100 } end
-        DPx.OnFloor = function() return 0.5, 0.5 end
+        local oldG = DPx.Get
         BTg.probe.n = BTg.Candidates(34, 24)
+        local px, py = WeintCodex.UIDungeonMap.PinWorld(34, BTg.probe.cands[1])
+        DPx.Get = function() return px + 10, py, 0 end
         local p = BTg.Near(34)
         assert(p and p[2] == "targorr", "nahe an Targorr nicht erkannt")
-        DPx.OnFloor = function() return 0.95, 0.95 end
+        DPx.Get = function() return px + 100, py, 0 end
         assert(BTg.Near(34) == nil, "fern trotzdem erkannt")
-        DPx.OnFloor, DPx.Bounds = oldF, oldB
+        DPx.Get = oldG
         DPx.holders.map = true
         DPx.Release("bosstarget")
         assert(DPx.holders.map, "Release nahm der Karte die Messung")
@@ -36113,6 +36115,143 @@ do
         assert(next(DPx.holders) == nil, "Stop raeumt Halter nicht")
     end)
     Check(ok, "Dungeons: Boss im Ziel ueber die eigene Lage" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.29.0: der Tipp beim Anvisieren - Merkmale, langer Atem, neue Dungeons,
+-- Kampfbeginn ohne Bosskaempfe.
+do
+    local BT, DPx, DR = WeintCodex.UIBossTarget, WeintCodex.UIDungeonPos, WeintCodex.UIDungeonRun
+    local names = { "UnitExists", "UnitName", "UnitGUID", "UnitIsPlayer", "UnitCanAttack", "UnitIsDead", "UnitLevel",
+        "UnitClassification", "UnitCreatureType", "UnitSex", "UnitClass", "UnitIsBossMob", "UnitIsUnit", "IsInInstance",
+        "GetInstanceInfo", "GetTime", "UnitAffectingCombat" }
+    local old = {}
+    for _, n in ipairs(names) do old[n] = _G[n] end
+    local BM, oActive, oFight = WeintCodex.UIBossMod, WeintCodex.UIKit.IsActive, WeintCodex.UIBossMod.fight
+    local oGet, oHold, oRel, oKilled = DPx.Get, DPx.Hold, DPx.Release, DR.Killed
+    local ok, err = pcall(function()
+        local mob, inst, now, has = {}, 34, 1000, true
+        local function T(l, c, k, s, cl) mob.l, mob.c, mob.k, mob.s, mob.cl = l, c, k, s, cl end
+        _G.UnitExists = function(u) return u == "target" and has end
+        _G.UnitName = function() return nil end
+        _G.UnitGUID = function() return nil end
+        _G.UnitIsPlayer = function() return false end
+        _G.UnitCanAttack = function() return true end
+        _G.UnitIsDead = function() return false end
+        _G.UnitAffectingCombat = function() return false end
+        _G.UnitIsBossMob = function() return false end
+        _G.UnitIsUnit = function() return false end
+        _G.UnitLevel = function() return mob.l end
+        _G.UnitClassification = function() return mob.c end
+        _G.UnitCreatureType = function() return nil, mob.k end
+        _G.UnitSex = function() return mob.s end
+        _G.UnitClass = function() return nil, mob.cl end
+        _G.IsInInstance = function() return true, "party" end
+        _G.GetInstanceInfo = function() return "?", "party", 1, "", 5, 0, false, inst end
+        _G.GetTime = function() return now end
+        BM.fight = nil
+        BT.EndFight()
+        local win = function() return _G.WeintCodexBossTarget and _G.WeintCodexBossTarget:IsShown() end
+        local title = function() return _G.WeintCodexBossTarget.title:GetText() end
+        local killed = {}
+        DR.Killed = function(_, d, b) return killed[d .. "/" .. b] or false end
+        DPx.Hold = function() return true end
+        DPx.Release = function() end
+        local x, y
+        DPx.Get = function() return x, y, 0 end
+        local step = BT.probe
+
+        -- Hamhock: einziger Elite seiner Stufe im Verlies - sofort, ohne Lage.
+        T(28, "elite", 7, 1, "PALADIN")
+        BT.Update()
+        assert(win() and title() == BT.BossName("the_stockade", "hamhock"), "Hamhock nicht an seinen Merkmalen erkannt: " .. tostring(BT.last))
+        -- Dieselbe Stufe, aber geheime Art/Klasse: es passt immer noch nur er.
+        T(28, "elite", nil, nil, nil)
+        BT.Update()
+        assert(win(), "geheime Merkmale: " .. tostring(BT.last))
+        -- Liegt er schon, ist es ein anderer.
+        killed["the_stockade/hamhock"] = true
+        BT.Update()
+        assert(not win(), "besiegter Boss vorgeschlagen")
+        killed["the_stockade/hamhock"] = nil
+        -- Targorr sieht aus wie sein Gefolge: nicht geraten, Lage gesucht.
+        T(24, "elite", 7, 2, "WARRIOR")
+        BT.Update()
+        assert(not win() and step.active, "Targorr: geraten oder nicht gesucht: " .. tostring(BT.last))
+        local tx, ty
+        for _, p in ipairs(WeintCodex.DungeonPins[34]) do
+            if p[2] == "targorr" then tx, ty = WeintCodex.UIDungeonMap.PinWorld(34, p) end
+        end
+        x, y = tx + 200, ty
+        for _ = 1, 60 do now = now + 1 BT.ProbeStep() end
+        assert(step.active and not win(), "nach einer Minute aufgegeben")
+        x = tx + 20
+        now = now + 1
+        BT.ProbeStep()
+        assert(win() and not step.active and title() == BT.BossName("the_stockade", "targorr"), "beim Hinlaufen nicht erkannt: " .. BT.LageText())
+        -- Bestaetigt der Kampf es, zaehlt es als Treffer.
+        local r0 = BT.stats.right
+        BT.OnEncounter({ dungeon = "the_stockade", boss = "targorr" })
+        assert(BT.stats.right == r0 + 1, "Treffer nicht gezaehlt")
+        BT.Hide()
+
+        -- Neuer Dungeon ohne Kartengrenzen: Mitte und Lage aus den Bossen.
+        assert(WeintCodex.DungeonPosData.FLOORS[3065] == nil and DPx.Center(3065), "Hallen der Thane ohne Mitte")
+        assert(DPx.Center(2974) == nil, "Mitte ohne Bosspunkte erfunden")
+        inst = 3065
+        local p = WeintCodex.DungeonPins[3065][1]
+        local l = (WeintCodex.DungeonJournal.BOSS_LEVEL[p[1]] or {})[p[2]] or { 18 }
+        T(l[1], "elite", nil, nil, nil)
+        x, y = WeintCodex.UIDungeonMap.PinWorld(3065, p)
+        BT.Update()
+        now = now + 1
+        BT.ProbeStep()
+        assert(win(), "neuer Dungeon: am Boss nicht erkannt: " .. BT.LageText())
+        BT.Hide()
+
+        -- Kampfbeginn ohne das Modul der Bosskaempfe.
+        WeintCodex.UIKit.IsActive = function() return false end
+        inst = 34
+        local id
+        for n, e in pairs(WeintCodex.BossIds.ENCOUNTER) do if e[2] == "hamhock" then id = n end end
+        stub.FireEvent("ENCOUNTER_START", id, nil, 1, 5)
+        assert(win() and title() == BT.BossName("the_stockade", "hamhock"), "Kampfbeginn ohne Bosskämpfe: kein Fenster")
+        T(24, "elite", 7, 2, "WARRIOR")
+        BT.Update()
+        assert(win(), "Add im Ziel nahm das Fenster des Kampfes")
+        stub.FireEvent("ENCOUNTER_END", id, nil, 1, 5, 1)
+        assert(not win(), "Fenster blieb nach dem Kampf stehen")
+
+        -- Schlachtzug: nur der Totenkopf, und nur, wenn einer uebrig ist.
+        inst = 249
+        T(-1, "worldboss", 2, 3, "WARRIOR")
+        BT.Update()
+        assert(win() and title():find("Onyxia", 1, true), "Onyxia nicht erkannt: " .. tostring(BT.last))
+        inst = 2981
+        BT.Update()
+        assert(not win(), "Hyjal: Boss geraten")
+        T(62, "elite", 7, 2, "WARRIOR")
+        inst = 249
+        BT.Update()
+        assert(not win(), "Gefolge als Onyxia")
+
+        -- Ohne Tipp und Faehigkeit sagt das Fenster das - nur fuer echte Bosse.
+        local c = BT.Content({ dungeon = "stratholme", boss = "fras_siabi" }, "Fras Siabi")
+        assert(c and c.tip and #c.abilities == 0, "Boss ohne Tipp: Fenster stumm")
+        assert(#BT.Report() >= 3, "Bericht unvollstaendig")
+        for _, i in ipairs({ 33, 229, 230, 329, 429 }) do
+            local rows = BT.Rows(i)
+            assert(rows.known and #rows.bosses > 0 and #rows.trash > 0, "Merkmale fehlen: " .. i)
+        end
+        has = false
+        BT.Update()
+        assert(not win() and not step.active, "ohne Ziel offen")
+    end)
+    for _, n in ipairs(names) do _G[n] = old[n] end
+    WeintCodex.UIKit.IsActive, BM.fight = oActive, oFight
+    DPx.Get, DPx.Hold, DPx.Release, DR.Killed = oGet, oHold, oRel, oKilled
+    BT.EndProbe() BT.Hide()
+    BT.stats.right, BT.stats.wrong, BT.stats.lastWrong, BT.guess = 0, 0, nil, nil
+    Check(ok, "Bosstipp beim Anvisieren: Merkmale, Suche bis zum Boss, neue Dungeons, Kampfbeginn ohne Bosskämpfe" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.0.17.6: die Tastenzeile des Spiels wird nie beschrieben (Taint beim

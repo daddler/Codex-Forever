@@ -2509,7 +2509,7 @@ function BM.Report()
         BM.stats.castSecret or 0, BM.stats.learnHidden or 0,
         f and string.format(" · in diesem Kampf gelernt: %d", f._casts or 0) or ""))
     local BT = WeintCodex.UIBossTarget
-    add("Fenster beim Anvisieren: " .. tostring(BT and BT.last or "noch kein Ziel gewechselt"))
+    for _, line in ipairs(BT and BT.Report and BT.Report() or {}) do add(line) end
     if not BID.Probe("target").exists then add("Kein Ziel – für den Abgleich einen Boss anvisieren.") end
     return out
 end

@@ -24,6 +24,13 @@ nicht zusammen.
 - Bosskarten: hellere Bilder, Haken und Questzeichen, Eckdaten (`DungeonPages.BossLine`) ab 80 px Höhe.
 
 ### Behoben
+- **Bosstipp beim Anvisieren** (Meldung: „der Tipp geht nicht bei jedem Boss auf, sondern meist erst im Kampf, und auch das nicht immer“, `ui/bosstarget.lua`). In Instanzen verbirgt das Spiel Name und GUID des Ziels; darum:
+  - Die Suche über die eigene Lage gab nach 12 s auf – jetzt läuft sie, solange der Gegner im Ziel ist (höchstens 180 s), und nach dem Kampf mit dem Gefolge erneut.
+  - In den acht neuen Dungeons mit Bosspunkten fand sie nie etwas: keine Kartengrenzen, und Entfernungen nennt das Spiel dort seit 1.60.1.71309 nicht mehr. Mitte und Rahmen kommen jetzt aus der Weltlage der Bosse (`DP.Extent`) – damit geht dort auch die eigene Lage auf dem Lageplan.
+  - Stufe, Rang, Art, Geschlecht und Klasse gegen alle Gegner der alten Instanzen (`data/boss_sigs.lua`, erzeugt von `.github/scripts/import_boss_sigs.py`, `classic`): passt genau ein lebender Boss und sonst niemand, kommt das Fenster sofort. Bestand durchgerechnet: 87 von 265 Bossen sofort, 139 beim Näherkommen, 39 erst im Kampf; kein falscher Boss, kein Gefolge als Boss. Mehrere Treffer: weiter nie geraten.
+  - Beim Kampfbeginn hing das Fenster am Komfort-Modul der Bosskämpfe – jetzt hört es `ENCOUNTER_START` selbst und fragt ohne bekannte Nummer die Bossrahmen.
+  - Bosse ohne Tipp und Fähigkeiten zeigten stumm nichts – jetzt steht das im Fenster.
+  - `/wcui bosse` nennt die gelesenen Merkmale, den Stand der Suche und wie oft die Vorhersage beim Kampfbeginn stimmte.
 - Kennzahlen im Seitenkopf überdeckten sich bei langen Werten („8 + 1 optional“), ebenso „Jetzt lernbar“ und „Dein Gold“ beim Lehrer; der Text im Suchfeld brach um; eine Messzeile in „Beute“ ist entfernt; der Text der Companion-Seite zum Sim stimmte nicht mehr.
 - Quests teilen: keine Antwort des Clients galt als „hat die Quest nicht“.
 

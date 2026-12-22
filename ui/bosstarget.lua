@@ -8,8 +8,19 @@
 -- data/boss_npcs.lua, sonst der Name). Gezeigt wird nur, was der Bestand
 -- kennt: der gesammelte Tipp (J.Tip) und die Faehigkeiten (J.Abilities), deren
 -- Namen allein der Client nennt - kennt er einen Zauber nicht, keine Zeile.
--- Weder Tipp noch Faehigkeit: kein Fenster. Schliessen per X gilt fuer diesen
--- Gegner, bis ein anderes Ziel kommt. Nichts wird gesendet.
+-- Weder Tipp noch Faehigkeit: seit 1.1.29.0 sagt das Fenster genau das (vorher
+-- blieb es stumm weg und sah aus wie ein Fehler). Schliessen per X gilt fuer
+-- diesen Gegner, bis ein anderes Ziel kommt. Nichts wird gesendet.
+--
+-- 1.1.29.0 (Spieler: "der Tipp geht nicht bei jedem Boss auf, meist erst im
+-- Kampf, und auch das nicht immer"). Woran es lag:
+--   * die Suche ueber die eigene Lage gab nach 12 s auf - wer aus der Ferne
+--     anvisierte und dann hinlief, bekam nichts;
+--   * in den neuen Dungeons fand sie nie etwas: keine Kartengrenzen;
+--   * Stufe allein trennt Boss und Gefolge selten - jetzt zaehlen Rang, Art,
+--     Geschlecht und Klasse mit (data/boss_sigs.lua, BT.Fits);
+--   * beim Kampfbeginn hing das Fenster am Modul der Bosskaempfe - war der
+--     Komfort aus, kam es nie. Jetzt hoert es selbst zu.
 -- Schalter: SavedData.bossTargetPopup (ab Werk an), auf der Bossseite.
 --------------------------------------------------
 
@@ -24,6 +35,7 @@ BT.WIDTH = 300
 BT.MAX_ABILITIES = 6
 
 local frame, closedGuid, shownGuid
+local ownFight          -- laufender Bosskampf (eigenes ENCOUNTER_START), Eintrag des Kompendiums
 local Instance, probe -- unten gesetzt (1.1.1.0 nutzt beide schon in BT.FromGame)
 
 local function SD()
@@ -80,8 +92,22 @@ function BT.Content(codex, name)
             if #abil >= BT.MAX_ABILITIES then break end
         end
     end
-    if not tip and #abil == 0 then return nil end
+    if not tip and #abil == 0 then
+        if not BT.Known(codex.dungeon, codex.boss) then return nil end
+        tip = "Zu diesem Boss ist noch kein Tipp gesammelt."
+    end
     return { name = name or codex.de or codex.en or "?", tip = tip, abilities = abil }
+end
+
+-- Steht dieser Boss im Kompendium (Dungeon oder Schlachtzug)?
+function BT.Known(dungeon, boss)
+    for _, S in ipairs({ WeintCodex.DungeonData or {}, WeintCodex.RaidData or {} }) do
+        local d = S.Get and S.Get(dungeon)
+        for _, b in ipairs(d and d.bosses or {}) do
+            if b.id == boss then return true end
+        end
+    end
+    return false
 end
 
 local function Build()
@@ -122,6 +148,11 @@ local function Build()
     f.abil:SetJustifyH("LEFT")
     f.abil:SetTextColor(unpack(C.textMuted))
 
+    f.how = K.NewText(f, 10)
+    f.how:SetWidth(BT.WIDTH - 24)
+    f.how:SetJustifyH("LEFT")
+    f.how:SetTextColor(unpack(C.textMuted))
+
     f:Hide()
     frame = f
     return f
@@ -132,6 +163,11 @@ local function Height(t)
     if type(h) ~= "number" or h <= 0 then h = 14 end
     return h
 end
+
+BT.HOW = {
+    ["sig:"] = "Erkannt an Stufe und Art des Gegners.",
+    ["pos:"] = "Erkannt an Stufe und deinem Standort.",
+}
 
 function BT.Show(content, guid)
     local f = Build()
@@ -156,6 +192,15 @@ function BT.Show(content, guid)
         f.abil:SetText("")
         f.abil:Hide()
     end
+    -- Woran erkannt, wenn das Spiel den Namen nicht nennt (1.1.29.0).
+    local how = type(guid) == "string" and BT.HOW[guid:sub(1, 4)] or nil
+    f.how:SetText(how or "")
+    f.how:SetShown(how ~= nil)
+    if how then
+        f.how:ClearAllPoints()
+        f.how:SetPoint("TOPLEFT", (#content.abilities > 0 and f.abil) or (content.tip and f.tip) or f.title, "BOTTOMLEFT", 0, -8)
+        h = h + 8 + Height(f.how)
+    end
     f:SetHeight(h + 12)
     f:Show()
 end
@@ -177,9 +222,10 @@ function BT.Update()
     -- 1.1.1.0: Name und GUID geheim (Instanz) - was das Spiel trotzdem sagt.
     if not codex then codex, guid = BT.FromGame() end
     -- Im Kampf bleibt das Fenster des Kampfes stehen, auch wenn ein Add ins Ziel kommt.
-    if not codex and BM and BM.fight and type(shownGuid) == "string" and shownGuid:find("^enc:") then return end
+    if not codex and ((BM and BM.fight) or ownFight) and type(shownGuid) == "string" and shownGuid:find("^enc:") then return end
+    -- 1.1.29.0: Stufe, Rang, Art, Geschlecht und Klasse passen auf genau einen.
+    if not codex then codex, guid = BT.FromSig("target") end
     if not codex then
-        closedGuid = nil
         BT.Hide()
         return BT.Probe()
     end
@@ -187,7 +233,7 @@ function BT.Update()
     local name = _G.UnitName and K.Plain(_G.UnitName("target"))
     if type(name) ~= "string" then name = BT.BossName(codex.dungeon, codex.boss) end
     local content = BT.Content(codex, name)
-    if not content then BT.last = "erkannt, aber weder Tipp noch Fähigkeit im Bestand" return BT.Hide() end
+    if not content then return BT.Hide() end
     BT.Show(content, guid)
 end
 
@@ -210,10 +256,12 @@ function BT.FromGame()
     if not (_G.UnitExists and K.Bool(_G.UnitExists(u), false)) then BT.last = "kein Ziel" return nil end
     local BM = WeintCodex.UIBossMod
     local f = BM and BM.fight
-    if f and type(f.codex) == "table" and (IsBossFrame(u) or (BM.LooksLikeBoss and BM.LooksLikeBoss(u, f.codex))) then
+    local c = f and type(f.codex) == "table" and f.codex or ownFight
+    if c and (IsBossFrame(u) or (BM and BM.LooksLikeBoss and BM.LooksLikeBoss(u, c))) then
         BT.last = "erkannt über Bossrahmen + Encounter-Nummer"
-        return f.codex, "enc:" .. f.codex.dungeon .. "/" .. f.codex.boss
+        return c, "enc:" .. c.dungeon .. "/" .. c.boss
     end
+    if IsBossFrame(u) then return BT.FromSig(u, true) end
     local boss
     if _G.UnitIsBossMob then
         local ok, v = pcall(_G.UnitIsBossMob, u)
@@ -223,32 +271,179 @@ function BT.FromGame()
         BT.last = (type(boss) == "boolean" and "Spiel sagt: kein Boss") or "Spiel sagt nicht, ob Boss"
         return nil
     end
-    local inst = Instance()
-    local level = _G.UnitLevel and K.Plain(_G.UnitLevel(u))
-    local n = inst and BT.Candidates(inst, level) or 0
-    if n == 1 then
-        local p = probe.cands[1]
-        BT.last = "erkannt: Boss laut Spiel, einziger Boss dieser Stufe"
-        return { dungeon = p[1], boss = p[2] }, "lvl:" .. p[1] .. "/" .. p[2]
-    end
-    BT.last = string.format("Boss laut Spiel, aber %d Bosse passen zur Stufe %s", n, tostring(level))
-    return nil
+    return BT.FromSig(u, true)
 end
 
 -- Beim Kampfbeginn: die Encounter-Nummer nennt den Boss (offen gemessen bei
 -- Targorr) - das Fenster kommt, egal was im Ziel steht. Ein Schliessen per X
 -- gilt nur, solange derselbe Boss im Ziel bleibt.
 function BT.OnEncounter(codex)
-    if not BT.Enabled() then return end
     if type(codex) ~= "table" or not codex.dungeon then codex = BT.FromGame() end
     if type(codex) ~= "table" then return end
+    -- 1.1.29.0: stimmte, was vorher erkannt war? Nur gezaehlt, fuer /wcui bosse.
+    local key = codex.dungeon .. "/" .. codex.boss
+    if BT.guess then
+        local w = BT.guess == key and "right" or "wrong"
+        BT.stats[w] = BT.stats[w] + 1
+        if w == "wrong" then BT.stats.lastWrong = BT.guess .. " statt " .. key end
+        BT.guess = nil
+    end
+    if not BT.Enabled() then return end
     -- Gerade eben per X geschlossen, Boss noch im Ziel: nicht gleich wieder.
-    if closedGuid and closedGuid:find(codex.dungeon .. "/" .. codex.boss, 1, true) then return end
+    if closedGuid and closedGuid:find(key, 1, true) then return end
+    BT.EndProbe()
     local content = BT.Content(codex, BT.BossName(codex.dungeon, codex.boss))
     if content then
         BT.last = "beim Kampfbeginn über die Encounter-Nummer"
-        BT.Show(content, "enc:" .. codex.dungeon .. "/" .. codex.boss)
+        BT.Show(content, "enc:" .. key)
     end
+end
+
+--------------------------------------------------
+-- 1.1.29.0: Boss an seinen Merkmalen. Offen lesbar bleiben im Dungeon Stufe
+-- und Rang (gemessen); Art, Geschlecht und Klasse nimmt, wer sie bekommt -
+-- was geheim ist, zaehlt nicht mit, es passt dann eben mehr. Verglichen wird
+-- mit ALLEN Gegnern der Instanz (data/boss_sigs.lua, Stand Classic - die
+-- Stufen der Bosse stimmen bei 186 von 192 mit Forever ueberein). Genau ein
+-- lebender Boss und kein anderer Gegner: der ist es. Sonst nie geraten.
+--------------------------------------------------
+BT.stats = { right = 0, wrong = 0 }
+local RANK = { normal = 0, elite = 1, rareelite = 2, worldboss = 3, rare = 4 }
+local CLASS = { WARRIOR = 1, PALADIN = 2, ROGUE = 4, MAGE = 8 }
+local KIND = { Wildtier = 1, Drachkin = 2, ["Dämon"] = 3, Elementar = 4, Riese = 5, Untoter = 6, Humanoid = 7,
+    Mechanisch = 9, Beast = 1, Dragonkin = 2, Demon = 3, Elemental = 4, Giant = 5, Undead = 6, Mechanical = 9 }
+
+local rd = { level = false, rank = false, kind = false, sex = false, class = false }
+BT.read = rd
+local function Ask(fn, u)
+    if type(fn) ~= "function" then return nil end
+    local ok, a, b = pcall(fn, u)
+    if not ok then return nil end
+    return K.Plain(a), K.Plain(b)
+end
+function BT.Read(u)
+    local v = Ask(_G.UnitLevel, u)
+    rd.level = type(v) == "number" and v or false
+    rd.rank = RANK[Ask(_G.UnitClassification, u) or ""] or false
+    local name, id = Ask(_G.UnitCreatureType, u)
+    rd.kind = (type(id) == "number" and id > 0 and id) or (type(name) == "string" and KIND[name]) or false
+    v = Ask(_G.UnitSex, u)
+    rd.sex = (v == 2 or v == 3) and v or false
+    local _, token = Ask(_G.UnitClass, u)
+    rd.class = type(token) == "string" and CLASS[token] or false
+    return rd
+end
+
+local function Row(text, dungeon, boss)
+    local a, b, r, t, s, c = text:match("^(%d+),(%d+),(%d+),(%d+),(%d+),(%d+)$")
+    if not a then return nil end
+    return { tonumber(a), tonumber(b), tonumber(r), tonumber(t), tonumber(s), tonumber(c), dungeon, boss }
+end
+
+-- Zeilen der Instanz, einmal gebaut: bosses, trash, known (kennt der Bestand
+-- alle Gegner?), raid.
+local rowsOf = {}
+function BT.Rows(inst)
+    if rowsOf[inst] then return rowsOf[inst] end
+    local S = WeintCodex.BossSigs or {}
+    local J, BID, D = WeintCodex.DungeonJournal, WeintCodex.BossIds, WeintCodex.DungeonData
+    local out = { bosses = {}, trash = {}, known = S.TRASH and S.TRASH[inst] ~= nil or false, raid = false }
+    for _, id in ipairs(BID and BID.INSTANCE and BID.INSTANCE[inst] or {}) do
+        local d = D and D.Get and D.Get(id)
+        for _, b in ipairs(d and d.bosses or {}) do
+            local l = J and J.BOSS_LEVEL and J.BOSS_LEVEL[id] and J.BOSS_LEVEL[id][b.id]
+            local text = S.BOSS and S.BOSS[id .. "/" .. b.id]
+            if text then
+                local first = #out.bosses + 1
+                for part in text:gmatch("[^;]+") do out.bosses[#out.bosses + 1] = Row(part, id, b.id) end
+                -- Ein Gegner, und Forever nennt eine Stufe: die gilt.
+                if l and #out.bosses == first then
+                    out.bosses[first][1], out.bosses[first][2] = l[1], l[2] or l[1]
+                end
+            else
+                -- Neuer Boss: nur die Stufe, oder nicht einmal die (passt dann immer).
+                out.bosses[#out.bosses + 1] = { l and l[1] or false, l and (l[2] or l[1]) or false, false, false, 0, false, id, b.id }
+            end
+        end
+    end
+    for part in (S.TRASH and S.TRASH[inst] or ""):gmatch("[^;]+") do out.trash[#out.trash + 1] = Row(part) end
+    if #out.bosses == 0 then
+        for _, r in ipairs(WeintCodex.RaidData and WeintCodex.RaidData.All and WeintCodex.RaidData.All() or {}) do
+            if r.instance == inst then
+                out.raid = true
+                for _, b in ipairs(r.bosses or {}) do
+                    out.bosses[#out.bosses + 1] = { -1, -1, false, false, 0, false, r.id, b.id }
+                end
+            end
+        end
+    end
+    rowsOf[inst] = out
+    return out
+end
+
+local function Fits(row, raid)
+    -- Totenkopf im Dungeon: die Stufe ist nur "viel hoeher", keine Zahl.
+    local lv = rd.level
+    if lv and row[1] and (raid or lv > 0) and (lv < row[1] or lv > row[2]) then return false end
+    if rd.rank and row[3] and rd.rank ~= row[3] then return false end
+    if rd.kind and row[4] and rd.kind ~= row[4] then return false end
+    if rd.sex and row[5] ~= 0 and rd.sex ~= row[5] then return false end
+    if rd.class and row[6] and rd.class ~= row[6] then return false end
+    return true
+end
+
+local fits = { n = 0, trash = 0, known = false }
+BT.fits = fits
+-- Welche lebenden Bosse passen (fits[1..n] = Zeile), wie viele andere Gegner?
+function BT.Fits(inst, u)
+    local rows = BT.Rows(inst)
+    local DR = WeintCodex.UIDungeonRun
+    BT.Read(u)
+    fits.n, fits.trash, fits.known, fits.raid = 0, 0, rows.known, rows.raid
+    for _, row in ipairs(rows.bosses) do
+        if Fits(row, rows.raid) and not (DR and DR.Killed and DR.Killed(inst, row[7], row[8])) then
+            local dup
+            for i = 1, fits.n do if fits[i][7] == row[7] and fits[i][8] == row[8] then dup = true end end
+            if not dup then fits.n = fits.n + 1 fits[fits.n] = row end
+        end
+    end
+    for i = fits.n + 1, #fits do fits[i] = nil end
+    for _, row in ipairs(rows.trash) do if Fits(row) then fits.trash = fits.trash + 1 end end
+    return fits
+end
+
+local function Foe(u)
+    if not (_G.UnitExists and K.Bool(_G.UnitExists(u), false)) then return false end
+    if _G.UnitIsPlayer and K.Bool(_G.UnitIsPlayer(u), false) then return false end
+    if not (_G.UnitCanAttack and K.Bool(_G.UnitCanAttack("player", u), false)) then return false end
+    return not (_G.UnitIsDead and K.Bool(_G.UnitIsDead(u), false))
+end
+
+-- isBoss: das Spiel selbst nennt die Einheit einen Boss (UnitIsBossMob oder
+-- Bossrahmen) - dann zaehlen die anderen Gegner nicht mit.
+function BT.FromSig(u, isBoss)
+    local inst = Instance()
+    if not inst then return nil end
+    if not Foe(u) then BT.last = "kein lebender Gegner im Ziel" return nil end
+    local f = BT.Fits(inst, u)
+    -- Im Schlachtzug kennt der Bestand das Gefolge nicht: nur der Totenkopf.
+    if f.raid and rd.level ~= -1 then f.n = 0 end
+    if f.n == 1 and (isBoss or f.raid or (f.known and f.trash == 0 and rd.level and rd.level > 0 and rd.rank)) then
+        local key = f[1][7] .. "/" .. f[1][8]
+        if u == "target" then BT.guess = key end
+        BT.last = isBoss and "erkannt: Boss laut Spiel, nur einer passt" or "erkannt an Stufe, Rang und Art"
+        return { dungeon = f[1][7], boss = f[1][8], raid = f.raid or nil }, "sig:" .. key
+    end
+    BT.last = string.format("%s%d Bosse und %d andere Gegner passen (%s)", isBoss and "Boss laut Spiel, aber " or "",
+        f.n, f.trash, BT.ReadText())
+    return nil
+end
+
+-- Was der Client offen sagt - fuer den Bericht ("?" = geheim oder unbekannt).
+function BT.ReadText()
+    local function v(x) return x and tostring(x) or "?" end
+    return string.format("Stufe %s, Rang %s, Art %s, Geschlecht %s, Klasse %s", v(rd.level), v(rd.rank), v(rd.kind),
+        v(rd.sex), v(rd.class))
 end
 
 --------------------------------------------------
@@ -259,13 +454,19 @@ end
 -- Elite-Ziel, dessen Stufe zu einem Boss dieser Instanz passt (J.BOSS_LEVEL),
 -- und die eigene Lage (ui/dungeonpos.lua) liegt hoechstens BT.NEAR yd von
 -- der Stelle dieses Bosses (data/dungeonpins.lua) -> dieser Boss. Gemessen
--- wird nur kurz (BT.PROBE_TIME s), nie im Kampf, nie bei verfolgter Quest
--- (DP.Hold lehnt dann ab). Begleiter gleicher Stufe neben dem Boss zaehlen
--- mit - das ist der bekannte Preis.
+-- wird hoechstens BT.PROBE_TIME s, nie im Kampf, nie bei verfolgter Quest
+-- (DP.Hold lehnt dann ab). Begleiter mit denselben Merkmalen neben dem Boss
+-- zaehlen mit - das ist der bekannte Preis.
 --------------------------------------------------
+-- 1.1.29.0: gemessen wird, solange der Gegner im Ziel bleibt (hoechstens
+-- BT.PROBE_TIME s) - vorher 12 s, zu kurz fuer den Weg zum Boss. Verglichen
+-- wird in Weltkoordinaten (DM.PinWorld), so zaehlen auch die neuen Dungeons.
+-- Stehen zwei Kandidaten fast gleich weit weg (BT.CLEAR), wird gewartet.
 BT.NEAR = 45     -- 1.1.1.0: Jaeger ziehen aus 35-40 m (Targorr: "nicht naeher als 30 m")
-BT.PROBE_TIME = 12   -- 1.1.1.0: die erste Lage braucht Anlauf
-probe = { cands = {}, n = 0 }
+BT.CLEAR = 10
+BT.PROBE_TIME = 180
+BT.PROBE_STEP = 0.25
+probe = { cands = {}, n = 0, active = false, t0 = false, nextAt = 0, why = false }
 BT.probe = probe
 local pframe = CreateFrame("Frame")
 
@@ -277,15 +478,24 @@ function Instance()
     return type(id) == "number" and id or nil
 end
 
--- Bosse dieser Instanz, deren Stufe passt (mit Stelle auf der Karte).
-function BT.Candidates(inst, level)
+-- Bosse dieser Instanz, die in Frage kommen (mit Stelle auf der Karte):
+-- `only` = Treffer aus BT.Fits; ohne sie entscheidet die Stufe allein.
+function BT.Candidates(inst, level, only)
     local J = WeintCodex.DungeonJournal
+    local DR = WeintCodex.UIDungeonRun
     local pins = WeintCodex.DungeonPins and WeintCodex.DungeonPins[inst]
     local n = 0
-    if not (J and J.BOSS_LEVEL and pins and type(level) == "number") then return n end
+    if not pins then return n end
     for _, p in ipairs(pins) do
-        local l = J.BOSS_LEVEL[p[1]] and J.BOSS_LEVEL[p[1]][p[2]]
-        if l and level >= l[1] and level <= (l[2] or l[1]) then  -- 1.1.1.0: genau, Hamhock hatte 3 Kandidaten
+        local ok
+        if only then
+            for i = 1, only.n do if only[i][7] == p[1] and only[i][8] == p[2] then ok = true break end end
+        else
+            local l = J and J.BOSS_LEVEL and J.BOSS_LEVEL[p[1]] and J.BOSS_LEVEL[p[1]][p[2]]
+            ok = l and type(level) == "number" and level >= l[1] and level <= (l[2] or l[1])
+                and not (DR and DR.Killed and DR.Killed(inst, p[1], p[2]))
+        end
+        if ok then
             n = n + 1
             probe.cands[n] = p
         end
@@ -320,88 +530,153 @@ function BT.EndProbe()
 end
 
 -- Liegt die eigene Lage nahe an einem Kandidaten? Dann der Eintrag.
+probe.seen = { fix = false, raw = false, d = false, boss = false, tie = false }
 function BT.Near(inst)
-    local DP = WeintCodex.UIDungeonPos
-    local best, bestD
-    local d0, n0, fixed
+    local DP, DM = WeintCodex.UIDungeonPos, WeintCodex.UIDungeonMap
+    local s = probe.seen
+    s.tie = false
+    local x, y = DP.Get(inst)
+    if not x then return nil end
+    local best, d1, d2
     for i = 1, probe.n do
         local p = probe.cands[i]
-        local b = DP.Bounds(inst, p[3])
-        local u, v = DP.OnFloor(inst, p[3])
-        if b and u then
-            fixed = true
-            local dx = (u - p[4]) * (b[4] - b[3])
-            local dy = (v - p[5]) * (b[2] - b[1])
-            local d = math.sqrt(dx * dx + dy * dy)
-            if not d0 or d < d0 then d0, n0 = d, p end
-            if d <= BT.NEAR and (not bestD or d < bestD) then best, bestD = p, d end
+        local px, py = DM.PinWorld(inst, p)
+        if px then
+            local d = math.sqrt((x - px) ^ 2 + (y - py) ^ 2)
+            if not d1 or d < d1 then
+                -- Derselbe Boss auf zwei Ebenen ist kein zweiter Kandidat.
+                if best and best[2] ~= p[2] then d2 = d1 end
+                best, d1 = p, d
+            elseif best[2] ~= p[2] and (not d2 or d < d2) then
+                d2 = d
+            end
         end
     end
-    -- 1.1.1.0: fuer /wcui bosse - lag keine eigene Lage vor, oder war sie weit weg?
-    local x, y
-    if DP.Get then x, y = DP.Get(inst) end
-    probe.seen = probe.seen or {}
-    probe.seen.fix = fixed or false
-    probe.seen.raw = x and string.format("%.1f/%.1f", x, y) or nil
-    if d0 then probe.seen.d, probe.seen.boss = d0, n0[2] end
-    if n0 then probe.seen.uv = string.format("%.3f/%.3f", DP.OnFloor(inst, n0[3])) end
+    -- fuer /wcui bosse
+    s.fix, s.x, s.y, s.d, s.boss = true, x, y, d1 or false, best and best[2] or false
+    if not best or d1 > BT.NEAR then return nil end
+    if d2 and d2 - d1 < BT.CLEAR then s.tie = true return nil end
     return best
 end
 
 -- Was die Lage-Suche zuletzt sah (fuer den Bericht).
 function BT.LageText()
     local s = probe.seen
-    if not s then return nil end
-    if not s.fix then
-        return s.raw and ("eigene Lage " .. s.raw .. ", aber nicht auf der Karte dieser Ebene") or "keine eigene Lage gemessen"
-    end
-    return string.format("nächster passender Boss %s in %d m (Lage %s auf der Karte)", tostring(s.boss), math.floor(s.d + 0.5), tostring(s.uv))
+    if probe.why then return probe.why end
+    if not s.fix then return "keine eigene Lage gemessen" end
+    if not s.d then return string.format("eigene Lage %.0f/%.0f, aber kein Kandidat mit Stelle", s.x, s.y) end
+    return string.format("nächster passender Boss %s in %d m%s", tostring(s.boss), math.floor(s.d + 0.5),
+        s.tie and ", ein zweiter steht fast gleich nah" or "")
 end
 
 local function ProbeStep()
     if not probe.active then return end
-    if K.InCombat() or _G.GetTime() - probe.t0 > BT.PROBE_TIME then
-        BT.last = (BT.last or "") .. " → " .. (BT.LageText() or string.format("nicht näher als %d m an einem Boss", BT.NEAR))
-        return BT.EndProbe()
+    local now = _G.GetTime()
+    if now < probe.nextAt then return end
+    probe.nextAt = now + BT.PROBE_STEP
+    if K.InCombat() or now - probe.t0 > BT.PROBE_TIME then return BT.EndProbe() end
+    -- Die Messung kann spaeter frei werden (Quest nicht mehr verfolgt).
+    local DP = WeintCodex.UIDungeonPos
+    if not DP.Hold(probe.inst, "bosstarget") then
+        probe.why = (DP.HaltText and DP.HaltText()) or (DP.QuestTracked() and "eine Quest wird verfolgt, darum keine eigene Lage")
+            or "Dungeonposition nicht verfügbar"
+        probe.nextAt = now + 1
+        return
     end
+    probe.why = nil
     local p = BT.Near(probe.inst)
     if not p then return end
     BT.EndProbe()
-    BT.last = (BT.last or "") .. " → erkannt über Lage"
-    local codex = { dungeon = p[1], boss = p[2] }
-    local key = "pos:" .. p[1] .. "/" .. p[2]
-    if key == closedGuid then return end
-    local content = BT.Content(codex, BT.BossName(p[1], p[2]))
-    if content then BT.Show(content, key) end
+    local key = p[1] .. "/" .. p[2]
+    BT.last = "erkannt über Stufe und Lage"
+    BT.guess = key
+    if closedGuid and closedGuid:find(key, 1, true) then return end
+    local content = BT.Content({ dungeon = p[1], boss = p[2] }, BT.BossName(p[1], p[2]))
+    if content then BT.Show(content, "pos:" .. key) end
 end
+BT.ProbeStep = ProbeStep
 
 function BT.Probe()
     BT.EndProbe()
     if not BT.Enabled() or K.InCombat() then return end
-    local u = "target"
-    if not (_G.UnitExists and K.Bool(_G.UnitExists(u), false)) then return end
-    if not (_G.UnitCanAttack and K.Bool(_G.UnitCanAttack("player", u), false)) then return end
-    local cls = _G.UnitClassification and K.Plain(_G.UnitClassification(u))
-    if cls ~= "elite" and cls ~= "worldboss" and cls ~= "rareelite" then
-        BT.last = (BT.last or "") .. " · kein Elite (" .. tostring(cls) .. ")" return
-    end
     local inst = Instance()
-    local level = _G.UnitLevel and K.Plain(_G.UnitLevel(u))
-    probe.n = inst and BT.Candidates(inst, level) or 0
-    if probe.n == 0 then BT.last = (BT.last or "") .. " · Lage: kein Boss dieser Stufe mit Kartenstelle" return end
-    local DP = WeintCodex.UIDungeonPos
-    if not (DP and DP.Hold and DP.Hold(inst, "bosstarget")) then
-        BT.last = (BT.last or "") .. " · Lage: Dungeonposition nicht verfügbar" return
-    end
-    BT.last = (BT.last or "") .. string.format(" · Lage: %d Kandidaten, suche %d s", probe.n, BT.PROBE_TIME)
-    probe.seen = nil
-    probe.active, probe.inst, probe.t0 = true, inst, _G.GetTime()
+    if not inst or not Foe("target") then return end
+    local f = BT.Fits(inst, "target")
+    -- Passt kein Boss ganz, zaehlt wie frueher die Stufe allein, aber nur bei
+    -- Elite: Forever kann Art oder Klasse eines Gegners geaendert haben.
+    if (f.n == 0 or not f.known) and not (rd.rank == 1 or rd.rank == 2 or rd.rank == 3) then return end
+    probe.n = BT.Candidates(inst, rd.level or nil, f.n > 0 and f or nil)
+    if probe.n == 0 then BT.last = (BT.last or "") .. " · Lage: keiner davon mit Kartenstelle" return end
+    local DP, DM = WeintCodex.UIDungeonPos, WeintCodex.UIDungeonMap
+    if not (DP and DP.Hold and DM and DM.PinWorld) then return end
+    local s = probe.seen
+    s.fix, s.d, s.boss, s.tie = false, false, false, false
+    probe.why = nil
+    probe.active, probe.inst, probe.t0, probe.nextAt = true, inst, _G.GetTime(), 0
     pframe:SetScript("OnUpdate", ProbeStep)
 end
 
+-- Zeilen fuer /wcui bosse.
+function BT.Report()
+    local out = { "Fenster beim Anvisieren: " .. (BT.Enabled() and "" or "ausgeschaltet · ") .. tostring(BT.last or "noch kein Ziel gewechselt") }
+    out[#out + 1] = "Merkmale zuletzt: " .. BT.ReadText()
+    if probe.t0 then
+        out[#out + 1] = string.format("Suche über deine Lage: %s, %d Kandidaten · %s", probe.active and "läuft" or "beendet",
+            probe.n, BT.LageText())
+    end
+    out[#out + 1] = string.format("Vor dem Kampf erkannt und beim Start bestätigt: %d · falsch: %d%s", BT.stats.right, BT.stats.wrong,
+        BT.stats.lastWrong and (" (" .. BT.stats.lastWrong .. ")") or "")
+    return out
+end
+
+--------------------------------------------------
+-- Ereignisse
+--------------------------------------------------
+
+-- Nur, was die Bosskaempfe auch wuessten - sie koennen aus sein (1.1.29.0).
+function BT.Engage(id, name)
+    local BID = WeintCodex.BossID
+    if not BID then return end
+    local c = (id and BID.Encounter(id)) or (name and BID.FromName(name)) or nil
+    if not c and _G.UnitExists and K.Bool(_G.UnitExists("boss1"), false) then
+        c = BID.FromUnit("boss1") or BT.FromSig("boss1", true)
+    end
+    if not c then return end
+    if ownFight and ownFight.dungeon == c.dungeon and ownFight.boss == c.boss then return end
+    ownFight = c
+    BT.OnEncounter(c)
+end
+
+function BT.EndFight()
+    ownFight = nil
+    if type(shownGuid) == "string" and shownGuid:find("^enc:") then BT.Hide() end
+end
+
 local ev = CreateFrame("Frame")
-ev:RegisterEvent("PLAYER_TARGET_CHANGED")
-ev:SetScript("OnEvent", WeintCodex.Measured("Boss im Ziel", function()
-    local ok, err = pcall(BT.Update)
+BT.events = ev
+for _, e in ipairs({ "PLAYER_TARGET_CHANGED", "ENCOUNTER_START", "ENCOUNTER_END", "INSTANCE_ENCOUNTER_ENGAGE_UNIT",
+                     "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD" }) do
+    pcall(ev.RegisterEvent, ev, e)
+end
+local function OnEvent(event, a, b)
+    if event == "PLAYER_TARGET_CHANGED" then
+        BT.guess = nil
+        BT.Update()
+    elseif event == "ENCOUNTER_START" then
+        ownFight = nil
+        BT.Engage(a, b)
+    elseif event == "INSTANCE_ENCOUNTER_ENGAGE_UNIT" then
+        if not ownFight then BT.Engage() end
+    elseif event == "ENCOUNTER_END" or event == "PLAYER_ENTERING_WORLD" then
+        BT.EndFight()
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        -- Bleibt ENCOUNTER_END aus (gemessen 1.1.10.2), haengt der Kampf nicht.
+        if ownFight and not K.Bool(Ask(_G.IsEncounterInProgress), false) then BT.EndFight() end
+        -- Nach dem Kampf mit dem Gefolge: der Boss kann noch im Ziel stehen.
+        if not ownFight and not closedGuid and not (frame and frame:IsShown()) then BT.Update() end
+    end
+end
+ev:SetScript("OnEvent", WeintCodex.Measured("Boss im Ziel", function(_, event, a, b)
+    local ok, err = pcall(OnEvent, event, a, b)
     if not ok and K.Report then K.Report("bosstarget", err) end
 end))

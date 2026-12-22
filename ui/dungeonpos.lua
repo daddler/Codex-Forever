@@ -544,12 +544,41 @@ function DP.SolveScreen(obs, n, cx0, cy0, f, start, center)
     return bestBuf, bestState.rms
 end
 
--- Mitte der Instanz aus den Kartengrenzen (Welt), sonst nil.
+-- Grenzen der Instanz in der Welt: die der Karten des Spiels, sonst (neue
+-- Forever-Dungeons, 1.1.29.0) der Rahmen um die Bosse, deren Weltlage der
+-- Bestand kennt (data/dungeonpingeo.lua). Ohne beides nil. Vorher gab es fuer
+-- diese Dungeons keine Bildschirm-Messung - und seit Client 1.60.1.71309 nennt
+-- das Spiel drinnen keine Entfernungen mehr: gar keine Lage.
+local extents = {}
+function DP.Extent(inst)
+    local e = extents[inst]
+    if e ~= nil then return e or nil end
+    local d = Data()
+    local fl = d and d.FLOORS and d.FLOORS[inst]
+    if fl then
+        extents[inst] = fl
+        return fl
+    end
+    local DM = WeintCodex.UIDungeonMap
+    local pins = WeintCodex.DungeonPins and WeintCodex.DungeonPins[inst]
+    if not (DM and DM.PinWorld and pins) then return nil end
+    local x1, x2, y1, y2
+    for _, p in ipairs(pins) do
+        local x, y = DM.PinWorld(inst, p)
+        if x then
+            x1, x2 = math.min(x1 or x, x), math.max(x2 or x, x)
+            y1, y2 = math.min(y1 or y, y), math.max(y2 or y, y)
+        end
+    end
+    extents[inst] = x1 and { { x1, x2, y1, y2 } } or false
+    return extents[inst] or nil
+end
+
+-- Mitte der Instanz (Welt), sonst nil.
 local centers = {}
 function DP.Center(inst)
     if centers[inst] then return centers[inst] end
-    local d = Data()
-    local fl = d and d.FLOORS and d.FLOORS[inst]
+    local fl = DP.Extent(inst)
     if not fl then return nil end
     local sx, sy, n = 0, 0, 0
     for _, b in pairs(fl) do
@@ -718,7 +747,7 @@ local function ScreenFix(now)
     if not p or rms > DP.SCR_RMS then DP.stats.rejected = DP.stats.rejected + 1 return end
     local x, y, z = DP.PlayerFromCamera(p, DP.CameraZoom())
     -- In der Instanz? (Kartengrenzen mit 250 yd Rand)
-    local fl = Data().FLOORS[state.inst]
+    local fl = DP.Extent(state.inst)
     if fl then
         local inside = false
         for _, b in pairs(fl) do
