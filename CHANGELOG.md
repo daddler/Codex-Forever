@@ -9,6 +9,17 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.29.1] – 2026-12-22
+
+### Behoben
+- **„Blockiert: SetPassThroughButtons“ / „SetPropagateMouseClicks“ aus der Weltkarte** (zwei Fehlerberichte aus Stratholme). Geprüft am Quelltext der Oberfläche von Forever (`Gethe/wow-ui-source`, Zweig `forever`):
+  - `DM.ShowInstance` öffnete die Weltkarte mit `ToggleWorldMap` aus dem Addon (Dungeonseite, Schlachtzugseite, seit 1.1.29.0 auch die kleine Karte). Damit baut die Karte alle Nadeln in unserem Aufruf; jede trägt die Verunreinigung in `owningMap` und gibt sie beim Neuaufbau weiter – bis zum Neuladen, auch wenn `mapID` längst wieder sauber ist. Jetzt liegt der Makroknopf darüber (`DM.AttachOpen` → `WeintCodex.AttachMapToggle`, neu mit `before`).
+  - `SUPER_TRACKING_CHANGED` ist im Client ein `UniqueEvent` und kommt erst nach unserem Aufruf; `K.QuietMap` kann es nicht abfangen. Die eigene Lage gab die Verfolgung bei `PLAYER_REGEN_DISABLED` zurück, die Karte baute ihre Questnadeln darum schon unter der Kampfsperre neu (auch geschlossen). War die Karte in dieser Sitzung verunreinigt, wartet das jetzt bis nach dem Kampf (`DP.LateRestore`); eine Wahl des Spielers dazwischen bleibt.
+- Taint-Bericht: misst auch die Nadeln (`K.MapPinTaint`), merkt sich eigenes Öffnen sofort (`K.MapOpenedByUs`) und schiebt es nicht mehr dem nächsten Wegpunkt zu.
+
+### Bekannt
+- „Auf der Karte zeigen“ (Lehrer, Quests, Wildtiere) öffnet weiter mit `C_Map.OpenWorldMap`: nur so lässt sich eine andere Zone einstellen. `WORLD_MAP_OPEN` ist laut Quelltext ein `SynchronousEvent`, verunreinigt die Karte also vermutlich ebenso. Im Spiel nicht gemessen; der Bericht nennt es ab jetzt.
+
 ## [1.1.29.0] – 2026-12-22
 
 ### Neu

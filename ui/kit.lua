@@ -1456,10 +1456,39 @@ function K.MapTaint()
     end
     return nil
 end
+-- Bleibt bis zum Neuladen stehen: auch wenn die Felder spaeter wieder sauber
+-- sind, tragen die Nadeln der Karte die Verunreinigung weiter (jede wird beim
+-- Neuaufbau gelesen und neu beschrieben).
 function K.MapTaintNote(action)
     if K.mapTaint then return end
     local key, by = K.MapTaint()
     if key then K.mapTaint = { key = key, by = by, action = action } end
+end
+-- Haben WIR die Weltkarte geoeffnet, sind ihre Nadeln verunreinigt - auch wenn
+-- kein Feld es zeigt: SetMapID schreibt mapID nur, wenn sich die Zone aendert.
+function K.MapOpenedByUs(action)
+    if K.mapTaint then return end
+    K.MapTaintNote(action)
+    if not K.mapTaint then K.mapTaint = { key = "Nadeln (nicht gemessen)", by = "WeintCodex", action = action } end
+end
+-- Die Nadeln selbst: hier bleibt eine Verunreinigung, wenn die Felder der
+-- Karte laengst wieder sauber sind (1.1.29.1, Bericht "Felder sauber").
+K.MAP_PIN_TEMPLATES = { "QuestPinTemplate", "AreaPOIPinTemplate" }
+function K.MapPinTaint()
+    local wm, isv = _G.WorldMapFrame, _G.issecurevariable
+    if type(wm) ~= "table" or type(isv) ~= "function" or type(wm.EnumeratePinsByTemplate) ~= "function" then return nil end
+    local all, bad, who = 0, 0, nil
+    local ok = pcall(function()
+        for _, tpl in ipairs(K.MAP_PIN_TEMPLATES) do
+            for pin in wm:EnumeratePinsByTemplate(tpl) do
+                all = all + 1
+                local secure, by = isv(pin, "owningMap")
+                if secure == false then bad, who = bad + 1, tostring(by or "?") end
+            end
+        end
+    end)
+    if not ok then return nil end
+    return all, bad, who
 end
 function K.MapTaintReport()
     local out = {}
@@ -1474,6 +1503,9 @@ function K.MapTaintReport()
         if ok and secure == false then bad[#bad + 1] = key .. " (" .. tostring(by or "?") .. ")" end
     end
     out[#out + 1] = "Weltkarte: " .. (#bad > 0 and ("verunreinigt – " .. table.concat(bad, ", ")) or "Felder sauber")
+    local all, dirty, who = K.MapPinTaint()
+    out[#out + 1] = "  Nadeln (Quests, Orte): " .. (all and (dirty .. " von " .. all .. " verunreinigt" .. (who and (" (" .. who .. ")") or ""))
+        or "nicht messbar")
     local n, shown = 0, 0
     if type(wm.dataProviders) == "table" then
         for prov in pairs(wm.dataProviders) do
@@ -1490,6 +1522,7 @@ function K.MapTaintReport()
         end
     end
     out[#out + 1] = "  Datenquellen: " .. n .. ", Karte öffnen über: " .. (WeintCodex.MapButtonName and WeintCodex.MapButtonName() or "direkt (kein Kartenknopf des Spiels)")
+    if K.Get("comfort", "mapMovable") == true then out[#out + 1] = "  „Weltkarte verschiebbar“ ist an" end
     if K.mapTaint then
         out[#out + 1] = "  zuerst bemerkt nach: " .. tostring(K.mapTaint.action) .. " – " .. tostring(K.mapTaint.key) .. " (" .. tostring(K.mapTaint.by) .. ")"
     end
@@ -1527,7 +1560,15 @@ local function Silence(f, e, n)
     end
     return n
 end
+-- 1.1.29.1 (Quelltext von Forever): SUPER_TRACKING_CHANGED, QUEST_LOG_UPDATE und
+-- QUEST_POI_UPDATE verteilt das Spiel VERZOEGERT (UniqueEvent, nicht
+-- SynchronousEvent) - sie kommen nach unserem Aufruf, dann hoeren wieder alle.
+-- Stumm schalten hilft nur gegen die sofortigen (USER_WAYPOINT_UPDATED,
+-- QUEST_WATCH_LIST_CHANGED). Darum darf die Zielverfolgung zum Kampfbeginn
+-- nicht angefasst werden, wenn die Karte je verunreinigt war (ui/dungeonpos.lua).
 function K.QuietMap(fn, ...)
+    -- War die Karte schon vorher verunreinigt, war es nicht dieser Aufruf.
+    K.MapTaintNote("vor einem Wegpunkt- oder Verfolgungswechsel (Auslöser davor)")
     local n = 0
     local all = type(_G.GetFramesRegisteredForEvent) == "function" and not K.InCombat()
     for _, e in ipairs(K.MAP_QUIET_EVENTS) do

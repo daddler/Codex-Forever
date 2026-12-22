@@ -990,6 +990,8 @@ function DM.Preview(parent, inst, maxW, maxH, onBoss)
         DM.floorOf[inst] = f.floor
         DM.ShowInstance(inst)
     end)
+    -- Ueber der Karte, unter Bosspunkten und Ebenen (lift 1; die liegen hoeher).
+    DM.AttachOpen(f, inst, function() DM.floorOf[inst] = f.floor end, 1)
 
     local function PinAt(i)
         local b = f.pins[i]
@@ -1101,6 +1103,7 @@ function DM.Preview(parent, inst, maxW, maxH, onBoss)
         label:SetText("Ebene")
         for i = 1, n do
             local b = CreateFrame("Button", nil, f)
+            b:SetFrameLevel((Num(f:GetFrameLevel()) or 1) + 6)
             b:SetSize(24, 20)
             b:SetPoint("TOPLEFT", f.page, "BOTTOMLEFT", 42 + (i - 1) * 27, -21)
             b.bg = Fill(b, C.surface2)

@@ -4092,6 +4092,103 @@ do
     Check(ok, "Eigene Lage: alle Hoerer stumm, Waechter bei verunreinigter Karte" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.29.1 (Fehlerberichte Stratholme, "Blockiert: SetPassThroughButtons"):
+-- Codex-Knoepfe oeffnen die Karte ueber den Kartenknopf des Spiels; war sie je
+-- verunreinigt, bleibt die Verfolgung zum Kampfbeginn unberuehrt.
+do
+    local G, DM, DP = _G, WeintCodex.UIDungeonMap, WeintCodex.UIDungeonPos
+    local keep = { G.InCombatLockdown, G.C_SuperTrack, G.ToggleWorldMap, G.WorldMapFrame, G.QuestLogMicroButton,
+                   G.SuperTrackedFrame, K.mapTaint, K.MapTaint, DM.forced, G.issecurevariable, DP.halted, G.C_Navigation }
+    local ok, err = pcall(function()
+        local combat, toggled = false, 0
+        G.InCombatLockdown = function() return combat end
+        G.ToggleWorldMap = function() toggled = toggled + 1 end
+        G.QuestLogMicroButton = { Click = function() end }
+        G.WorldMapFrame = { IsShown = function() return false end }
+        local host = CreateFrame("Button", nil, UIParent)
+        local before = 0
+        DM.AttachOpen(host, 329, function() before = before + 1 end)
+        local ov = host._mapOverlay
+        assert(ov, "kein Makroknopf ueber dem Codex-Knopf")
+        DM.forced = nil
+        ov:GetScript("PreClick")(ov)
+        assert(before == 1 and DM.forced == 329 and tostring(ov:GetAttribute("macrotext")):find("^/click "), "Vormerken fehlt")
+        assert(toggled == 0, "oeffnet die Karte selbst")
+        -- Karte schon offen: nicht wieder zuklappen.
+        G.WorldMapFrame = { IsShown = function() return true end }
+        local oR = DM.Refresh
+        DM.Refresh = function() return true end
+        ov:GetScript("PreClick")(ov)
+        DM.Refresh = oR
+        assert(ov:GetAttribute("macrotext") == "", "klappt die offene Karte zu")
+        -- Alle drei Stellen haben den Makroknopf.
+        for _, f in ipairs({ "modules/dungeonpages.lua", "modules/raidpages.lua", "ui/dungeonmappanel.lua" }) do
+            local h = io.open(ROOT .. "/" .. f)
+            local src = h:read("*a")
+            h:close()
+            local _, shows = src:gsub("DM%.Show[ID]%a+%(", "")
+            local _, att = src:gsub("DM%.AttachOpen%(", "")
+            assert(shows == 1 and att == 1, f .. ": Kartenknopf ohne sauberen Weg (" .. shows .. "/" .. att .. ")")
+        end
+
+        -- Zielverfolgung zum Kampfbeginn.
+        local pin, cleared, hidden = nil, 0, false
+        G.C_SuperTrack = {
+            SetSuperTrackedMapPin = function(t, id) pin = { t, id } end,
+            GetSuperTrackedMapPin = function() if pin then return pin[1], pin[2] end end,
+            GetSuperTrackedQuestID = function() return 0 end,
+            IsSuperTrackingUserWaypoint = function() return false end,
+            ClearAllSuperTracked = function() pin = nil cleared = cleared + 1 end,
+        }
+        G.C_Navigation = { GetDistance = function() return 1000 end }
+        G.SuperTrackedFrame = { GetAlpha = function() return 1 end, SetAlpha = function() end,
+            IsShown = function() return not hidden end, Hide = function() hidden = true end, Show = function() hidden = false end }
+        K.MapTaint = function() return nil end
+        local fire = DP.events:GetScript("OnEvent")
+        local function Run(taint)
+            K.mapTaint, DP.halted, pin, cleared, combat = taint, nil, nil, 0, false
+            assert(DP.Start(33), "misst nicht")
+            DP.Step()
+            assert(pin, "kein Ziel gesetzt")
+        end
+        Run(nil)
+        fire(DP.events, "PLAYER_REGEN_DISABLED")
+        assert(cleared == 1 and pin == nil and not DP.LatePending(), "saubere Karte: nicht sofort zurueck")
+        Run({ key = "mapID", by = "WeintCodex", action = "Probe" })
+        fire(DP.events, "PLAYER_REGEN_DISABLED")
+        combat = true
+        assert(cleared == 0 and DP.LatePending() and hidden, "Verfolgung zum Kampfbeginn geaendert")
+        DP.LateRestore()
+        assert(cleared == 0 and DP.LatePending(), "im Kampf zurueckgegeben")
+        combat = false
+        fire(DP.events, "PLAYER_REGEN_ENABLED")
+        assert(cleared == 1 and pin == nil and not hidden and not DP.LatePending(), "nach dem Kampf nicht zurueck")
+        -- Hat der Spieler inzwischen etwas anderes gewaehlt, bleibt es.
+        Run({ key = "mapID", by = "WeintCodex", action = "Probe" })
+        fire(DP.events, "PLAYER_REGEN_DISABLED")
+        pin = { 7, 12345 }
+        fire(DP.events, "PLAYER_REGEN_ENABLED")
+        assert(cleared == 0 and pin[2] == 12345 and not hidden, "Wahl des Spielers ueberschrieben")
+
+        -- Bericht: Nadeln, auch wenn die Felder sauber sind; eigenes Oeffnen zaehlt immer.
+        local pins = { { owningMap = 1 }, { owningMap = 1 } }
+        G.WorldMapFrame = { dataProviders = {}, EnumeratePinsByTemplate = function(_, tpl)
+            local i = 0
+            return function() if tpl == "QuestPinTemplate" then i = i + 1 return pins[i] end end
+        end }
+        K.MapTaint = keep[8]
+        G.issecurevariable = function(t) if t == pins[2] then return false, "WeintCodex" end return true end
+        K.mapTaint = nil
+        K.MapOpenedByUs("Probe")
+        assert(K.mapTaint and K.mapTaint.action == "Probe", "eigenes Oeffnen nicht gemerkt")
+        local rep = table.concat(K.MapTaintReport(), " | ")
+        assert(rep:find("Felder sauber", 1, true) and rep:find("1 von 2 verunreinigt (WeintCodex)", 1, true), rep)
+    end)
+    G.InCombatLockdown, G.C_SuperTrack, G.ToggleWorldMap, G.WorldMapFrame, G.QuestLogMicroButton,
+        G.SuperTrackedFrame, K.mapTaint, K.MapTaint, DM.forced, G.issecurevariable, DP.halted, G.C_Navigation = unpack(keep, 1, 12)
+    Check(ok, "Weltkarte: Codex-Knoepfe oeffnen sauber, Verfolgung ruht zum Kampfbeginn" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- Segen verteilen (Paladin): nur Einzelsegen (keine grossen), Rolle vor
 -- Klasse, Tank nie Rettung, Knopf geschuetzt, nichts gesendet.
 do

@@ -1206,6 +1206,22 @@ Zuordnungen, englische Namen) – keine Texte, kein Code. Was es bringt:
   die offene Karte. Fehlt `C_Map.OpenWorldMap`, steht die Marke bereit und
   der Spieler öffnet die Karte selbst. `load_test.lua` sucht nach solchen
   Aufrufen.
+  **Berichtigt in 1.1.29.1** (Quelltext `Gethe/wow-ui-source`, Zweig
+  `forever`): `WORLD_MAP_OPEN` ist ein `SynchronousEvent`, läuft also noch in
+  unserem Aufruf – die Karte ist danach vermutlich verunreinigt (im Spiel
+  nicht gemessen, `K.MapOpenedByUs` merkt es sich). Bleibt, weil sich eine
+  fremde Zone anders nicht einstellen lässt. Wo keine Zone gewählt wird
+  (Dungeon- und Raidkarte), öffnet `DM.AttachOpen` über einen Makroknopf den
+  Kartenknopf des Spiels – das ist sauber.
+* **Was an der Karte verunreinigt bleibt** *(1.1.29.1)*: nicht `mapID` (das
+  nächste Öffnen mit M macht es sauber), sondern jede **Nadel**
+  (`pin.owningMap`): sie wird beim Neuaufbau gelesen und im selben,
+  verunreinigten Lauf neu beschrieben, bis zum Neuladen. Blockiert wird erst
+  im Kampf. `QuestDataProvider` baut seine Nadeln bei jedem
+  `Supertracking.OnChanged` neu, **auch bei geschlossener Karte**; das Ereignis
+  dahinter (`SUPER_TRACKING_CHANGED`, `UniqueEvent`) kommt erst im nächsten
+  Bild – darum gibt `ui/dungeonpos.lua` die Verfolgung zum Kampfbeginn nicht
+  zurück, wenn `K.mapTaint` steht (`DP.LateRestore` nach dem Kampf).
 * **Jede Quest eine Kachel** *(seit 6.5.1.1)*: Fläche `surface2`, Rand
   `borderStrong`, Luft dazwischen – ohne sie liefen die Quests als ein
   Textblock ineinander (Beta-Test). Der Kartenlink ist ein Knopf

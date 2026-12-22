@@ -1125,7 +1125,7 @@ local function BuildInfoBar()
             -- sonst klickt der Makroknopf darueber den Knopf des Spiels.
             if info.coords and info.coords._mapOverlay then return end
             if _G.ToggleWorldMap then pcall(_G.ToggleWorldMap) end
-            if K.MapTaintNote then K.MapTaintNote("Klick auf die Koordinaten (direkt geöffnet)") end
+            if K.MapOpenedByUs then K.MapOpenedByUs("Klick auf die Koordinaten (direkt geöffnet)") end
         end, "Deine Lage im Gebiet – Klick: Karte")
         if WeintCodex.AttachMapToggle then
             K.AfterCombat(function() pcall(WeintCodex.AttachMapToggle, info.coords) end)

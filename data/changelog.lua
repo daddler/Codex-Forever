@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.29.1",
+        date    = "22.12.2026",
+        notes   = {
+            "|cff7C6CFFWeniger „Vom Spiel blockiert“ rund um die Weltkarte|r: Die Karte aus dem Codex heraus zu öffnen – auf der Dungeonseite, bei den Schlachtzügen und über die kleine Karte – löst die Meldungen im Kampf nicht mehr aus.",
+            "|cff7C6CFFRuhiger Kampfbeginn im Dungeon|r: Hat das Spiel die Karte vorher schon als verändert markiert, wartet WeintCodex mit dem Aufräumen der Standortsuche bis nach dem Kampf.",
+        },
+    },
+    {
         version = "1.1.29.0",
         date    = "22.12.2026",
         notes   = {

@@ -3491,6 +3491,7 @@ local function DrawDungeonAt(f, dungeon, withInspector)
                 local b = WeintCodex.CreateButton(inner, { text = "Dungeonkarte öffnen", kind = "secondary", height = 30,
                     tooltip = "Öffnet die Weltkarte mit der Karte dieses Dungeons darüber – auch von außerhalb.",
                     onClick = function() DM.ShowDungeon(dungeon.id) end })
+                if DM.AttachOpen then DM.AttachOpen(b, DM.InstOf(dungeon.id)) end
                 b:SetWidth(200)
                 b:SetPoint("TOPLEFT", inner, "TOPLEFT", 0, yy)
                 yy = yy - 40

@@ -32,7 +32,7 @@ function MC.OnClick(button)
     local toggle = _G.ToggleWorldMap
     if type(toggle) ~= "function" then return false end
     pcall(toggle)
-    if K.MapTaintNote then K.MapTaintNote("Rechtsklick auf die Minikarte (direkt geöffnet)") end
+    if K.MapOpenedByUs then K.MapOpenedByUs("Rechtsklick auf die Minikarte (direkt geöffnet)") end
     MC.clicks = (MC.clicks or 0) + 1
     return true
 end

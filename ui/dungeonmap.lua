@@ -339,18 +339,42 @@ end
 function DM.ShowDungeon(dungeonId)
     return DM.ShowInstance(DM.InstOf(dungeonId))
 end
-function DM.ShowInstance(inst)
+-- Vormerken, welche Instanz beim naechsten Oeffnen erscheint. Gibt false
+-- zurueck, wenn nichts mehr zu oeffnen ist (Karte schon offen, keine Karte).
+function DM.Ready(inst)
     if not DM.HasInstance(inst) or K.InCombat() then return false end
     DM.forced = inst
     hiddenFor = nil
     local wm = _G.WorldMapFrame
     if type(wm) == "table" and wm.IsShown and wm:IsShown() then
-        return DM.Refresh()
+        DM.Refresh()
+        return false
     end
+    return true
+end
+-- 1.1.29.1 (Fehlerberichte Stratholme: "Blockiert: SetPassThroughButtons" /
+-- "SetPropagateMouseClicks"): oeffnet WeintCodex die Weltkarte selbst, baut sie
+-- alle Nadeln in unserem Aufruf - verunreinigt bis zum Neuladen, im Kampf
+-- gesperrt. Knoepfe, die sie oeffnen, bekommen deshalb den Makroknopf ueber
+-- sich (WeintCodex.AttachMapToggle). `before` laeuft vor dem Oeffnen, `lift`
+-- wie dort. DM.ShowInstance bleibt der Notweg ohne Kartenknopf des Spiels.
+function DM.AttachOpen(button, inst, before, lift)
+    if not WeintCodex.AttachMapToggle then return end
+    K.AfterCombat(function()
+        pcall(WeintCodex.AttachMapToggle, button, "LeftButtonUp", lift, function()
+            if before then before() end
+            return DM.Ready(inst)
+        end)
+    end)
+end
+function DM.ShowInstance(inst)
+    if not DM.HasInstance(inst) or K.InCombat() then return false end
+    if not DM.Ready(inst) then return true end
     -- Nur der Umschalter des Spiels (wie die Taste M) - nie ShowUIPanel auf
     -- die Weltkarte, die Pruefung haelt das fest.
     if type(_G.ToggleWorldMap) ~= "function" then DM.forced = nil return false end
     pcall(_G.ToggleWorldMap)
+    K.MapOpenedByUs("Dungeonkarte aus dem Codex (direkt geöffnet)")
     return true
 end
 

@@ -165,6 +165,14 @@ local function Quiet(fn, ...)
 end
 DP.Quiet = Quiet
 
+-- Unser zuletzt gesetztes Ziel - um zu erkennen, ob der Spieler inzwischen
+-- selbst etwas gewaehlt hat (DP.LateRestore).
+local lastKind, lastId = nil, nil
+local function SetPin(kind, id)
+    lastKind, lastId = kind, id
+    return Quiet(_G.C_SuperTrack.SetSuperTrackedMapPin, kind, id)
+end
+
 local function Save()
     local st = _G.C_SuperTrack
     local s = {}
@@ -715,7 +723,7 @@ local function ScreenHop(now)
     state.anchor, state.frames, state.since = a, 0, now
     state.beforeU, state.beforeV = DP.ReadScreen()
     DP.stats.hops = (DP.stats.hops or 0) + 1
-    Quiet(_G.C_SuperTrack.SetSuperTrackedMapPin, a.kind, a.id)
+    SetPin(a.kind, a.id)
 end
 DP.ScreenHop = ScreenHop
 
@@ -844,7 +852,7 @@ local function Switch(now)
     state.idx = state.idx % #list + 1
     state.cur = list[state.idx]
     state.since = now
-    Quiet(_G.C_SuperTrack.SetSuperTrackedMapPin, DP.TAXI, state.cur)
+    SetPin(DP.TAXI, state.cur)
 end
 
 -- Im Takt: ohne Tabelle (Call legt eine an).
@@ -912,8 +920,47 @@ function DP.QuestTracked()
     return type(q) == "number" and q > 0
 end
 
+-- 1.1.29.1 (Fehlerbericht Stratholme: 4x "Blockiert: SetPassThroughButtons" in
+-- der Sekunde, in der der Kampf begann). Das Spiel meldet eine Aenderung der
+-- Verfolgung erst im naechsten Bild (UniqueEvent) - geben wir sie zum
+-- Kampfbeginn zurueck, baut die Karte ihre Questnadeln schon unter der
+-- Kampfsperre neu, auch geschlossen (QuestDataProvider meldet
+-- "Supertracking.OnChanged" beim Schliessen nicht ab). Sauber ist das erlaubt;
+-- war die Karte in dieser Sitzung je verunreinigt (K.mapTaint), sperrt das
+-- Spiel jede Nadel. Dann bleibt unser Ziel bis nach dem Kampf stehen, seine
+-- Marke ist solange verborgen.
+local late, lateHid = nil, false
+DP.LatePending = function() return late ~= nil end
+
+local function GiveBack(s)
+    -- Laeuft auch nach dem Halt (DP.halted sperrt sonst Quiet): die alte
+    -- Verfolgung muss zurueck.
+    local h = DP.halted
+    DP.halted = nil
+    Restore(s)
+    DP.halted = h or DP.halted
+end
+
+function DP.LateRestore()
+    if not late or InCombat() then return false end
+    local s = late
+    late = nil
+    local f = _G.SuperTrackedFrame
+    if lateHid and type(f) == "table" and f.Show then pcall(f.Show, f) end
+    lateHid = false
+    local kind, id = Call(_G.C_SuperTrack.GetSuperTrackedMapPin)
+    if kind == lastKind and id == lastId then
+        GiveBack(s)
+    elseif type(f) == "table" and f.SetAlpha then
+        -- Der Spieler verfolgt inzwischen etwas anderes: seine Wahl bleibt.
+        pcall(f.SetAlpha, f, type(s.alpha) == "number" and s.alpha or 1)
+    end
+    return true
+end
+
 function DP.Start(inst)
     if state.active and state.inst == inst then return true end
+    DP.LateRestore()
     if DP.halted then return false end
     -- Schon verunreinigt (anderes Addon, frueherer Lauf): nicht weiter anfassen.
     if K.MapTaint and K.MapTaint() then
@@ -962,18 +1009,23 @@ function DP.Release(who)
     if next(DP.holders) == nil then DP.Stop() end
 end
 
-function DP.Stop()
+-- `combat`: der Kampf beginnt gerade (die Sperre greift erst gleich).
+function DP.Stop(combat)
     for k in pairs(DP.holders) do DP.holders[k] = nil end
     if not state.active then return end
     state.active, state.cur = false, nil
     frame:SetScript("OnUpdate", nil)
-    -- Restore laeuft auch nach dem Halt (DP.halted sperrt sonst Quiet):
-    -- die alte Verfolgung muss zurueck.
-    local h = DP.halted
-    DP.halted = nil
-    Restore(state.saved)
-    DP.halted = h
+    local s = state.saved
     state.saved = nil
+    if (combat == true or InCombat()) and K.mapTaint then
+        late = s
+        local f = _G.SuperTrackedFrame
+        if type(f) == "table" and f.Hide and f.IsShown and K.Bool(f:IsShown(), false) then
+            lateHid = pcall(f.Hide, f)
+        end
+        return
+    end
+    GiveBack(s)
 end
 -- Ruht die Messung? Text fuer Karte und Einstellungen, sonst nil.
 function DP.HaltText()
@@ -1052,10 +1104,14 @@ end
 
 local ev = CreateFrame("Frame")
 DP.events = ev
-for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_ENTERING_WORLD", "PLAYER_LEAVING_WORLD" }) do
+for _, e in ipairs({ "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED", "PLAYER_ENTERING_WORLD", "PLAYER_LEAVING_WORLD" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
-ev:SetScript("OnEvent", WeintCodex.Measured("Eigene Lage im Dungeon", function() DP.Stop() end))
+ev:SetScript("OnEvent", WeintCodex.Measured("Eigene Lage im Dungeon", function(_, event)
+    if event == "PLAYER_REGEN_ENABLED" then DP.LateRestore() return end
+    DP.Stop(event == "PLAYER_REGEN_DISABLED")
+    if event == "PLAYER_ENTERING_WORLD" then DP.LateRestore() end
+end))
 
 -- 1.0.10.10: Laufen beginnt/endet - Geschwindigkeit neu.
 local mv = CreateFrame("Frame")

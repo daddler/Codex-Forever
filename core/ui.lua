@@ -2889,7 +2889,9 @@ function WeintCodex.MapMacro()
 end
 -- Legt den Makroknopf ueber `button`. Gibt ihn zurueck - oder nil, wenn es
 -- keinen sauberen Weg gibt (kein Kartenknopf, keine Vorlage, im Kampf).
-function WeintCodex.AttachMapToggle(button, clicks, lift)
+-- 1.1.29.1: `before` laeuft vor dem Makro (PreClick); gibt es false zurueck,
+-- klickt das Makro diesmal nicht (z.B. weil die Karte schon offen ist).
+function WeintCodex.AttachMapToggle(button, clicks, lift, before)
     if InCombatLockdown and InCombatLockdown() then return nil end
     local macro = WeintCodex.MapMacro()
     if not macro then return nil end
@@ -2905,6 +2907,12 @@ function WeintCodex.AttachMapToggle(button, clicks, lift)
     ov:SetAttribute("useOnKeyDown", false)
     ov:SetAttribute("type", "macro")
     ov:SetAttribute("macrotext", macro)
+    if before then
+        ov:SetScript("PreClick", function()
+            if InCombatLockdown and InCombatLockdown() then return end
+            ov:SetAttribute("macrotext", before() ~= false and macro or "")
+        end)
+    end
     ov:SetScript("OnEnter", function()
         local f = button:GetScript("OnEnter")
         if f then f(button) end

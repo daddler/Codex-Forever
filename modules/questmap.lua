@@ -398,10 +398,11 @@ local function OpenMap(mapID)
     local cm = _G.C_Map
     if not (cm and type(cm.OpenWorldMap) == "function") then return false, "api" end
     local ok = pcall(cm.OpenWorldMap, mapID)
+    -- 1.1.29.1: WORLD_MAP_OPEN kommt sofort (SynchronousEvent im Quelltext von
+    -- Forever), also gleich pruefen statt nach 1 s - sonst traegt der naechste
+    -- Wegpunkt die Schuld.
     local K = WeintCodex.UIKit
-    if K and K.MapTaintNote and _G.C_Timer and _G.C_Timer.After then
-        _G.C_Timer.After(1, function() K.MapTaintNote("Auf der Karte zeigen (Zone geöffnet)") end)
-    end
+    if ok and K and K.MapOpenedByUs then K.MapOpenedByUs("Auf der Karte zeigen (Zone geöffnet)") end
     return ok and true or false
 end
 QM._OpenMap = OpenMap
