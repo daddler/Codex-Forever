@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.30.3",
+        date    = "23.12.2026",
+        notes   = {
+            "|cff7C6CFFGruppenbuffs von allen|r: Der feste Platz im Gruppenrahmen zeigt Arkane Intelligenz und Brillanz jetzt auch, wenn ein anderer Magier sie gewirkt hat – mit Restzeit. Ebenso Seelenstärke, Göttlicher Willen, Schattenschutz und Mal der Wildnis samt Gruppenfassung. Segen und Heilung über Zeit bleiben deine eigenen.",
+        },
+    },
+    {
         version = "1.1.30.2",
         date    = "23.12.2026",
         notes   = {

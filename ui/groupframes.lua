@@ -218,6 +218,12 @@ GF.GROUP_VERSIONS = {
     [20217] = { 25898 },          -- Segen der Koenige -> Grosser Segen der Koenige
 }
 
+-- 1.1.30.3 (Wunsch: "von allen zeigen"): bei diesen Buffs zaehlt nur, ob
+-- einer drauf ist und wie lange noch - gleich, wer ihn gewirkt hat. Segen
+-- nicht: jeder Paladin hat seine eigenen im Blick. HoTs auch nicht.
+GF.FROM_ANYONE = { [1459] = true, [1243] = true, [14752] = true, [976] = true, [1126] = true }
+function GF.HotFilter(id) return GF.FROM_ANYONE[id] and "HELPFUL" or "HELPFUL|PLAYER" end
+
 -- Alle Raenge als Menge {[id] = true}; gleiche Tabelle fuer gleiche
 -- Nummer (der Baustein baut nur bei neuer Tabelle neu).
 local rankSets = {}
@@ -303,7 +309,7 @@ function GF.BuffOpts()
         anchor = "BOTTOMLEFT", growth = "RIGHT", growthV = "UP", perRow = max, timer = Opt("auraTime"), small = true }
 end
 function GF.HotOpts(id)
-    return { filter = "HELPFUL|PLAYER", max = 1, size = Opt("hotSize") or 14, spacing = 0, anchor = "TOPLEFT",
+    return { filter = GF.HotFilter(id), max = 1, size = Opt("hotSize") or 14, spacing = 0, anchor = "TOPLEFT",
         growth = "RIGHT", growthV = "DOWN", perRow = 1, spells = GF.RankSet(id), timer = Opt("auraTime"), small = true }
 end
 
@@ -936,6 +942,16 @@ function GF.TipBuffs(self)
     if tipUnit ~= unit or not tipRead or now - tipRead >= GF.TIP_READ or now < tipRead then
         local fresh, open = tipUnit ~= unit, nil
         tipCount, open = WeintCodex.UIAuras.ReadTimed(unit, GF.BuffFilter(), GF.NOISE, GF.TIP_MAX, tipNames, tipEnds)
+        -- Was ein Feld von jedem zeigt, nennt auch der Tooltip von jedem.
+        if open and GF.BuffFilter() ~= "HELPFUL" and Opt("hots") then
+            for i = 1, 4 do
+                local id = GF.HotSpell(i)
+                if id and GF.FROM_ANYONE[id] then
+                    tipCount = WeintCodex.UIAuras.ReadTimed(unit, "HELPFUL", GF.NOISE, GF.TIP_MAX,
+                        tipNames, tipEnds, tipCount, GF.RankSet(id))
+                end
+            end
+        end
         tipUnit, tipRead = unit, now
         if fresh then
             local s = GF.tipStats
@@ -1729,7 +1745,7 @@ K.Register({
         end },
         { key = "hots", label = "HoTs & Bannen", build = function(B)
             local off = function() return not K.Get(KEY, "hots") end
-            B:Section("HoT-Felder", "Bis zu vier eigene Zauber je Rahmen, jeder an seinem Platz – das Spiel zeigt sie, solange sie liegen, auch im Kampf. Alle Ränge eines Zaubers zählen. Nur deine eigenen.")
+            B:Section("HoT-Felder", "Bis zu vier eigene Zauber je Rahmen, jeder an seinem Platz – das Spiel zeigt sie, solange sie liegen, auch im Kampf. Alle Ränge und die Gruppenfassung zählen. Intelligenz, Seelenstärke, Willen, Schattenschutz und Mal der Wildnis von jedem, alles andere nur von dir.")
             B:Row({ type = "toggle", label = "HoT-Felder anzeigen", key = "hots",
                     description = "Die Restzeit darauf schaltest du bei den Buffs ein und aus („Restzeit auf Buffs“)." },
                   { type = "slider", label = "Größe", key = "hotSize", min = 8, max = 28, step = 1, format = px, disabled = off })

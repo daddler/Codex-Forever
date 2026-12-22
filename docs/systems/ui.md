@@ -5504,6 +5504,8 @@ setzt die Klicks seiner Rahmen selbst.
   Seit 1.1.30.2 gehört die Gruppenfassung dazu (`GF.GROUP_VERSIONS`: Arkane
   Brillanz, Gebete, Gabe der Wildnis, Große Segen) – sie hängt an keiner
   Rangkette. Neue Gruppenbuffs dort eintragen, nicht als eigenes Feld.
+  Seit 1.1.30.3 zeigen Felder in `GF.FROM_ANYONE` den Buff von jedem
+  (`HELPFUL`); HoTs und Segen nur die eigenen.
   **Seit 1.1.14.0** (Bild: „58 m“ über den Buffs, „zu groß, das stört“, und
   derselbe Buff doppelt): keine große Zahl des Spiels mehr, seit 1.1.30.1 eine
   kleine (`auraTime`, siehe oben; `hotTimer` gibt es nicht mehr).

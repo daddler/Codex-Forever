@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.30.3] – 2026-12-23
+
+### Geändert
+- **Gruppenbuffs von allen** (Wunsch): HoT-Felder mit Arkaner Intelligenz, Machtwort: Seelenstärke, Göttlichem Willen, Schattenschutz oder Mal der Wildnis (samt Gruppenfassung) zeigen den Buff unabhängig davon, wer ihn gewirkt hat (`GF.FROM_ANYONE`, `GF.HotFilter`: `HELPFUL` statt `HELPFUL|PLAYER`). HoTs und Segen bleiben die eigenen. Der Tooltip des Rahmens nennt dieselben Buffs, nichts doppelt.
+
 ## [1.1.30.2] – 2026-12-23
 
 ### Behoben

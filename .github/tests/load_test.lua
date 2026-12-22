@@ -1927,6 +1927,11 @@ do
         assert(GF.HotOpts(GF.HotSpell(1)).spells[23028], "Arkane Brillanz fehlt im Feld des Magiers")
         assert(GF.BuffExclude()[23028], "Arkane Brillanz doppelt: Feld und Buffreihe")
         assert(not GF.RankSet(1008)[23028], "Gruppenfassung an einem fremden Zauber")
+        -- 1.1.30.3: Gruppenbuffs von jedem, HoTs und Segen nur die eigenen.
+        for id in pairs(GF.FROM_ANYONE) do assert(GF.HotOpts(id).filter == "HELPFUL" and GF.GROUP_VERSIONS[id], "nur eigene: " .. id) end
+        for _, id in ipairs({ 139, 774, 1008, 19740, 19742, 20217 }) do
+            assert(GF.HotOpts(id).filter == "HELPFUL|PLAYER", "fremder Zauber im Feld: " .. id)
+        end
         local BT = WeintCodex.UIBuffTimes
         for _, gr in ipairs(BT.CLASSES and BT.CLASSES.MAGE or {}) do
             if gr.key == "intellect" then assert(gr.duration == 3600 and gr.names[1] == "Arkane Brillanz", "Buffzeiten: Intelligenz") end
@@ -14515,7 +14520,7 @@ do
     -- laeuft"): Buffs mit Restzeit im Tooltip des Spielers am Gruppenrahmen.
     local ok, err = pcall(function()
         local A, GF, G = WeintCodex.UIAuras, WeintCodex.UIGroupFrames, _G
-        local now, secret, reads = 1000, false, 0
+        local now, secret, reads, foreign = 1000, false, 0, nil
         local saved = { G.C_UnitAuras, G.GetTime, G.GameTooltip, G.UnitFrame_OnEnter }
         local list = {
             { name = "Kräutersuche", duration = 0, expirationTime = 0, spellId = 2383 },
@@ -14525,8 +14530,9 @@ do
         G.GetTime = function() return now end
         G.C_UnitAuras = { GetAuraDataByIndex = function(_, i, filter)
             reads = reads + 1
-            assert(filter == GF.BuffFilter(), "falscher Filter")
             if secret then error("Auras cannot be accessed when secret while tainted") end
+            if filter == "HELPFUL" and foreign then return foreign[i] end
+            assert(filter == GF.BuffFilter(), "falscher Filter")
             return list[i]
         end }
         local lines = {}
@@ -14545,6 +14551,21 @@ do
         now = now + 600
         b:UpdateTooltip()
         assert(reads > r and lines[1] == "Arkane Intelligenz noch 15 Min.", "Zeit laeuft nicht mit: " .. tostring(lines[1]))
+        -- Brillanz eines anderen Magiers: im Feld, also auch im Tooltip -
+        -- der eigene Buff nicht doppelt, Fremdes ohne Feld nicht.
+        local oGet, oClass = K.Get, G.UnitClass
+        G.UnitClass = function() return "Magier", "MAGE" end
+        K.Get = function(mod, key)
+            if mod == "groupframes" and key == "hots" then return true end
+            if mod == "groupframes" and key:find("^hot%d$") then return key == "hot1" and 1459 or 0 end
+            return oGet(mod, key)
+        end
+        foreign = { list[2], { name = "Arkane Brillanz", duration = 3600, expirationTime = now + 3000, spellId = 23028 },
+                    { name = "Segen der Macht", duration = 300, expirationTime = now + 200, spellId = 19740 } }
+        GF.ForgetTip()
+        GF.UnitTip(b)
+        assert(#lines == 2 and lines[2] == "Arkane Brillanz noch 50 Min.", "fremde Brillanz: " .. table.concat(lines, " | "))
+        K.Get, G.UnitClass, foreign = oGet, oClass, nil
         -- Geheim (Kampf): keine Zeile, nichts geraten, kein Fehler.
         secret = true
         GF.ForgetTip()

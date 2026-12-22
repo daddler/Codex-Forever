@@ -810,16 +810,23 @@ end
 -- Fuellt names[i], ends[i] (GetTime-Zeit des Ablaufs) mit hoechstens max
 -- Buffs, die ablaufen. Liefert die Anzahl und ob das Spiel ueberhaupt
 -- geantwortet hat (false = geheim). Die Tabellen gehoeren dem Aufrufer.
-function A.ReadTimed(unit, filter, exclude, max, names, ends)
+-- from: so viele stehen schon drin (nichts doppelt), include: nur diese Zauber.
+local function Has(names, n, name)
+    for i = 1, n do if names[i] == name then return true end end
+    return false
+end
+function A.ReadTimed(unit, filter, exclude, max, names, ends, from, include)
     local cu = _G.C_UnitAuras
-    if not (unit and cu and cu.GetAuraDataByIndex) then return 0, false end
-    local n = 0
+    local n = from or 0
+    if not (unit and cu and cu.GetAuraDataByIndex) then return n, false end
     for i = 1, 40 do
         local ok, a = pcall(cu.GetAuraDataByIndex, unit, i, filter)
         if not ok then return n, false end
         if type(a) ~= "table" or n >= max then break end
         local name, e, d, sid = K.Plain(a.name), K.Plain(a.expirationTime), K.Plain(a.duration), K.Plain(a.spellId)
-        local skip = exclude and type(sid) == "number" and exclude[sid]
+        local known = type(sid) == "number"
+        local skip = (exclude and known and exclude[sid]) or (include and not (known and include[sid]))
+            or (from and type(name) == "string" and Has(names, n, name))
         if not skip and type(name) == "string" and type(e) == "number" and type(d) == "number" and d > 0 then
             n = n + 1
             names[n], ends[n] = name, e
