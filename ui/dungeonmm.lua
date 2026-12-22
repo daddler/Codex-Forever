@@ -165,7 +165,7 @@ local function LevelBar(view, n)
             b.text:SetText(i == 1 and "Alle" or tostring(i - 1))
             b:ClearAllPoints()
             if i == 1 then
-                b:SetPoint("BOTTOMLEFT", view, "BOTTOMLEFT", 8, 22)
+                b:SetPoint("BOTTOMLEFT", view.port, "BOTTOMLEFT", 8, 22)
             else
                 b:SetPoint("LEFT", levelBtns[i - 1], "RIGHT", 4, 0)
             end
@@ -182,9 +182,10 @@ local function PaintBar()
     for _, b in ipairs(levelBtns) do
         if b:IsShown() then
             local on = b.level == cur
-            local a = on and (C.accent or C.textBright) or (C.surface2 or C.surface1)
+            -- Gold wie der Rest der Karte: ein Fenster des Spiels, eine Farbe.
+            local a = on and ((WeintCodex.GameColors or {}).frameAccent or C.accent) or (C.surface2 or C.surface1)
             b.bg:SetColorTexture(a[1], a[2], a[3], on and 0.9 or 0.8)
-            local tc = on and (C.textBright or C.textNormal) or (C.textMuted or C.textNormal)
+            local tc = on and (C.ink or C.textNormal) or (C.textMuted or C.textNormal)
             b.text:SetTextColor(tc[1], tc[2], tc[3])
         end
     end
@@ -258,7 +259,8 @@ function MM.Show(view, inst)
         MM.modeBtn = b
     end
     MM.modeBtn:ClearAllPoints()
-    MM.modeBtn:SetPoint("BOTTOMRIGHT", view, "BOTTOMRIGHT", -8, 22)
+    -- Darunter sitzt "Wo bin ich?" (ui/dungeonmap.lua).
+    MM.modeBtn:SetPoint("BOTTOMRIGHT", view.port, "BOTTOMRIGHT", -8, 34)
     MM.modeBtn:SetFrameLevel((K.Plain(view:GetFrameLevel()) or 1) + 30)
     MM.modeBtn.text:SetText(MM.stacked and "Flach" or "Gestapelt")
     MM.modeBtn:SetShown(#(m.levels or {}) > 1)

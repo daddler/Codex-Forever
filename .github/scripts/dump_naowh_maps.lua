@@ -14,6 +14,18 @@ for _, k in ipairs(keys) do
   for npc, p in pairs(m.pins or {}) do
     print(table.concat({ "P", k, npc, p[1], p[2], p[3] }, "\t"))
   end
+  -- 1.1.29.0: Eingang ("E", Karte, Ebene, x, y) und Treppen ("T", Karte,
+  -- Ebene, x, y, Zielebene, Schluessel-Gegenstand oder leer).
+  if m.entrance then
+    print(table.concat({ "E", k, m.entrance[1], m.entrance[2], m.entrance[3] }, "\t"))
+  end
+  for _, t in ipairs(m.stairs or {}) do
+    print(table.concat({ "T", k, t[1], t[2], t[3], t.to, t.item or "" }, "\t"))
+  end
+  -- Weitere Orte, an denen ein Boss stehen kann ("A", Karte, NPC, Ebene, x, y).
+  for npc, list in pairs(m.also or {}) do
+    for _, a in ipairs(list) do print(table.concat({ "A", k, npc, a[1], a[2], a[3] }, "\t")) end
+  end
   -- 1.1.19.0: Questgeber und Questobjekte in der Instanz (Spalten: Karte,
   -- NPC oder -Objekt, Name, beginnt, beendet, benutzen; je Quest "id" oder
   -- "A:id"/"H:id" fuer eine Fraktion, durch Komma getrennt).

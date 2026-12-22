@@ -29,14 +29,16 @@ local C = WeintCodex.Colors
 local KEY = "comfort"
 
 DM.PIC_W, DM.PIC_H = 1002, 668
-DM.HEAD = 30
+DM.HEAD = 32
 -- 1.1.0.9: Fehlerbericht aus dem Tempel (Jaeger, 1.1.0.8): 1587 stille
 -- Umstellungen der Zielverfolgung, danach "mapID" der Weltkarte von
 -- WeintCodex verunreinigt und beim Oeffnen im Kampf blockiert. Abhilfe:
 -- K.QuietMap schaltet alle Hoerer stumm, ui/dungeonpos.lua haelt an, sobald
 -- die Karte trotzdem verunreinigt wird (DP.halted, Hinweis auf der Karte).
 DM.DEFAULTS = { dungeonMaps = true, dungeonPinSize = 100, dungeonPos = true, mapMovable = false, dungeonRoutes = true, dungeonNpcs = true,
-                dungeonQuests = true }
+                dungeonQuests = true,
+                -- 1.1.29.0: Liste und Bosskarte neben der Karte; zuletzt der Lageplan.
+                dungeonPanel = true, dungeonPlan = false }
 -- 1.0.10.6 (Wunsch: "sehen, wo man in der Dungeon gerade steht"): eigene
 -- Lage aus ui/dungeonpos.lua, nur bei offener Karte und ausserhalb des Kampfes.
 DM.POS_SIZE = 22
@@ -173,6 +175,7 @@ end
 
 local function Layout()
     if not (view and view:IsShown()) then return end
+    if DM.Arrange then DM.Arrange() end
     local w, h = K.Plain(view.port:GetWidth()), K.Plain(view.port:GetHeight())
     if type(w) ~= "number" or type(h) ~= "number" or w <= 0 or h <= 0 then return end
     -- 1.0.11.0: Ebene 0 = Lageplan aus den Minikarten-Bildern (ui/dungeonmm.lua).
@@ -206,6 +209,9 @@ local function Layout()
         local ph = fl.h or 684
         local s = math.min(w / 1024, (h - 16) / ph)
         view.page:SetSize(1024 * s, ph * s)
+        -- Platz fuer die Nennung des Zeichners bleibt unter dem Bild frei.
+        view.page:ClearAllPoints()
+        view.page:SetPoint("CENTER", view.port, "CENTER", 0, 8)
         local a, b = view.tiles[1], view.tiles[2]
         a:SetSize(1024 * s, 512 * s)
         a:ClearAllPoints()
@@ -372,12 +378,67 @@ local function PinSize()
 end
 DM.PinSize = PinSize
 
+-- Rundes Bild eines Bosses (voller Pfad) oder nil.
+function DM.ArtFile(dungeonId, bossId)
+    local art = WeintCodex.Art and WeintCodex.Art.Boss(dungeonId, bossId)
+    return art and art.file and (DM.ART_ROOT .. (string.gsub(art.file .. "_pin", "/", "\\"))) or nil
+end
+
+-- Tooltip eines Bosses: Name, Eckdaten, Quests, was faellt - fuer Punkt und Zeile.
+function DM.BossTip(gt, dungeonId, bossId, origin)
+    local boss = DM.Boss(dungeonId, bossId)
+    local m, w = C.textMuted, C.warningBright or C.textNormal
+    gt:SetText(boss and boss.name or "?", 1, 1, 1)
+    if boss and DM.BossSub and DM.IsPicked then
+        for _, e in ipairs(DM.BossList(view and view.inst)) do
+            if e.dungeon == dungeonId and e.boss == bossId then
+                local sub = DM.BossSub(e)
+                if sub ~= "" then gt:AddLine(sub, m[1], m[2], m[3]) end
+                break
+            end
+        end
+    end
+    if boss and type(boss.summon) == "table" and type(boss.summon.text) == "string" then
+        gt:AddLine(boss.summon.text, w[1], w[2], w[3], true)
+    end
+    local qs = DM.BossQuests(dungeonId, bossId)
+    if #qs > 0 and K.Get(KEY, "dungeonQuests") ~= false then DM.QuestTipLines(gt, qs) end
+    if origin then gt:AddLine(origin, m[1], m[2], m[3]) end
+end
+
 local function Pin(i)
     local b = DM.pinList[i]
     if b then return b end
     b = CreateFrame("Button", nil, view.page)
     b:RegisterForClicks("RightButtonUp", "LeftButtonUp")
     local gold = (WeintCodex.GameColors or {}).frameAccent or { 0.76, 0.64, 0.44, 1 }
+    -- 1.1.29.0: Schein hinter dem gewaehlten (oder angefahrenen) Boss.
+    b.halo = b:CreateTexture(nil, "BACKGROUND")
+    b.halo:SetTexture(K.MEDIA .. "halo")
+    b.halo:SetPoint("TOPLEFT", b, "TOPLEFT", -14, 14)
+    b.halo:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 14, -14)
+    b.halo:SetVertexColor(gold[1], gold[2], gold[3], 1)
+    b.halo:Hide()
+    -- Wurde der Punkt zur Seite gerueckt: ein kleiner Punkt am wahren Ort.
+    b.spot = view.page:CreateTexture(nil, "OVERLAY")
+    b.spot:SetTexture(K.MEDIA .. "disc_hd")
+    b.spot:SetSize(7, 7)
+    b.spot:SetVertexColor(gold[1], gold[2], gold[3], 1)
+    b.spot:Hide()
+    b.lead = view.page.CreateLine and view.page:CreateLine(nil, "OVERLAY") or false
+    if b.lead then
+        b.lead:SetColorTexture(gold[1], gold[2], gold[3], 0.8)
+        b.lead:SetThickness(1.5)
+        b.lead:Hide()
+    end
+    b.done = b:CreateTexture(nil, "OVERLAY", nil, 5)
+    b.done:SetTexture(K.MEDIA .. "icon_check")
+    b.done:SetSize(16, 16)
+    b.done:SetPoint("TOPRIGHT", b, "TOPRIGHT", 4, 4)
+    local okc = C.successBright or C.success
+    b.done:SetVertexColor(okc[1], okc[2], okc[3], 1)
+    b.done:Hide()
+    b.also, b.dead, b.x, b.y, b.px, b.py = false, false, false, false, false, false
     b.ring = b:CreateTexture(nil, "ARTWORK")
     b.ring:SetAllPoints(b)
     b.ring:SetTexture(K.MEDIA .. "disc_hd")
@@ -414,83 +475,188 @@ local function Pin(i)
     b.qtext = K.NewText(b, 11)
     b.qtext:SetPoint("CENTER", b.qbadge, "CENTER", 0, 0)
     b.qtext:Hide()
+    -- Ziffern sicher ueber ihre Scheiben (dieselbe Lage, hoehere Stufe).
+    if b.num.SetDrawLayer then
+        b.num:SetDrawLayer("OVERLAY", 3)
+        b.qtext:SetDrawLayer("OVERLAY", 4)
+    end
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-        GameTooltip:SetText(self.label or "?", 1, 1, 1)
-        if self.quests and #self.quests > 0 then DM.QuestTipLines(GameTooltip, self.quests) end
-        if self.origin then GameTooltip:AddLine(self.origin, 0.6, 0.6, 0.65) end
-        GameTooltip:AddLine("Rechtsklick: im Codex öffnen", 0.7, 0.7, 0.75)
+        local m = C.textMuted
+        if self.mark then
+            GameTooltip:SetText(self.label or "?", 1, 1, 1)
+            if self.origin then GameTooltip:AddLine(self.origin, m[1], m[2], m[3]) end
+        else
+            DM.BossTip(GameTooltip, self.dungeon, self.boss, self.origin)
+            if self.also then GameTooltip:AddLine("Kann auch hier stehen", m[1], m[2], m[3]) end
+        end
+        GameTooltip:AddLine("Klick: Tipp, Fähigkeiten und Beute · Rechtsklick: im Codex öffnen", m[1], m[2], m[3])
         GameTooltip:Show()
+        if DM.Hover then DM.Hover(self.dungeon, self.boss, true) end
     end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnLeave", function(self)
+        GameTooltip:Hide()
+        if DM.Hover then DM.Hover(self.dungeon, self.boss, false) end
+    end)
     b:SetScript("OnClick", function(self, button)
-        if button == "RightButton" then DM.OpenBoss(self.dungeon, self.boss) end
+        if button == "RightButton" then DM.OpenBoss(self.dungeon, self.boss)
+        elseif DM.PickBoss then DM.PickBoss(self.dungeon, self.boss) end
     end)
     DM.pinList[i] = b
     return b
 end
 
+-- Punkte wachsen und schrumpfen mit der Karte: im kleinen Fenster neben der
+-- Liste ist das Bild halb so breit wie ganz offen.
+function DM.MapScale(w)
+    return math.max(0.62, math.min(1.15, (w or DM.PIC_W) / DM.PIC_W))
+end
+
+-- Einen Boss auf seinen Punkt malen (Bild, Nummer, Haken, Questmarke).
+local function PaintPin(b, dungeonId, bossId, boss, scale, also)
+    local file = DM.ArtFile(dungeonId, bossId)
+    local size = math.floor((file and DM.PIN_ART or DM.PIN) * scale * (also and 0.7 or 1) + 0.5)
+    b:SetSize(size, size)
+    b.size = size
+    if file then
+        -- 1.0.8.24: voller Pfad mit Backslashes wie in core/ui.lua - ohne den
+        -- Ordner fand das Spiel die Datei nie, der Punkt blieb leer.
+        local ok = b.art:SetTexture(file)
+        b.art:Show()
+        -- Scheibe dahinter ausblenden: das Bild deckt sie ganz.
+        b.disc:SetShown(ok == false)
+    else
+        b.art:Hide()
+        b.disc:Show()
+    end
+    local bs = math.max(11, math.floor(15 * math.min(1, scale) + 0.5))
+    b.badge:SetSize(bs, bs)
+    b.qbadge:SetSize(bs + 1, bs + 1)
+    b.done:SetSize(bs + 1, bs + 1)
+    b.artFile, b.hasArt = file or false, file ~= nil
+    b.num:ClearAllPoints()
+    if file then b.num:SetPoint("CENTER", b.badge, "CENTER", 0, 0) else b.num:SetPoint("CENTER", b, "CENTER", 0, 0) end
+    b.dungeon, b.boss, b.label, b.also, b.mark = dungeonId, bossId, boss.name, also or false, false
+    b.num:SetText((boss.order and not also) and tostring(boss.order) or "")
+    local big = size >= 22
+    b.num:SetShown(big)
+    b.badge:SetShown(file ~= nil and boss.order ~= nil and not also and big)
+    DM.MarkBossPin(b, dungeonId, bossId)
+    local DR = WeintCodex.UIDungeonRun
+    b.dead = DR and DR.Killed(view.inst, dungeonId, bossId) or false
+    b.done:SetShown(b.dead)
+    if b.art.SetDesaturated then b.art:SetDesaturated(b.dead) end
+    b:SetAlpha((also and 0.6) or (b.dead and 0.7) or 1)
+    b.halo:SetShown(DM.IsPicked ~= nil and DM.IsPicked(dungeonId, bossId))
+end
+
+-- Punkte, die sich decken, auseinanderschieben (wahrer Ort: b.x, b.y; gezeigt:
+-- b.px, b.py). Wenige Durchgaenge ueber hoechstens ein paar Dutzend Punkte.
+DM.PUSH_ROUNDS = 14
+function DM.Spread(n, w, h)
+    local list = DM.pinList
+    for i = 1, n do list[i].px, list[i].py = list[i].x, list[i].y end
+    for _ = 1, DM.PUSH_ROUNDS do
+        local moved = false
+        for i = 1, n - 1 do
+            local a = list[i]
+            for j = i + 1, n do
+                local b = list[j]
+                if a.px and b.px then
+                    local dx, dy = b.px - a.px, b.py - a.py
+                    local need = (a.size + b.size) / 2 + 2
+                    local d = math.sqrt(dx * dx + dy * dy)
+                    if d < need then
+                        if d < 0.5 then dx, dy, d = 1, 0, 1 end
+                        local push = (need - math.min(d, need)) / 2 + 0.2
+                        a.px, a.py = a.px - dx / d * push, a.py - dy / d * push
+                        b.px, b.py = b.px + dx / d * push, b.py + dy / d * push
+                        moved = true
+                    end
+                end
+            end
+        end
+        if not moved then break end
+    end
+    -- Am Rand der Karte bleiben (nicht auf dem Lageplan: der laesst sich ziehen).
+    if view.floor == 0 then return end
+    for i = 1, n do
+        local b = list[i]
+        if b.px then
+            local r = b.size / 2
+            b.px = math.max(r, math.min(w - r, b.px))
+            b.py = -math.max(r, math.min(h - r, -b.py))
+        end
+    end
+end
+
 -- Bosspunkte der gezeigten Ebene setzen (Bilder des Clients und Zeichnungen).
 function DM.PlacePins()
     if not view then return 0 end
-    for _, b in ipairs(DM.pinList) do b:Hide() end
+    for _, b in ipairs(DM.pinList) do
+        b:Hide()
+        b.spot:Hide()
+        if b.lead then b.lead:Hide() end
+    end
+    local seen = DM.seen
+    if seen then for k in pairs(seen) do seen[k] = nil end end
+    local function Seen(k) if seen then seen[k] = true end end
+    local function Rest(n)
+        if DM.PlaceQuestPins then pcall(DM.PlaceQuestPins) end
+        if DM.PlaceClientSpots then pcall(DM.PlaceClientSpots) end
+        if DM.PlaceWays then pcall(DM.PlaceWays) end
+        if DM.FillPanels then
+            local ok, err = pcall(DM.FillPanels)
+            DM.panelError = not ok and err or nil
+        end
+        return n
+    end
     local fl = view.map and view.floor and view.map.floors[view.floor]
     local scale = PinSize()
-    if not fl or scale <= 0 then return 0 end
+    if (not fl and view.floor ~= 0) or scale <= 0 then return Rest(0) end
     local w, h = K.Plain(view.page:GetWidth()), K.Plain(view.page:GetHeight())
-    if type(w) ~= "number" or type(h) ~= "number" or w <= 0 or h <= 0 then return 0 end
+    if type(w) ~= "number" or type(h) ~= "number" or w <= 0 or h <= 0 then return Rest(0) end
+    scale = scale * DM.MapScale(w)
     local n = 0
+    local level = (K.Plain(view.page:GetFrameLevel()) or 1)
     for _, p in ipairs(DM.Pins(view.inst, view.floor)) do
         local boss = DM.Boss(p[1], p[2])
         if boss then
             n = n + 1
             local b = Pin(n)
-            -- 1.0.8.23: mit eigenem Bild (nur wo es eins gibt, rund).
-            local art = WeintCodex.Art and WeintCodex.Art.Boss(p[1], p[2])
-            local size = math.floor((art and DM.PIN_ART or DM.PIN) * scale + 0.5)
-            b:SetSize(size, size)
-            if art then
-                -- art.file ist relativ zu media/ (data/artwork.lua) - voller Pfad
-                -- mit Backslashes wie in core/ui.lua. 1.0.8.24 fehlte der Ordner:
-                -- das Spiel fand die Datei nie, der Punkt blieb leer.
-                local path = DM.ART_ROOT .. string.gsub(art.file .. "_pin", "/", "\\")
-                local ok = b.art:SetTexture(path)
-                b.art:Show()
-                b.artFile = path
-                -- Scheibe dahinter ausblenden: das Bild deckt sie ganz.
-                b.disc:SetShown(ok == false)
-            else
-                b.art:Hide()
-                b.disc:Show()
-                b.artFile = false
-            end
-            b.hasArt = art and true or false
-            b.num:ClearAllPoints()
-            if art then
-                b.num:SetPoint("CENTER", b.badge, "CENTER", 0, 0)
-            else
-                b.num:SetPoint("CENTER", b, "CENTER", 0, 0)
-            end
-            b:ClearAllPoints()
+            PaintPin(b, p[1], p[2], boss, scale)
             local rough = false
             if view.floor == 0 then
                 local wx, wy, r = DM.PinWorld(view.inst, p)
-                b.x, b.y = WeintCodex.UIDungeonMM.WorldToPage(wx, wy)
+                local px, py = WeintCodex.UIDungeonMM.WorldToPage(wx, wy)
+                b.x, b.y = px or false, py or false
                 rough = r == true
             else
                 b.x, b.y = p[4] * w, -p[5] * h
             end
-            if b.x then b:SetPoint("CENTER", view.page, "TOPLEFT", b.x, b.y) end
-            b.dungeon, b.boss, b.label = p[1], p[2], boss.name
             -- 1.0.8.21: Herkunft der Lage (Spieltabelle aus Classic oder von Spielern gesammelt).
             b.origin = (p[6] == "n") and "Lage von Spielern gesammelt" or "Lage aus Classic"
             if rough then b.origin = b.origin .. " · auf dem Lageplan nur ungefähr" end
-            b.num:SetText(boss.order and tostring(boss.order) or "")
-            b.num:SetShown(scale >= 0.7)
-            b.badge:SetShown(art and boss.order ~= nil and scale >= 0.7 or false)
-            DM.MarkBossPin(b, p[1], p[2])
-            b:SetFrameLevel((K.Plain(view.page:GetFrameLevel()) or 1) + 5)
-            b:SetShown(b.x ~= nil)
+            b:SetFrameLevel(level + ((DM.IsPicked and DM.IsPicked(p[1], p[2])) and 9 or 5))
+            b:SetShown(b.x ~= false)
+            Seen("boss")
+            if b.qmark == "active" then Seen("quest") end
+            if b.dead then Seen("dead") end
+        end
+    end
+    -- 1.1.29.0: weitere Orte, an denen ein Boss stehen kann (data/dungeonways.lua).
+    local ways = WeintCodex.DungeonWays
+    for _, a in ipairs(view.floor ~= 0 and ways and ways.ALSO and ways.ALSO[view.inst] or {}) do
+        local boss = a[3] == view.floor and DM.Boss(a[1], a[2])
+        if boss then
+            n = n + 1
+            local b = Pin(n)
+            PaintPin(b, a[1], a[2], boss, scale, true)
+            b.x, b.y = a[4] * w, -a[5] * h
+            b.origin = "Lage von Spielern gesammelt"
+            b:SetFrameLevel(level + 4)
+            b:Show()
+            Seen("also")
         end
     end
     -- 1.1.0.6: Statuen und andere Reihenfolgen (data/dungeonmarks.lua), nur
@@ -500,8 +666,9 @@ function DM.PlacePins()
         if m[3] == view.floor then
             n = n + 1
             local b = Pin(n)
-            local size = math.floor(DM.PIN * 0.8 * scale + 0.5)
+            local size = math.max(16, math.floor(DM.PIN * 0.8 * scale + 0.5))
             b:SetSize(size, size)
+            b.size = size
             b.art:Hide()
             b.disc:Show()
             b.artFile, b.hasArt = false, false
@@ -511,18 +678,127 @@ function DM.PlacePins()
             b.num:SetText(tostring(m[6]))
             b.num:SetShown(true)
             b.x, b.y = m[4] * w, -m[5] * h
-            b:ClearAllPoints()
-            b:SetPoint("CENTER", view.page, "TOPLEFT", b.x, b.y)
             b.dungeon, b.boss, b.label = m[1], m[2], m[7]
+            b.also, b.mark, b.dead = false, true, false
+            b.done:Hide()
+            b.halo:Hide()
+            b:SetAlpha(1)
             DM.MarkBossPin(b, nil, nil)
             b.origin = "Reihenfolge von Spielern gesammelt · Lage nur ungefähr"
-            b:SetFrameLevel((K.Plain(view.page:GetFrameLevel()) or 1) + 6)
+            b:SetFrameLevel(level + 6)
             b:Show()
         end
     end
-    if DM.PlaceQuestPins then pcall(DM.PlaceQuestPins) end
-    if DM.PlaceClientSpots then pcall(DM.PlaceClientSpots) end
-    if DM.FillQuestPanel then pcall(DM.FillQuestPanel) end
+    DM.Spread(n, w, h)
+    for i = 1, n do
+        local b = DM.pinList[i]
+        if b.px then
+            b:ClearAllPoints()
+            b:SetPoint("CENTER", view.page, "TOPLEFT", b.px, b.py)
+            local dx, dy = b.px - b.x, b.py - b.y
+            if dx * dx + dy * dy > (b.size * 0.35) ^ 2 then
+                b.spot:ClearAllPoints()
+                b.spot:SetPoint("CENTER", view.page, "TOPLEFT", b.x, b.y)
+                b.spot:Show()
+                if b.lead then
+                    b.lead:SetStartPoint("TOPLEFT", view.page, b.x, b.y)
+                    b.lead:SetEndPoint("TOPLEFT", view.page, b.px, b.py)
+                    b.lead:Show()
+                end
+            end
+        end
+    end
+    return Rest(n)
+end
+
+--------------------------------------------------
+-- Eingang und Treppen (1.1.29.0, data/dungeonways.lua)
+--------------------------------------------------
+-- Von Spielern gesammelt; wo keiner steht, ist keiner BEKANNT. Klick auf eine
+-- Treppe wechselt die Ebene.
+DM.wayList = {}
+local function WayPin(i)
+    local b = DM.wayList[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, view.page)
+    b.rim = b:CreateTexture(nil, "ARTWORK")
+    b.rim:SetAllPoints(b)
+    b.tex = b:CreateTexture(nil, "ARTWORK", nil, 1)
+    b.text = K.NewText(b, 11)
+    b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
+    local d = C.surface0 or C.surface1
+    b.text:SetTextColor(d[1], d[2], d[3])
+    b.to, b.item = false, false
+    b:SetScript("OnEnter", function(self)
+        local gt, m = _G.GameTooltip, C.textMuted
+        gt:SetOwner(self, "ANCHOR_RIGHT")
+        if self.to then
+            local name = DM.FloorName and DM.FloorName(self.to)
+            gt:SetText("Treppe zu Ebene " .. self.to .. (name and (": " .. name) or ""), 1, 1, 1)
+            if self.item then
+                local w = C.warningBright or C.textNormal
+                gt:AddLine("Braucht: " .. (DM.ItemName(self.item) or "einen Schlüssel"), w[1], w[2], w[3])
+            end
+            gt:AddLine("Klick: diese Ebene zeigen", m[1], m[2], m[3])
+        else
+            gt:SetText("Eingang", 1, 1, 1)
+        end
+        gt:AddLine("Lage von Spielern gesammelt", m[1], m[2], m[3])
+        gt:Show()
+    end)
+    b:SetScript("OnLeave", function() if _G.GameTooltip then _G.GameTooltip:Hide() end end)
+    b:SetScript("OnClick", function(self) if self.to then DM.ShowFloor(self.to) end end)
+    DM.wayList[i] = b
+    return b
+end
+
+function DM.PlaceWays()
+    for _, b in ipairs(DM.wayList) do b:Hide() end
+    local W = WeintCodex.DungeonWays
+    if not (view and W and view.floor and view.floor > 0) then return 0 end
+    local w, h = K.Plain(view.page:GetWidth()), K.Plain(view.page:GetHeight())
+    if type(w) ~= "number" or type(h) ~= "number" or w <= 0 or h <= 0 then return 0 end
+    local size = math.floor(24 * DM.MapScale(w) + 0.5)
+    local gold = (WeintCodex.GameColors or {}).frameAccent or C.gold
+    local d, t = C.surface0 or C.surface1, C.textBright
+    local n = 0
+    local function Put(x, y)
+        n = n + 1
+        local b = WayPin(n)
+        b:SetSize(size, size)
+        b:ClearAllPoints()
+        b:SetPoint("CENTER", view.page, "TOPLEFT", x * w, -y * h)
+        b:SetFrameLevel((K.Plain(view.page:GetFrameLevel()) or 1) + 3)
+        b.tex:ClearAllPoints()
+        b:Show()
+        return b
+    end
+    for _, e in ipairs(W.ENTRANCES and W.ENTRANCES[view.inst] or {}) do
+        if e[1] == view.floor then
+            local b = Put(e[2], e[3])
+            b.to, b.item = false, false
+            b.rim:SetTexture(K.MEDIA .. "disc_hd")
+            b.rim:SetVertexColor(gold[1], gold[2], gold[3], 1)
+            b.tex:SetPoint("TOPLEFT", b, "TOPLEFT", 4, -4)
+            b.tex:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -4, 4)
+            b.tex:SetTexture(K.MEDIA .. "icon_gate")
+            b.tex:SetVertexColor(d[1], d[2], d[3], 1)
+            b.tex:Show()
+            b.text:SetText("")
+            if DM.seen then DM.seen.entrance = true end
+        end
+    end
+    for _, e in ipairs(W.STAIRS and W.STAIRS[view.inst] or {}) do
+        if e[1] == view.floor and view.map.floors[e[4]] then
+            local b = Put(e[2], e[3])
+            b.to, b.item = e[4], e[5] or false
+            b.rim:SetTexture(K.MEDIA .. "diamond")
+            b.rim:SetVertexColor(t[1], t[2], t[3], 1)
+            b.tex:Hide()
+            b.text:SetText(tostring(e[4]))
+            if DM.seen then DM.seen.stairs = true end
+        end
+    end
     return n
 end
 
@@ -724,16 +1000,26 @@ function DM.BossQuests(dungeonId, bossId)
     return out
 end
 
--- Questmarke an einen Bosspunkt (oder weg). Rueckgabe: "active", "open" oder
--- nil; am Punkt steht false fuer "keine" (nil fiele auf den Rahmen durch).
-function DM.MarkBossPin(b, dungeonId, bossId)
-    local qs = (dungeonId and K.Get(KEY, "dungeonQuests") ~= false) and DM.BossQuests(dungeonId, bossId) or {}
-    b.quests = qs
+-- Wie viele Quests brauchen diesen Boss: noch offen im Log, annehmbar.
+function DM.QuestCount(dungeonId, bossId, qs)
+    if not qs then
+        if not dungeonId or K.Get(KEY, "dungeonQuests") == false then return 0, 0 end
+        qs = DM.BossQuests(dungeonId, bossId)
+    end
     local active, open = 0, 0
     for _, q in ipairs(qs) do
         if q.state == "active" and q.objDone ~= true then active = active + 1
         elseif q.state == "open" then open = open + 1 end
     end
+    return active, open
+end
+
+-- Questmarke an einen Bosspunkt (oder weg). Rueckgabe: "active", "open" oder
+-- nil; am Punkt steht false fuer "keine" (nil fiele auf den Rahmen durch).
+function DM.MarkBossPin(b, dungeonId, bossId)
+    local qs = (dungeonId and K.Get(KEY, "dungeonQuests") ~= false) and DM.BossQuests(dungeonId, bossId) or {}
+    b.quests = qs
+    local active, open = DM.QuestCount(nil, nil, qs)
     local gold = (WeintCodex.GameColors or {}).frameAccent or { 0.76, 0.64, 0.44, 1 }
     local dark = C.surface0 or C.surface1
     b.qmark = false
@@ -952,7 +1238,7 @@ function DM.PlaceClientSpots()
     if not spots or #spots == 0 then return 0 end
     local w, h = K.Plain(view.page:GetWidth()), K.Plain(view.page:GetHeight())
     if type(w) ~= "number" or type(h) ~= "number" or w <= 0 or h <= 0 then return 0 end
-    local scale = math.max(0.7, PinSize())
+    local scale = math.max(0.7, PinSize() * DM.MapScale(w))
     local col = C.blueBright or C.textBright
     local dark = C.surface0 or C.surface1
     local ql = _G.C_QuestLog
@@ -1145,7 +1431,7 @@ function DM.PlaceQuestPins()
     if not list then return 0 end
     local w, h = K.Plain(view.page:GetWidth()), K.Plain(view.page:GetHeight())
     if type(w) ~= "number" or type(h) ~= "number" or w <= 0 or h <= 0 then return 0 end
-    local scale = math.max(0.7, PinSize())
+    local scale = math.max(0.7, PinSize() * DM.MapScale(w))
     local fac = Faction()
     local n = 0
     for _, p in ipairs(list) do
@@ -1165,6 +1451,9 @@ function DM.PlaceQuestPins()
                 b.glyph:SetTextColor(col[1], col[2], col[3], 1)
                 b.qpin, b.qstate, b.inst, b.art = p, st, view.inst, st.art
                 b.x, b.y = p[2] * w, -p[3] * h
+                if DM.seen then
+                    if st.art == "start" or st.art == "ready" or st.art == "use" then DM.seen[st.art] = true end
+                end
                 b:ClearAllPoints()
                 b:SetPoint("CENTER", view.page, "TOPLEFT", b.x, b.y)
                 b:SetFrameLevel((K.Plain(view.page:GetFrameLevel()) or 1) + 7)
@@ -1322,11 +1611,8 @@ function DM.ShowFloor(i)
     view.floor = i
     if i == 0 then
         for _, t in ipairs(view.tiles) do t:Hide() end
-        view.credit:SetText("Lageplan aus den Kartenbildern des Spiels")
-        view.credit:Show()
-        view.title:SetText((m.name or "Dungeon") .. " – Lageplan")
-        view.prev:SetShown(n > 0)
-        view.next:SetShown(n > 0)
+        -- Woher der Lageplan stammt, sagt der Tooltip seines Reiters im Kopf.
+        view.credit:Hide()
         MMm.Show(view, id)
         Layout()
         return true
@@ -1352,9 +1638,6 @@ function DM.ShowFloor(i)
     -- Nennung des Zeichners (Bedingung seiner Erlaubnis) unter der Karte.
     view.credit:SetText(f.credit or "")
     view.credit:SetShown(f.credit and true or false)
-    view.title:SetText((f.name or m.name or "Dungeon") .. (n > 1 and ("   " .. i .. " / " .. n) or ""))
-    view.prev:SetShown(n > 1)
-    view.next:SetShown(n > 1)
     Layout()
     return true
 end
@@ -1527,14 +1810,20 @@ end))
 --------------------------------------------------
 -- Liste "Deine Quests hier" (1.1.28.0)
 --------------------------------------------------
--- Oben links auf der Karte: jede Quest aus deinem Log, die zu dieser
--- Instanz gehoert, mit Stand, Zielen und Ort. Klick: die Ebene des Orts
--- und ein Aufleuchten an der Stelle. Einklappbar (gilt fuer die Sitzung).
-DM.QROWS = 6
+-- Rechts unter den Bossen (bis 1.1.28.0 oben links ueber der Karte): jede
+-- Quest aus deinem Log, die zu dieser Instanz gehoert, mit Stand, Zielen und
+-- Ort. Klick: die Ebene des Orts und ein Aufleuchten an der Stelle.
+-- Einklappbar (gilt fuer die Sitzung), laenger als der Platz: Mausrad.
 DM.QROW_H = 32
-DM.QPANEL_W = 260
 DM.FLASH_TIME = 2.5
 DM.qpanelOpen = true
+DM.questOff = 0
+-- Hoechstens so viele Zeilen: unter den Bossen bleibt Platz fuer sechs von ihnen.
+function DM.QuestRoom()
+    local h = view and view.sideH
+    if type(h) ~= "number" then return 6 end
+    return math.max(2, math.min(6, math.floor((h - 24 - 24 - 6 * (DM.ROW_H or 25)) / DM.QROW_H)))
+end
 
 local function QuestRow(panel, i)
     local r = panel.rows[i]
@@ -1554,6 +1843,7 @@ local function QuestRow(panel, i)
     r.title:SetPoint("TOPLEFT", r, "TOPLEFT", 14, -2)
     r.title:SetPoint("RIGHT", r, "RIGHT", -2, 0)
     r.title:SetJustifyH("LEFT")
+    if r.title.SetWordWrap then r.title:SetWordWrap(false) end
     r.where = K.NewText(r, 10)
     r.where:SetPoint("TOPLEFT", r.title, "BOTTOMLEFT", 0, -2)
     r.where:SetPoint("RIGHT", r, "RIGHT", -2, 0)
@@ -1591,16 +1881,19 @@ function DM.FillQuestPanel()
     local panel = view.qpanel
     local list = (K.Get(KEY, "dungeonQuests") ~= false and view.floor ~= nil) and DM.HereQuests(view.inst) or {}
     view.hereQuests = list
-    if #list == 0 then panel:Hide() return 0 end
+    if #list == 0 or (view.side and not DM.PanelOpen()) then panel:Hide() return 0 end
     panel.head:SetText(string.format("Deine Quests hier (%d)", #list))
     panel.toggle:SetText(DM.qpanelOpen and "–" or "+")
-    local shown = DM.qpanelOpen and math.min(#list, DM.QROWS) or 0
+    local room = DM.QuestRoom()
+    local shown = DM.qpanelOpen and math.min(#list, room) or 0
+    DM.questOff = math.max(0, math.min(DM.questOff, #list - room))
+    local off = DM.questOff
     local floors = view.map and #view.map.floors or 1
     local Q = (WeintCodex.DungeonPages or {}).QUEST_STATE or {}
     for i = 1, math.max(#panel.rows, shown) do
         local r = i <= shown and QuestRow(panel, i) or panel.rows[i]
         if r then
-            local q = list[i]
+            local q = list[off + i]
             if i <= shown and q then
                 r.quest = q
                 local info = Q[q.state]
@@ -1618,7 +1911,7 @@ function DM.FillQuestPanel()
         end
     end
     local more = #list - shown
-    panel.more:SetText((DM.qpanelOpen and more > 0) and string.format("+ %d weitere", more) or "")
+    panel.more:SetText((DM.qpanelOpen and more > 0) and string.format("%d–%d von %d · Mausrad", off + 1, off + shown, #list) or "")
     panel.more:SetShown(DM.qpanelOpen and more > 0)
     panel:SetHeight(24 + shown * DM.QROW_H + ((DM.qpanelOpen and more > 0) and 16 or 0) + (shown > 0 and 4 or 0))
     panel:Show()
@@ -1636,9 +1929,15 @@ function DM.GoToQuest(q)
     if view.floor ~= pl.floor then return false end
     local w, h = K.Plain(view.page:GetWidth()), K.Plain(view.page:GetHeight())
     if type(w) ~= "number" or type(h) ~= "number" then return false end
-    local fl = view.flash
+    return DM.FlashAt(pl.x * w, -pl.y * h)
+end
+
+-- An einer Stelle der Karte aufleuchten (Bildpunkte ab oben links).
+function DM.FlashAt(x, y)
+    local fl = view and view.flash
+    if not fl then return false end
     fl:ClearAllPoints()
-    fl:SetPoint("CENTER", view.page, "TOPLEFT", pl.x * w, -pl.y * h)
+    fl:SetPoint("CENTER", view.page, "TOPLEFT", x, y)
     fl.left = DM.FLASH_TIME
     fl:Show()
     return true
@@ -1677,7 +1976,7 @@ local function Build(wm)
     for i = 1, 12 do f.tiles[i] = f.page:CreateTexture(nil, "ARTWORK") end
 
     f.posNote = K.NewText(f, 10)
-    f.posNote:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 8, 4)
+    f.posNote:SetPoint("BOTTOMLEFT", f.port, "BOTTOMLEFT", 8, 4)
     local mt0 = C.textMuted or C.textNormal
     f.posNote:SetTextColor(mt0[1], mt0[2], mt0[3])
     f.posNote:Hide()
@@ -1695,26 +1994,43 @@ local function Build(wm)
     -- 1.1.0.10: einmal messen auf Klick.
     f.ask = Button(f, "Wo bin ich?", function() DM.WhereAmI() end)
     f.ask:SetSize(110, 22)
-    f.ask:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -8, 6)
+    f.ask:SetPoint("BOTTOMRIGHT", f.port, "BOTTOMRIGHT", -8, 6)
     f.ask:Hide()
 
-    -- 1.1.28.0: "Deine Quests hier" und das Aufleuchten nach einem Klick.
-    local qp = CreateFrame("Frame", nil, f)
-    qp:SetWidth(DM.QPANEL_W)
-    qp:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -DM.HEAD - 4)
-    qp:SetFrameLevel((K.Plain(f:GetFrameLevel()) or 1) + 20)
+    -- 1.1.29.0: Kopf, Liste der Bosse, Bosskarte unten (ui/dungeonmappanel.lua).
+    view = f
+    DM.view = f
+    DM.BuildPanel(f, Button)
+
+    -- 1.1.28.0: "Deine Quests hier" und das Aufleuchten nach einem Klick;
+    -- seit 1.1.29.0 unter der Liste der Bosse.
+    local qp = CreateFrame("Frame", nil, f.side)
+    qp:SetPoint("BOTTOMLEFT", f.side, "BOTTOMLEFT", 1, 0)
+    qp:SetPoint("BOTTOMRIGHT", f.side, "BOTTOMRIGHT", 0, 0)
+    qp:SetFrameLevel((K.Plain(f:GetFrameLevel()) or 1) + 22)
     qp:EnableMouse(true)
+    qp:EnableMouseWheel(true)
+    qp:SetScript("OnMouseWheel", function(_, delta)
+        DM.questOff = DM.questOff - (delta or 0)
+        DM.FillQuestPanel()
+    end)
+    local ql = qp:CreateTexture(nil, "BORDER")
+    local lc = C.borderStrong or C.border
+    ql:SetColorTexture(lc[1], lc[2], lc[3], 1)
+    ql:SetPoint("TOPLEFT", qp, "TOPLEFT", 0, 0)
+    ql:SetPoint("TOPRIGHT", qp, "TOPRIGHT", 0, 0)
+    ql:SetHeight(1)
     local qbg = qp:CreateTexture(nil, "BACKGROUND")
     qbg:SetAllPoints(qp)
     local s1 = C.surface1 or s0
-    qbg:SetColorTexture(s1[1], s1[2], s1[3], 0.92)
+    qbg:SetColorTexture(s1[1], s1[2], s1[3], 1)
     qp.head = K.NewText(qp, 12)
     qp.head:SetPoint("TOPLEFT", qp, "TOPLEFT", 8, -6)
     local hb = C.textBright or C.textNormal
     qp.head:SetTextColor(hb[1], hb[2], hb[3])
     qp.toggle = Button(qp, "–", function()
         DM.qpanelOpen = not DM.qpanelOpen
-        DM.FillQuestPanel()
+        DM.FillPanels()
     end)
     qp.toggle:SetSize(20, 18)
     qp.toggle:SetPoint("TOPRIGHT", qp, "TOPRIGHT", -4, -3)
@@ -1732,22 +2048,16 @@ local function Build(wm)
     f.flash:Hide()
 
     f.credit = K.NewText(f, 10)
-    f.credit:SetPoint("BOTTOM", f, "BOTTOM", 0, 4)
+    f.credit:SetPoint("BOTTOM", f.port, "BOTTOM", 0, 3)
     local mt = C.textMuted or C.textNormal
     f.credit:SetTextColor(mt[1], mt[2], mt[3])
     f.credit:Hide()
 
-    f.title = K.NewText(f, 13)
-    f.title:SetPoint("TOP", f, "TOP", 0, -8)
-    local t = C.textBright or C.textNormal
-    f.title:SetTextColor(t[1], t[2], t[3])
-    f.prev = Button(f, "<", function() DM.ShowFloor(view.floor - 1) end)
-    f.prev:SetPoint("RIGHT", f.title, "LEFT", -12, 0)
-    f.next = Button(f, ">", function() DM.ShowFloor(view.floor + 1) end)
-    f.next:SetPoint("LEFT", f.title, "RIGHT", 12, 0)
-    f.world = Button(f, "Weltkarte", function() hiddenFor = view.inst f:Hide() end)
-    f.world:SetSize(84, 22)
-    f.world:SetPoint("TOPRIGHT", f, "TOPRIGHT", -8, -4)
+    -- "Weltkarte": weg, bis die Karte neu geoeffnet wird.
+    function DM.StepAside()
+        hiddenFor = view.inst
+        view:Hide()
+    end
 
     -- 1.0.11.1: auf dem Lageplan zoomt das Mausrad (Ziehen verschiebt);
     -- die Ebene wechseln nur noch < und >.
@@ -1815,7 +2125,10 @@ function DM.Refresh()
     view.gameMap = gok and K.Plain(gid) or nil
     view:Show()
     local MMm = WeintCodex.UIDungeonMM
-    if not DM.ShowFloor(DM.floorOf[id] or ((MMm and MMm.Has(id)) and 0 or 1)) then
+    -- 1.1.29.0: zuerst die gezeichnete Karte mit den Bossen, nicht mehr der
+    -- zusammengesetzte Lageplan; wer den Lageplan waehlt, bekommt ihn wieder.
+    local plan = MMm and MMm.Has(id) and (K.Get(KEY, "dungeonPlan") == true or #m.floors == 0)
+    if not DM.ShowFloor(DM.floorOf[id] or (plan and 0 or 1)) then
         view:Hide()
         DM.missing = id
         return false

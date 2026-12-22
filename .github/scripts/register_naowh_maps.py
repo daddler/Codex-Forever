@@ -14,7 +14,8 @@ wago.tools /api/casc/<Datei>), gezeichnete aus media/dungeonmaps.
 Aufruf (S = Arbeitsordner mit tiles/<Datei>.blp, fmaps/<Karte>.png,
 nfmaps.tsv aus dump_naowh_maps.lua und infoupd/x/NaowhForever_DungeonJournal):
     python3 -I .github/scripts/register_naowh_maps.py S <Repo>
-schreibt S/nfpins.json (je Punkt: Instanz, Ebene, x, y, Uebereinstimmung cc).
+schreibt S/nfpins.json (je Punkt: Instanz, Ebene, x, y, Uebereinstimmung cc)
+und seit 1.1.29.0 S/nfmarks.json (Eingang und Treppen, gleiche Abbildung).
 Braucht numpy, pillow, opencv-python-headless.
 """
 import sys, re, os, json, collections
@@ -50,11 +51,15 @@ def our_floors(i):
     return [classic(t) for t in ours[i]]
 # naowh map data
 maps = {}; pins = collections.defaultdict(list); imgs = collections.defaultdict(dict)
+marks = collections.defaultdict(list)   # Eingang und Treppen: (Art, Ebene, x, y, Zielebene, Schluessel)
 for line in open(os.path.join(S,"nfmaps.tsv"),encoding="utf-8"):
     p=line.rstrip("\n").split("\t")
     if p[0]=="M": maps[p[1]]=(p[2],int(p[3]),float(p[4]) if p[4] else 683/1024)
     elif p[0]=="I": imgs[p[1]][int(p[2])]=p[3]
     elif p[0]=="P": pins[p[1]].append((int(p[2]),int(p[3]),float(p[4]),float(p[5])))
+    elif p[0]=="E": marks[p[1]].append(("entrance",int(p[2]),float(p[3]),float(p[4]),None,None))
+    elif p[0]=="T": marks[p[1]].append(("stairs",int(p[2]),float(p[3]),float(p[4]),int(p[5]),int(p[6]) if p[6] else None))
+    elif p[0]=="A": marks[p[1]].append(("also",int(p[3]),float(p[4]),float(p[5]),None,int(p[2])))
 def nf_img(key,f):
     base,n,bottom = maps[key]
     path = imgs[key].get(f) or (base+str(f) if f>1 else base)
@@ -67,7 +72,7 @@ def gray(im, w, h):
     a = np.asarray(im.resize((w,h), Image.LANCZOS).convert("L"), dtype=np.float32)/255.0
     return cv2.GaussianBlur(a,(5,5),0)
 cache={}
-out=[]
+out=[]; mout=[]; floor_of={}
 for key,(base,n,bottom) in sorted(maps.items()):
     if key not in INST: continue
     i=INST[key]
@@ -93,5 +98,13 @@ for key,(base,n,bottom) in sorted(maps.items()):
             px,py = x*w, y*h
             ox = inv[0,0]*px+inv[0,1]*py+inv[0,2]; oy = inv[1,0]*px+inv[1,1]*py+inv[1,2]
             out.append(dict(key=key,inst=i,nf_floor=f,floor=of,cc=round(float(cc),3),npc=npc,x=round(float(ox/w),4),y=round(float(oy/h),4),nx=x,ny=y))
+        floor_of[(key,f)] = of
+        for kind,pf,x,y,to,item in marks[key]:
+            if pf!=f: continue
+            px,py = x*w, y*h
+            ox = inv[0,0]*px+inv[0,1]*py+inv[0,2]; oy = inv[1,0]*px+inv[1,1]*py+inv[1,2]
+            mout.append(dict(key=key,inst=i,floor=of,cc=round(float(cc),3),kind=kind,x=round(float(ox/w),4),y=round(float(oy/h),4),nf_to=to,item=item))
         print(key,"Ebene",f,"-> unsere",of,"cc",round(float(cc),3),"Skalierung",np.round(warp[:, :2].diagonal(),3),"Versatz",np.round(warp[:,2]/[w,h],3))
 json.dump(out,open(os.path.join(S,"nfpins.json"),"w"),indent=0)
+for m in mout: m["to"] = floor_of.get((m["key"], m["nf_to"])) if m["nf_to"] else None
+json.dump(mout,open(os.path.join(S,"nfmarks.json"),"w"),indent=0)

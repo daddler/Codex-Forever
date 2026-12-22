@@ -25846,7 +25846,7 @@ do
         _G.GetInstanceInfo = function() return "Burg", "party", 1, "", 5, 0, false, 33 end
         assert(DM.Current() == D.MAPS[33], "Instanz nicht erkannt")
         assert(DM.Refresh() == true and DM.view:IsShown(), "Karte nicht gezeigt")
-        assert(DM.view.title:GetText():find("1 / 7", 1, true), "Ebene nicht genannt: " .. tostring(DM.view.title:GetText()))
+        assert(DM.view.sub:GetText():find("Ebene 1 von 7", 1, true), "Ebene nicht genannt: " .. tostring(DM.view.sub:GetText()))
         DM.ShowFloor(DM.view.floor + 1)
         assert(DM.floorOf[33] == 2, "Ebene nicht gewechselt")
         _G.GetInstanceInfo = function() return "Lordaeron", "party", 1, "", 5, 0, false, 2999 end
@@ -26561,8 +26561,14 @@ do
         _G.IsInInstance = function() return true, "party" end
         _G.GetInstanceInfo = function() return "Burg", "party", 1, "", 5, 0, false, 33 end
         DM.floorOf[33] = nil
-        assert(DM.Refresh() == true and DM.view.floor == 0, "Lageplan nicht zuerst")
-        assert(DM.view.title:GetText():find("Lageplan", 1, true), "Titel: " .. tostring(DM.view.title:GetText()))
+        -- 1.1.29.0: zuerst die gezeichnete Karte; der Lageplan nur, wer ihn zuletzt gewaehlt hat.
+        WeintCodex.UIKit.Set("comfort", "dungeonPlan", false)
+        assert(DM.Refresh() == true and DM.view.floor == 1, "Karte mit Bossen nicht zuerst")
+        DM.floorOf[33] = nil
+        WeintCodex.UIKit.Set("comfort", "dungeonPlan", true)
+        assert(DM.Refresh() == true and DM.view.floor == 0, "zuletzt gewaehlter Lageplan vergessen")
+        WeintCodex.UIKit.Set("comfort", "dungeonPlan", false)
+        assert(DM.view.sub:GetText():find("Lageplan", 1, true), "Titel: " .. tostring(DM.view.sub:GetText()))
         assert(MM.canvas:IsShown() and not DM.view.tiles[1]:IsShown(), "Lageplan nicht gezeigt")
         DM.view.port:SetSize(800, 600)
         for _, t in ipairs(MM.pool) do
@@ -37129,6 +37135,133 @@ do
     for i, n in ipairs(names) do G[n] = saved[i] end
     sd.reals = savedStore
     Check(ok, "Reals: heute je Charakter, unbekannt ohne Tag, Gesehenes geht vor, Haendlerpreis vor Sammlung"
+        .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.29.0: Bossliste, Bosskarte, Eingang/Treppen, auseinandergerueckte Punkte
+-- und "in diesem Lauf besiegt" (ui/dungeonmappanel.lua, ui/dungeonrun.lua).
+do
+    local G = _G
+    local oII, oGI, oWM, oTime = G.IsInInstance, G.GetInstanceInfo, G.WorldMapFrame, G.time
+    local oMini, oAb = WeintCodex.DungeonMinimap, WeintCodex.DungeonPages.AbilityText
+    local ok, err = pcall(function()
+        local DM, DR, W = WeintCodex.UIDungeonMap, WeintCodex.UIDungeonRun, WeintCodex.DungeonWays
+        assert(DM.PickBoss and DR and W, "Datei fehlt")
+        WeintCodex.DungeonMinimap = nil
+        -- Bestand: Eingaenge und Treppen liegen auf Ebenen, die es gibt, im Bild.
+        local maps, nE, nS, nA = WeintCodex.DungeonMapData.MAPS, 0, 0, 0
+        local function In(inst, fl, x, y)
+            assert(maps[inst] and maps[inst].floors[fl], "Weg auf fehlender Ebene: " .. inst)
+            assert(x > 0 and x < 1 and y > 0 and y < 1, "Weg ausserhalb: " .. inst)
+        end
+        for inst, l in pairs(W.ENTRANCES) do for _, e in ipairs(l) do nE = nE + 1 In(inst, e[1], e[2], e[3]) end end
+        for inst, l in pairs(W.STAIRS) do for _, e in ipairs(l) do nS = nS + 1 In(inst, e[1], e[2], e[3]) assert(maps[inst].floors[e[4]] and e[4] ~= e[1], "Treppe ins Leere: " .. inst) end end
+        for inst, l in pairs(W.ALSO) do for _, e in ipairs(l) do nA = nA + 1 In(inst, e[3], e[4], e[5]) assert(DM.Boss(e[1], e[2]), "Zusatzort ohne Boss") end end
+        assert(nE >= 20 and nS >= 5 and nA >= 5, "zu wenig: " .. nE .. "/" .. nS .. "/" .. nA)
+        assert(W.SOURCE.kind == "community", "Herkunft fehlt")
+        -- Liste: jeder Boss jeder Karte steht genau einmal da, in der Reihenfolge des Codex.
+        for inst in pairs(maps) do
+            local seen = {}
+            for _, e in ipairs(DM.BossList(inst)) do
+                if e.boss then
+                    assert(not seen[e.dungeon .. e.boss], "doppelt: " .. e.boss)
+                    seen[e.dungeon .. e.boss] = true
+                end
+            end
+            for _, p2 in ipairs((WeintCodex.DungeonPins or {})[inst] or {}) do assert(seen[p2[1] .. p2[2]], "Punkt ohne Zeile: " .. p2[2]) end
+        end
+        assert(DM.BossList(229)[1].head and #DM.BossList(229).dungeons == 2, "Blackrockspitze ohne Ueberschriften")
+        -- Aufteilung: kleine Karte ohne Raender, zugeklappt nichts.
+        WeintCodex.UIKit.Set("comfort", "dungeonPanel", true)
+        assert(DM.Split(400, 300) == 0 and DM.Split(700, 464, 36) == 200, "Aufteilung falsch")
+        assert(DM.Split(1000, 667, 469) == 0, "Schlachtzug ohne Bosse verliert Platz")
+        -- Lauf: Todesminen.
+        local now = 1000000
+        G.time = function() return now end
+        G.IsInInstance = function() return true, "party" end
+        G.GetInstanceInfo = function() return "Todesminen", "party", 1, "", 5, 0, false, 36 end
+        G.WorldMapFrame = G.WorldMapFrame or CreateFrame("Frame", "WorldMapFrame", UIParent)
+        WeintCodex.SavedData.dungeonRun = nil
+        DR.Check()
+        local boss1 = DM.BossList(36)[1]
+        assert(DR.Count(36) == 0 and DR.Killed(36, boss1.dungeon, boss1.boss) == false, "neuer Lauf nicht leer")
+        assert(DR.Mark({ dungeon = boss1.dungeon, boss = boss1.boss }) == true and DR.Killed(36, boss1.dungeon, boss1.boss), "Sieg nicht gemerkt")
+        assert(not DR.Mark({ dungeon = boss1.dungeon, boss = boss1.boss }), "doppelt gemerkt")
+        now = now + 600
+        DR.Check()
+        assert(DR.Count(36) == 1, "kurz draussen: Lauf vergessen")
+        now = now + 3600
+        DR.Check()
+        assert(DR.Count(36) == 0, "eine Stunde draussen: alter Lauf")
+        DR.Mark({ dungeon = boss1.dungeon, boss = boss1.boss })
+        DR.SeeUID(36, "11")
+        DR.SeeUID(36, "11")
+        assert(DR.Count(36) == 1, "gleiche Instanz: Lauf weg")
+        DR.SeeUID(36, "12")
+        assert(DR.Count(36) == 0, "andere Instanz: alter Lauf")
+        -- Schlachtzug: bleibt auch nach Tagen.
+        DR.Enter(2981, true)
+        WeintCodex.SavedData.dungeonRun[WeintCodex.UIKit.CharKey()].killed["a/b"] = 1
+        now = now + 86400
+        DR.Enter(2981, true)
+        assert(DR.Count(2981) == 1, "Schlachtzug nach einem Tag vergessen")
+        DR.Check()
+        -- Ansicht.
+        DM.floorOf[36] = nil
+        WeintCodex.UIKit.Set("comfort", "dungeonPlan", false)
+        assert(DM.Refresh() == true and DM.view:IsShown(), "Karte nicht gezeigt")
+        local v = DM.view
+        v.GetWidth, v.GetHeight = function() return 700 end, function() return 464 end
+        v.port:SetSize(500, 334)
+        v.page.GetWidth, v.page.GetHeight = function() return 500 end, function() return 333 end
+        local last = DM.BossList(36)[#DM.BossList(36)]
+        assert(last.floor ~= v.floor, "Testannahme: letzter Boss auf anderer Ebene")
+        assert(DM.PickBoss(last.dungeon, last.boss) == true and v.floor == last.floor, "Wahl wechselt die Ebene nicht")
+        assert(not DM.panelError, tostring(DM.panelError))
+        assert(DM.IsPicked(last.dungeon, last.boss) and v.strip.name:GetText() == last.b.name, "Bosskarte: " .. tostring(v.strip.name:GetText()))
+        assert(v.strip.tip:GetText() == (WeintCodex.DungeonJournal.Tip(last.dungeon, last.boss) or ""), "Tipp falsch")
+        DM.PickBoss(last.dungeon, last.boss)
+        assert(DM.pick == nil and v.strip.name:GetText():find("Klick", 1, true), "Abwaehlen ohne Uebersicht")
+        -- Punkte: nie uebereinander, wahrer Ort bleibt.
+        local n = DM.PlacePins()
+        assert(n > 2, "zu wenige Punkte: " .. n)
+        for i = 1, n do
+            for j = i + 1, n do
+                local a, b = DM.pinList[i], DM.pinList[j]
+                local d = math.sqrt((a.px - b.px) ^ 2 + (a.py - b.py) ^ 2)
+                assert(d >= (a.size + b.size) / 2 - 1, "Punkte decken sich: " .. a.label .. "/" .. b.label)
+            end
+        end
+        -- Besiegt: Haken an Punkt und Zeile, Zahl im Kopf.
+        DR.Mark({ dungeon = last.dungeon, boss = last.boss })
+        DM.PlacePins()
+        local dead = false
+        for i = 1, n do if DM.pinList[i].boss == last.boss then dead = DM.pinList[i].dead end end
+        assert(dead == true and v.side.count:GetText() == "1 besiegt", "besiegt nicht gezeigt: " .. tostring(v.side.count:GetText()))
+        -- Klappen: Karte bekommt den Platz.
+        DM.SetPanelOpen(false)
+        assert(v.sideW == 0 and v.stripH == 0 and not v.side:IsShown(), "zugeklappt nicht leer")
+        DM.SetPanelOpen(true)
+        assert(v.sideW == 200, "wieder auf: " .. tostring(v.sideW))
+        -- Treppe: Klick wechselt die Ebene.
+        G.GetInstanceInfo = function() return "Blackmaw", "party", 1, "", 5, 0, false, 2974 end
+        DM.floorOf[2974] = nil
+        DM.Refresh()
+        assert(DM.PlaceWays() >= 1, "Treppe fehlt")
+        local st
+        for _, b in ipairs(DM.wayList) do if b:IsShown() and b.to then st = b end end
+        local to = st.to
+        st:GetScript("OnClick")(st)
+        assert(DM.view.floor == to, "Treppe fuehrt nicht weiter")
+        DM.floorOf[2974], DM.floorOf[36] = nil, nil
+        v.GetWidth, v.GetHeight, v.page.GetWidth, v.page.GetHeight = nil, nil, nil, nil
+    end)
+    if WeintCodex.UIDungeonMap.view then WeintCodex.UIDungeonMap.view:Hide() end
+    WeintCodex.UIDungeonMap.pick = nil
+    WeintCodex.SavedData.dungeonRun = nil
+    WeintCodex.DungeonMinimap = oMini
+    G.IsInInstance, G.GetInstanceInfo, G.WorldMapFrame, G.time = oII, oGI, oWM, oTime
+    Check(ok, "Dungeonkarte: Bossliste, Bosskarte, Eingaenge/Treppen, Punkte nie uebereinander, besiegt in diesem Lauf"
         .. (ok and "" or (": " .. tostring(err))))
 end
 

@@ -184,6 +184,8 @@ data/dungeonpingeo.lua
 data/dungeonroutes.lua
 data/dungeonpins.lua
 data/dungeonquestpins.lua
+# Eingaenge, Treppen, Zusatzorte (erzeugt, community; 1.1.29.0), gelesen von ui/dungeonmap.lua.
+data/dungeonways.lua
 # Welche Quest braucht welchen Boss (erzeugt, community; 1.1.28.0), gelesen von ui/dungeonmap.lua.
 data/dungeonbossquests.lua
 # Kartennummern je Ebene der Dungeonkarte (erzeugt, classic; 1.1.28.0), gelesen von ui/dungeonmap.lua.
@@ -452,6 +454,8 @@ ui/mapentrances.lua
 ui/dungeonpos.lua
 ui/dungeonmm.lua
 ui/dungeonmap.lua
+# Kopf, Bossliste und Bosskarte an der Dungeonkarte (1.1.29.0).
+ui/dungeonmappanel.lua
 # Flugzeit beim Fliegen (6.54.0.0), Abschnitt auf der Komfortseite "Karte".
 ui/flighttimer.lua
 # Geistheiler und Uebergaenge auf der Weltkarte (6.21.0.0, Seite "Karte").
@@ -483,6 +487,8 @@ ui/bossmod.lua
 # Messdaten der Bosskaempfe still teilen (1.10.13.0, auf Wunsch)
 ui/bossshare.lua
 ui/bosstarget.lua
+# Welche Bosse liegen in diesem Lauf schon (1.1.29.0), gelesen von der Dungeonkarte.
+ui/dungeonrun.lua
 # Vorhersage aus den Kampfskripten - Fenster, Abgleich mit geheimen Zaubern (1.1.1.0).
 ui/bosstimers.lua
 # Meldungen des Spiels (Beute, Erfolge) verschieben (1.1.1.0).
