@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.30.2",
+        date    = "23.12.2026",
+        notes   = {
+            "|cff7C6CFFArkane Brillanz im Gruppenrahmen|r: Sie erscheint jetzt mit Restzeit am selben Platz wie Arkane Intelligenz. Ebenso Gebet der Seelenstärke, der Willenskraft und des Schattenschutzes, Gabe der Wildnis und die Großen Segen.",
+            "|cff7C6CFFBuffzeiten stimmen|r: Arkane Intelligenz, Machtwort: Seelenstärke und Mal der Wildnis zählen 60 statt 30 Minuten herunter. Bisher konnten sie im Kampf zu früh als abgelaufen gelten.",
+        },
+    },
+    {
         version = "1.1.30.1",
         date    = "22.12.2026",
         notes   = {

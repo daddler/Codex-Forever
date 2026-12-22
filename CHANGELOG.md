@@ -9,6 +9,12 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.30.2] – 2026-12-23
+
+### Behoben
+- **Arkane Brillanz im Gruppenrahmen** (Meldung eines Magiers): `GF.RankSet` kannte nur die Rangkette von Arkaner Intelligenz; die Gruppenfassung hat eigene Nummern und stand darum nicht im HoT-Feld, sondern höchstens unten in der Buffreihe. Neu `GF.GROUP_VERSIONS` für Magier, Priester, Druide und Paladin – Feld und Ausschluss der Buffreihe lesen dieselbe Menge. Nummern und Namen geprüft an den Zauberdaten des Clients (1.60.1.71619).
+- **Buffzeiten:** Arkane Intelligenz, Machtwort: Seelenstärke und Mal der Wildnis dauern auf Forever 60 Minuten (`SpellDuration`), hinterlegt waren 30 aus Classic. Alle übrigen Gruppen mit Zauberdauer stimmen; Waffenverzauberungen nennen in den Daten keine. Arkane Brillanz und Gabe der Wildnis zählen über den Namen mit.
+
 ## [1.1.30.1] – 2026-12-22
 
 ### Behoben

@@ -202,6 +202,22 @@ function GF.HotSpell(i)
     return v > 0 and v or nil
 end
 
+-- 1.1.30.2 (Magier: "Arkane Brillanz muss mit rein"): die Gruppenfassung
+-- eines Buffs heisst anders und hat eigene Nummern - sie haengt an keiner
+-- Rangkette, das Feld blieb nach ihr leer. Je Zeile: ein Rang des einfachen
+-- Buffs -> alle Nummern der Gruppenfassung. Geprueft an den Zauberdaten des
+-- Clients (Build 1.60.1.71619): Nummer, Name, beim Spieler lernbar.
+GF.GROUP_VERSIONS = {
+    [1459]  = { 23028 },          -- Arkane Intelligenz -> Arkane Brillanz
+    [1243]  = { 21562, 21564 },   -- Machtwort: Seelenstaerke -> Gebet der Seelenstaerke
+    [14752] = { 27681 },          -- Goettlicher Willen -> Gebet der Willenskraft
+    [976]   = { 27683 },          -- Schattenschutz -> Gebet des Schattenschutzes
+    [1126]  = { 21849, 21850 },   -- Mal der Wildnis -> Gabe der Wildnis
+    [19740] = { 25782, 25916 },   -- Segen der Macht -> Grosser Segen der Macht
+    [19742] = { 25894, 25918 },   -- Segen der Weisheit -> Grosser Segen der Weisheit
+    [20217] = { 25898 },          -- Segen der Koenige -> Grosser Segen der Koenige
+}
+
 -- Alle Raenge als Menge {[id] = true}; gleiche Tabelle fuer gleiche
 -- Nummer (der Baustein baut nur bei neuer Tabelle neu).
 local rankSets = {}
@@ -237,6 +253,8 @@ function GF.RankSet(id)
             end
         end
     end
+    local whole = GF.GROUP_VERSIONS[id]
+    for _, x in ipairs(whole or {}) do set[x] = true end
     rankSets[id] = set
     return set
 end

@@ -102,8 +102,10 @@ BT.CLASSES = {
             6117, 22782, 22783,         -- Magische Ruestung 1-3
           } },
         { key = "intellect", label = "Arkane Intelligenz", others = true,
-          duration = 30 * MIN,          -- 30 min
-          spells = { 1459, 1460, 1461, 10156, 10157 } },
+          duration = 60 * MIN,          -- 60 min (Forever, Client 1.60.1; Classic 30)
+          spells = { 1459, 1460, 1461, 10156, 10157 },
+          -- 1.1.30.2: Arkane Brillanz (aus einem Buch, darum ueber den Namen).
+          names = { "Arkane Brillanz", "Arcane Brilliance" } },
     },
     WARLOCK = {
         { key = "armor", label = "Dämonenrüstung", remind = true,
@@ -130,7 +132,7 @@ BT.CLASSES = {
           duration = 10 * MIN,          -- 10 min
           spells = { 588, 7128, 602, 1006, 10951, 10952 } },
         { key = "fortitude", label = "Machtwort: Seelenstärke", others = true,
-          duration = 30 * MIN,          -- 30 min
+          duration = 60 * MIN,          -- 60 min (Forever, Client 1.60.1; Classic 30)
           spells = { 1243, 1244, 1245, 2791, 10937, 10938 },
           -- 1.0.17.1: Gebet der Seelenstaerke (aus einem Buch, nicht vom
           -- Lehrer - darum ueber den Namen) zaehlt mit.
@@ -168,8 +170,9 @@ BT.CLASSES = {
         { key = "form", label = "Gestalt", toggle = true,   -- ohne Dauer
           spells = { 9634, 783, 5487, 768, 1066 } },   -- Terrorbaer, Reise; Baer, Katze, Wasser (Quest)
         { key = "mark", label = "Mal der Wildnis", others = true,
-          duration = 30 * MIN,          -- 30 min
-          spells = { 1126, 5232, 6756, 5234, 8907, 9884, 9885 } },
+          duration = 60 * MIN,          -- 60 min (Forever, Client 1.60.1; Classic 30)
+          spells = { 1126, 5232, 6756, 5234, 8907, 9884, 9885 },
+          names = { "Gabe der Wildnis", "Gift of the Wild" } },
         { key = "thorns", label = "Dornen", others = true,
           duration = 10 * MIN,          -- 10 min
           spells = { 467, 782, 1075, 8914, 9756, 9910 } },

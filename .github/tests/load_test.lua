@@ -1909,6 +1909,29 @@ do
         local n = 0 for _ in pairs(set) do n = n + 1 end
         assert(n > 1, "Raenge von Erneuerung fehlen")
         assert(#GF.HotItems(1) >= 3, "Auswahl der Felder leer")
+        -- 1.1.30.2: die Gruppenfassung zaehlt im Feld mit und steht nicht
+        -- noch einmal in der Buffreihe - bei jeder Klasse, die eine hat.
+        for class, want in pairs({
+            MAGE    = { [1459] = { 10157, 23028 } },
+            PRIEST  = { [1243] = { 21562, 21564 }, [14752] = { 27681 }, [976] = { 27683 } },
+            DRUID   = { [1126] = { 21849, 21850 } },
+            PALADIN = { [19740] = { 25782, 25916 }, [19742] = { 25894, 25918 }, [20217] = { 25898 } },
+        }) do
+            _G.UnitClass = function() return class, class end
+            for base, ids in pairs(want) do
+                local s = GF.RankSet(base)
+                for _, x in ipairs(ids) do assert(s[x], class .. ": " .. base .. " ohne " .. x) end
+            end
+        end
+        _G.UnitClass = function() return "Magier", "MAGE" end
+        assert(GF.HotOpts(GF.HotSpell(1)).spells[23028], "Arkane Brillanz fehlt im Feld des Magiers")
+        assert(GF.BuffExclude()[23028], "Arkane Brillanz doppelt: Feld und Buffreihe")
+        assert(not GF.RankSet(1008)[23028], "Gruppenfassung an einem fremden Zauber")
+        local BT = WeintCodex.UIBuffTimes
+        for _, gr in ipairs(BT.CLASSES and BT.CLASSES.MAGE or {}) do
+            if gr.key == "intellect" then assert(gr.duration == 3600 and gr.names[1] == "Arkane Brillanz", "Buffzeiten: Intelligenz") end
+        end
+        _G.UnitClass = function() return "Priester", "PRIEST" end
         -- Ein Knopf bekommt seine HoT-Felder.
         local b = CreateFrame("Button", nil, UIParent)
         GF._Style(b)
