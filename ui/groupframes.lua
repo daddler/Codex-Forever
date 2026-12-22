@@ -78,8 +78,13 @@ local defaults = {
     -- 1.0.7.33 (Spieler: "Kraeutersuche etc. von allen - unnoetig"):
     -- "raid" = Buffs, die du selbst wirken kannst (Filter des Spiels,
     -- wie seine Schlachtzugsrahmen), "mine" = nur deine, "all" = alle.
-    -- 1.1.12.0 (Spielerin: Zeit der Gruppenbuffs beim Drueberfahren sehen)
+    -- 1.1.12.0 (Spielerin: Zeit der Gruppenbuffs beim Drueberfahren sehen);
+    -- seit 1.1.30.1 als Zeilen im Tooltip des Spielers.
     auraTips    = true,
+    -- 1.1.30.1 (Magier: "sieht nicht, wie lange der Intelligenzbuff noch
+    -- laeuft"): kleine Restzeit auf Buffs und HoT-Feldern, auch im Kampf.
+    -- Loest hotTimer (1.1.14.0, ab Werk aus) ab.
+    auraTime    = true,
     buffFilter  = "mine",   -- 1.0.7.35: wie VoidBox "HELPFUL|PLAYER" (auf Forever erprobt)
     onlyDispellable = true,
     -- Seit 6.3.2.4 (Beta-Test: "muss etwas detaillierter werden"):
@@ -100,9 +105,6 @@ local defaults = {
     targetRing  = true,
     hots        = true,
     hotSize     = 14,
-    -- 1.1.14.0 (Bild: "58 m" ueber den Buffs, "zu gross, das stoert"): ab
-    -- Werk keine Zahl mehr - die Restzeit steht im Tooltip am Symbol.
-    hotTimer    = false,
     hot1 = -1, hot2 = -1, hot3 = 0, hot4 = 0,   -- -1 = Vorschlag der Klasse, 0 = leer
     hot1Pos = "RIGHT", hot2Pos = "LEFT", hot3Pos = "CENTER", hot4Pos = "TOPRIGHT",
     dispelRing  = true,
@@ -274,6 +276,18 @@ function GF.PosItems()
 end
 
 local function Opt(k) return K.Get(KEY, k) end
+
+-- Aussehen der Buffreihe und eines HoT-Felds - an EINER Stelle, damit der
+-- Baustein nach dem Anlegen nicht gleich noch einmal baut.
+function GF.BuffOpts()
+    local max = Opt("buffMax") or 4
+    return { filter = GF.BuffFilter(), exclude = GF.BuffExclude(), max = max, size = Opt("buffSize") or 14, spacing = 1,
+        anchor = "BOTTOMLEFT", growth = "RIGHT", growthV = "UP", perRow = max, timer = Opt("auraTime"), small = true }
+end
+function GF.HotOpts(id)
+    return { filter = "HELPFUL|PLAYER", max = 1, size = Opt("hotSize") or 14, spacing = 0, anchor = "TOPLEFT",
+        growth = "RIGHT", growthV = "DOWN", perRow = 1, spells = GF.RankSet(id), timer = Opt("auraTime"), small = true }
+end
 
 --------------------------------------------------
 -- Ein Knopf
@@ -503,13 +517,11 @@ function Btn:Layout(w, h)
     c.debuffs:SetShown(Opt("debuffs"))
     -- HoT-Felder: angelegt beim ersten Bedarf, je Feld ein Container.
     c.wcHots = _G.rawget(c, "wcHots") or {}
-    local hs = Opt("hotSize") or 14
     for i = 1, 4 do
         local id = Opt("hots") and GF.HotSpell(i) or nil
         local o = c.wcHots[i]
         if id then
-            local opts = { filter = "HELPFUL|PLAYER", max = 1, size = hs, spacing = 0, anchor = "TOPLEFT",
-                growth = "RIGHT", growthV = "DOWN", perRow = 1, spells = GF.RankSet(id), timer = Opt("hotTimer"), tips = true }
+            local opts = GF.HotOpts(id)
             if not o then
                 o = WeintCodex.UIAuras.Create(c.hotHost, opts)
                 c.wcHots[i] = o
@@ -530,8 +542,7 @@ function Btn:Layout(w, h)
     if _G.rawget(c, "ring") then c.ring:SetShown(Opt("dispelRing") and true or false) end
 
     if c.buffs then
-        c.buffs:ApplyLayout({ filter = GF.BuffFilter(), exclude = GF.BuffExclude(), max = Opt("buffMax"), size = Opt("buffSize"), spacing = 1,
-            anchor = "BOTTOMLEFT", growth = "RIGHT", growthV = "UP", perRow = Opt("buffMax") })
+        c.buffs:ApplyLayout(GF.BuffOpts())
         c.buffs:ClearAllPoints()
         c.buffs:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 2, ph + 3)
         c.buffs:SetShown(Opt("buffs"))
@@ -833,9 +844,8 @@ local function Style(b)
             level = (c.health:GetFrameLevel() or 1) + 1 })
     end
     c.debuffs = WeintCodex.UIAuras.Create(host, { filter = "HARMFUL|RAID", max = 3, size = 16,
-        spacing = 1, anchor = "BOTTOMRIGHT", growth = "LEFT", growthV = "UP", perRow = 3, tips = true })
-    c.buffs = WeintCodex.UIAuras.Create(host, { filter = GF.BuffFilter(), exclude = GF.BuffExclude(), max = 4, size = 14,
-        spacing = 1, anchor = "BOTTOMLEFT", growth = "RIGHT", growthV = "UP", perRow = 4, tips = true })
+        spacing = 1, anchor = "BOTTOMRIGHT", growth = "LEFT", growthV = "UP", perRow = 3 })
+    c.buffs = WeintCodex.UIAuras.Create(host, GF.BuffOpts())
 
     for k, v in pairs(Btn) do b[k] = v end
 
@@ -863,11 +873,11 @@ local function Style(b)
         self._wc.hover:Show()
         if not self._wcUnit then return end
         GF.UnitTip(self)
-        GF.WatchTips(self)
     end)
     b:SetScript("OnLeave", function(self)
         self._wc.hover:Hide()
-        GF.WatchTips(nil)
+        self.UpdateTooltip = nil
+        GF.ForgetTip()
         if _G.UnitFrame_OnLeave then _G.UnitFrame_OnLeave(self) else GameTooltip:Hide() end
     end)
     allButtons[#allButtons + 1] = b
@@ -886,57 +896,47 @@ function GF.UnitTip(self)
         GameTooltip:SetUnit(self._wcUnit)
         GameTooltip:Show()
     end
+    GF.TipBuffs(self)
+    -- Das Spiel baut den Tooltip fuenfmal je Sekunde neu auf - ueber diese
+    -- Funktion, damit die Zeilen stehen bleiben und die Zeit mitlaeuft.
+    self.UpdateTooltip = GF.UnitTip
 end
 
 -- 1.1.12.0 (Spielerin: "die Zeit [der Gruppenbuffs] im Gruppenframe sehen,
--- wenn man mit der Maus ueber das Icon geht"): solange der Zeiger auf einem
--- Rahmen steht, schaut EIN Rahmen zehnmal je Sekunde, ob er ueber einem
--- Buff- oder Debuff-Symbol liegt, und zeigt dann dessen Tooltip (mit
--- Restzeit), sonst den des Spielers. Die Symbole bekommen keine Maus -
--- Klickzauber und [@mouseover] am Rahmen bleiben, wie sie sind.
-GF.TIP_STEP = 0.1
-local tipWatch, tipBtn, tipIcon, tipAcc
-function GF.TipTick(_, el)
-    tipAcc = (tipAcc or 0) + (el or 0)
-    if tipAcc < GF.TIP_STEP then return end
-    tipAcc = 0
-    local b = tipBtn
-    local c = b and _G.rawget(b, "_wc")
-    if not c then GF.WatchTips(nil) return end
-    local obj, icon = nil, nil
-    -- 1.1.14.0: auch die HoT-Felder (sie liegen ueber allem anderen).
-    local hots = Opt("hots") and _G.rawget(c, "wcHots")
-    if hots then
-        for i = 1, 4 do
-            local o = hots[i]
-            if o and o.shown ~= false then
-                icon = o:HoveredIcon()
-                if icon then obj = o break end
-            end
+-- wenn man mit der Maus ueber das Icon geht"), seit 1.1.30.1 als Zeilen im
+-- Tooltip des Spielers: welches Symbol unter dem Zeiger liegt, gibt das Spiel
+-- nicht heraus (ui/auras.lua). Gelesen hoechstens einmal je Sekunde.
+GF.TIP_MAX = 6
+GF.TIP_READ = 1
+GF.tipStats = { shown = 0, none = 0, secret = 0 }
+local tipNames, tipEnds, tipCount, tipUnit, tipRead = {}, {}, 0, nil, nil
+function GF.TipBuffs(self)
+    local tt, unit = _G.GameTooltip, self._wcUnit
+    if not (tt and tt.AddDoubleLine and unit and Opt("auraTips")) then return end
+    local now = _G.GetTime and K.Plain(_G.GetTime())
+    if type(now) ~= "number" then return end
+    if tipUnit ~= unit or not tipRead or now - tipRead >= GF.TIP_READ or now < tipRead then
+        local fresh, open = tipUnit ~= unit, nil
+        tipCount, open = WeintCodex.UIAuras.ReadTimed(unit, GF.BuffFilter(), GF.NOISE, GF.TIP_MAX, tipNames, tipEnds)
+        tipUnit, tipRead = unit, now
+        if fresh then
+            local s = GF.tipStats
+            local k = not open and "secret" or (tipCount > 0 and "shown" or "none")
+            s[k] = s[k] + 1
         end
     end
-    if not icon and Opt("buffs") and c.buffs then icon = c.buffs:HoveredIcon() obj = c.buffs end
-    if not icon and Opt("debuffs") and c.debuffs then icon = c.debuffs:HoveredIcon() obj = c.debuffs end
-    if icon == tipIcon then return end
-    tipIcon = icon
-    local tt = _G.GameTooltip
-    if not tt then return end
-    if icon and WeintCodex.UIAuras.ShowIconTip(tt, b, obj, icon) then return end
-    GF.UnitTip(b)
-end
-function GF.WatchTips(b)
-    tipBtn, tipIcon, tipAcc = nil, nil, 0
-    if not (b and Opt("auraTips")) then
-        if tipWatch then tipWatch:Hide() end
-        return
+    local C, any = WeintCodex.Colors, false
+    for i = 1, tipCount do
+        local left = WeintCodex.UIAuras.LongRemaining(tipEnds[i] - now)
+        if left then
+            local a, m = C.textNormal, C.textMuted
+            tt:AddDoubleLine(tipNames[i], left, a[1], a[2], a[3], m[1], m[2], m[3])
+            any = true
+        end
     end
-    if not tipWatch then
-        tipWatch = CreateFrame("Frame")
-        tipWatch:SetScript("OnUpdate", K.Measured("Gruppenrahmen: Tooltip", GF.TipTick))
-    end
-    tipBtn = b
-    tipWatch:Show()
+    if any then tt:Show() end
 end
+function GF.ForgetTip() tipUnit, tipRead, tipCount = nil, nil, 0 end
 
 --------------------------------------------------
 -- Kopfrahmen
@@ -1307,6 +1307,34 @@ local function TestButton(i)
     return b
 end
 
+-- Ein Beispielbuff mit Restzeit an seinem Platz (HoT-Feld 1, sonst die
+-- Buffreihe) - der Behaelter des Spiels zeigt ohne echte Aura nichts.
+GF.TEST_LEFT = { 1440, 3480, 240, 45, 900 }
+function GF.TestIcon(b, i)
+    local c = b._wc
+    local f = _G.rawget(c, "wcSample")
+    if f then f:Hide() end
+    local id = Opt("hots") and GF.HotSpell(1) or nil
+    if not i or not (id or Opt("buffs")) then return end
+    local size = (id and Opt("hotSize") or Opt("buffSize")) or 14
+    if not f or f._size ~= size then
+        f = CreateFrame("Frame", nil, c.hotHost)
+        f:SetSize(size, size)
+        f._size = size
+        f.icon, f.cd, f.count, f.dur = WeintCodex.UIAuras.StyleIcon(f, size, { timer = true, small = true })
+        c.wcSample = f
+    end
+    local tex = id and _G.C_Spell and _G.C_Spell.GetSpellTexture and K.Plain(_G.C_Spell.GetSpellTexture(id))
+    f.icon:SetTexture(tex or 135932)   -- Arkane Intelligenz
+    f.dur:SetText(WeintCodex.UIAuras.FormatRemaining(GF.TEST_LEFT[(i - 1) % #GF.TEST_LEFT + 1]))
+    f.dur:SetShown(Opt("auraTime") and true or false)
+    f:ClearAllPoints()
+    local pos = id and Opt("hot1Pos") or "BOTTOMLEFT"
+    f:SetPoint(pos, c, pos, pos:find("LEFT") and 2 or (pos:find("RIGHT") and -2 or 0),
+        pos:find("TOP") and -2 or (pos:find("BOTTOM") and 6 or 0))
+    f:Show()
+end
+
 -- n (1.0.6.20, /wcui gruppentest 5|10|20|40): so viele Beispielspieler,
 -- ab sechs im Schlachtzugsrahmen (je fuenf eine Gruppe).
 GF.testCount = 5
@@ -1388,6 +1416,7 @@ function GF.ShowTest(on, n)
             c.status:SetText("")
         end
         c.aggro:SetShown(Opt("aggroBorder") and t.aggro or false)
+        GF.TestIcon(b, not t.dead and i or nil)
         c:SetAlpha(t.out and (Opt("rangeAlpha") or 45) / 100 or 1)
         b:Show()
     end
@@ -1621,11 +1650,11 @@ K.Register({
             B:Section("Kraft, Buffs und Debuffs")
             B:Row({ type = "toggle", label = "Kraftleiste", key = "power" },
                   { type = "toggle", label = "Debuffs", key = "debuffs" })
-            B:Row({ type = "toggle", label = "Nur bannbare", key = "onlyDispellable",
-                    disabled = function() return not K.Get(KEY, "debuffs") end,
-                    description = "Was du selbst entfernen kannst." },
-                  { type = "toggle", label = "Buffs", key = "buffs",
-                    description = "Unten links im Rahmen, z. B. Segen, Intelligenz, Mal der Wildnis." })
+            B:Row({ type = "toggle", label = "Buffs", key = "buffs",
+                    description = "Unten links im Rahmen, z. B. Segen, Intelligenz, Mal der Wildnis." },
+                  { type = "toggle", label = "Restzeit auf Buffs", key = "auraTime",
+                    description = "Kleine Zahl auf jedem Buff und HoT-Feld, z. B. „24m“ – auch im Kampf.",
+                    disabled = function() return not (K.Get(KEY, "buffs") or K.Get(KEY, "hots")) end })
             B:Section("Mehr im Rahmen")
             B:Row({ type = "toggle", label = "Eingehende Heilung", key = "healPrediction",
                     description = "Ein heller grüner Balken hinter dem Leben: so weit reichen Heilungen, die gerade gewirkt werden." },
@@ -1654,6 +1683,10 @@ K.Register({
                   { type = "slider", label = "Höchstens Debuffs", key = "debuffMax", min = 1, max = 6, step = 1,
                     format = function(v) return tostring(v) end,
                     disabled = function() return not K.Get(KEY, "debuffs") end })
+            B:Row({ type = "toggle", label = "Nur bannbare Debuffs", key = "onlyDispellable",
+                    disabled = function() return not K.Get(KEY, "debuffs") end,
+                    description = "Was du selbst entfernen kannst." },
+                  { type = "empty" })
             B:Row({ type = "slider", label = "Symbolgröße der Buffs", key = "buffSize", min = 10, max = 24, step = 1, format = px,
                     disabled = function() return not K.Get(KEY, "buffs") end },
                   { type = "slider", label = "Höchstens Buffs", key = "buffMax", min = 1, max = 8, step = 1,
@@ -1665,9 +1698,8 @@ K.Register({
                         { value = "mine", text = "Nur deine" },
                         { value = "all",  text = "Alle" } },
                     description = "Aufspüren (Kräuter, Mineralien …) erscheint nie." },
-                  { type = "toggle", label = "Tooltip an Buffs und Debuffs", key = "auraTips",
-                    description = "Maus über ein Symbol: Name und Restzeit. Klicks und Mouseover-Makros wirken weiter auf den Spieler.",
-                    disabled = function() return not (K.Get(KEY, "buffs") or K.Get(KEY, "debuffs")) end })
+                  { type = "toggle", label = "Restzeit im Tooltip", key = "auraTips",
+                    description = "Maus über einen Rahmen: Buffs mit Namen und Restzeit. Im Kampf nennt das Spiel sie nicht – dann zählt die Zahl auf dem Symbol." })
             B:Row({ type = "toggle", label = "Krone beim Gruppenleiter", key = "leaderIcon" },
                   { type = "toggle", label = "Balken: Leben des Ziels", key = "groupTargetBar",
                     description = "Rechts neben jedem Rahmen ein schmaler Balken: das Leben des Ziels dieses Mitspielers, rot bei Gegnern." })
@@ -1680,15 +1712,13 @@ K.Register({
         { key = "hots", label = "HoTs & Bannen", build = function(B)
             local off = function() return not K.Get(KEY, "hots") end
             B:Section("HoT-Felder", "Bis zu vier eigene Zauber je Rahmen, jeder an seinem Platz – das Spiel zeigt sie, solange sie liegen, auch im Kampf. Alle Ränge eines Zaubers zählen. Nur deine eigenen.")
-            B:Row({ type = "toggle", label = "HoT-Felder anzeigen", key = "hots" },
-                  { type = "toggle", label = "Restzeit als Zahl", key = "hotTimer", disabled = off,
-                    description = "Klein auf dem Symbol. Aus: die Restzeit steht im Tooltip, wenn du mit der Maus über das Symbol fährst." })
+            B:Row({ type = "toggle", label = "HoT-Felder anzeigen", key = "hots",
+                    description = "Die Restzeit darauf schaltest du bei den Buffs ein und aus („Restzeit auf Buffs“)." },
+                  { type = "slider", label = "Größe", key = "hotSize", min = 8, max = 28, step = 1, format = px, disabled = off })
             for i = 1, 4 do
                 B:Row({ type = "dropdown", label = "Feld " .. i, key = "hot" .. i, items = GF.HotItems(i), disabled = off },
                       { type = "dropdown", label = "Platz", key = "hot" .. i .. "Pos", items = GF.PosItems(), disabled = off })
             end
-            B:Row({ type = "slider", label = "Größe", key = "hotSize", min = 8, max = 28, step = 1, format = px, disabled = off },
-                  { type = "empty" })
             B:Section("Bannen")
             B:Row({ type = "toggle", label = "Farbiger Ring bei bannbaren Debuffs", key = "dispelRing", reload = true,
                     description = "Liegt auf jemandem, was du bannen kannst, bekommt sein Rahmen einen Ring in der Farbe der Art: Magie blau, Fluch lila, Krankheit braun, Gift grün. Auch im Kampf." },

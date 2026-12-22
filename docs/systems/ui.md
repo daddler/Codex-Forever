@@ -5494,7 +5494,7 @@ des Spiels waren nicht zu halten – Seitentasten kommen dort nie an (das
 Spiel liefert Klicks nur für Maustaste 1–5, gemessen 1.0.6.17), und Blizzard
 setzt die Klicks seiner Rahmen selbst.
 
-**Tooltip an Symbolen (1.1.12.0, `auraTips`).** Buff-/Debuff-Symbole bekommen keine Maus; `GF.TipTick` prüft, solange der Zeiger auf einem Rahmen steht, zehnmal je Sekunde per `IsMouseOver`, welches Symbol darunter liegt (`Obj:HoveredIcon`, `opts.tips`), und zeigt dessen Tooltip mit Restzeit (`A.ShowIconTip`). Aura aus dem Knopf (alter Weg), im Container aus einem Feld des Spiels oder über das Bild (nur offene Werte). Nichts erkannt: Tooltip des Spielers. Klickzauber und `[@mouseover]` bleiben am Rahmen.
+**Restzeit an Buffs (1.1.30.1, `auraTime`, `auraTips`).** Zwei Wege, weil jeder allein eine Lücke hat. (1) Zahl auf dem Symbol: das Spiel schreibt sie über `SetDurationText` in unsere Schrift (`A.EngineTime`, `opts.small`), auch im Kampf; kurz über `A.ShortTimeFormatter`, Rückwege: Vorgabe des Spiels, dann die Zahl seiner Uhr – nie zwei. (2) Zeilen im Tooltip des Spielers (`GF.TipBuffs`, `A.ReadTimed`), nur wo das Spiel die Auren offen nennt; der Rahmen setzt `UpdateTooltip` auf `GF.UnitTip`, sonst wischt das Spiel die Zeilen fünfmal je Sekunde weg. **Nicht wieder versuchen:** ein Tooltip je Symbol durch Suchen unter dem Zeiger (1.1.12.0) – Bild, Sichtbarkeit und Aura eines Containerknopfs sind für Addons immer geheim. `GF.BuffOpts`/`GF.HotOpts` beschreiben beide Reihen an einer Stelle.
 
 * **HoT-Felder:** vier Felder, je ein Zauber und ein Platz. Container des
   Spiels mit Filter `HELPFUL|PLAYER` und `includeSpellIDs` – Lua liest keine
@@ -5502,10 +5502,9 @@ setzt die Klicks seiner Rahmen selbst.
   und Lehrer-Voraussetzungen mit gleichem Namen (`GF.RankSet`). `-1` =
   Vorschlag der Klasse (`GF.CLASS_HOTS`, Classic-Nummern, Art `classic`).
   **Seit 1.1.14.0** (Bild: „58 m“ über den Buffs, „zu groß, das stört“, und
-  derselbe Buff doppelt): `hotTimer` ab Werk aus, die Restzeit steht im
-  Tooltip am Symbol (`GF.TipTick` prüft die HoT-Felder zuerst, `tips = true`);
-  eingeschaltet in der Größe des Symbols (`A.TimerFontSize`, auch für die
-  Zahl des Spiels über `GetCountdownFontString`). Die Buffreihe schließt aus,
+  derselbe Buff doppelt): keine große Zahl des Spiels mehr, seit 1.1.30.1 eine
+  kleine (`auraTime`, siehe oben; `hotTimer` gibt es nicht mehr).
+  Die Buffreihe schließt aus,
   was ein HoT-Feld zeigt (`GF.BuffExclude`: `GF.NOISE` + alle Ränge der
   belegten Felder, dieselbe Tabelle bei gleichen Feldern).
 * **Bannring:** `UIAuras.DispelRing`, Container `HARMFUL|RAID` mit einem

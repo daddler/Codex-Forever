@@ -9,6 +9,15 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.30.1] – 2026-12-22
+
+### Behoben
+- **Restzeit an Buffs der Gruppenrahmen** (Meldung: ein Magier sieht nicht, wie lange Arkane Intelligenz noch läuft). Seit 1.1.14.0 war die Zahl ab Werk aus und der Tooltip am Symbol (1.1.12.0) der einzige Weg – und der konnte im Container des Spiels nie gehen. Geprüft am Quelltext der Oberfläche von Forever (`Blizzard_CustomAuraButton.lua`, `Blizzard_AuraContainerUtil.lua`): Bild und Sichtbarkeit eines Knopfs setzt das Spiel über `secretwrap`, die Aura liegt in einer gesperrten Tabelle. Außerdem baut das Spiel den Tooltip eines Rahmens fünfmal je Sekunde neu auf und hätte ihn überschrieben. `GF.TipTick`, `A.ShowIconTip`, `A.IdentifyIcon` und `Obj:HoveredIcon` sind ausgebaut.
+  - **Zahl auf dem Symbol** (`auraTime`, ab Werk an, löst `hotTimer` ab): Buffreihe und HoT-Felder, vom Spiel gezeichnet über `SetDurationText` in unsere Schrift (8 px auf 14-px-Symbolen, mittig am unteren Rand), darum auch im Kampf. Kurz „58m“ (`A.ShortTimeFormatter`, `StripIgnoreLocale`); kennt der Client das nicht, die Vorgabe des Spiels, sonst die Zahl seiner Uhr – immer genau eine.
+  - **Tooltip des Spielers** (`GF.TipBuffs`, `auraTips`): bis zu sechs Buffs mit Name und Restzeit, höchstens einmal je Sekunde gelesen. Im Kampf geheim: keine Zeile, nichts geraten.
+- Beispielgruppe im Testmodus zeigt einen Buff mit Restzeit. „Nur bannbare Debuffs“ steht jetzt unter „Erweitert“.
+- Im Spiel nicht gesehen; `/wcui prüfen` → „Tooltips, Questlinks, Töne“ zählt angemeldete Symbole und Tooltips.
+
 ## [1.1.30.0] – 2026-12-22
 
 ### Neu

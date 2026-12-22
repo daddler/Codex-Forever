@@ -116,11 +116,17 @@ end)
 -- 1.1.12.0: Wuensche einer Spielerin - was davon im Spiel ankommt.
 Check("Tooltips, Questlinks, Töne", function(add)
     local A, QH, DP, DL = WeintCodex.UIAuras, WeintCodex.UIQuestHelper, WeintCodex.UIDispel, WeintCodex.UIDialogue
-    local t = A and A.stats and A.stats.tips
+    local GF = WeintCodex.UIGroupFrames
+    local t = GF and GF.tipStats
     if t then
-        add(t.none > 0 and t.shown == 0 and SC.OPEN or SC.OK, string.format(
-            "Gruppenrahmen, Maus über Symbol: %d Tooltips (%d mit eigener Zeile), %d ohne erkennbare Aura · erkannt über: %s",
-            t.shown, t.own, t.none, tostring(t.via)))
+        add(SC.OK, string.format("Gruppenrahmen, Buffs im Tooltip: %d mit Restzeit, %d ohne Buff, %d vom Spiel geheim gehalten",
+            t.shown, t.none, t.secret))
+    end
+    if A and A.stats and A.stats.engine and K.IsActive("groupframes") and K.Get("groupframes", "auraTime") then
+        local n = A.stats.smallTimes or 0
+        add(n > 0 and SC.OK or SC.OPEN, string.format("Restzeit auf Buffs: %d Symbole angemeldet%s%s", n,
+            A.ShortTimeFormatter() and "" or ", lange Schreibweise",
+            A.stats.errors.SetDurationText and (" · " .. A.stats.errors.SetDurationText) or ""))
     end
     local l = QH and QH.linkStats
     if l then

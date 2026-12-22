@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.30.1",
+        date    = "22.12.2026",
+        notes   = {
+            "|cff7C6CFFRestzeit der Buffs im Gruppenrahmen|r: Auf jedem Buff steht jetzt klein, wie lange er noch läuft – etwa „24m“ auf Arkaner Intelligenz, auch im Kampf. Abschalten unter Gruppenrahmen → „Restzeit auf Buffs“.",
+            "|cff7C6CFFBuffs mit Restzeit im Tooltip|r: Maus über einen Gruppenrahmen zeigt unter dem Spieler seine Buffs mit Namen und Restzeit. Der bisherige Tooltip am einzelnen Symbol erschien nicht. Im Kampf nennt das Spiel die Zeiten nur auf dem Symbol.",
+        },
+    },
+    {
         version = "1.1.30.0",
         date    = "22.12.2026",
         notes   = {

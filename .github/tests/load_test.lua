@@ -14488,84 +14488,120 @@ end
 -- Ton beim Entfluchen.
 do
     local K = WeintCodex.UIKit
-    -- Tooltip an Buff-/Debuff-Symbolen der Gruppenrahmen (Name + Restzeit),
-    -- ohne Maus am Symbol; Aura ueber den Knopf oder - im Container - ueber das Bild.
+    -- 1.1.30.1 (Magier: "sieht nicht, wie lange der Intelligenzbuff noch
+    -- laeuft"): Buffs mit Restzeit im Tooltip des Spielers am Gruppenrahmen.
     local ok, err = pcall(function()
-        local A, G = WeintCodex.UIAuras, _G
-        local now = 1000
-        local saved = { G.C_UnitAuras, G.GetTime }
-        local aura = { name = "Arkane Intelligenz", icon = 135932, duration = 1800, expirationTime = now + 1500,
-                       auraInstanceID = 7, spellId = 1459 }
+        local A, GF, G = WeintCodex.UIAuras, WeintCodex.UIGroupFrames, _G
+        local now, secret, reads = 1000, false, 0
+        local saved = { G.C_UnitAuras, G.GetTime, G.GameTooltip, G.UnitFrame_OnEnter }
+        local list = {
+            { name = "Kräutersuche", duration = 0, expirationTime = 0, spellId = 2383 },
+            { name = "Arkane Intelligenz", duration = 1800, expirationTime = now + 1500, spellId = 1459 },
+            { name = "Aspekt", duration = 0, expirationTime = 0, spellId = 5 },
+        }
         G.GetTime = function() return now end
-        G.C_UnitAuras = { GetAuraDataByIndex = function(_, i) if i == 1 then return aura end end }
-        local function Tip()
-            local t = { lines = {} }
-            t.SetOwner = function() end
-            t.AddLine = function(self, text) self.lines[#self.lines + 1] = text end
-            t.NumLines = function(self) return #self.lines end
-            t.Show = function(self) self.shown = true end
-            t.Hide = function(self) self.shown = false end
-            return t
-        end
-        -- alter Weg: der Knopf kennt seine Aura
-        local obj = A.Create(UIParent, { filter = "HELPFUL", max = 4, size = 14, tips = true })
-        obj:SetUnit("party1")
-        local icon = obj.buttons and obj.buttons[1]
-        assert(icon, "alter Weg ohne Knopf")
-        assert(obj:HoveredIcon() == nil, "Symbol ohne Zeiger erkannt")
-        icon.IsMouseOver = function() return true end
-        assert(obj:HoveredIcon() == icon, "Symbol unter dem Zeiger nicht erkannt")
-        local tt = Tip()
-        assert(A.ShowIconTip(tt, UIParent, obj, icon) and tt.shown, "kein Tooltip am Symbol")
-        assert(tt.lines[1] == "Arkane Intelligenz" and tt.lines[2] == "noch 25 Min.",
-            "Name/Restzeit fehlen: " .. table.concat(tt.lines, " | "))
-        -- Container: ueber das Bild, nur mit offenem Wert
-        local tex = 135932
-        local btn = { _wcIcon = { GetTexture = function() return tex end },
-                      IsVisible = function() return true end, IsMouseOver = function() return true end }
-        local fake = setmetatable({ unit = "party1", opts = { filter = "HELPFUL" }, tipButtons = { btn } }, getmetatable(obj))
-        assert(fake:HoveredIcon() == btn, "Containerknopf nicht erkannt")
-        local id, idx, _, via = A.IdentifyIcon(fake, btn)
-        assert(id == 7 and idx == 1 and via == "Bild", "Aura ueber das Bild nicht gefunden")
-        tex = 999
-        assert(A.IdentifyIcon(fake, btn) == nil, "fremdes Bild einer Aura zugeordnet")
-        tt = Tip()
-        assert(not A.ShowIconTip(tt, UIParent, fake, btn), "Tooltip ohne bekannte Aura")
+        G.C_UnitAuras = { GetAuraDataByIndex = function(_, i, filter)
+            reads = reads + 1
+            assert(filter == GF.BuffFilter(), "falscher Filter")
+            if secret then error("Auras cannot be accessed when secret while tainted") end
+            return list[i]
+        end }
+        local lines = {}
+        G.GameTooltip = { AddDoubleLine = function(_, a, b) lines[#lines + 1] = a .. " " .. b end, Show = function() end, Hide = function() end }
+        G.UnitFrame_OnEnter = function(f) lines = {} f.UpdateTooltip = "Spiel" end
+        local b = { _wcUnit = "party1" }
+        GF.ForgetTip()
+        GF.UnitTip(b)
+        assert(#lines == 1 and lines[1] == "Arkane Intelligenz noch 25 Min.", "Zeilen: " .. table.concat(lines, " | "))
+        -- Das Spiel baut den Tooltip staendig neu auf: ueber uns, Zeit laeuft mit.
+        assert(b.UpdateTooltip == GF.UnitTip, "Spiel wischt die Zeilen wieder weg")
+        local r = reads
+        now = now + 0.2
+        b:UpdateTooltip()
+        assert(reads == r and #lines == 1, "fuenfmal je Sekunde gelesen")
+        now = now + 600
+        b:UpdateTooltip()
+        assert(reads > r and lines[1] == "Arkane Intelligenz noch 15 Min.", "Zeit laeuft nicht mit: " .. tostring(lines[1]))
+        -- Geheim (Kampf): keine Zeile, nichts geraten, kein Fehler.
+        secret = true
+        GF.ForgetTip()
+        GF.UnitTip(b)
+        assert(#lines == 0, "geratene Restzeit")
         assert(A.LongRemaining(3700) == "noch 1 Std. 1 Min." and A.LongRemaining(40) == "noch 40 Sek.", "Restzeit in Worten")
-        G.C_UnitAuras, G.GetTime = saved[1], saved[2]
+        GF.ForgetTip()
+        G.C_UnitAuras, G.GetTime, G.GameTooltip, G.UnitFrame_OnEnter = saved[1], saved[2], saved[3], saved[4]
     end)
-    Check(ok, "Gruppenrahmen: Tooltip mit Restzeit an Buffs und Debuffs" .. (ok and "" or (": " .. tostring(err))))
+    Check(ok, "Gruppenrahmen: Buffs mit Restzeit im Tooltip des Spielers" .. (ok and "" or (": " .. tostring(err))))
 
-    -- 1.1.14.0 (Bild: "58 m" gross ueber den Buffs, derselbe Buff doppelt):
-    -- HoT-Felder ab Werk ohne Zahl, Tooltip auch an ihnen, die Buffreihe
-    -- laesst aus, was ein HoT-Feld zeigt, kleine Zahl, wenn eingeschaltet.
+    -- Die Zahl auf dem Symbol zeichnet das Spiel (auch im Kampf), klein, kurz
+    -- und genau einmal; die Buffreihe laesst aus, was ein HoT-Feld zeigt.
     ok, err = pcall(function()
-        local GF, A = WeintCodex.UIGroupFrames, WeintCodex.UIAuras
-        assert(K.Module("groupframes").defaults.hotTimer == false, "HoT-Felder ab Werk mit Zahl")
+        local GF, A, G = WeintCodex.UIGroupFrames, WeintCodex.UIAuras, _G
+        local def = K.Module("groupframes").defaults
+        assert(def.auraTime == true and def.hotTimer == nil, "Restzeit auf Buffs ab Werk aus")
         assert(A.TimerFontSize(14) <= 8 and A.TimerFontSize(28) <= 15, "Restzeit groesser als das halbe Symbol")
+        local buff, hot = GF.BuffOpts(), GF.HotOpts(1459)
+        assert(buff.timer and buff.small and hot.timer and hot.small and hot.spells[1459], "Buffreihe oder HoT-Feld ohne Zahl")
+        local saved = { G.C_AddOns, G.AnchorUtil, G.C_StringUtil, G.C_CurveUtil, G.Enum, G.CreateFrame }
+        local calls, set, refuse = {}, {}, nil
+        G.C_AddOns = { IsAddOnLoaded = function() return true end, LoadAddOn = function() end }
+        G.AnchorUtil = { FlowDirection = { Left = 1, Right = 2, Up = 3, Down = 4 } }
+        G.Enum = setmetatable({ LuaCurveType = { Step = 1 }, SecondsFormatterInterval = { Seconds = 0, Minutes = 1, Hours = 2 },
+            SecondsFormatterAbbreviation = { OneLetter = 2 }, SecondsFormatterRounding = { Truncate = 1 },
+            SecondsFormatterIntervalWhitespace = { StripIgnoreLocale = 2 } }, { __index = saved[5] })
+        G.C_CurveUtil = { CreateCurve = function() return { SetType = function() end, AddPoint = function() end } end }
+        local fmt = setmetatable({}, { __index = function(_, k) return function(_, v) set[k] = v end end })
+        G.C_StringUtil = { CreateSecondsFormatter = function() return fmt end }
+        G.CreateFrame = function(kind, name, parent, template)
+            local f = saved[6](kind, name, parent, template)
+            if kind == "AuraContainer" then
+                f.AddAuraGroup = function(self, _, _, spec)
+                    local b = saved[6]("Button", nil, self)
+                    b.SetIcon, b.SetApplicationCount = function() end, function() end
+                    b.SetDurationCooldown = function(_, c)
+                        calls.clock = nil
+                        c.SetHideCountdownNumbers = function(_, hide) calls.clock = not hide end
+                    end
+                    b.SetDurationText = function(_, fs, o)
+                        if refuse == "alles" or (refuse == "kurz" and o) then error("nein") end
+                        calls.text, calls.opts = (calls.text or 0) + 1, o
+                        calls.fs = fs
+                    end
+                    spec.initializeFrame(b)
+                end
+            end
+            return f
+        end
+        A._ResetEngineProbe() A._ResetShortTime()
+        local o = A.Create(UIParent, GF.BuffOpts())
+        assert(o.engine and calls.text == 1 and calls.opts.textFormatter == fmt, "Restzeit nicht beim Spiel angemeldet")
+        assert(set.SetStripIntervalWhitespace == 2, "„58 m“ statt „58m“")
+        assert(calls.clock == false, "Zahl der Uhr zusaetzlich - doppelt")
+        assert(calls.fs:IsShown(), "eigene Schrift versteckt")
+        -- Gleiche Angaben: der Behaelter wird nicht noch einmal gebaut.
+        o:ApplyLayout(GF.BuffOpts())
+        assert(calls.text == 1, "nach dem Anlegen gleich neu gebaut")
+        -- Kennt der Client die Kurzform nicht: Vorgabe des Spiels; gar nichts: seine Uhr.
+        refuse = "kurz"
+        A.Create(UIParent, GF.BuffOpts())
+        assert(calls.text == 2 and calls.opts == nil and calls.clock == false, "kein Rueckweg auf die Vorgabe")
+        refuse = "alles"
+        A.Create(UIParent, GF.BuffOpts())
+        assert(calls.text == 2 and calls.clock == true, "keine Zahl, wenn SetDurationText fehlt")
+        G.C_AddOns, G.AnchorUtil, G.C_StringUtil, G.C_CurveUtil, G.Enum, G.CreateFrame = saved[1], saved[2], saved[3], saved[4], saved[5], saved[6]
+        A._ResetEngineProbe() A._ResetShortTime()
+        A.stats.errors.SetDurationText = nil
         local oGet = K.Get
-        local set = { hots = true, hot1 = 1459, hot2 = 0, hot3 = 0, hot4 = 0 }
-        K.Get = function(mod, key) if mod == "groupframes" and set[key] ~= nil then return set[key] end return oGet(mod, key) end
+        local cfg = { hots = true, hot1 = 1459, hot2 = 0, hot3 = 0, hot4 = 0 }
+        K.Get = function(mod, key) if mod == "groupframes" and cfg[key] ~= nil then return cfg[key] end return oGet(mod, key) end
         local ex = GF.BuffExclude()
         assert(ex[1459] and ex[2383], "Buffreihe zeigt den Buff des HoT-Felds noch einmal (oder Aufspueren)")
         assert(GF.BuffExclude() == ex, "neue Tabelle bei gleichen Feldern - Container baut neu")
-        set.hots = false
+        cfg.hots = false
         assert(GF.BuffExclude() == GF.NOISE, "ohne HoT-Felder fehlt der Buff in der Reihe")
-        set.hots = true
-        -- Tooltip: das HoT-Feld unter dem Zeiger
-        local btn = {}
-        local hot = { shown = true, HoveredIcon = function() return btn end }
-        local b = { _wc = { wcHots = { hot } } }
-        local oShow, seen = A.ShowIconTip, nil
-        A.ShowIconTip = function(_, _, obj, icon) seen = (obj == hot and icon == btn) return true end
-        GF.WatchTips(b)
-        GF.TipTick(nil, 1)
-        A.ShowIconTip = oShow
-        GF.WatchTips(nil)
         K.Get = oGet
-        assert(seen, "kein Tooltip am HoT-Feld")
     end)
-    Check(ok, "Gruppenrahmen: HoT-Felder ohne grosse Zahl, Tooltip, nicht doppelt in der Buffreihe" .. (ok and "" or (": " .. tostring(err))))
+    Check(ok, "Gruppenrahmen: kleine Restzeit auf Buffs und HoT-Feldern, vom Spiel gezeichnet, nie doppelt" .. (ok and "" or (": " .. tostring(err))))
 
     -- Questlink im Chat angeklickt -> erledigt / im Questlog / offen.
     ok, err = pcall(function()
