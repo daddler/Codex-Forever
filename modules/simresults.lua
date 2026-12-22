@@ -25,9 +25,15 @@
 -- Entscheidung des Besitzers, Dezember 2026.
 --
 -- Veraltet: weicht der Fingerabdruck der aktuellen Ausruestung und
--- Talente vom gesimten ab, steht "veraltet" im Tooltip. Ab SR.STALE_SLOTS
--- gewechselten Teilen oder bei neuen Talenten sagt Codex einmal je
--- Sitzung im Chat, dass ein neuer Sim faellig ist.
+-- Talente vom gesimten ab, steht "veraltet" im Tooltip.
+--
+-- Faellig (1.1.29.0, Spieler: "2 Teile gewechselt ueber einen laengeren
+-- Zeitraum, allerdings kam nichts"): ab SR.STALE_SLOTS gewechselten Teilen
+-- sofort, davor sobald ein neues Teil SR.WORN_SECS getragen wurde
+-- (Spielzeit, je Teil gemerkt in SavedData.sim[...].worn) - so meldet sich
+-- nichts wegen eines kurz angelegten Teils. Vertauschte Ringe/Schmuck und
+-- eine Angel sind kein Wechsel. Gesagt wird es hoechstens einmal am Tag
+-- (SR.MayTell), nicht mehr nach jedem Neuladen.
 --------------------------------------------------
 
 WeintCodex.SimResults = {}
@@ -35,7 +41,10 @@ local SR = WeintCodex.SimResults
 local SE = WeintCodex.SimExport
 local C = WeintCodex.Colors
 
-SR.STALE_SLOTS = 3   -- ab so vielen gewechselten Teilen: neuer Sim empfohlen
+SR.STALE_SLOTS = 3   -- ab so vielen gewechselten Teilen sofort: neuer Sim empfohlen
+SR.WORN_SECS = 30 * 60   -- weniger Teile: erst, wenn eines so lange getragen wurde
+SR.WORN_TICK = 60        -- so oft wird die Tragezeit gezaehlt
+SR.QUIET_SECS = 20 * 3600   -- dieselben Gruende fruehestens nach so vielen Sekunden wieder
 SR.SIGMA = 2         -- Unterschied erst ab so vielen Standardfehlern
 
 -- Klassen von wowsims (Bit der Klassenmaske in items)
@@ -598,19 +607,69 @@ end
 -- Veraltet?
 --------------------------------------------------
 
--- { stale, slots, talents } fuer ein Ergebnis.
+-- Plaetze, deren zwei Teile austauschbar sind: vertauscht ist nicht gewechselt.
+SR.PAIRS = { Finger0Slot = "Finger1Slot", Trinket0Slot = "Trinket1Slot" }
+
+-- Gewechselte Plaetze gegenueber der gesimten Ausruestung, in der
+-- Reihenfolge des Charakterfensters: { { key, id = Nummer oder false } }.
+-- Was der Client nicht beantwortet, zaehlt nicht als gewechselt.
+function SR.ChangedSlots(r)
+    local out = {}
+    if type(r) ~= "table" or type(r.gear) ~= "table" then return out end
+    local CH = WeintCodex.Charakter
+    local slots = CH and CH.EquipSlots and CH.EquipSlots() or {}
+    local now, known = {}, {}
+    for _, s in ipairs(slots) do
+        local eq = SR.Equipped(s.key)
+        if eq ~= nil then
+            known[s.key] = true
+            now[s.key] = eq and eq.id or false
+        end
+    end
+    -- Eine Angel ist ein Werkzeug: Haupt- und Schildhand sagen dann nichts.
+    local FI = WeintCodex.UIFishing
+    if FI and FI.PoleEquipped then
+        local ok, pole = pcall(FI.PoleEquipped)
+        if ok and pole == true then known.MainHandSlot, known.SecondaryHandSlot = nil, nil end
+    end
+    local was = {}
+    for _, s in ipairs(slots) do was[s.key] = tonumber(r.gear[s.key]) or false end
+    for a, b in pairs(SR.PAIRS) do
+        if known[a] and known[b] then
+            local straight = (now[a] == was[a] and 0 or 1) + (now[b] == was[b] and 0 or 1)
+            local crossed = (now[a] == was[b] and 0 or 1) + (now[b] == was[a] and 0 or 1)
+            if crossed < straight then was[a], was[b] = was[b], was[a] end
+        end
+    end
+    for _, s in ipairs(slots) do
+        if known[s.key] and now[s.key] ~= was[s.key] then
+            out[#out + 1] = { key = s.key, id = now[s.key] }
+        end
+    end
+    return out
+end
+
+-- Tragezeiten je Ergebnis: { ["<Platz>:<Nummer>"] = Sekunden }.
+local function WornKey(r) return tostring(r.fingerprint or "?") .. "@" .. tostring(r.at or 0) end
+local function WornOf(r)
+    local m = SE and SE.Memory and SE.Memory(false)
+    local w = m and type(m.worn) == "table" and m.worn[WornKey(r)]
+    return type(w) == "table" and w or nil
+end
+
+-- { stale, slots, talents, ... } fuer ein Ergebnis. slots = gewechselte
+-- Plaetze, list = welche, lasting = davon lange genug getragen, fresh =
+-- davon mit einem Gegenstand belegt (leer ist kein neues Teil).
 function SR.Staleness(r)
     r = r or SR.Result()
     if not r then return nil end
-    local changed = 0
-    if type(r.gear) == "table" then
-        local CH = WeintCodex.Charakter
-        for _, s in ipairs(CH and CH.EquipSlots and CH.EquipSlots() or {}) do
-            local eq = SR.Equipped(s.key)
-            local now = eq and eq.id or nil
-            local was = tonumber(r.gear[s.key])
-            if eq ~= nil and now ~= was then changed = changed + 1 end
-        end
+    local list = SR.ChangedSlots(r)
+    local changed, lasting, fresh = #list, 0, 0
+    local worn = WornOf(r)
+    for _, c in ipairs(list) do
+        if c.id then fresh = fresh + 1 end
+        local secs = worn and worn[c.key .. ":" .. tostring(c.id or 0)]
+        if type(secs) == "number" and secs >= SR.WORN_SECS then lasting = lasting + 1 end
     end
     local talents = false
     local m = SE and SE.Memory and SE.Memory(false)
@@ -637,28 +696,111 @@ function SR.Staleness(r)
         end
     end
     return { stale = stale or changed > 0 or talents or hunter ~= false, slots = changed, talents = talents,
-             hunter = hunter }
+             hunter = hunter, list = list, lasting = lasting, fresh = fresh }
+end
+
+-- Reichen die gewechselten Teile fuer einen neuen Sim?
+function SR.GearDue(s)
+    if type(s) ~= "table" then return false end
+    return (s.fresh or 0) >= SR.STALE_SLOTS or (s.lasting or 0) > 0
+end
+
+-- „2 Teile gewechselt (Kopf, Finger 1)“
+function SR.SlotText(s, max)
+    local names = {}
+    for i, c in ipairs(s.list or {}) do
+        if i > (max or 4) then names[#names + 1] = "…" break end
+        names[#names + 1] = SlotName(c.key)
+    end
+    return s.slots .. (s.slots == 1 and " Teil" or " Teile") .. " gewechselt"
+        .. (#names > 0 and (" (" .. table.concat(names, ", ") .. ")") or "")
+end
+
+-- Zaehlt die Tragezeit der gewechselten Teile weiter. Gibt true zurueck,
+-- wenn dabei ein Teil die Grenze erreicht hat.
+function SR.TrackWorn(secs)
+    local r = SR.Active()
+    if not r or SE.Enabled() ~= true then return false end
+    if Plain(Call(_G.UnitIsAFK, "player")) == true then return false end
+    local list = SR.ChangedSlots(r)
+    if #list == 0 then return false end
+    local m = SE.Memory(true)
+    if not m then return false end
+    m.worn = type(m.worn) == "table" and m.worn or {}
+    local key = WornKey(r)
+    if type(m.worn[key]) ~= "table" then
+        -- Nur Ergebnisse behalten, die es noch gibt.
+        local keep = {}
+        for _, p in ipairs((SR.Profiles())) do keep[WornKey(p)] = true end
+        for k in pairs(m.worn) do if not keep[k] then m.worn[k] = nil end end
+        m.worn[key] = {}
+    end
+    local w, crossed = m.worn[key], false
+    for _, c in ipairs(list) do
+        local k = c.key .. ":" .. tostring(c.id or 0)
+        local before = tonumber(w[k]) or 0
+        if before < SR.WORN_SECS then
+            w[k] = before + secs
+            if w[k] >= SR.WORN_SECS then crossed = true end
+        end
+    end
+    return crossed
 end
 
 function SR.ShouldRecommend(r)
     local s = SR.Staleness(r)
-    return s and (s.slots >= SR.STALE_SLOTS or s.talents) or false, s
+    return s and (SR.GearDue(s) or s.talents) or false, s
 end
 
-local told = false
-SR._resetRemind = function() told = false end   -- nur fuer den Ladetest
+-- Darf der Hinweis jetzt kommen? Gemerkt je Charakter (SavedData.sim[...].told):
+-- dieselben Gruende erst nach SR.QUIET_SECS wieder - frueher nur mit einem
+-- neuen Grund (Talente, Tier, wowsims) oder SR.STALE_SLOTS weiteren Teilen.
+-- `why` ist die Liste der Gruende (SP.Reasons), nil = nur Teile/Talente.
+function SR.MayTell(why, slots)
+    local m = SE and SE.Memory and SE.Memory(false)
+    local t = m and m.told
+    if type(t) ~= "table" then return true end
+    local r = SR.Result()
+    if t.of ~= (r and WornKey(r) or "-") then return true end
+    local age = ((_G.time and _G.time()) or 0) - (tonumber(t.at) or 0)
+    if age < 0 or age >= SR.QUIET_SECS then return true end
+    if (slots or 0) >= (tonumber(t.slots) or 0) + SR.STALE_SLOTS then return true end
+    local had = type(t.why) == "table" and t.why or {}
+    for _, w in ipairs(why or {}) do
+        local known = false
+        for _, h in ipairs(had) do if h == w then known = true end end
+        if not known and w ~= "gear" then return true end
+    end
+    return false
+end
+
+function SR.MarkTold(why, slots)
+    local m = SE and SE.Memory and SE.Memory(true)
+    if not m then return end
+    local r = SR.Result()
+    m.told = { at = (_G.time and _G.time()) or 0, of = r and WornKey(r) or "-", why = why or {}, slots = slots or 0 }
+end
+
+SR._resetRemind = function()   -- nur fuer den Ladetest
+    local m = SE and SE.Memory and SE.Memory(false)
+    if m then m.told = nil end
+end
 function SR.Remind()
     -- 1.1.24.0: statt der Chatzeile das Hinweisfenster (modules/simprompt.lua),
     -- solange der Spieler es nicht abgeschaltet hat.
     local SP = WeintCodex.SimPrompt
+    if SP and SP.UpdateDue then SP.UpdateDue() end
     if SP and SP.Enabled() then return SP.Offer() end
-    if told then return false end
     if not SR.Active() then return false end
     local yes, s = SR.ShouldRecommend()
     if not yes then return false end
-    told = true
+    local kinds = {}
+    if s.talents then kinds[#kinds + 1] = "talents" end
+    if SR.GearDue(s) then kinds[#kinds + 1] = "gear" end
+    if not SR.MayTell(kinds, s.slots) then return false end
+    SR.MarkTold(kinds, s.slots)
     local why = s.talents and "deine Talente geändert"
-        or ("seit deinem letzten Sim " .. s.slots .. " Teile gewechselt")
+        or ("seit deinem letzten Sim " .. SR.SlotText(s))
     print(WeintCodex.AC .. "[WeintCodex]|r Du hast " .. why
         .. ". Rechne in der Companion unter „Sim“ neu, damit die Vergleiche im Tooltip stimmen.")
     return true
@@ -1113,8 +1255,12 @@ function SR.StatusLines()
     local s = SR.Staleness(r)
     if s and s.stale then
         local bits = {}
-        if s.slots > 0 then bits[#bits + 1] = s.slots .. " Teile gewechselt" end
+        if s.slots > 0 then bits[#bits + 1] = SR.SlotText(s, 6) end
         if s.talents then bits[#bits + 1] = "Talente geändert" end
+        if s.hunter == "changed" then bits[#bits + 1] = "Tier, Munition oder Köcher geändert" end
+        -- Der Fingerabdruck weicht ab, Teile und Talente nicht: dann sind es
+        -- die Angaben am Gegenstand selbst.
+        if #bits == 0 and s.hunter == false then bits[#bits + 1] = "Verzauberung oder Zufallswerte geändert" end
         lines[#lines + 1] = "Veraltet" .. (#bits > 0 and (": " .. table.concat(bits, ", ")) or "")
             .. " – in der Companion unter „Sim“ neu rechnen."
     end
@@ -1135,10 +1281,21 @@ pcall(ev.RegisterEvent, ev, "PLAYER_EQUIPMENT_CHANGED")
 -- 1.1.24.0: neue Talente sind ein Grund fuer den Hinweis (modules/simprompt.lua).
 pcall(ev.RegisterEvent, ev, "TRAIT_CONFIG_UPDATED")
 pcall(ev.RegisterEvent, ev, "CHARACTER_POINTS_CHANGED")
+-- 1.1.29.0: zaehlt mit, wie lange neue Teile getragen werden. Erreicht eines
+-- die Grenze, kommt der Hinweis mitten in der Sitzung - vorher nur beim
+-- Einloggen oder im Moment des Anlegens.
+function SR.Tick()
+    if SR.TrackWorn(SR.WORN_TICK) then SR.Remind() end
+end
+SR.ticker = false
 local pending = false
 ev:SetScript("OnEvent", WeintCodex.Measured("Sim-Ergebnis", function(_, event)
     if event == "PLAYER_ENTERING_WORLD" then
         SR.HookTooltips()
+        local tm = _G.C_Timer
+        if not SR.ticker and tm and tm.NewTicker then
+            SR.ticker = tm.NewTicker(SR.WORN_TICK, WeintCodex.Measured("Sim-Tragezeit", SR.Tick)) or true
+        end
     end
     if pending then return end
     pending = true

@@ -18,8 +18,15 @@
 -- Ausruestung und denselben Talenten ist nicht falsch, nur alt. Gruende
 -- sind nur, was das Ergebnis wirklich aendert (SP.Reasons).
 --
--- Wann es erscheint: hoechstens einmal je Sitzung, nie im Kampf, nie in
--- einem Bosskampf, nie tot. „Später“ = diese Sitzung nicht mehr; „Nicht
+-- Teile (1.1.29.0): drei neue sofort, eines oder zwei, sobald sie eine halbe
+-- Stunde getragen wurden (SR.GearDue).
+--
+-- Fuer die Companion (1.1.29.0, ab Companion 1.7.0): SavedData.sim[…].due =
+-- { at, why, slots } steht, solange ein Sim faellig ist (SP.UpdateDue) - so
+-- erfaehrt sie es auch ohne den Knopf.
+--
+-- Wann es erscheint: hoechstens einmal am Tag je Ergebnis (SR.MayTell), nie
+-- im Kampf, nie in einem Bosskampf, nie tot. „Später“ = heute nicht mehr; „Nicht
 -- mehr anzeigen“ = je Charakter aus (SavedData.sim[…].prompt = false),
 -- dann bleibt die alte Chatzeile (SR.Remind). Wieder an: Einstellungen →
 -- Zugriff & Daten oder /wc sim hinweis an. Von Hand: /wc sim bereit.
@@ -65,26 +72,32 @@ end
 --------------------------------------------------
 
 -- Liste von Saetzen - leer, wenn kein neuer Sim noetig ist oder keiner
--- moeglich ist (aus, unter 60, Companion kann nicht rechnen).
+-- moeglich ist (aus, unter 60, Companion kann nicht rechnen). Dazu
+-- dieselben Gruende als Schluessel ("first", "gear", "talents", "hunter",
+-- "wowsims") und SR.Staleness.
 function SP.Reasons()
-    local out = {}
-    if not (SE and SR) or SE.Enabled() ~= true then return out end
+    local out, why = {}, {}
+    if not (SE and SR) or SE.Enabled() ~= true then return out, why, {} end
     local lvl = SE.Level()
-    if type(lvl) ~= "number" or lvl < SE.LEVEL then return out end
-    if not SE.CompanionCanSim() then return out end
+    if type(lvl) ~= "number" or lvl < SE.LEVEL then return out, why, {} end
+    if not SE.CompanionCanSim() then return out, why, {} end
 
     local r = SR.Result()
     if not r then
         out[#out + 1] = "Für diesen Charakter gibt es noch keinen Sim."
-        return out
+        why[1] = "first"
+        return out, why, {}
     end
     local s = SR.Staleness(r) or {}
-    -- Weniger als SR.STALE_SLOTS Teile allein sind noch kein Grund - mit
+    -- Ein gerade erst angelegtes Teil allein ist noch kein Grund - mit
     -- einem anderen Grund zusammen aber erwaehnenswert (unten).
-    if (s.slots or 0) >= SR.STALE_SLOTS then
-        out[#out + 1] = "Seit deinem letzten Sim hast du " .. s.slots .. " Teile gewechselt."
+    local gear = SR.GearDue(s)
+    if gear then
+        out[#out + 1] = "Seit deinem letzten Sim hast du " .. SR.SlotText(s, 6) .. "."
+        why[#why + 1] = "gear"
     end
     if s.talents then
+        why[#why + 1] = "talents"
         -- 1.1.24.0: mit Profilen heisst das, keines passt zur Skillung.
         local others = SR.OtherProfiles and SR.OtherProfiles(r) or {}
         if #others > 0 then
@@ -96,6 +109,7 @@ function SP.Reasons()
             out[#out + 1] = "Deine Talente haben sich geändert."
         end
     end
+    if s.hunter then why[#why + 1] = "hunter" end
     if s.hunter == "changed" then
         out[#out + 1] = "Dein Tier, deine Munition oder dein Köcher haben sich geändert."
     elseif s.hunter == "unknown" then
@@ -104,13 +118,35 @@ function SP.Reasons()
     end
     local f = SR.File()
     if f and type(f.wowsims) == "string" and type(r.wowsims) == "string" and f.wowsims ~= r.wowsims then
+        why[#why + 1] = "wowsims"
         out[#out + 1] = "Die Companion rechnet inzwischen mit einer neueren Fassung von wowsims ("
             .. f.wowsims .. ", dein Sim: " .. r.wowsims .. ")."
     end
-    if #out > 0 and (s.slots or 0) > 0 and (s.slots or 0) < SR.STALE_SLOTS then
-        out[#out + 1] = "Außerdem " .. s.slots .. (s.slots == 1 and " Teil" or " Teile") .. " gewechselt."
+    if #out > 0 and (s.slots or 0) > 0 and not gear then
+        out[#out + 1] = "Außerdem " .. SR.SlotText(s, 6) .. "."
     end
-    return out
+    return out, why, s
+end
+
+-- Haelt SavedData.sim[…].due auf dem Stand: { at = seit wann, why =
+-- { Schluessel }, slots = { Plaetze } } oder nil. `at` bleibt stehen,
+-- solange die Gruende dieselben sind - daran erkennt die Companion, was sie
+-- schon gemeldet hat.
+function SP.UpdateDue()
+    local m = SE and SE.Memory and SE.Memory(false)
+    if not m then return nil end
+    local reasons, why, s = SP.Reasons()
+    if #reasons == 0 then
+        m.due = nil
+        return nil
+    end
+    local r = SR.Result()
+    local of = table.concat(why, "+") .. "@" .. tostring(r and r.fingerprint or "-") .. "@" .. tostring(r and r.at or 0)
+    local slots = {}
+    for _, c in ipairs(s.list or {}) do slots[#slots + 1] = c.key end
+    local old = type(m.due) == "table" and m.due or nil
+    m.due = { at = (old and old.of == of and tonumber(old.at)) or Now(), of = of, why = why, slots = slots }
+    return m.due
 end
 
 --------------------------------------------------
@@ -132,8 +168,7 @@ end
 --------------------------------------------------
 
 local frame, title, body, prepare, later, never
-local shownThisSession = false
-SP._reset = function() shownThisSession = false end
+SP._reset = function() if SR then SR._resetRemind() end end   -- nur fuer den Ladetest
 
 local function NewText(parent, size, fontKey, color)
     local fs = parent:CreateFontString(nil, "OVERLAY")
@@ -256,13 +291,13 @@ function SP.Open()
     return true
 end
 
--- Von selbst: einmal je Sitzung, wenn es Gruende gibt und Ruhe ist. Im
+-- Von selbst: hoechstens einmal am Tag, wenn es Gruende gibt und Ruhe ist. Im
 -- Kampf wird es nach dem Kampf noch einmal versucht.
 local waiter
 function SP.Offer()
-    if shownThisSession or not SP.Enabled() then return false end
-    local reasons = SP.Reasons()
-    if #reasons == 0 then return false end
+    if not SP.Enabled() then return false end
+    local reasons, why, s = SP.Reasons()
+    if #reasons == 0 or not SR.MayTell(why, s.slots) then return false end
     local calm = SP.Calm()
     if calm ~= true then
         if not waiter and CreateFrame then
@@ -281,7 +316,7 @@ function SP.Offer()
         end
         return false
     end
-    shownThisSession = true
+    SR.MarkTold(why, s.slots)
     SP.Fill(reasons)
     frame:Show()
     return true

@@ -99,7 +99,7 @@ function SE.SetEnabled(on)
     if not m then return false end
     m.enabled = on and true or false
     if type(lvl) == "number" then m.level = lvl end
-    if on then SE.Capture("schalter") else m.request = nil end
+    if on then SE.Capture("schalter") else m.request, m.due = nil, nil end
     return true
 end
 
@@ -482,6 +482,9 @@ function SE.Capture(why)
         end
     end
     SE.lastWhy = why
+    -- 1.1.29.0: ob und warum ein neuer Sim faellig ist (modules/simprompt.lua).
+    local SP = WeintCodex.SimPrompt
+    if SP and SP.UpdateDue then pcall(SP.UpdateDue) end
     return true
 end
 

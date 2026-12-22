@@ -594,8 +594,8 @@ local function ViewAccess(y)
             if SP and SE.Enabled() == true then
                 y = Toggle(y, {
                     label = "Hinweis, wenn ein neuer Sim fällig ist",
-                    description = "Ein Fenster nach Teilewechsel, neuen Talenten oder neuem wowsims, mit Knopf"
-                        .. " zum Bereitlegen. Höchstens einmal je Sitzung, nie im Kampf. Von Hand: /wc sim bereit",
+                    description = "Ein Fenster, wenn du neue Teile eine halbe Stunde trägst (ab drei sofort), bei neuen"
+                        .. " Talenten oder neuem wowsims. Höchstens einmal am Tag, nie im Kampf. Von Hand: /wc sim bereit",
                     get = function() return SP.Enabled() end,
                     set = function(v) SP.SetEnabled(v) end,
                 })

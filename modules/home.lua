@@ -504,6 +504,7 @@ HM.ICONS = {
     weapons       = "Interface\\AddOns\\WeintCodex\\media\\ui\\icon_combat",
     profession    = "Interface\\AddOns\\WeintCodex\\media\\ui\\icon_hammer",
     classQuest    = "Interface\\AddOns\\WeintCodex\\media\\ui\\icon_quest",
+    sim           = "Interface\\AddOns\\WeintCodex\\media\\ui\\icon_dps",
 }
 local UI = "Interface\\AddOns\\WeintCodex\\media\\ui\\"
 
@@ -1690,8 +1691,20 @@ end
 
 -- Weitere Schritte unter "Ausserdem": Fahrplan ab dem zweiten, dann die
 -- Wochenquests und was diese Woche ansteht (Raid, gespeicherte IDs).
+-- 1.1.29.0: ein faelliger Sim (modules/simprompt.lua) - bleibt hier stehen,
+-- auch wenn das Fenster fuer heute weggeklickt ist. nil ohne Grund.
+function HM.SimStep()
+    local SP = WeintCodex.SimPrompt
+    if not (SP and SP.Reasons) then return nil end
+    local ok, reasons = pcall(SP.Reasons)
+    if not ok or type(reasons) ~= "table" or #reasons == 0 then return nil end
+    return { key = "sim", title = "Neuer Sim empfohlen", sub = reasons[1], action = "Sim bereitlegen",
+        go = { fn = function() SP.Open() end } }
+end
+
 function HM.More60(now, week, wk)
     local out = {}
+    out[1] = HM.SimStep()
     for i = 2, #now do out[#out + 1] = now[i] end
     if wk > 0 then
         out[#out + 1] = { key = "quests", title = wk == 1 and "1 Wochenquest" or (wk .. " Wochenquests"),

@@ -36730,7 +36730,7 @@ do
         WeintCodex.SimPrompt.SetEnabled(false)
         worn[1] = "item:1001:0:0:0:0:0:0"
         assert(Tip(1002):find("veraltet", 1, true), "Wechsel nicht als veraltet erkannt")
-        assert(SR.Remind() == false and #printed == 0, "Hinweis schon nach einem Teil")
+        assert(SR.Remind() == false and #printed == 0, "Hinweis sofort nach einem Teil")
         worn[11] = "item:2002:0:0:0:0:0:0"
         worn[16] = "item:3001:0:0:0:0:0:0"
         assert(SR.Remind() == true and printed[1]:find("3 Teile", 1, true), tostring(printed[1]))
@@ -36746,7 +36746,7 @@ do
     for i, n in ipairs(names) do G[n] = saved[i] end
     C.EquipSlots = savedSlots
     WeintCodex.SavedData.sim = savedSim
-    Check(ok, "Sim-Ergebnis: Tooltip vergleicht mit dem Angelegten, Rauschen ist kein Upgrade, Tanks getrennt, Hinweis ab 3 Teilen"
+    Check(ok, "Sim-Ergebnis: Tooltip vergleicht mit dem Angelegten, Rauschen ist kein Upgrade, Tanks getrennt, Hinweis ab 3 Teilen sofort"
         .. (ok and "" or (": " .. tostring(err))))
 end
 
@@ -36821,7 +36821,71 @@ do
         r = SP.Reasons()
         assert(#r == 2 and r[1]:find("v2", 1, true) and r[2]:find("1 Teil gewechselt", 1, true), table.concat(r, " / "))
         G.WeintCodex_CompanionSim.wowsims = "v1"
-        -- Drei Teile: Grund.
+
+        -- 1.1.29.0 (Spieler: "2 Teile gewechselt ueber einen laengeren
+        -- Zeitraum, allerdings kam nichts"): getragene Zeit entscheidet.
+        worn[11] = "item:2002:0:0:0:0:0:0"
+        assert(#SP.Reasons() == 0 and SP.UpdateDue() == nil, "zwei Teile sofort als Grund")
+        local mem = SE.Memory(false)
+        for _ = 1, 29 do SR.Tick() end
+        assert(#SP.Reasons() == 0 and mem.due == nil, "zwei Teile vor der halben Stunde als Grund")
+        -- AFK zaehlt nicht.
+        local afk = G.UnitIsAFK
+        G.UnitIsAFK = function() return true end
+        SR.Tick()
+        G.UnitIsAFK = afk
+        assert(#SP.Reasons() == 0, "AFK zaehlt als getragen")
+        SR.Tick()
+        local why, st
+        r, why, st = SP.Reasons()
+        assert(#r == 1 and r[1]:find("2 Teile gewechselt (Kopf, Finger 1)", 1, true) and why[1] == "gear" and st.lasting == 2,
+            table.concat(r, " / "))
+        -- Der Tick selbst hat das Fenster geoeffnet und fuer die Companion notiert, was faellig ist.
+        assert(G.WeintCodexSimPrompt and G.WeintCodexSimPrompt:IsShown(), "Fenster nicht mitten in der Sitzung")
+        G.WeintCodexSimPrompt:Hide()
+        assert(mem.due and mem.due.at == clock and mem.due.why[1] == "gear" and mem.due.slots[2] == "Finger0Slot", "due fehlt")
+        assert(WeintCodex.Home.SimStep().sub == r[1], "Startseite nennt den Sim nicht")
+        local since = clock
+        clock = clock + 3600
+        SE.Capture("abmelden")
+        assert(mem.due.at == since, "due bei gleichen Gruenden neu datiert")
+        -- Am selben Tag nicht noch einmal (auch nicht nach dem Neuladen), am naechsten schon.
+        assert(SP.Offer() == false, "Fenster zweimal am Tag")
+        clock = clock + SR.QUIET_SECS
+        assert(SP.Offer() == true, "Fenster am naechsten Tag nicht wieder")
+        G.WeintCodexSimPrompt:Hide()
+        -- Ein neuer Grund wartet nicht.
+        G.WeintCodex_CompanionSim.wowsims = "v3"
+        assert(SP.Offer() == true, "neuer Grund wartet bis morgen")
+        G.WeintCodexSimPrompt:Hide()
+        G.WeintCodex_CompanionSim.wowsims = "v1"
+        -- Vertauschte Ringe sind kein Wechsel, ein neuer neben einem vertauschten ist genau einer.
+        worn[1] = "item:1000:0:0:0:0:0:0"
+        worn[11], worn[12] = "item:2001:0:0:0:0:0:0", "item:2000:0:0:0:0:0:0"
+        assert(#SR.ChangedSlots(res) == 0, "vertauschte Ringe als Wechsel")
+        worn[12] = "item:2002:0:0:0:0:0:0"
+        local ch = SR.ChangedSlots(res)
+        assert(#ch == 1 and ch[1].key == "Finger1Slot", "neuer Ring neben vertauschtem")
+        -- Angel in der Hand: kein Waffenwechsel.
+        worn[11], worn[12], worn[16] = "item:2000:0:0:0:0:0:0", "item:2001:0:0:0:0:0:0", "item:6256:0:0:0:0:0:0"
+        local FI = WeintCodex.UIFishing
+        local pole = FI.PoleEquipped
+        FI.PoleEquipped = function() return true end
+        local none = #SR.ChangedSlots(res)
+        FI.PoleEquipped = pole
+        assert(none == 0, "Angel als Waffenwechsel")
+        assert(SP.UpdateDue() == nil or #SR.ChangedSlots(res) == 1, "due ohne Grund")
+        -- Neues Ergebnis: Tragezeit und Hinweis gelten nicht weiter.
+        worn[1], worn[16] = "item:1001:0:0:0:0:0:0", "item:3000:0:0:0:0:0:0"
+        res.at = 5
+        assert(#SP.Reasons() == 0 and SP.UpdateDue() == nil and mem.due == nil, "alte Tragezeit gilt fuer neuen Sim")
+        SR.Tick()
+        local n = 0
+        for _ in pairs(mem.worn) do n = n + 1 end
+        assert(n == 1, "Tragezeiten alter Ergebnisse bleiben liegen: " .. n)
+        SP._reset()
+
+        -- Drei Teile: sofort Grund.
         worn[11] = "item:2002:0:0:0:0:0:0"
         worn[16] = "item:3001:0:0:0:0:0:0"
         r = SP.Reasons()
@@ -36898,7 +36962,7 @@ do
     C.EquipSlots = savedSlots
     WeintCodex.SavedData.sim = savedSim
     SP._reset()
-    Check(ok, "Sim-Hinweis: nur echte Gruende, einmal je Sitzung, nie im Kampf, Bereitlegen merkt asked, Jaegertier"
+    Check(ok, "Sim-Hinweis: nur echte Gruende, Tragezeit statt Teilezahl, einmal am Tag, nie im Kampf, Bereitlegen merkt asked, Jaegertier"
         .. (ok and "" or (": " .. tostring(err))))
 end
 

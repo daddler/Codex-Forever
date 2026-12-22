@@ -32,6 +32,7 @@ WeintCodex_ChangelogData = {
             "|cff7C6CFFWer in der Gruppe dieselbe Quest hat|r, steht jetzt an der Dungeonquest und im Tooltip der Dungeonkarte.",
             "|cff7C6CFFBosskarten zeigen mehr|r: Die Bilder sind heller, ein Haken zeigt besiegte Bosse, ein blaues Zeichen eine offene Quest – und bei genug Platz stehen Stufe, Fähigkeiten und Beute darunter.",
             "|cff7C6CFFDer Bosstipp geht jetzt viel öfter schon beim Anvisieren auf|r: WeintCodex erkennt Bosse im Dungeon auch an Stufe und Art und sucht weiter, bis du bei ihnen stehst – auch in den neuen Dungeons. Beim Kampfbeginn kommt er auch, wenn die Bosskämpfe ausgeschaltet sind. Ist zu einem Boss noch nichts gesammelt, sagt das Fenster das.",
+            "|cff7C6CFFDer Hinweis auf einen neuen Sim kommt jetzt auch bei ein oder zwei neuen Teilen|r, sobald du sie eine halbe Stunde trägst – vorher erst ab drei. Er nennt die Plätze, erscheint höchstens einmal am Tag und steht zusätzlich auf der Startseite. Vertauschte Ringe und die Angel zählen nicht. Die Companion erfährt davon ab Fassung 1.7.0 auch ohne Knopfdruck.",
             "|cff7C6CFFDein Standort auch in den neuen Dungeons|r: Der Lageplan kann dich dort jetzt anzeigen.",
             "|cff7C6CFFAufgeräumt|r: Zahlen im Kopf der Schlachtzüge und die Kosten beim Lehrer überdecken sich nicht mehr, der Text in der Suche bricht nicht mehr um.",
         },

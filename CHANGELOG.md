@@ -31,6 +31,12 @@ nicht zusammen.
   - Beim Kampfbeginn hing das Fenster am Komfort-Modul der Bosskämpfe – jetzt hört es `ENCOUNTER_START` selbst und fragt ohne bekannte Nummer die Bossrahmen.
   - Bosse ohne Tipp und Fähigkeiten zeigten stumm nichts – jetzt steht das im Fenster.
   - `/wcui bosse` nennt die gelesenen Merkmale, den Stand der Suche und wie oft die Vorhersage beim Kampfbeginn stimmte.
+- **Hinweis „Neuer Sim empfohlen“** (Meldung: „2 Teile gewechselt über einen längeren Zeitraum, allerdings kam nichts“, `modules/simresults.lua`, `modules/simprompt.lua`). Er kam erst ab drei Teilen und wurde nur beim Einloggen oder im Moment des Anlegens geprüft. Jetzt:
+  - ein neues Teil zählt, sobald es insgesamt 30 Minuten getragen wurde (`SR.WORN_SECS`, ohne AFK, `SavedData.sim[…].worn`); drei neue Teile weiter sofort;
+  - höchstens einmal am Tag (`SR.MayTell`, `told`) statt nach jedem Neuladen wieder; früher nur mit einem neuen Grund oder drei weiteren Teilen;
+  - das Fenster nennt die Plätze; dazu eine Karte auf der Startseite, solange der Sim fällig ist;
+  - vertauschte Ringe/Schmuckstücke und eine Angel sind kein Wechsel;
+  - `SavedData.sim[…].due` sagt der Companion (ab 1.7.0), dass und warum ein Sim fällig ist – Vertrag in `../Companion-Forever/docs/sim-bridge.md`.
 - Kennzahlen im Seitenkopf überdeckten sich bei langen Werten („8 + 1 optional“), ebenso „Jetzt lernbar“ und „Dein Gold“ beim Lehrer; der Text im Suchfeld brach um; eine Messzeile in „Beute“ ist entfernt; der Text der Companion-Seite zum Sim stimmte nicht mehr.
 - Quests teilen: keine Antwort des Clients galt als „hat die Quest nicht“.
 
