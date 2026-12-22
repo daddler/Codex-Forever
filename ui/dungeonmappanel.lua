@@ -29,6 +29,7 @@ local KEY = "comfort"
 
 DM.ROW_H = 25           -- Zeile eines Bosses
 DM.HEAD_ROW = 20        -- Ueberschrift in der Liste
+DM.TITLE_X = 46         -- links davon liegt die Ebenenwahl der Weltkarte des Spiels
 DM.ICON = 26            -- Beute und Faehigkeiten
 DM.ICON_GAP = 3
 
@@ -42,6 +43,16 @@ local function Text(parent, size, color, justify)
     t:SetJustifyH(justify or "LEFT")
     if t.SetWordWrap then t:SetWordWrap(false) end
     return t
+end
+-- Dunkle Schrift auf heller Flaeche: ohne Kontur und Schatten - die Kontur
+-- der Oberflaeche machte daraus einen unlesbaren Fleck (1.1.30.0).
+local function Ink(fs, size, on)
+    if on then
+        if fs:SetFont(K.FontPath(), size, "") == false then K.SetFont(fs, size) end
+        if fs.SetShadowOffset then fs:SetShadowOffset(0, 0) end
+    else
+        K.SetFont(fs, size)
+    end
 end
 local function Fill(frame, color, a, layer)
     local t = frame:CreateTexture(nil, layer or "BACKGROUND")
@@ -151,6 +162,82 @@ function DM.BossList(inst)
     return out
 end
 
+--------------------------------------------------
+-- 1.1.30.0: erst die Bosse der Ebene, auf der du bist
+--------------------------------------------------
+
+-- Ebene, nach der die Liste ordnet: die gezeigte; auf dem Lageplan die, auf der
+-- du stehst (sonst 0 = keine).
+function DM.ShownFloor()
+    local v = DM.view
+    if not v then return 0 end
+    if v.floor ~= 0 then return v.floor or 0 end
+    local DF = WeintCodex.UIDungeonFloor
+    return DF and DF.Floor(v.inst) or 0
+end
+
+-- Ebene eines Bosses: sein Punkt auf der Karte; ohne Punkt die Ebene, auf der
+-- die meisten seines Fluegels liegen; sonst nil (unbekannt).
+local wingOf = {}
+function DM.SideOf(e)
+    if e.floor then return e.floor end
+    local wing = e.b and e.b.wing
+    if not wing then return nil end
+    local key = e.dungeon .. "/" .. wing
+    if wingOf[key] == nil then
+        local d, count, best = DM.Dungeon(e.dungeon), {}, false
+        for _, o in ipairs(d and DM.BossList(DM.InstOf(e.dungeon)) or {}) do
+            if o.floor and o.dungeon == e.dungeon and o.b.wing == wing then
+                count[o.floor] = (count[o.floor] or 0) + 1
+                if not best or count[o.floor] > count[best] then best = o.floor end
+            end
+        end
+        wingOf[key] = best
+    end
+    return wingOf[key] or nil
+end
+
+-- Die Liste, wie sie dasteht. Umgeordnet nur, wo ein Dungeon mehrere Ebenen hat
+-- und auf der gezeigten wie auf einer anderen Bosse liegen. Einmal je Ebene gebaut.
+local shownOf = {}
+function DM.ShownList(inst)
+    local list = DM.BossList(inst)
+    local v = DM.view
+    local floors = v and v.map and #v.map.floors or 1
+    local on = DM.ShownFloor()
+    if on == 0 or floors < 2 or not list.dungeons or #list.dungeons ~= 1 then return list end
+    local DF = WeintCodex.UIDungeonFloor
+    local me = DF and DF.Floor(inst) == on or false
+    local key = inst .. "/" .. on .. (me and "/hier" or "")
+    if shownOf[key] then return shownOf[key] end
+    local here, other, lost = {}, {}, {}
+    for _, e in ipairs(list) do
+        local at = DM.SideOf(e)
+        local t = (at == on and here) or (at and other) or lost
+        t[#t + 1] = e
+    end
+    if #here == 0 or #other == 0 then shownOf[key] = list return list end
+    local out = { dungeons = list.dungeons }
+    local function Part(head, part)
+        if #part == 0 then return end
+        out[#out + 1] = { head = head }
+        for _, e in ipairs(part) do out[#out + 1] = e end
+    end
+    local name = DM.FloorName(on) or ("Ebene " .. on)
+    Part(me and ("Hier bist du: " .. name) or name, here)
+    Part(floors == 2 and (DM.FloorName(3 - on) or ("Ebene " .. (3 - on))) or "Andere Ebenen", other)
+    Part("Ort nicht bekannt", lost)
+    shownOf[key] = out
+    return out
+end
+
+-- Von einer Seite des Codex aus geoeffnet: genau diese Ebene.
+function DM.AskFloor(inst, floor)
+    DM.floorOf[inst] = floor
+    local DF = WeintCodex.UIDungeonFloor
+    if DF then DF.asked = inst end
+end
+
 function DM.Dungeon(id)
     local D, R = WeintCodex.DungeonData, WeintCodex.RaidData
     return (D and D.Get and D.Get(id)) or (R and R.Get and R.Get(id)) or nil
@@ -251,6 +338,7 @@ local function BossRow(side, i)
     r.quest:SetSize(14, 14)
     r.qtext = Text(r, 10, C.surface0, "CENTER")
     r.qtext:SetPoint("CENTER", r.quest, "CENTER", 0, 0)
+    Ink(r.qtext, 10, true)
     r.done = r:CreateTexture(nil, "ARTWORK")
     r.done:SetTexture(K.MEDIA .. "icon_check")
     r.done:SetSize(13, 13)
@@ -291,7 +379,9 @@ local function PaintRow(r, e, floors)
         return
     end
     local dead = Killed(e)
-    local here = not e.floor or DM.view.floor == 0 or e.floor == DM.view.floor
+    local on = DM.ShownFloor()
+    local at = DM.SideOf(e)
+    local here = not at or on == 0 or at == on
     r.num:SetText(e.b.order and tostring(e.b.order) or "")
     local file = DM.ArtFile(e.dungeon, e.boss)
     if file then
@@ -324,7 +414,9 @@ local function PaintRow(r, e, floors)
         r.qtext:SetText(active > 1 and tostring(active) or "!")
         x = x - 18
     end
-    local tag = (not e.floor and "Ort unbekannt") or (floors > 1 and not here and ("Ebene " .. e.floor)) or (e.b.optional and "optional") or ""
+    -- Wo ohne Punkt auf der Karte: sagt der Tooltip. In der schmalen Liste frass
+    -- "Ort unbekannt" den Namen ("Fras ...").
+    local tag = (floors > 2 and not here and ("Ebene " .. at)) or (e.b.optional and DM.view.wide and "optional") or ""
     r.tag:SetText(tag)
     r.tag:SetShown(tag ~= "")
     if tag ~= "" then
@@ -345,7 +437,7 @@ function DM.FillBossPanel()
     local v = DM.view
     local side = v and v.side
     if not side or not side:IsShown() then return 0 end
-    local list = DM.BossList(v.inst)
+    local list = DM.ShownList(v.inst)
     local floors = v.map and #v.map.floors or 1
     local qh = v.qpanel:IsShown() and (Num(v.qpanel:GetHeight()) or 0) or 0
     local room = (v.sideH or 400) - DM.HEAD_ROW - 6 - qh
@@ -736,6 +828,13 @@ local function Chip(f, i)
     hl:SetColorTexture(1, 1, 1, 0.08)
     b.text = Text(b, 11, C.textNormal, "CENTER")
     b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
+    b.dot = b:CreateTexture(nil, "OVERLAY")
+    b.dot:SetTexture(K.MEDIA .. "disc_hd")
+    b.dot:SetSize(7, 7)
+    b.dot:SetPoint("CENTER", b, "TOPRIGHT", -1, -1)
+    local ok = C.successBright
+    b.dot:SetVertexColor(ok[1], ok[2], ok[3], 1)
+    b.dot:Hide()
     b:SetScript("OnClick", function(self)
         K.Set(KEY, "dungeonPlan", self.floor == 0)
         DM.ShowFloor(self.floor)
@@ -745,6 +844,7 @@ local function Chip(f, i)
         gt:SetOwner(self, "ANCHOR_BOTTOM")
         gt:SetText(self.tip or "", 1, 1, 1)
         local m = C.textMuted
+        if self.here then local ok = C.successBright gt:AddLine("Hier bist du", ok[1], ok[2], ok[3]) end
         if self.floor == 0 then gt:AddLine("Aus den Kartenbildern der Minikarte: zeigt auch deine eigene Lage, Wege und Zoom.", m[1], m[2], m[3], true) end
         gt:Show()
     end)
@@ -755,6 +855,10 @@ end
 
 function DM.FloorName(i)
     local v = DM.view
+    -- 1.1.30.0: der Name, den das deutsche Spiel dort anzeigt.
+    local DF = WeintCodex.UIDungeonFloor
+    local own2 = DF and v and DF.Label(v.inst, i)
+    if own2 then return own2 end
     local fl = v and v.map and v.map.floors[i]
     local n = fl and fl.name
     if type(n) ~= "string" then return nil end
@@ -822,6 +926,8 @@ function DM.FillHead()
         if fname then f.sub:SetText(table.concat(parts, "  ·  ") .. ": " .. fname) end
     end
     local x = -right
+    local DF = WeintCodex.UIDungeonFloor
+    local me = DF and DF.Floor(f.inst)
     for i = k, 1, -1 do
         local b = f.chips[i]
         b:ClearAllPoints()
@@ -832,6 +938,9 @@ function DM.FillHead()
         local bg, tc = on and g or s, on and (C.ink or C.surface0) or C.textMuted
         b.bg:SetColorTexture(bg[1], bg[2], bg[3], on and 1 or 0.9)
         b.text:SetTextColor(tc[1], tc[2], tc[3])
+        Ink(b.text, 11, on)
+        b.here = me ~= nil and me == b.floor
+        b.dot:SetShown(b.here)
         b:Show()
     end
     f.chipsW = total
@@ -841,7 +950,7 @@ end
 -- Name und Unterzeile teilen sich, was die Reiter uebrig lassen.
 function DM.HeadWidth(W, right, chips)
     local f = DM.view
-    local room = math.max(80, W - right - chips - 20)
+    local room = math.max(80, W - right - chips - 20 - (DM.TITLE_X - 12))
     local tw = math.min(room, (Num(f.title:GetStringWidth()) or 100) + 2)
     f.title:SetWidth(tw)
     f.sub:SetWidth(math.max(1, room - tw - 12))
@@ -867,7 +976,7 @@ function DM.BuildPanel(f, Button)
 
     local b = C.textBright
     f.title = K.NewText(head, 14)
-    f.title:SetPoint("LEFT", head, "LEFT", 12, 0)
+    f.title:SetPoint("LEFT", head, "LEFT", DM.TITLE_X, 0)
     f.title:SetJustifyH("LEFT")
     f.title:SetTextColor(b[1], b[2], b[3])
     if f.title.SetWordWrap then f.title:SetWordWrap(false) end
@@ -987,11 +1096,11 @@ function DM.Preview(parent, inst, maxW, maxH, onBoss)
     f.tiles, f.pins, f.chips = {}, {}, {}
     f.credit = Text(f, 10, C.textFaint)
     f:SetScript("OnClick", function()
-        DM.floorOf[inst] = f.floor
+        DM.AskFloor(inst, f.floor)
         DM.ShowInstance(inst)
     end)
     -- Ueber der Karte, unter Bosspunkten und Ebenen (lift 1; die liegen hoeher).
-    DM.AttachOpen(f, inst, function() DM.floorOf[inst] = f.floor end, 1)
+    DM.AttachOpen(f, inst, function() DM.AskFloor(inst, f.floor) end, 1)
 
     local function PinAt(i)
         local b = f.pins[i]
@@ -1095,6 +1204,7 @@ function DM.Preview(parent, inst, maxW, maxH, onBoss)
             local bg, tc = on and C.accent or C.surface2, on and C.surface0 or C.textMuted
             b.bg:SetColorTexture(bg[1], bg[2], bg[3], 1)
             b.text:SetTextColor(tc[1], tc[2], tc[3])
+            Ink(b.text, 11, on)
         end
     end
     if n > 1 then

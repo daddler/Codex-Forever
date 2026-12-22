@@ -9,6 +9,22 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.30.0] – 2026-12-22
+
+### Neu
+- **Dungeonkarte öffnet auf der Ebene des Spielers** (`ui/dungeonfloor.lua`, Meldung aus Stratholme: „Aber ich bin gerade im Dienstboteneingang“). Hinweise: Unterzone jetzt, letzte erkannte Unterzone dieses Besuchs, Ebene des zuletzt gefallenen Bosses; ohne Hinweis bleibt alles wie vorher. Namen je Ebene: `data/dungeonfloors.lua`, erzeugt von `.github/scripts/import_dungeonfloors.py` aus `WMOAreaTable` des Clients (elf Instanzen; für Burg Shadowfang, Düsterbruch, Ahn'Qiraj und die neuen Dungeons kennt die Tabelle keine Namen je Ebene). Eine Wahl von Hand gilt, bis die Karte zugeht oder du die Ebene wechselst.
+- **Bossliste nach Ebene geordnet** (`DM.ShownList`, `DM.SideOf`): ein Boss ohne Punkt gehört zur Ebene, auf der die meisten seines Flügels liegen.
+
+### Geändert
+- **Bosszeiten aus Kampfaufzeichnungen neu ausgewertet** (`import_wcl_timers.py --offline`, gleiche Berichte, bis zu 100 statt 30 Kämpfe je Boss): Zauber mit stark streuenden Zeiten stehen in Dungeons als weites Fenster (`loose`) statt gar nicht; Begleitzauber werden je Kampf erkannt statt über alle Kämpfe vermischt; je Zauber steht, welches geheime Ereignis seine Uhr stellen darf (`sync = "cast"`/`"instant"`/`false`). Raidwerte unverändert. Bosse mit wiederkehrender Zeit: 211 von 288 (vorher 143), nur erster Einsatz 42, ohne Uhr 35, davon 12 nie gemessen. Sechs Zauber fielen durch die größere Stichprobe weg.
+
+### Behoben
+- **Bosskampf blieb stehen, wenn keine Leiste lief** (Meldung: Baronin Anastari): `BM.Refresh` hielt den Takt an, sobald die Liste leer war. Das letzte Zeichen des vorigen Bosses blieb auf der Zeitleiste, Lebensschwellen und wartende Vorhersagen kamen nicht mehr.
+- **Kette riss ab**, wenn eine eigene Messung noch keinen Abstand hatte oder der gemerkte Ablauf kürzer war als der Kampf; jetzt übernimmt der Bestand (`BT.Resume`).
+- **Kampf ohne gemeldetes Ende** versperrte dem nächsten Boss den Platz: ein anderer Boss löst ihn ab (nach Tod des Bosses oder Verlassen des Kampfes), ein toter Boss beendet ihn nach 5 s, `BM.EncounterStale` versucht es mehrmals.
+- Das Ende einer geheimen Zauberleiste zählte als eigener Sofortzauber.
+- Dunkle Schrift auf hellen Reitern der Dungeonkarte ohne Kontur; Titel neben der Ebenenwahl der Weltkarte.
+
 ## [1.1.29.1] – 2026-12-22
 
 ### Behoben

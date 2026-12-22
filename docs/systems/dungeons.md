@@ -1525,7 +1525,9 @@ unter „Erweitert“ (höchstens 15 sichtbare Einstellungen).
 ## Dungeonkarte: Liste, Bosskarte, Lauf (1.1.29.0)
 
 - **Aufteilung** (`ui/dungeonmappanel.lua`): rechts die Bosse aller Ebenen (`DM.BossList`), unten die Bosskarte (`DM.FillStrip`), im Kopf die Ebenen. Einklappen: `comfort.dungeonPanel`. Kennt niemand einen Boss, bekommt die Karte den ganzen Platz. Akzent ist das Gold der Spielfenster (`GameColors.frameAccent`).
-- **Welche Ebene zuerst:** die gezeichnete; der Lageplan (Ebene 0) nur, wenn er zuletzt gewählt war (`comfort.dungeonPlan`).
+- **Welche Ebene zuerst:** die, auf der du stehst (`ui/dungeonfloor.lua`, seit 1.1.30.0), sonst die zuletzt gezeigte, sonst die erste gezeichnete; der Lageplan (Ebene 0) nur, wenn er zuletzt gewählt war (`comfort.dungeonPlan`).
+- **Woher WeintCodex die Ebene kennt (1.1.30.0):** Unterzone jetzt → letzte erkannte Unterzone dieses Besuchs → Ebene des zuletzt gefallenen Bosses (der jüngere der beiden letzten gilt); sonst `nil`, nie geraten. Namen: `data/dungeonfloors.lua`, **erzeugt** von `.github/scripts/import_dungeonfloors.py` aus `WMOAreaTable` (enUS/deDE, wago.tools). Eine unbekannte Unterzone in einer Instanz, deren Ebenen nicht alle benannt sind, löscht den Hinweis. Von Hand Gewähltes gilt, bis die Karte zugeht oder die Ebene wechselt; öffnet der Codex eine bestimmte Ebene (`DM.AskFloor`), gilt die.
+- **Reihenfolge der Liste (1.1.30.0, `DM.ShownList`):** erst die Bosse der gezeigten Ebene, dann die übrigen, je mit Überschrift. `DM.BossList` bleibt die Reihenfolge des Codex. Bosse ohne Punkt: `DM.SideOf` (Mehrheit des Flügels), sonst „Ort nicht bekannt“. Instanzen aus mehreren Dungeons bleiben, wie sie sind.
 - **Punkte** (`DM.Spread`): `b.x, b.y` ist der wahre Ort, `b.px, b.py` der gezeigte; weicht er ab, führt eine Linie zum wahren Ort.
 - **Eingänge, Treppen, weitere mögliche Orte:** `data/dungeonways.lua`, erzeugt, `community`. Ohne Eintrag kein Zeichen.
 - **Besiegt in diesem Lauf** (`ui/dungeonrun.lua`): `SavedData.dungeonRun[Name-Realm]`. Ein Dungeonlauf endet nach 30 Minuten draußen oder in einer anderen Instanz (UID), ein Schlachtzug erst mit dem Zurücksetzen oder einer anderen UID.

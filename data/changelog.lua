@@ -22,6 +22,18 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.30.0",
+        date    = "22.12.2026",
+        notes   = {
+            "|cff7C6CFFDie Dungeonkarte öffnet dort, wo du bist|r: Stehst du in Stratholme im Dienstboteneingang, zeigt sie diese Seite, und die Bossliste beginnt mit ihren Bossen. Ein grüner Punkt markiert deine Ebene, und die Karte geht mit, wenn du sie wechselst. In Dungeons, in denen das Spiel die Ebene nicht verrät, zählt der zuletzt besiegte Boss.",
+            "|cff7C6CFFDie Leisten der Bosskämpfe laufen den ganzen Kampf durch|r: Bei Bossen ohne laufende Leiste blieb die Anzeige stehen – mit dem letzten Zeichen des vorigen Bosses, und Warnungen bei wenig Leben fielen aus.",
+            "|cff7C6CFFFür viel mehr Bosse gibt es wiederkehrende Leisten|r: Alle 288 Bosse sind neu durchgesehen, bei 211 läuft jetzt mindestens eine Fähigkeit weiter, vorher bei 143. Schwankt der Abstand stark, steht nach der frühesten Zeit „jederzeit“ da.",
+            "|cff7C6CFFSelbst gemessene Bosse hören nicht mehr mitten im Kampf auf|r: Dauert ein Kampf länger als der gemerkte, übernehmen die Zeiten aus anderen Kämpfen.",
+            "|cff7C6CFFEhrlicher Hinweis neben der Zeitleiste|r: Hat ein Boss keine festen Zeiten, steht das jetzt da.",
+            "|cff7C6CFFLesbarer Kopf der Dungeonkarte|r: Die gewählte Ebene ist nicht mehr verwaschen, der Name des Dungeons liegt frei, und Bossnamen haben in der Liste mehr Platz.",
+        },
+    },
+    {
         version = "1.1.29.1",
         date    = "22.12.2026",
         notes   = {

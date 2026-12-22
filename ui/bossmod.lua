@@ -205,6 +205,7 @@ local handles = {}   -- Flaechen zum Ziehen beim Einrichten (BM.Setup)
 local castStarted = {}  -- Einheit -> Zaubername der laufenden Leiste (BM.CastSucceeded)
 local castStartedAt = {} -- Einheit -> Zeit des Starts
 local castSpellOf = {}   -- Einheit -> Zauber der laufenden Leiste (Vorhersage danach)
+local secretCast = {}    -- Einheit -> Zeit des Starts einer Zauberleiste mit geheimem Namen
 
 local function Num(k, lo, hi)
     local v = tonumber(K.Get(KEY, k)) or BM.DEFAULTS[k]
@@ -421,6 +422,25 @@ function BM.TrackFrame(now)
         if m._timer then m._timer = nil m:Hide() end
     end
 end
+-- Nichts laeuft mehr: kein Zeichen bleibt stehen.
+local function ClearTrack()
+    for i = 1, BM.TRACK_N do
+        local m = track.marks[i]
+        if m._timer then m._timer = nil m:Hide() end
+    end
+end
+
+-- Was neben der leeren Zeitleiste steht (1.1.30.0): warum nichts kommt.
+function BM.HintText()
+    local f = BM.fight
+    if not f then return "" end
+    if f._timerNone then
+        return "Keine festen Zeiten bei diesem Boss" .. (type(f._timerNone) == "number"
+            and (" – gemessen in " .. f._timerNone .. " Kämpfen.") or ".")
+    end
+    if (f._pred or 0) > 0 then return "Im Moment steht nichts an." end
+    return "Noch nichts angekündigt. Was der Boss wirkt, merkt sich WeintCodex für den nächsten Versuch."
+end
 
 function BM.ApplyLook()
     if not frame then return end
@@ -540,6 +560,12 @@ function BM.Tick(doText)
     if tText then
         BM.CheckWatches()
         if BM.pending and next(BM.pending) then BM.FlushStale(tNow) end
+        -- Boss tot, das Ende meldet niemand (Begleiter kaempfen weiter).
+        local fight = BM.fight
+        if fight and fight.killedAt and tNow - fight.killedAt >= BM.KILL_WAIT then
+            BM.Finish("kill")
+            return
+        end
     end
     if tSeqMiss and BM.seqPlay and not BM._inSeq then
         local P, miss = BM.seqPlay, tSeqMiss
@@ -743,7 +769,13 @@ function BM.Refresh()
         -- bei einem Zauber kurz auf).
         if any or setupOn or track._unlock or BM.fight then track:Show() else track:Hide() end
         if track.hint then
-            if BM.fight and not any then track.hint:Show() else track.hint:Hide() end
+            if BM.fight and not any then
+                local text = BM.HintText()
+                if track.hint._text ~= text then track.hint._text = text track.hint:SetText(text) end
+                track.hint:Show()
+            else
+                track.hint:Hide()
+            end
         end
     else
         track:Hide()
@@ -754,13 +786,19 @@ function BM.Refresh()
             if h._target and h._target:IsShown() then h:Show() else h:Hide() end
         end
     end
-    if #list > 0 then
+    -- 1.1.30.0 (Spieler, Baronin Anastari: "hier geht der Bossmod nicht
+    -- weiter"): ohne Leiste blieb die Uhr stehen - mitten im Kampf. Das letzte
+    -- Zeichen des vorigen Bosses stand dann fuer immer auf der Zeitleiste, und
+    -- Lebensschwellen und wartende Vorhersagen (beides im Takt der Uhr) kamen
+    -- nicht mehr. Sie laeuft jetzt, solange gekaempft wird.
+    if #list > 0 or BM.fight then
         clock:Show()
         BM._inRefresh = true
         local ok, err = pcall(BM.Tick)
         BM._inRefresh = nil
         if not ok then _G.error(err, 0) end
     else
+        ClearTrack()
         clock:Hide()
     end
 end
@@ -1107,6 +1145,9 @@ function BM.EncounterStart(id, name, difficulty)
         BM.fight._seqS, BM.fight._seqT, BM.fight.pwMin = old._seqS, old._seqT, old.pwMin
         BM.fight._casts, BM.fight._hidden, BM.fight._pred = old._casts, old._hidden, old._pred
     end
+    -- 1.1.30.0: ein anderer Kampf, der nie sein Ende meldete - seine Leisten
+    -- gehoeren nicht in diesen (die Zeitleiste des Spiels holt CatchUp nach).
+    if old and not same then BM.DropTimers() end
     BM.Stop("pull")
     BM.CatchUp()
     -- Neu vorhersagen, wenn der Kampf erst jetzt seinen festen Schluessel
@@ -1115,6 +1156,17 @@ function BM.EncounterStart(id, name, difficulty)
     if old and old.effectsSaid then BM.fight.effectsSaid = true end
     BM.EffectAnnounce()
     BM.Refresh()
+end
+
+-- Alle Leisten eines Kampfes weg (Zeitleiste, Zauber, Vorhersage).
+function BM.DropTimers()
+    for k in pairs(timers) do
+        if type(k) == "string" and (k:find("^tl") or k:find("^cast") or k:find("^nx")) then timers[k] = nil end
+    end
+    for u in pairs(secretCast) do secretCast[u] = nil end
+    for u in pairs(castSpellOf) do castSpellOf[u] = nil end
+    local BTM = WeintCodex.UIBossTimers
+    if BTM then BTM.Stop() end
 end
 
 -- Ende eines Kampfes: result = "kill" | "wipe" | nil (unbekannt - weder
@@ -1130,9 +1182,7 @@ function BM.Finish(result)
     end
     BM.fight = nil
     BM.Stop("fight")
-    for k in pairs(timers) do
-        if type(k) == "string" and (k:find("^tl") or k:find("^cast") or k:find("^nx")) then timers[k] = nil end
-    end
+    BM.DropTimers()
     BM.Refresh()
     if not f then return nil end
     local secs = Now() - f.start
@@ -1226,20 +1276,43 @@ function BM.BossUnit(i)
     if _G.UnitExists and K.Bool(_G.UnitExists(u), false) then return u end
     return nil
 end
+-- 1.1.30.0: ein Kampf, der eigentlich vorbei ist (Boss tot, oder du warst
+-- seitdem einmal aus dem Kampf), aber nie sein Ende meldete, versperrte dem
+-- naechsten Boss den Platz. Ein ANDERER Boss loest ihn ab; derselbe nicht
+-- (Totstellen des Jaegers).
+BM.KILL_WAIT = 5
+function BM.MaybeOver()
+    local f = BM.fight
+    return not f or f.killed or f.regen or false
+end
+local function GiveWay(codex)
+    local f = BM.fight
+    if not f then return true end
+    if not (f.killed or f.regen) then return false end
+    local c = f.codex
+    if type(codex) ~= "table" then return false end
+    if type(c) == "table" and c.dungeon == codex.dungeon and c.boss == codex.boss then
+        if not f.killed then f.regen = nil end
+        return false
+    end
+    BM.Finish(f.killed and "kill" or nil)
+    return true
+end
+
 function BM.Engage()
-    if BM.fight then return nil end
+    if not BM.MaybeOver() then return nil end
     for i = 1, 5 do
         local u = BM.BossUnit(i)
         if u and _G.UnitAffectingCombat and K.Bool(_G.UnitAffectingCombat(u), false) then
             local n = _G.UnitName and Plain(_G.UnitName(u))
+            if BM.fight and not GiveWay(BM.CodexBoss(u) or BM.CodexFind(type(n) == "string" and n or nil)) then return nil end
             BM.stats.engaged = BM.stats.engaged + 1
             BM.fight = { name = type(n) == "string" and n or nil, start = Now(), src = "engage", instance = BM.InstanceName(),
                 codex = BM.CodexBoss(u) or BM.CodexFind(type(n) == "string" and n or nil) }
             local c = BM.fight.codex
             if not BM.fight.name and type(c) == "table" then BM.fight.name = c.de or c.en end
-                    BM.Stop("pull")
+            BM.Stop("pull")
             BM.LearnStart()
-    BM.Refresh()
             BM.Refresh()
             return true
         end
@@ -1297,7 +1370,7 @@ end
 -- Kampf beginnen, wenn diese Einheit ein kaempfender Boss des Kompendiums ist.
 BM.notBoss, BM.notBossN = {}, 0
 function BM.CodexEngage(unit)
-    if BM.fight then return nil end
+    if not BM.MaybeOver() then return nil end
     if not (_G.UnitAffectingCombat and K.Bool(_G.UnitAffectingCombat(unit), false)) then return nil end
     if not (_G.UnitCanAttack and K.Bool(_G.UnitCanAttack("player", unit), false)) then return nil end
     -- 1.1.1.0: nur, wenn du selbst kaempfst - ein Boss, der gegen andere
@@ -1317,6 +1390,7 @@ function BM.CodexEngage(unit)
         end
         return nil
     end
+    if BM.fight and not GiveWay(e) then return nil end
     local n = _G.UnitName and Plain(_G.UnitName(unit))
     BM.stats.codex = (BM.stats.codex or 0) + 1
     BM.fight = { name = (not e.part and type(n) == "string" and n) or e.de or e.en or n, start = Now(), src = "codex",
@@ -1325,6 +1399,7 @@ function BM.CodexEngage(unit)
     BM.Stop("pull")
     BM.LearnStart()
     BM.EffectAnnounce()
+    BM.Refresh()
     return true
 end
 
@@ -1335,7 +1410,7 @@ BM.GROUP_TARGETS = {}
 for i = 1, 4 do BM.GROUP_TARGETS[#BM.GROUP_TARGETS + 1] = "party" .. i .. "target" end
 for i = 1, 40 do BM.GROUP_TARGETS[#BM.GROUP_TARGETS + 1] = "raid" .. i .. "target" end
 function BM.CodexScan()
-    if BM.fight then return nil end
+    if not BM.MaybeOver() then return nil end
     if BM.CodexEngage("target") or BM.CodexEngage("focus") then return true end
     for i = 1, 40 do
         local u = "nameplate" .. i
@@ -1356,7 +1431,7 @@ function BM.ScanSoon()
     local T = _G.C_Timer
     if not (T and T.After) then return end
     local function again()
-        if BM.fight or not K.IsActive(KEY) or not K.InCombat() then return end
+        if not BM.MaybeOver() or not K.IsActive(KEY) or not K.InCombat() then return end
         if not BM.Engage() then BM.CodexScan() end
     end
     T.After(0.5, again)
@@ -1385,7 +1460,7 @@ function BM.CodexHealth(unit)
     end
     if _G.UnitIsDead and K.Bool(_G.UnitIsDead(unit), false) then
         s.dead = true
-        if not s.part then f.killed = true return true end
+        if not s.part then f.killed, f.killedAt = true, Now() return true end
     end
     return nil
 end
@@ -1440,7 +1515,7 @@ function BM.EngageEnd()
     return BM.Finish(nil)
 end
 function BM.BossKill()
-    if BM.fight then BM.fight.killed = true end
+    if BM.fight then BM.fight.killed, BM.fight.killedAt = true, Now() end
 end
 
 -- 1.1.10.2 (Spieler, Blackrocktiefen, Dagran Thaurissan: "Der Bossmod blieb
@@ -1462,10 +1537,29 @@ local function AnyoneFighting()
     end
     return false
 end
+-- Nirgends ein lebender Gegner dieses Kampfes zu sehen?
+local function BossGone(f)
+    for i = 1, 5 do if BM.BossUnit(i) then return false end end
+    for _, u in ipairs(BM.CODEX_UNITS) do
+        if BM.IsFightUnit(u) and not (_G.UnitIsDead and K.Bool(_G.UnitIsDead(u), false)) then return false end
+    end
+    return true
+end
+local function StaleLater(f)
+    if _G.C_Timer and _G.C_Timer.After then
+        _G.C_Timer.After(BM.STALE_WAIT, function() BM.EncounterStale(f) end)
+    end
+end
 function BM.EncounterStale(fight)
     local f = BM.fight
-    if not f or f ~= fight or f.src ~= "encounter" then return nil end
-    if AnyoneFighting() then return nil end
+    if not f or f ~= fight or f.src ~= "encounter" or not f.regen then return nil end
+    if AnyoneFighting() then
+        -- 1.1.30.0: frueher war das der einzige Versuch. Kaempft die Gruppe
+        -- gleich weiter, lief der alte Bosskampf bis zum naechsten Neuladen.
+        -- Kaempfst du selbst wieder und vom Boss ist nichts mehr zu sehen,
+        -- ist es ein anderer Kampf; sonst spaeter noch einmal nachsehen.
+        if not (K.InCombat() and BossGone(f)) then StaleLater(f) return nil end
+    end
     local dead = false
     for i = 1, 5 do
         local u = BM.BossUnit(i)
@@ -1483,9 +1577,7 @@ end
 function BM.RegenEnabled()
     local f = BM.fight
     if f and f.src == "encounter" then
-        if _G.C_Timer and _G.C_Timer.After then
-            _G.C_Timer.After(BM.STALE_WAIT, function() BM.EncounterStale(f) end)
-        end
+        if not f.regen then f.regen = Now() StaleLater(f) end
         return nil
     end
     return BM.EngageEnd()
@@ -1809,7 +1901,8 @@ function BM.CastStart(unit, channel)
         BM.stats.castSecret = BM.stats.castSecret + 1
         -- 1.1.1.0: geheim - das Ereignis zaehlt trotzdem fuer die Fenster aus Classic.
         local BTM = WeintCodex.UIBossTimers
-        if BTM then BTM.Cast(nil, channel) end
+        if not channel then secretCast[unit] = Now() end
+        if BTM then BTM.Cast(nil, channel, channel and "channel" or "cast") end
         return nil
     end
     -- Kanalisiert: 7. Wert, sonst der 8.: "nicht unterbrechbar".
@@ -2016,8 +2109,19 @@ local function Predict(spell, secs, icon, sound, gap, soonSecs, important)
     local t = BM.Start("nx" .. spell, "~ " .. BM.Tagged(spell, type(rec) == "table" and rec.id or nil), secs, icon, "textMuted")
     t.soon, t.learned, t.sound, t.gap, t.soonSecs = true, true, sound, gap, soonSecs
     t.count = BM.Counts(important)
+    -- 1.1.30.0: erster Einsatz selbst gemessen, der Abstand noch nicht - danach
+    -- kam nichts mehr. Jetzt uebernimmt der Bestand (ui/bosstimers.lua).
+    if not gap then
+        local v = t._v
+        t.onEnd = function() if t._v == v then BM.Resume(spell) end end
+    end
 end
 BM.Predict = Predict
+-- Die Faehigkeit hat keine Leiste mehr: gibt es eine Vorhersage aus dem Bestand?
+function BM.Resume(spell, at)
+    local BTM = WeintCodex.UIBossTimers
+    return BTM and BTM.Resume(spell, at) or nil
+end
 
 -- 1.10.13.0 (Beta-Test: "~ und wirklicher Cast doppelt"): waehrend der Boss
 -- wirkt, steht nur die echte Zauberleiste. Die Vorhersage fuer den
@@ -2115,8 +2219,11 @@ function BM.LearnCast(unit, spell, icon, spellID, casting)
         if casting then
             BM.Stop("nx" .. spell)
             if gap then pending[spell] = { at = now, since = now, gap = gap, icon = rec.icon, sound = sound, soon = e and e.soon, count = e and e.count } end
-        else
+        elseif gap then
             Predict(spell, gap, rec.icon, sound, gap, e and e.soon, e and e.count)
+        else
+            BM.Stop("nx" .. spell)
+            BM.Resume(spell, now)
         end
     else
         BM.Stop("nx" .. spell)
@@ -2279,7 +2386,25 @@ function BM.SeqPlan()
                 end
             end
         end
-        if not t and not pending[spell] then BM.Stop("nx" .. spell) end
+        if not t and not pending[spell] then
+            -- 1.1.30.0: der gemerkte Ablauf ist zu Ende (der Kampf dauert laenger
+            -- als der gemerkte): weiter mit dem eigenen Abstand, sonst mit
+            -- dem Bestand - vorher verschwanden hier alle Leisten.
+            local cur = timers["nx" .. spell]
+            if cur and cur.seqJ then BM.Stop("nx" .. spell) cur = nil end
+            if not cur then
+                local rec = P.store[spell]
+                local e = type(rec) == "table" and type(rec.edit) == "table" and rec.edit or nil
+                local _, _, gap, _, sound = BM.Effective(rec, P.store)
+                if gap and gap >= BM.SPAM_GAP then
+                    local at = (seen[spell] or now) + gap
+                    while at <= now do at = at + gap end
+                    Predict(spell, at - now, type(rec) == "table" and rec.icon or nil, sound, gap, e and e.soon, e and e.count)
+                else
+                    BM.Resume(spell, seen[spell])
+                end
+            end
+        end
     end
     return made
 end
@@ -2335,7 +2460,11 @@ function BM.CastSucceeded(unit, spellID)
     if type(name) ~= "string" then
         if BM.CastUnit(unit) then
             BM.LearnCast(unit, nil)
-            if BTM then BTM.Cast(spellID) end
+            -- Ende einer Zauberleiste mit geheimem Namen: beim Start gezaehlt.
+            local at = secretCast[unit]
+            secretCast[unit] = nil
+            if at and Now() - at < 15 then return nil end
+            if BTM then BTM.Cast(spellID, nil, "instant") end
         end
         return nil
     end
@@ -2364,7 +2493,12 @@ function BM.CastStop(unit)
     if type(unit) ~= "string" then return nil end
     local spell = castSpellOf[unit]
     castSpellOf[unit] = nil
-    if spell then BM.FlushPending(spell) end
+    secretCast[unit] = nil
+    if spell then
+        BM.FlushPending(spell)
+        -- Ohne eigenen Abstand (auch: unterbrochen) weiter mit dem Bestand.
+        if BM.fight and not timers["nx" .. spell] then BM.Resume(spell, castStartedAt[unit]) end
+    end
     if timers["cast" .. unit] then BM.Stop("cast" .. unit) return true end
     return nil
 end
@@ -2574,9 +2708,9 @@ ev:SetScript("OnEvent", WeintCodex.Measured("Bosskämpfe", function(_, event, a1
         BM.Emote(a1, a2)
     elseif event == "PLAYER_TARGET_CHANGED" then
         BM.CastStop("target")
-        if not BM.fight then BM.CodexEngage("target") end
+        if BM.MaybeOver() then BM.CodexEngage("target") end
     elseif event == "UNIT_THREAT_LIST_UPDATE" or event == "NAME_PLATE_UNIT_ADDED" then
-        if not BM.fight then BM.CodexEngage(a1) end
+        if BM.MaybeOver() then BM.CodexEngage(a1) end
     elseif event == "UNIT_HEALTH" then
         if BM.fight and BM.fight.src == "codex" then BM.CodexHealth(a1) end
     elseif event == "UNIT_SPELLCAST_START" then

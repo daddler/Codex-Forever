@@ -1380,7 +1380,11 @@ function DM.WhereText(r, floors)
             seen[key] = true
             local t = pl.how == "turnin" and ("Abgabe: " .. pl.label) or (pl.how == "use" and ("Hier tun: " .. pl.label) or pl.label)
             if pl.done then t = t .. " – erledigt" end
-            if (floors or 1) > 1 and pl.floor and pl.floor > 0 then t = t .. " (Ebene " .. pl.floor .. ")" end
+            if (floors or 1) > 1 and pl.floor and pl.floor > 0 then
+                -- Eine Seite mit eigenem Namen (Stratholme) sagt mehr als ihre Nummer.
+                local DF = WeintCodex.UIDungeonFloor
+                t = t .. " (" .. (DF and DF.Label(view and view.inst, pl.floor) or ("Ebene " .. pl.floor)) .. ")"
+            end
             parts[#parts + 1] = t
         end
     end
@@ -1635,6 +1639,7 @@ function DM.ShowFloor(i)
     local lo = (MMm and MMm.Has(id)) and 0 or 1
     i = ((i - lo) % (n - lo + 1)) + lo
     DM.floorOf[id] = i
+    if view.floor ~= i then DM.bossOff = 0 end
     view.floor = i
     if i == 0 then
         for _, t in ipairs(view.tiles) do t:Hide() end
@@ -2155,7 +2160,11 @@ function DM.Refresh()
     -- 1.1.29.0: zuerst die gezeichnete Karte mit den Bossen, nicht mehr der
     -- zusammengesetzte Lageplan; wer den Lageplan waehlt, bekommt ihn wieder.
     local plan = MMm and MMm.Has(id) and (K.Get(KEY, "dungeonPlan") == true or #m.floors == 0)
-    if not DM.ShowFloor(DM.floorOf[id] or (plan and 0 or 1)) then
+    -- 1.1.30.0 (Spieler in Stratholme: "aber ich bin gerade im
+    -- Dienstboteneingang"): zuerst die Ebene, auf der du stehst.
+    local DF = WeintCodex.UIDungeonFloor
+    local mine = DF and DF.Take(id, plan)
+    if not DM.ShowFloor(mine or DM.floorOf[id] or (plan and 0 or 1)) then
         view:Hide()
         DM.missing = id
         return false
@@ -2168,7 +2177,12 @@ function DM.Hook()
     if DM._hooked or type(wm) ~= "table" or not wm.HookScript then return end
     DM._hooked = true
     wm:HookScript("OnShow", function() pcall(DM.Refresh) end)
-    wm:HookScript("OnHide", function() hiddenFor = nil DM.forced = nil end)
+    wm:HookScript("OnHide", function()
+        hiddenFor = nil
+        DM.forced = nil
+        local DF = WeintCodex.UIDungeonFloor
+        if DF then DF.Closed() end
+    end)
     -- 1.0.11.4 (Spieler: "Quest anklicken in der Instanz - kein Text"): eine
     -- Quest aus der Questliste, dem Questlog an der Karte oder der Zielliste
     -- oeffnet ihre Beschreibung und stellt die Karte auf ihr Gebiet. Die

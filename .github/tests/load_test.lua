@@ -30360,6 +30360,276 @@ do
     Check(ok, "Vorhersage: schmale Fenster und verpasste Einsaetze rechnen weiter, Wartendes haengt nie" .. (ok and "" or (": " .. tostring(err))))
 end
 do
+    -- 1.1.30.0 (Spieler, Baronin Anastari: "hier geht der Bossmod nicht weiter.
+    -- Schau dir noch mal alle Bosse an"): Lebenslauf eines Kampfes und alle
+    -- Bosse des Kompendiums drei Minuten lang ohne einen offen gemeldeten Zauber.
+    local BM, BTM, K = WeintCodex.UIBossMod, WeintCodex.UIBossTimers, WeintCodex.UIKit
+    local active, trackOpt = K.IsActive, K.Get("comfort", "bossTrack")
+    local sd = WeintCodex.SavedData
+    local sv = { _G.GetTime, _G.C_Spell, BM.fight, BM.Opt, sd.bossLearn, _G.UnitCastingInfo, BM.CastUnit, _G.C_Timer }
+    local now = 1000
+    local function clear() for k in pairs(BM.timers) do BM.timers[k] = nil end end
+    local function run(name, fn)
+        for k in pairs(BTM.merged) do BTM.merged[k] = nil end
+        sd.bossLearn = {}
+        clear()
+        BM.fight = nil
+        _G.GetTime = function() return now end
+        _G.C_Spell = { GetSpellName = function(id) return "Z" .. id end, GetSpellTexture = function() return 1 end }
+        BM.Opt = function() return true end
+        K.IsActive = function(k) return k == "comfort" or active(k) end
+        K.Set("comfort", "bossTrack", true)
+        local ok, err = pcall(fn)
+        BM.fight = nil
+        BTM.Stop()
+        clear()
+        for k in pairs(BM.pending) do BM.pending[k] = nil end
+        for i = #BM.watch, 1, -1 do BM.watch[i] = nil end
+        BM.Refresh()
+        K.IsActive = active
+        K.Set("comfort", "bossTrack", trackOpt and true or false)
+        _G.GetTime, _G.C_Spell, BM.fight, BM.Opt, sd.bossLearn = sv[1], sv[2], sv[3], sv[4], sv[5]
+        _G.UnitCastingInfo, BM.CastUnit, _G.C_Timer = sv[6], sv[7], sv[8]
+        for k in pairs(BTM.merged) do BTM.merged[k] = nil end
+        Check(ok, name .. (ok and "" or (": " .. tostring(err))))
+    end
+    local function step(d, by)
+        local to = now + d
+        while now < to - 1e-9 do
+            now = math.min(to, now + (by or 0.1))
+            if BM.clock:IsShown() then BM.Tick(true) end      -- wie im Spiel: ohne Uhr kein Takt
+        end
+    end
+    local function encOf(d, b)
+        for _, t in ipairs({ WeintCodex.BossIds, WeintCodex.BossIdsLogs }) do
+            for id, v in pairs(t.ENCOUNTER) do if v[1] == d and v[2] == b then return id end end
+        end
+    end
+    local function marks()
+        local n = 0
+        for i = 1, BM.TRACK_N do if BM.track.marks[i]._timer then n = n + 1 end end
+        return n
+    end
+
+    run("Bosskampf ohne Leiste: Uhr laeuft, kein Zeichen des vorigen Bosses, Hinweis sagt warum", function()
+        BM.EncounterStart(encOf("stratholme", "nerubenkan"), "Nerub'enkan", 1)
+        assert(BM.timers["nxZ4962"], "Nerub'enkan hat eine Vorhersage")
+        step(6)
+        assert(marks() > 0, "Zeichen auf der Zeitleiste")
+        BM.Finish("kill")
+        assert(marks() == 0, "nach dem Kampf kein Zeichen mehr")
+        assert(not BM.clock:IsShown(), "ohne Kampf und Leiste steht die Uhr")
+        -- Ein Boss ohne feste Zeiten.
+        BM.EncounterStart(encOf("stratholme", "black_guard_swordsmith") or 999, "x", 1)
+        BM.fight.codex = { dungeon = "stratholme", boss = "black_guard_swordsmith" }
+        clear() BM.LearnStart() BM.Refresh()
+        assert(BM.clock:IsShown(), "Uhr laeuft im Kampf auch ohne Leiste")
+        assert(marks() == 0, "kein Zeichen")
+        assert(BM.track.hint:IsShown() and BM.HintText():find("Keine festen Zeiten", 1, true)
+            and BM.HintText():find("%d+ Kämpfen"), "Hinweis: " .. BM.HintText())
+        -- Lebensschwelle feuert, obwohl vorher keine Leiste lief.
+        BM.watch[1] = { spell = "Wut", kind = "hp", at = 30, armed = true }
+        local keep = BM.BossVitals
+        BM.BossVitals = function() return 34, nil end
+        step(0.3)
+        BM.BossVitals = keep
+        assert(BM.timers["nxWut"], "Lebensschwelle angekuendigt")
+    end)
+
+    run("Kampf ohne gemeldetes Ende: Leisten des alten weg, der naechste Boss loest ab", function()
+        BM.EncounterStart(encOf("stratholme", "nerubenkan"), "Nerub'enkan", 1)
+        now = now + 60
+        BM.EncounterStart(encOf("stratholme", "maleki_the_pallid"), "Maleki", 1)
+        assert(not BM.timers["nxZ4962"] and BM.timers["nxZ16869"], "nur noch Malekis Leisten")
+        -- Abloesen ueber Ziel/Plakette: nur nach Tod oder Verlassen des Kampfes.
+        local old = BM.fight
+        assert(not BM.MaybeOver(), "laufender Kampf sperrt")
+        BM.RegenEnabled()
+        assert(old.regen and BM.MaybeOver(), "nach dem Verlassen darf ein anderer Boss abloesen")
+        BM.fight.killed, BM.fight.killedAt = true, now
+        step(BM.KILL_WAIT + 0.5)
+        assert(not BM.fight, "Boss tot: Kampf endet ohne Meldung")
+    end)
+
+    run("Eigene Messung ohne Abstand und kurzer Ablauf: der Bestand uebernimmt", function()
+        sd.bossLearn["c:stratholme/ramstein"] = { ["Z5568"] = { id = 5568, first = 5, n = 1 } }
+        BM.EncounterStart(encOf("stratholme", "ramstein"), "Ramstein", 1)
+        assert(BM.timers["nxZ5568"].label:find("^~") and BTM.parked["Z5568"], "eigene Zeit zuerst")
+        for _ = 1, 24 do
+            step(5)
+            assert(BM.timers["nxZ5568"], "Leiste laeuft weiter bei " .. (now - BM.fight.start) .. " s")
+        end
+        BM.Finish("kill")
+        -- Ablauf aus einem kurzen Kampf (drei Einsaetze), dieser dauert laenger.
+        sd.bossLearn["c:stratholme/ramstein"] = { ["Z5568"] = { id = 5568, first = 5, n = 3 },
+            _seq = { v = BM.SEQ_V, d = 40, s = { "Z5568", "Z5568", "Z5568" }, t = { 5, 18, 31 } } }
+        BM.EncounterStart(encOf("stratholme", "ramstein"), "Ramstein", 1)
+        for _ = 1, 24 do
+            step(5)
+            assert(BM.timers["nxZ5568"], "nach dem Ablauf weiter bei " .. (now - BM.fight.start) .. " s")
+        end
+    end)
+
+    run("Geheime Zauber: Leiste und Sofortzauber stellen nur Uhren ihrer Art", function()
+        BM.CastUnit = function() return true end
+        BM.fight = { start = now, codex = { dungeon = "x", boss = "y" } }
+        WeintCodex.BossTimersLogs["x/y"] = { { 1, 5, 20, 10, 20, 100, sync = "cast" }, { 2, 5, 20, 10, 20, 100, sync = "instant" } }
+        BM.LearnStart()
+        now = now + 8
+        _G.UnitCastingInfo = function() return "n", nil, 1, nil, nil end      -- Zeiten geheim
+        BM.CastStart("boss1", false)
+        assert(BTM.state["Z1"].at == now and not BTM.state["Z2"].at, "Zauberleiste stellt nur Z1")
+        now = now + 2.5
+        BM.CastSucceeded("boss1", nil)
+        assert(not BTM.state["Z2"].at, "das Ende der Zauberleiste ist kein Sofortzauber")
+        BM.CastStop("boss1")
+        now = now + 1
+        BM.CastSucceeded("boss1", nil)
+        assert(BTM.state["Z2"].at == now, "Sofortzauber stellt Z2")
+        WeintCodex.BossTimersLogs["x/y"] = nil
+    end)
+    WeintCodex.BossTimersLogs["x/y"] = nil
+
+    run("Alle Bosse: erkannt, und was wiederkehrt, laeuft drei Minuten durch", function()
+        local all, clocked, once, none, noid, bare = 0, 0, 0, 0, {}, {}
+        local lists = { WeintCodex.DungeonData.All(), WeintCodex_ClassicDungeons, WeintCodex.RaidData.All() }
+        for _, l in ipairs(lists) do for _, d in ipairs(l) do for _, b in ipairs(d.bosses or {}) do
+            all = all + 1
+            local key = d.id .. "/" .. b.id
+            local id = b.encounter or encOf(d.id, b.id)
+            clear()
+            BM.fight = nil
+            if id then
+                BM.EncounterStart(id, nil, 1)
+                local c = BM.fight.codex
+                assert(type(c) == "table" and c.dungeon == d.id and c.boss == b.id, key .. ": ueber die Encounter-Nummer erkannt")
+            else
+                local known = false
+                for _, v in pairs(WeintCodex.BossIds.NPC) do if v[1] == d.id and v[2] == b.id then known = true end end
+                for _, v in pairs(WeintCodex.BossNpcs or {}) do if v[1] == d.id and v[2] == b.id then known = true end end
+                if not known then noid[#noid + 1] = key end
+                BM.fight = { start = now, src = "codex", codex = { dungeon = d.id, boss = b.id }, name = b.name }
+                BM.LearnStart()
+                BM.Refresh()
+            end
+            local list = BTM.Of(BM.fight.codex) or {}
+            local rep, first = {}, false
+            for _, e in ipairs(list) do
+                if type(e[2]) == "number" then
+                    first = true
+                    if (e[4] or 0) > 0 then rep[#rep + 1] = "nxZ" .. e[1] end
+                end
+            end
+            if #rep > 0 then clocked = clocked + 1
+            elseif first then once = once + 1
+            else
+                none = none + 1
+                if not BM.fight._timerNone and #list == 0 then bare[#bare + 1] = key end
+            end
+            for _ = 1, 18 do
+                step(10, 0.5)
+                assert(BM.clock:IsShown(), key .. ": Uhr laeuft")
+                for _, k in ipairs(rep) do
+                    assert(BM.timers[k], key .. ": " .. k .. " abgerissen nach " .. (now - BM.fight.start) .. " s")
+                end
+            end
+            BM.Finish(nil)
+        end end end
+        print(string.format("  Bosse: %d, mit wiederkehrenden Zeiten %d, nur erster Einsatz %d, ohne Uhr %d (ungemessen %d), ohne Nummer %d",
+            all, clocked, once, none, #bare, #noid))
+        assert(clocked >= 200, "die meisten Bosse mit laufender Uhr: " .. clocked)
+        assert(#noid <= 1, "Bosse ohne jede Nummer: " .. table.concat(noid, ", "))
+    end)
+end
+do
+    -- 1.1.30.0 (Spieler in Stratholme, Karte auf der anderen Seite: "aber ich
+    -- bin gerade im Dienstboteneingang"): die Karte oeffnet, wo du bist.
+    local DM, DF, DR, K = WeintCodex.UIDungeonMap, WeintCodex.UIDungeonFloor, WeintCodex.UIDungeonRun, WeintCodex.UIKit
+    local sv = { _G.IsInInstance, _G.GetInstanceInfo, _G.GetSubZoneText, _G.GetMinimapZoneText, _G.WorldMapFrame, DM.view, DR.Current, DM.floorOf[329] }
+    local plan = K.Get("comfort", "dungeonPlan")
+    local ok, err = pcall(function()
+        local sub, inst, run = "Bediensteteneingang", 329, nil
+        _G.WorldMapFrame = _G.WorldMapFrame or CreateFrame("Frame", "WorldMapFrame", UIParent)
+        _G.IsInInstance = function() return true, "party" end
+        _G.GetInstanceInfo = function() return "Stratholme", "party", 1, "", 5, 0, false, inst end
+        _G.GetSubZoneText = function() return "" end
+        _G.GetMinimapZoneText = function() return sub end
+        DR.Current = function() return run end
+        K.Set("comfort", "dungeonPlan", false)
+        DM.floorOf[329] = nil
+        DF.Closed() DF.inst = false
+        -- Namen, mit und ohne Artikel, deutsch und englisch; Unbekanntes bleibt unbekannt.
+        assert(DF.OfText(329, "Der Ältestenplatz") == 2 and DF.OfText(329, "Ältestenplatz") == 2, "Artikel")
+        assert(DF.OfText(329, "The Gauntlet") == 2 and DF.OfText(329, "Kreuzzüglerplatz") == 1, "Seiten")
+        assert(DF.OfText(329, "Stratholme") == nil and DF.OfText(329, "") == nil and DF.OfText(1, "x") == nil, "unbekannt")
+        for id, floors in pairs(WeintCodex.DungeonFloors) do
+            local m = WeintCodex.DungeonMapData.MAPS[id]
+            assert(m, "Karte zu " .. id)
+            for fl, names in pairs(floors) do
+                assert(m.floors[fl] and #names > 0, id .. ": Ebene " .. fl)
+                for _, n in ipairs(names) do assert(DF.Key(n) == n and DF.OfText(id, n) == fl, id .. ": " .. n) end
+            end
+        end
+        assert(DM.Refresh() == true and DM.view.floor == 2, "Karte nicht auf der Seite des Spielers: " .. tostring(DM.view.floor))
+        local list = DM.ShownList(329)
+        assert(list[1].head == "Hier bist du: Dienstboteneingang", "Ueberschrift: " .. tostring(list[1].head))
+        local side, n, seen = 0, 0, {}
+        for i, e in ipairs(list) do
+            if e.head then
+                side = side + 1
+                if side == 2 then assert(e.head == "Haupttor", "zweite Ueberschrift: " .. e.head) end
+            else
+                n = n + 1
+                assert(not seen[e.boss], "doppelt: " .. e.boss)
+                seen[e.boss] = true
+                assert(DM.SideOf(e) == (side == 1 and 2 or 1), e.boss .. " auf der falschen Seite")
+            end
+        end
+        assert(n == #DM.BossList(329) and seen.baroness_anastari and seen.black_guard_swordsmith, "alle Bosse: " .. n)
+        assert(list[2].b.wing == "Undead", "Untotenseite zuerst")
+        -- Von Hand gewaehlt: bleibt, bis die Karte zugeht.
+        DM.ShowFloor(1)
+        assert(DM.Refresh() and DM.view.floor == 1, "eigene Wahl ueberschrieben")
+        assert(DM.ShownList(329)[1].head == "Haupttor", "Liste folgt der gezeigten Seite")
+        DF.Closed()
+        assert(DM.Refresh() and DM.view.floor == 2, "neu geoeffnet: wieder deine Seite")
+        -- Die offene Karte geht mit.
+        DM.view:Show()
+        sub = "Marktgasse"
+        DF.Moved()
+        assert(DM.view.floor == 1, "Karte geht nicht mit")
+        -- Unbenannte Ecke: die letzte Seite gilt; ein spaeterer Sieg geht vor.
+        sub = "Irgendwo"
+        assert(DF.Floor(329) == 1, "letzte erkannte Seite")
+        run = { killed = { ["stratholme/nerubenkan"] = DF.seenAt + 60 } }
+        assert(DF.Floor(329) == 2, "Seite des zuletzt gefallenen Bosses")
+        -- Woanders: unbekannt, nicht geraten.
+        assert(DF.Floor(36) == nil, "andere Instanz")
+        inst = 36
+        run = nil
+        assert(DF.Floor(36) == nil and DF.seen == false, "neue Instanz faengt leer an")
+        inst = 329
+        assert(DF.Floor(329) == nil, "ohne Hinweis unbekannt")
+        -- Vom Codex aus mit einer Ebene geoeffnet: genau die.
+        sub = "Bediensteteneingang"
+        DF.Closed()
+        DM.AskFloor(329, 1)
+        assert(DM.Refresh() and DM.view.floor == 1, "verlangte Ebene")
+        -- Lageplan als Wahl bleibt.
+        K.Set("comfort", "dungeonPlan", true)
+        DF.Closed()
+        DM.floorOf[329] = 0
+        assert(DM.Refresh() and DM.view.floor == 0, "Lageplan ueberschrieben")
+        assert(DM.ShownList(329)[1].head == "Hier bist du: Dienstboteneingang", "Lageplan: Liste nach deiner Seite")
+    end)
+    if DM.view then DM.view:Hide() end
+    _G.IsInInstance, _G.GetInstanceInfo, _G.GetSubZoneText, _G.GetMinimapZoneText, _G.WorldMapFrame = sv[1], sv[2], sv[3], sv[4], sv[5]
+    DR.Current, DM.floorOf[329] = sv[7], sv[8]
+    DF.Closed() DF.inst, DF.seen, DF.seenAt = false, false, 0
+    K.Set("comfort", "dungeonPlan", plan and true or false)
+    Check(ok, "Dungeonkarte: oeffnet auf deiner Seite, Bossliste beginnt dort" .. (ok and "" or (": " .. tostring(err))))
+end
+do
     -- 1.1.2.0: dritte Sammlung fuer Herkunftsluecken der Rezepte.
     local PRO = WeintCodex.Professions
     local ok, err = pcall(function()

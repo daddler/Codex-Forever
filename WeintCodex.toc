@@ -3,7 +3,7 @@
 ## Notes: Raid Guide & Intelligence System — Forever Edition
 ## Author: Fabian
 ## IconTexture: Interface\AddOns\WeintCodex\media\ui\logo_64
-## Version: 1.1.29.1
+## Version: 1.1.30.0
 ## SavedVariables: WeintCodex_SavedData, WeintCompanionDB, WeintCompanionInboxDB, WeintCodex_WhispersAccount
 ## SavedVariablesPerCharacter: WeintCodex_Whispers, WeintCodex_Backup
 
@@ -193,6 +193,8 @@ data/dungeonbossquests.lua
 # Kartennummern je Ebene der Dungeonkarte (erzeugt, classic; 1.1.28.0), gelesen von ui/dungeonmap.lua.
 data/dungeonmapids.lua
 data/dungeonmarks.lua
+# Unterzonen je Ebene der Dungeonkarte (1.1.30.0, erzeugt von .github/scripts/import_dungeonfloors.py), gelesen von ui/dungeonfloor.lua.
+data/dungeonfloors.lua
 # Karten der neuen Forever-Dungeons (Santiago Reyes, 1.0.5.43).
 data/dungeonmaps_forever.lua
 # Karten der Forever-Schlachtzuege aus Kacheln des Clients (1.1.10.0, erzeugt, MapUtils).
@@ -492,6 +494,8 @@ ui/bossshare.lua
 ui/bosstarget.lua
 # Welche Bosse liegen in diesem Lauf schon (1.1.29.0), gelesen von der Dungeonkarte.
 ui/dungeonrun.lua
+# Auf welcher Ebene oder Seite stehst du (1.1.30.0), Reihenfolge der Bossliste danach.
+ui/dungeonfloor.lua
 # Vorhersage aus den Kampfskripten - Fenster, Abgleich mit geheimen Zaubern (1.1.1.0).
 ui/bosstimers.lua
 # Meldungen des Spiels (Beute, Erfolge) verschieben (1.1.1.0).

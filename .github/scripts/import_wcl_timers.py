@@ -53,6 +53,16 @@ Streut der erste Einsatz um mehr als 20 s, faellt der Zauber weg. Schwankt
 die Wiederholung zu stark (spaet > 3 x frueh oder um mehr als 15 s), gilt
 nur der erste Einsatz - der Rest haengt dann an Phasen oder Leben, das misst
 keine Uhr.
+
+1.1.30.0 (Spieler, Baronin Anastari: "hier geht der Bossmod nicht weiter"):
+Dungeonbosse bekommen solche Zauber als WEITES Fenster (`loose = true`) -
+"Stille: erst nach 8-35 s, dann alle 16-29 s" ist wahr und nuetzt, "keine
+feste Zeit" war es nicht. Grenzen: LOOSE_FIRST, LOOSE_REPEAT, LOOSE_RATIO.
+Dazu `sync` je Zauber: "cast" (mit Zauberleiste) oder "instant" - in Dungeons
+ist der Name geheim, die Art des Ereignisses nicht. Wirkt der Boss oft andere
+Zauber derselben Art (FILLER), faengt das Fenster nichts (`sync = false`).
+
+--offline: nur der Zwischenspeicher, keine Abfrage (neu auswerten).
 """
 import argparse
 import base64
@@ -77,6 +87,11 @@ DUNGEON_ZONE = 3000
 MAX_SPELLS = 6
 FIRST_SPREAD = 20         # erster Einsatz streut mehr: keine Uhr, ausgelassen
 REPEAT_SPREAD = 15        # Wiederholung streut mehr: nur der erste Einsatz
+LOOSE_FIRST = 45          # weites Fenster: erster Einsatz
+LOOSE_REPEAT = 30         # weites Fenster: Wiederholung streut hoechstens so weit
+LOOSE_GAPS = 5            # weites Fenster: so viele Abstaende mindestens
+LOOSE_RATIO = 4           # ... und spaet <= 4 x frueh
+FILLER = 0.25             # Anteil fremder Zauber derselben Art, ab dem sync = false gilt
 raid_npcs = {}            # Encounter -> {NPC-Nummer aus data/raids.lua}
 
 
@@ -93,6 +108,7 @@ def code_of(variables):
 class Api:
     def __init__(self, cache):
         self.cache = cache
+        self.offline = False
         os.makedirs(cache, exist_ok=True)
         self.token = None
         self.spent = 0
@@ -126,6 +142,8 @@ class Api:
             if data.get("__denied__"):
                 raise Denied(code_of(variables))
             return data
+        if self.offline:
+            raise Denied(code_of(variables))
         body = json.dumps({"query": query, "variables": variables}).encode()
         attempt, waits = 0, 0
         while True:
@@ -174,7 +192,7 @@ class Api:
         13.12.2026 Wailing Caverns und Jergosh weg: wer jetzt spielt, levelt
         dort kaum noch, die frische Liste nennt ihre Berichte nicht mehr."""
         variables = variables or {}
-        out = [self.q(query, variables, listing=True)]
+        out = [] if self.offline else [self.q(query, variables, listing=True)]
         key = hashlib.sha1((query + json.dumps(variables, sort_keys=True)).encode()).hexdigest() + ".json"
         today = os.path.join(self.cache, "lists-" + time.strftime("%Y%m%d"), key)
         older = [os.path.join(self.cache, key)]
@@ -222,7 +240,19 @@ class Api:
                     out.append(x["code"])
         return out
 
+    def has(self, query, variables):
+        key = hashlib.sha1((query + json.dumps(variables, sort_keys=True)).encode()).hexdigest()
+        return os.path.exists(os.path.join(self.cache, key + ".json"))
+
+    def stand(self):
+        """Tag der juengsten Listen im Zwischenspeicher (fuer --offline)."""
+        days = sorted(re.findall(r"lists-(\d{8})", " ".join(os.listdir(self.cache))))
+        d = days[-1] if self.offline and days else time.strftime("%Y%m%d")
+        return f"{d[6:8]}.{d[4:6]}.{d[:4]}"
+
     def budget(self):
+        if self.offline:
+            return 0
         d = self.q("{ rateLimitData { limitPerHour pointsSpentThisHour } }", cached=False)["rateLimitData"]
         return d["limitPerHour"] - d["pointsSpentThisHour"]
 
@@ -559,14 +589,26 @@ def pct(vals, lo, hi):
     return p(lo), p(hi)
 
 
-def analyse(fights):
+def sync_of(spells, listed, s):
+    """Welches geheime Ereignis dieses Zaubers Fenster fangen darf."""
+    bc = spells[s]["bc"]
+    same = [x for x, e in spells.items() if e["bc"] == bc]
+    total = sum(len(t) for x in same for t in spells[x]["times"])
+    other = sum(len(t) for x in same if x not in listed for t in spells[x]["times"])
+    if total and other / total > FILLER:
+        return "false"
+    return '"cast"' if bc else '"instant"'
+
+
+def analyse(fights, loose=False):
     """fights: Liste von (Dauer s, {Zauber: ([Zeiten], begincast?)})."""
     n = len(fights)
     spells = {}
-    for dur, per in fights:
+    for i, (dur, per) in enumerate(fights):
         for s, (t, bc) in per.items():
-            e = spells.setdefault(s, {"times": [], "bc": False})
+            e = spells.setdefault(s, {"times": [], "bc": False, "by": {}})
             e["times"].append(t)
+            e["by"][i] = t
             e["bc"] = e["bc"] or bc
     cand = []
     for s, e in spells.items():
@@ -581,19 +623,22 @@ def analyse(fights):
     cand.sort()
     kept, dropped = [], []
     for _, _, _, s in cand:
-        mine = [x for t in spells[s]["times"] for x in t]
+        # 1.1.30.0: je Kampf vergleichen. Vorher standen die Zeiten aller Kaempfe
+        # in einem Topf - bei 30 Kaempfen liegt dort fast immer irgendein
+        # Einsatz binnen 0,6 s, und echte Faehigkeiten galten als Begleitzauber.
+        mine = spells[s]["by"]
+        count = sum(len(t) for t in mine.values())
         near = 0
         for k in kept:
-            other = [x for t in spells[k]["times"] for x in t]
-            near = max(near, sum(1 for x in mine if any(0 <= x - y <= 0.6 or 0 <= y - x <= 0.6 for y in other)))
-        if mine and near / len(mine) >= 0.8:
+            other = spells[k]["by"]
+            near = max(near, sum(1 for i, t in mine.items() for x in t
+                                 if any(abs(x - y) <= 0.6 for y in other.get(i, ()))))
+        if count and near / count >= 0.8:
             dropped.append(s)
             continue
         kept.append(s)
     rows = []
     for s in kept:
-        if len(rows) >= MAX_SPELLS:
-            break
         ts = spells[s]["times"]
         first = [t[0] for t in ts]
         flo, fhi = pct(first, 0.1, 0.9)
@@ -604,17 +649,47 @@ def analyse(fights):
         multi = sum(1 for t in ts if len(t) >= 2)
         rlo = rhi = 0
         note = ""
+        wide = False
         if fhi - flo > FIRST_SPREAD:
-            continue                     # Beginn haengt an Phase/Leben - keine Uhr
-        if gaps and multi >= len(ts) / 2:
+            if not loose or fhi - flo > LOOSE_FIRST:
+                continue                 # Beginn haengt an Phase/Leben - keine Uhr
+            wide = True
+        # Viele Dungeonkaempfe sind vorbei, bevor ein Zauber zum zweiten Mal
+        # kommt. Dauert einer laenger, gilt, was die laengeren gezeigt haben
+        # (mindestens LOOSE_GAPS Abstaende) - als weites Fenster.
+        rare = multi < len(ts) / 2
+        if gaps and (not rare or (loose and len(gaps) >= LOOSE_GAPS)):
+            wide = wide or rare
             rlo, rhi = pct(gaps, 0.1, 0.9)
             if rhi > 3 * rlo or rhi - rlo > REPEAT_SPREAD:
-                rlo = rhi = 0
-                note = "Wiederholung unregelmaessig"
+                if loose and rlo > 0 and rhi <= LOOSE_RATIO * rlo and rhi - rlo <= LOOSE_REPEAT:
+                    wide = True
+                else:
+                    rlo = rhi = 0
+                    note = "Wiederholung unregelmaessig"
         rows.append((s, round(flo, 1), round(fhi, 1), round(rlo, 1), round(rhi, 1), chance,
-                     len(ts), len(gaps), note))
+                     len(ts), len(gaps), note, wide))
+    # Zuerst, was eine feste Zeit hat (Reihenfolge wie bisher), dann die weiten Fenster.
+    rows.sort(key=lambda r: r[9])
+    rows = rows[:MAX_SPELLS]
+    listed = {r[0] for r in rows}
+    rows = [r + (sync_of(spells, listed, r[0]),) for r in rows]
     rows.sort(key=lambda r: r[1])
     return rows, dropped
+
+
+def old_raids(raid_ids):
+    """Die Raidbloecke der bestehenden Datei, Zeile fuer Zeile (fuer --offline)."""
+    out, key = {}, None
+    for line in open(OUT, encoding="utf-8").read().splitlines():
+        m = re.match(r'    \["([^"/]+)/[^"]+"\] = \{', line)
+        if m:
+            key = line.split('"')[1] if m.group(1) in raid_ids else None
+        if key:
+            out.setdefault(key, []).append(line)
+        if line == "    }," or line == "}":
+            key = None
+    return out
 
 
 def fmt(x):
@@ -629,8 +704,10 @@ def main():
     ap.add_argument("--players", type=int, default=600, help="hoechstens so viele Spieler nach Dungeonberichten fragen")
     ap.add_argument("--report", action="append", default=[], help="zusaetzlicher Bericht (Code)")
     ap.add_argument("--scan", type=int, default=1500, help="hoechstens so viele neue Berichte ueber Besitzer und Gilden")
+    ap.add_argument("--offline", action="store_true", help="nur der Zwischenspeicher, keine Abfrage")
     a = ap.parse_args()
     api = Api(a.cache)
+    api.offline = a.offline
     print(f"Punkte frei in dieser Stunde: {api.budget():.0f}")
 
     rows = codex_raids()
@@ -673,9 +750,9 @@ def main():
         for code, _ in fl:
             if code not in raid_codes:
                 raid_codes.append(code)
-    by_players = list(more_dungeon_reports(api, raid_codes, known, None, a.players))
+    by_players = [] if a.offline else list(more_dungeon_reports(api, raid_codes, known, None, a.players))
     codes += by_players
-    by_owner = list(owner_guild_reports(api, list(codes), known, a.scan))
+    by_owner = [] if a.offline else list(owner_guild_reports(api, list(codes), known, a.scan))
     codes += by_owner
     by_cache = [c for c in api.cached_report_codes(DUNGEON_ZONE) if c not in known]
     known.update(by_cache)
@@ -695,6 +772,8 @@ def main():
     seen_seg = set()
 
     def add(k, sg):
+        if a.offline and not api.has(EVENTS_Q, {"c": sg["code"], "f": [sg["fight"]], "s": sg["start"], "e": sg["end"]}):
+            return
         sid = (sg["code"], sg["fight"], sg["start"])
         if sid not in seen_seg and len(segs.get(k, [])) < a.fights and fresh(k, sg):
             seen_seg.add(sid)
@@ -726,6 +805,8 @@ def main():
     raid_ids = {r[0] for r in rows}
     result, report_lines = {}, []
     for k in sorted(segs):
+        if a.offline and k.split("/")[0] in raid_ids:
+            continue                     # ohne Ranglisten: der alte Stand bleibt (old_raids)
         fl = segs[k]
         if len(fl) < a.min:
             report_lines.append(f"  {k}: nur {len(fl)} Kaempfe - ausgelassen")
@@ -739,7 +820,7 @@ def main():
         if len(data) < a.min:
             report_lines.append(f"  {k}: nur {len(data)} lesbare Kaempfe - ausgelassen")
             continue
-        rows_, dropped = analyse(data)
+        rows_, dropped = analyse(data, loose=k.split("/")[0] not in raid_ids)
         if not rows_:
             report_lines.append(f"  {k}: {len(data)} Kaempfe, kein Zauber mit fester Zeit")
             result[k] = (len(data), [])
@@ -749,7 +830,7 @@ def main():
                             + (f" (Begleitzauber weg: {dropped})" if dropped else ""))
         for r in rows_:
             report_lines.append(f"      {r[0]}: erst {r[1]}-{r[2]}, wieder {r[3]}-{r[4]}, {r[5]} %, "
-                                f"{r[6]} Kaempfe/{r[7]} Abstaende {r[8]}")
+                                f"{r[6]} Kaempfe/{r[7]} Abstaende {r[8]}{' weites Fenster' if r[9] else ''} sync={r[10]}")
 
     lines = [
         "--------------------------------------------------",
@@ -757,14 +838,16 @@ def main():
         "--------------------------------------------------",
         "-- ERZEUGT von .github/scripts/import_wcl_timers.py - nicht von Hand",
         "-- aendern. Quelle (fuer Betreuer): Warcraft Logs Forever, oeffentliche",
-        "-- Berichte (Stand " + time.strftime("%d.%m.%Y") + "), nur Zahlen: Encounter, Zauber, Zeitpunkte.",
+        "-- Berichte (Stand " + api.stand() + "), nur Zahlen: Encounter, Zauber, Zeitpunkte.",
         "-- Art `community` - von Spielern im Live-Spiel aufgezeichnet.",
         "--",
         "--   [\"Instanz/Boss\"] = {  -- Kaempfe",
         "--       { Zauber, erst_frueh, erst_spaet, wieder_frueh, wieder_spaet, Chance },  -- Sekunden",
         "--   }",
         "--   [\"Instanz/Boss\"] = { n = Kaempfe },  -- gemessen, kein Zauber mit fester Zeit",
-        "-- Raidbosse: sync = false (geheime Zauber stellen die Uhr nicht).",
+        "-- loose = true: weites Fenster (streut stark) - \"fruehestens nach\", keine Uhr.",
+        "-- sync: welches geheime Ereignis die Uhr stellt (\"cast\" mit Zauberleiste,",
+        "-- \"instant\" ohne, false = keins). Raidbosse: immer false.",
         "-- Bosse ohne Encounter-Nummer: Kampfbeginn = Beginn des Abschnitts bei",
         "-- Warcraft Logs, Ende = Tod des Bosses.",
         "-- Zeit = Beginn des Wirkens ab Kampfbeginn. wieder_frueh = 0: nur der erste",
@@ -775,7 +858,11 @@ def main():
         "WeintCodex = WeintCodex or {}",
         "WeintCodex.BossTimersLogs = {",
     ]
-    for k in sorted(result):
+    old = old_raids(raid_ids) if a.offline else {}
+    for k in sorted(set(result) | set(old)):
+        if k in old:
+            lines += old[k]
+            continue
         n, rws = result[k]
         if not rws:
             lines.append(f'    ["{k}"] = {{ n = {n} }},  -- gemessen, keine feste Zeit')
@@ -784,8 +871,9 @@ def main():
         # Raidbosse wirken viele Zauber mit geheimem Namen: dort faengt ein
         # offenes Fenster keinen geheimen Zauber (sync = false), sonst setzte
         # jeder Schlag die Uhr zurueck. In Dungeons wie der Classic-Bestand.
-        sync = ", sync = false" if k.split("/")[0] in raid_ids else ""
+        raid = k.split("/")[0] in raid_ids
         for r in rws:
+            sync = ", sync = " + ("false" if raid else r[10]) + (", loose = true" if r[9] else "")
             lines.append(f"        {{ {r[0]}, {fmt(r[1])}, {fmt(r[2])}, {fmt(r[3])}, {fmt(r[4])}, {r[5]}{sync} }},")
         lines.append("    },")
     lines.append("}")
@@ -796,7 +884,7 @@ def main():
         "--------------------------------------------------",
         "-- ERZEUGT von .github/scripts/import_wcl_timers.py - nicht von Hand",
         "-- aendern. Quelle (fuer Betreuer): Warcraft Logs Forever, oeffentliche",
-        "-- Berichte (Stand " + time.strftime("%d.%m.%Y") + "). Eine Nummer steht hier, wenn",
+        "-- Berichte (Stand " + api.stand() + "). Eine Nummer steht hier, wenn",
         "-- data/boss_ids_nf.lua sie nicht kennt und in >= 3 Siegen (>= 80 %) die",
         "-- NPC-Nummer genau eines Codex-Bosses mitkaempfte. Art `community`.",
         "--   ENCOUNTER[id] = { Dungeon, Boss }   (ENCOUNTER_START des Spiels)",

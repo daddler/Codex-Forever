@@ -1,4 +1,5 @@
 -- Dungeonkarte ueber der Weltkarte.  INST=2959 MW=696 MH=464 FLOOR=1 PICK=<Boss>
+-- SUB=<Unterzone an der Minikarte>
 local E = function(k, d) return tonumber(os.getenv(k) or "") or d end
 local INST, W, H = E("INST", 2959), E("MW", 696), E("MH", 464)
 local wm = CreateFrame("Frame", "WorldMapFrame", UIParent)
@@ -10,6 +11,8 @@ wm.GetMapID = function() return 1 end
 local DM = WeintCodex.UIDungeonMap
 IsInInstance = function() return true, "party" end
 GetInstanceInfo = function() return "Instanz", "party", 1, "", 5, 0, false, INST end
+GetMinimapZoneText = function() return os.getenv("SUB") or "" end
+GetSubZoneText = GetMinimapZoneText
 InCombatLockdown = function() return false end
 -- Ein paar Quests als "im Log", eine als annehmbar.
 local did = DM.DungeonOf(INST)
