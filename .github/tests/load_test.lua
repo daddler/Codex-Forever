@@ -26353,6 +26353,91 @@ do
     Check(ok, "Dungeonkarten: Questgebiete vom Spiel, Herkunft der Questgegenstaende" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.28.0 (Wunsch: "Anzeige fuer den Schattenblitz-Proc am Charakter ...
+-- allgemein Procs fuer alle Klassen"): Container des Spiels am Spieler, nur
+-- die Procs der Klasse, Schein, Schalter, nie im Kampf gebaut.
+do
+    local PA, A = WeintCodex.UIProcAlert, WeintCodex.UIAuras
+    local oClass, oCreate, oAddOns, oAnchor, oLock = _G.UnitClass, _G.CreateFrame, _G.C_AddOns, _G.AnchorUtil, _G.InCombatLockdown
+    local ok, err = pcall(function()
+        -- Bestand: jede Klasse des Spiels, Nummern ohne Doppel.
+        local classes = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+        for _, c in ipairs(classes) do
+            local list = PA.CLASS_PROCS[c]
+            assert(list and #list >= 1 and #list <= PA.MAX, "Procs fehlen oder zu viele: " .. c)
+            local seen = {}
+            for _, e in ipairs(list) do
+                assert(type(e[1]) == "number" and e[1] > 0 and type(e[2]) == "string" and e[2] ~= "", "Eintrag kaputt: " .. c)
+                assert(not seen[e[1]], "doppelt: " .. e[1])
+                seen[e[1]] = true
+            end
+        end
+        _G.UnitClass = function() return "Hexenmeister", "WARLOCK" end
+        local set = PA.Spells()
+        assert(set and set[17941] and PA.Spells() == set, "Schattentrance fehlt oder Menge nicht gemerkt")
+        assert(PA.Spells("DEATHKNIGHT") == nil, "Klasse ohne Bestand mit Procs")
+        assert(K.Get("comfort", "classProcs") == true and PA.Size() == 44, "ab Werk nicht an / Groesse")
+        assert(K.Layout("procs_class"), "kein Platz im Layout")
+        -- Container wie im Spiel: Filter, Zauberliste, Einheit und Schein.
+        local seen = {}
+        _G.C_AddOns = { IsAddOnLoaded = function() return true end, LoadAddOn = function() end }
+        _G.AnchorUtil = { FlowDirection = { Left = 1, Right = 2, Up = 3, Down = 4 } }
+        A._ResetEngineProbe()
+        _G.CreateFrame = function(kind, name, parent, template)
+            local f = oCreate(kind, name, parent, template)
+            if kind == "AuraContainer" then
+                f.AddAuraGroup = function(self, key, filter, spec)
+                    seen.filter = filter
+                    local b = oCreate("Button", nil, self)
+                    spec.initializeFrame(b)
+                    seen.button = b
+                end
+                f.SetAuraGroupCandidateFilters = function(_, key, flt) seen.spells = flt and flt.includeSpellIDs end
+                f.SetUnit = function(_, u) seen.unit = u end
+            end
+            return f
+        end
+        _G.InCombatLockdown = function() return false end
+        PA.Update()
+        assert(PA.obj and PA.obj.engine, "Container des Spiels nicht genommen")
+        assert(seen.filter == "HELPFUL" and seen.spells == set and seen.unit == "player", "Filter/Zauber/Einheit falsch")
+        assert(PA.obj.opts.glow == true and PA.obj.opts.timer == true, "ohne Schein oder Restzeit")
+        assert(PA.host:IsShown() and PA.obj.shown ~= false, "nicht zu sehen")
+        assert(PA.DiagLine():find("Container des Spiels", 1, true) and PA.DiagLine():find("17941", 1, true), "Pruefzeile")
+        -- Groesse aendern baut neu, gleiche Groesse nicht.
+        local before = PA.obj.frame
+        PA.Update()
+        assert(PA.obj.frame == before, "ohne Aenderung neu gebaut")
+        K.Set("comfort", "classProcSize", 60)
+        PA.Update()
+        assert(PA.obj.opts.size == 60 and PA.obj.frame ~= before, "Groesse nicht uebernommen")
+        -- Gestaltungsmodus: Vorschau mit den Symbolen der eigenen Procs.
+        PA.host:WCShowForUnlock(true)
+        assert(PA.host.preview[1]:IsShown() and PA.host.preview[2]:IsShown() and not PA.host.preview[3]:IsShown(), "Vorschau falsch")
+        PA.host:WCShowForUnlock(false)
+        assert(not PA.host.preview[1]:IsShown(), "Vorschau bleibt")
+        -- Schalter aus: weg.
+        K.Set("comfort", "classProcs", false)
+        PA.Update()
+        assert(not PA.host:IsShown(), "trotz Schalter aus zu sehen")
+        K.Set("comfort", "classProcs", true)
+        assert(PA.host:IsShown(), "Schalter an: nicht zu sehen")
+        -- Im Kampf wird nichts gebaut (neue Groesse), danach nachgeholt.
+        _G.InCombatLockdown = function() return true end
+        local built = A.stats.built
+        K.Set("comfort", "classProcSize", 52)
+        PA.Update()
+        assert(PA.obj.opts.size == 60 and A.stats.built == built, "im Kampf gebaut")
+        _G.InCombatLockdown = function() return false end
+        PA.Update()
+        assert(PA.obj.opts.size == 52, "nach dem Kampf nicht nachgeholt")
+        K.Set("comfort", "classProcSize", 44)
+    end)
+    _G.UnitClass, _G.CreateFrame, _G.C_AddOns, _G.AnchorUtil, _G.InCombatLockdown = oClass, oCreate, oAddOns, oAnchor, oLock
+    A._ResetEngineProbe()
+    Check(ok, "Procs am Charakter: Klassenbestand, Container des Spiels mit Zauberliste, Schein, Schalter, Kampf" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.1.28.0 (Wunsch: "wenn man eine Dungeon betritt, die Questverfolgung
 -- deaktiviert ... waehlt man innerhalb eine Quest an, eine Meldung, dass die
 -- Standortermittlung ggf. fehlerhaft ist"): aus beim Betreten, nie im Kampf,

@@ -115,6 +115,9 @@ K.LAYOUT = {
     questarrow      = { point = "TOP",         relPoint = "TOP", x = 0, y = -8 },
     compass         = { point = "TOP",         relPoint = "TOP", x = 0, y = -106 },
     combatalert     = { point = "CENTER",      relPoint = "CENTER", x = 0, y = 110 },
+    -- Procs deiner Klasse (ui/procalert.lua, 1.1.28.0): ueber der eigenen
+    -- Figur, unter dem Kampfhinweis.
+    procs_class     = { point = "CENTER",      relPoint = "CENTER", x = 0, y = 50 },
     -- Schaden und Heilung an dir (ui/selftext.lua, 1.0.5.69): links neben
     -- der Bildschirmmitte, wo die eigene Figur steht.
     selftext        = { point = "CENTER",      relPoint = "CENTER", x = -150, y = 20 },

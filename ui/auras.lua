@@ -199,6 +199,26 @@ local function StyleIcon(button, size, o)
     top:SetFrameLevel((cd:GetFrameLevel() or 1) + 2)
     top:EnableMouse(false)
     K.Border(top, 1, 0, 0, 0, 1, "OVERLAY")
+    -- 1.1.28.0 (opts.glow, Procs am Charakter): ein Schein im Akzent um das
+    -- Symbol, der pulsiert - Animation der Engine, kein OnUpdate. Er haengt
+    -- am Knopf: blendet das Spiel den Knopf aus (Aura weg), ist er mit weg.
+    if o and o.glow then
+        local ac = WeintCodex.Colors.accent
+        local g = K.Glow(button, { spread = math.max(4, math.floor(size * 0.2)), blend = "ADD", color = ac })
+        if g.tex.CreateAnimationGroup then
+            local okA = pcall(function()
+                local ag = g.tex:CreateAnimationGroup()
+                ag:SetLooping("BOUNCE")
+                local a = ag:CreateAnimation("Alpha")
+                a:SetFromAlpha(1)
+                a:SetToAlpha(0.3)
+                a:SetDuration(0.6)
+                if a.SetSmoothing then a:SetSmoothing("IN_OUT") end
+                ag:Play()
+            end)
+            if not okA then g.tex:SetAlpha(1) end
+        end
+    end
     local count = K.NewText(top)
     count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, -1)
     -- Die Schrift MUSS stehen, bevor das Spiel die Zahl setzt: eine
@@ -879,6 +899,7 @@ function Obj:ApplyLayout(opts)
         return
     end
     if old.size == new.size and old.spacing == new.spacing and old.filter == new.filter
+       and (old.glow and true or false) == (new.glow and true or false)
        and old.spells == new.spells and old.exclude == new.exclude
        and old.anchor == new.anchor and old.growth == new.growth and old.growthV == new.growthV
        and old.perRow == new.perRow and (old.timer and true or false) == (new.timer and true or false) then
@@ -1062,6 +1083,12 @@ function A.Inspect()
     if GF and GF.DiagLine then
         local okG, line = pcall(GF.DiagLine)
         if okG and line then out[#out + 1] = line end
+    end
+    -- 1.1.28.0: Procs am Charakter (ui/procalert.lua).
+    local PA = WeintCodex.UIProcAlert
+    if PA and PA.DiagLine then
+        local okP, line = pcall(PA.DiagLine)
+        if okP and line then out[#out + 1] = line end
     end
     -- 1.0.7.34: jede Symbolreihe an Gruppenmitgliedern - Filter, Weg, gezeigt.
     local shownLines = 0

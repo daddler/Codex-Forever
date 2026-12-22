@@ -598,6 +598,9 @@ local function Apply()
     end
 
     if active and K.Get(KEY, "mapCoords") then EnsureCoords() end
+    -- 1.1.28.0: Procs am Charakter (ui/procalert.lua) - Schalter und Groesse.
+    local PA = WeintCodex.UIProcAlert
+    if PA and PA.Update then PA.Update() end
 end
 
 --------------------------------------------------
@@ -674,7 +677,13 @@ K.Register({
                   { type = "slider", label = "Warnen ab", key = "durabilityThreshold", min = 5, max = 50, step = 5,
                     format = function(v) return string.format("%d %%", v) end,
                     disabled = function() return not K.Get(KEY, "durability") end })
-            B:Note("Kampfhinweis, Bildrate und Haltbarkeitswarnung verschiebst du im Gestaltungsmodus.")
+            B:Section("Procs")
+            B:Row({ type = "toggle", label = "Procs deiner Klasse am Charakter", key = "classProcs",
+                    description = "Große Symbole über deiner Figur, solange ein Proc anliegt, der deine nächste Fähigkeit schneller, billiger oder stärker macht oder freischaltet – etwa der Proc, der den nächsten Schattenblitz sofort wirken lässt. Das Spiel füllt sie selbst, darum auch im Kampf. Ohne das Talent kommt der Proc nie, dann bleibt die Stelle leer." },
+                  { type = "slider", label = "Größe", key = "classProcSize", min = 28, max = 80, step = 2,
+                    format = function(v) return string.format("%d px", v) end,
+                    disabled = function() return not K.Get(KEY, "classProcs") end })
+            B:Note("Kampfhinweis, Bildrate, Haltbarkeitswarnung und Procs verschiebst du im Gestaltungsmodus.")
         end },
         { key = "wuerfe", label = "Würfe", build = function(B)
             B:Section("Würfe in der Gruppe")

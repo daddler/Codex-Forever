@@ -5443,6 +5443,16 @@ Nur in Dungeons (`IsInInstance` → `party`). Quelle sind die Beutezeilen im Cha
 
 Das Fenster zeigt die letzten vier Gegenstände und schließt 30 s nach der letzten Änderung. Schalter `rollWatch`, Platz `rollwatch`.
 
+## Procs deiner Klasse am Charakter *(1.1.28.0, `ui/procalert.lua`, Seite „Hinweise“)*
+
+Wunsch: „Eine Anzeige für den Schattenblitz-Proc (den muss man skillen) am Charakter wäre nice. Allgemein Procs für alle Klassen wären super.“
+
+- **Weg:** ein Auren-Container des Spiels am Spieler (`WeintCodex.UIAuras.Create`, Filter `HELPFUL`, `spells` = `includeSpellIDs`). Das Spiel vergleicht und füllt selbst, Lua liest keine Aura – darum auch im Kampf, wo eigene Auren für Addons geheim sind (gemessen 6.3.0.2, 1.1.10.2). Derselbe Weg wie die HoT-Felder der Gruppenrahmen. Ohne Container (alter Weg) liest der Baustein selbst – dann im Kampf leer; `/wcui auren` nennt den Weg (`PA.DiagLine`).
+- **Bestand** (`PA.CLASS_PROCS`, 1–4 je Klasse, `PA.MAX` = 4): nur Procs, die die *nächste* Fähigkeit schneller, billiger, stärker machen oder freischalten – keine Dauer-Buffs (Schlaghagel, Wutanfall, Anmut der Natur, die auf Forever Tempo gibt), keine Manaregeneration. Nummern der Auren von Forever aus wowsims/forever (MIT, `sim/<klasse>/spell_data_auto_gen.go`; Wirkung aus `assets/database/tooltips.json`), nicht aus Classic. Hexenmeister: 17941 (Schattentrance, Talent Nightfall 18094), 440873 (Decimation). Magier: 12536, 400589, 400625 (bis 3 Stapel), 400669. Druide: 16870, 408255. Schamane: 16246, 408505 (Stapel). Krieger: 1282733 (Überwältigen bereit, Offensive State/Bloodthrill), 402975 (Siegesrausch). Schurke: 14143, 1329326. Jäger: 1310726 (Mungobiss bereit), 415407. Paladin: 437063, 1311701. Priester: 1284536. Ob ein Talent gelernt ist, prüft niemand – ohne Talent kommt die Aura nie. Namen und Symbole nennt der Client.
+- **Bild:** große Symbole (Schalter `classProcs` ab Werk an, `classProcSize` 44 px, 28–80) mit pulsierendem Schein im Akzent (`opts.glow` in `ui/auras.lua`: `K.Glow` + Alpha-Animation der Engine, kein OnUpdate), Restzeit und Stapel vom Spiel. Rahmen `procs_class` (`CENTER`, 0/50: über der Figur, unter dem Kampfhinweis); Gestaltungsmodus zeigt die Symbole der eigenen Procs als Vorschau. Symbole füllen sich von links – ein einzelner Proc steht links der Mitte des Rahmens (die Zahl der Procs ist im Kampf nicht lesbar, also kein Mitteln).
+- **Nie im Kampf gebaut:** `PA.Update` wartet mit `K.AfterCombat`.
+- **Ungemessen:** ob die Nummern im Forever-Client genau so anliegen. Fehlt eine, bleibt dieser Proc stumm, nicht falsch.
+
 ## PvP *(1.6.0.0, `ui/pvpframes.lua`, Komfortseite „PvP“)*
 
 Übernommen ist nur das Verhalten von Gladius Reloaded („All rights reserved“) und Healers Have To Die, der Code ist eigener. Die Tabelle heißt `WeintCodex.UIPvPFrames`, weil `UIPvP` schon das PvP-Profil in Gold ist.
