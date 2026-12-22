@@ -26,6 +26,7 @@ WeintCodex_ChangelogData = {
         date    = "22.12.2026",
         notes   = {
             "|cff7C6CFFDungeonkarte zeigt, wo deine Quests hinwollen|r: Bosse, die eine Quest aus deinem Log noch brauchen – als Ziel oder weil sie den Gegenstand fallen lassen –, tragen einen blauen Ring mit Marke; Quests dieses Dungeons, die du noch annehmen kannst, eine graue. Maus darauf: welche Quest, was genau und dein Fortschritt. Oben links listet die Karte alle deine Quests dieses Dungeons mit ihrem Ort – ein Klick springt auf die richtige Ebene und lässt die Stelle aufleuchten. Gegner, die keine Bosse sind, haben keinen bekannten Ort; das steht dann auch so da.",
+            "|cff7C6CFFWo du Questgegenstände einsammelst|r: Nennt das Spiel für eine Quest ein Gebiet im Dungeon, zeigt die Karte es als blauen Ring auf der richtigen Ebene. Und für jede Quest steht dabei, wovon der Gegenstand kommt – aus welcher Truhe, von welchen Gegnern, was du benutzen musst. Einen geratenen Ort gibt es nicht: Wo niemand die Stelle kennt, steht „Ort unbekannt“.",
             "|cff7C6CFFKeine Questverfolgung im Dungeon|r: Beim Betreten eines Dungeons oder Schlachtzugs schaltet WeintCodex die Questverfolgung aus – deine Quests bleiben in der Liste rechts. Wählst du drinnen eine Quest an, kommt ein deutlicher Hinweis: Solange eine Quest verfolgt wird, ist dein Standort auf der Dungeonkarte ggf. fehlerhaft. Nach dem Dungeon wählst du die Quest wieder selbst an. Abschaltbar unter Einstellungen → Karte.",
         },
     },

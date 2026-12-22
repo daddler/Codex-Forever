@@ -26279,6 +26279,80 @@ do
     Check(ok, "Dungeonkarten: Bosse mit Quests markiert, Liste deiner Quests hier" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.28.0 (Wunsch: "die Karte aufmachen und sehen, wo ich spezielle
+-- Questitems einsammeln kann"): Questgebiete nennt nur das Spiel
+-- (GetQuestsOnMap je Kartennummer der Ebene); dazu in Worten, wovon ein
+-- Gegenstand kommt. Antwortet das Spiel nicht, steht kein Punkt.
+do
+    local oII, oGI, oWM, oQL = _G.IsInInstance, _G.GetInstanceInfo, _G.WorldMapFrame, _G.C_QuestLog
+    local oMini, oPins, oBQ = WeintCodex.DungeonMinimap, WeintCodex.DungeonQuestPins, WeintCodex.DungeonBossQuests
+    local ok, err = pcall(function()
+        local DM, MD = WeintCodex.UIDungeonMap, WeintCodex.DungeonMapData
+        -- Bestand: jede Ebene mit Kartennummer gibt es in den Dungeonkarten.
+        local IDS = WeintCodex.DungeonMapIds
+        assert(type(IDS) == "table", "Kartennummern fehlen")
+        local n = 0
+        for inst, floors in pairs(IDS) do
+            assert(MD.MAPS[inst], "Kartennummer ohne Karte: " .. inst)
+            for f, list in pairs(floors) do
+                assert(MD.MAPS[inst].floors[f] and #list > 0, "Ebene fehlt: " .. inst .. "/" .. f)
+                n = n + 1
+            end
+        end
+        assert(n >= 55 and IDS[36][1][1] == 291 and IDS[36][2][1] == 292, "Kartennummern falsch: " .. n)
+        -- Herkunft der Gegenstaende aus der Questdatenbank (Rote Seidenkopftuecher).
+        local items = DM.ItemSources(214)
+        assert(items[1] and items[1].item == 915 and #items[1].npcs > 0, "Herkunft fehlt")
+        assert(DM.SourceLines(214)[1]:find("von ", 1, true), "Zeile ohne Gegner")
+        assert(#DM.ItemSources(999999) == 0, "unbekannte Quest mit Herkunft")
+        local f = DM.Fields("a\t\tc")
+        assert(f[1] == "a" and f[2] == "" and f[3] == "c", "Felder falsch")
+
+        WeintCodex.DungeonMinimap = nil
+        WeintCodex.DungeonQuestPins, WeintCodex.DungeonBossQuests = {}, {}
+        local onMap, inLog = {}, { [9201] = true, [9202] = true }
+        _G.C_QuestLog = {
+            IsQuestFlaggedCompleted = function() return false end,
+            GetLogIndexForQuestID = function(id) return inLog[id] and 1 or nil end,
+            IsComplete = function() return false end,
+            GetTitleForQuestID = function(id) return "Quest " .. id end,
+            GetQuestObjectives = function() return {} end,
+        }
+        _G.WorldMapFrame = _G.WorldMapFrame or CreateFrame("Frame", "WorldMapFrame", UIParent)
+        _G.IsInInstance = function() return true, "party" end
+        _G.GetInstanceInfo = function() return "Deadmines", "party", 1, "", 5, 0, false, 36 end
+        DM.floorOf[36] = 1
+        assert(DM.Refresh() == true, "Karte nicht gezeigt")
+        DM.view.page:SetSize(1000, 600)
+        -- Das Spiel kennt die Frage nicht: nichts.
+        assert(DM.ClientSpots(36, 1) == nil and DM.PlaceClientSpots() == 0, "Punkt ohne Antwort")
+        _G.C_QuestLog.GetQuestsOnMap = function(map) return onMap[map] or {} end
+        assert(#DM.ClientSpots(36, 1) == 0, "leere Antwort nicht leer")
+        onMap[291] = { { questID = 9201, x = 0.4, y = 0.25 }, { questID = 9203, x = -1, y = -1 }, { questID = 9201, x = 0.5, y = 0.5 } }
+        onMap[292] = { { questID = 9202, x = 0.7, y = 0.7 } }
+        assert(DM.PlaceClientSpots() == 1, "Questgebiet nicht gesetzt (oder doppelt / ausserhalb)")
+        local b = DM.spotList[1]
+        assert(b:IsShown() and math.abs(b.x - 400) < 1 and math.abs(b.y + 150) < 1, "Questgebiet nicht an seiner Stelle")
+        -- Liste: beide Quests mit ihrer Ebene.
+        local ids = {}
+        for _, q in ipairs(DM.HereQuests(36)) do ids[q.id] = q end
+        assert(ids[9201] and ids[9201].places[1].floor == 1 and ids[9202] and ids[9202].places[1].floor == 2, "Liste ohne Questgebiete")
+        assert(DM.GoToQuest(ids[9202]) == true and DM.view.floor == 2, "Klick wechselt nicht die Ebene")
+        -- Schalter aus: keine Questgebiete.
+        K.Set("comfort", "dungeonQuests", false)
+        assert(DM.PlaceClientSpots() == 0, "Questgebiet trotz Schalter aus")
+        K.Set("comfort", "dungeonQuests", true)
+        -- Messung zaehlt die Antworten.
+        local probe = table.concat(DM.Probe(), "\n")
+        assert(probe:find("Questgebiete vom Spiel", 1, true), "Messung ohne Questgebiete")
+    end)
+    WeintCodex.UIDungeonMap.floorOf[36] = nil
+    _G.IsInInstance, _G.GetInstanceInfo, _G.WorldMapFrame, _G.C_QuestLog = oII, oGI, oWM, oQL
+    WeintCodex.DungeonMinimap, WeintCodex.DungeonQuestPins, WeintCodex.DungeonBossQuests = oMini, oPins, oBQ
+    if WeintCodex.UIDungeonMap.view then WeintCodex.UIDungeonMap.view:Hide() end
+    Check(ok, "Dungeonkarten: Questgebiete vom Spiel, Herkunft der Questgegenstaende" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.1.28.0 (Wunsch: "wenn man eine Dungeon betritt, die Questverfolgung
 -- deaktiviert ... waehlt man innerhalb eine Quest an, eine Meldung, dass die
 -- Standortermittlung ggf. fehlerhaft ist"): aus beim Betreten, nie im Kampf,

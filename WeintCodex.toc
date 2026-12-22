@@ -186,6 +186,8 @@ data/dungeonpins.lua
 data/dungeonquestpins.lua
 # Welche Quest braucht welchen Boss (erzeugt, community; 1.1.28.0), gelesen von ui/dungeonmap.lua.
 data/dungeonbossquests.lua
+# Kartennummern je Ebene der Dungeonkarte (erzeugt, classic; 1.1.28.0), gelesen von ui/dungeonmap.lua.
+data/dungeonmapids.lua
 data/dungeonmarks.lua
 # Karten der neuen Forever-Dungeons (Santiago Reyes, 1.0.5.43).
 data/dungeonmaps_forever.lua

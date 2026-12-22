@@ -1453,10 +1453,35 @@ Stand, Orten und Zielen im Tooltip; Klick wechselt auf die Ebene des ersten
 offenen Orts und lässt ihn aufleuchten (`DM.GoToQuest`, `DM.FlashStep` im
 `OnUpdate` der Karte, ohne Tabellen je Bild). Einklappbar für die Sitzung.
 
-**Grenze, ehrlich:** Gegner, die keine Bosse sind, haben in keiner Quelle eine
-Lage im Dungeon (die Questdatenbank kennt ihre Spawns nur in der Welt). Ziele
-wie „töte 10 Defias“ oder Beute von Trash stehen deshalb in der Liste mit „Ort
-im Dungeon nicht bekannt“ – nie mit einem geratenen Punkt.
+**Questgegenstände einsammeln** (Wunsch: „die Karte aufmachen und sehen, wo
+ich spezielle Questitems einsammeln kann“). Geprüft: **keine** unserer
+Sammlungen kennt Questobjekte oder Trash-Gegner *in* einem Dungeon. QuestieDB
+(Grundlage von `data/questdb.lua`) führt alle Spawns der 19 klassischen
+Dungeons mit `-1,-1`, OneForAll hat drei Sätze Text, Naowh nur die Punkte in
+`DungeonQuestPins`. Darum zwei Wege, beide ohne geratene Lage:
+1. **Das Spiel fragen:** `data/dungeonmapids.lua` (erzeugt von
+   `.github/scripts/import_dungeonmapids.py`, Art `classic`) ordnet jeder Ebene
+   die Kartennummer zu, deren Grafik aus denselben Bildern besteht
+   (UiMapXMapArt + UiMapArtTile über wago.tools; 62 von 63 Ebenen, ohne die
+   siebte Ebene der Schwarzfelsspitze). `DM.ClientSpots` fragt
+   `C_QuestLog.GetQuestsOnMap` je Kartennummer; jedes Questgebiet mit Lage in
+   0..1 wird ein blauer Ring „Questgebiet“ (`DM.PlaceClientSpots`, höchstens
+   `DM.CLIENT_SPOTS` je Ebene, „?“ wenn abgabebereit; Tooltip: Ziele, Herkunft,
+   „Ort vom Spiel“) und ein Ort in „Deine Quests hier“. Wegpunkte
+   (`GetNextWaypointForMap`) nicht – die führen zu Treppen und Ausgängen, nicht
+   zum Gegenstand. **Ungemessen**, ob der Forever-Client in den klassischen
+   Dungeons Questgebiete nennt; `/wcui dungeonkarte` zählt je Ebene, was er
+   antwortet („Questgebiete vom Spiel: Ebene 1: 2, …“).
+2. **In Worten:** `DM.ItemSources`/`DM.SourceLines` lesen aus der
+   Questdatenbank die verlangten Gegenstände (Feld 12) mit den NPCs und
+   Objekten, die sie geben (Abschnitt `i`, deutsche Namen), und die Objekte zum
+   Benutzen (Feld 11). Ohne Ort zeigt die Liste „Gegenstand: von Gegner A,
+   Gegner B · Ort unbekannt“.
+
+**Grenze, ehrlich:** Antwortet das Spiel nicht, haben Gegner, die keine Bosse
+sind, und Objekte ohne Naowh-Punkt weiter keine Lage im Dungeon. Dann steht in
+der Liste, wovon der Gegenstand kommt, und „Ort unbekannt“ – nie ein geratener
+Punkt.
 
 ## Questverfolgung im Dungeon (1.1.28.0)
 

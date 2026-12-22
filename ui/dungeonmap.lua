@@ -152,6 +152,16 @@ function DM.Probe()
     add("Position in der Welt (y, x, z, Instanz)", Ask(G.UnitPosition, "player"))
     add("Blickrichtung", Ask(G.GetPlayerFacing))
     add("Spiel zeigt hier selbst eine Dungeonkarte", DM.GameHasMap() and "ja" or "nein")
+    -- 1.1.28.0: nennt das Spiel Questgebiete auf den Ebenen dieser Instanz?
+    if id then
+        local parts = {}
+        for floor in pairs(type(WeintCodex.DungeonMapIds) == "table" and WeintCodex.DungeonMapIds[id] or {}) do
+            local spots = DM.ClientSpots and DM.ClientSpots(id, floor)
+            parts[#parts + 1] = "Ebene " .. floor .. ": " .. (spots and tostring(#spots) or "keine Antwort")
+        end
+        table.sort(parts)
+        add("Questgebiete vom Spiel", #parts > 0 and table.concat(parts, ", ") or "keine Kartennummern")
+    end
     -- 1.0.10.6: eigene Lage (ui/dungeonpos.lua) - Entfernung zur Navigation.
     add("Entfernung zum verfolgten Ziel", Ask(G.C_Navigation and G.C_Navigation.GetDistance))
     local DPm = WeintCodex.UIDungeonPos
@@ -511,6 +521,7 @@ function DM.PlacePins()
         end
     end
     if DM.PlaceQuestPins then pcall(DM.PlaceQuestPins) end
+    if DM.PlaceClientSpots then pcall(DM.PlaceClientSpots) end
     if DM.FillQuestPanel then pcall(DM.FillQuestPanel) end
     return n
 end
@@ -781,6 +792,190 @@ function DM.QuestTipLines(gt, quests)
     end
 end
 
+--------------------------------------------------
+-- Questgebiete vom Spiel, Herkunft der Questgegenstaende (1.1.28.0)
+--------------------------------------------------
+-- Wunsch: "die Karte aufmachen und sehen, wo ich spezielle Questitems
+-- einsammeln kann". Keine unserer Sammlungen kennt Questobjekte IN den
+-- Dungeons (die Questdatenbank fuehrt sie ohne Lage). Darum:
+--   1. das Spiel fragen: C_QuestLog.GetQuestsOnMap fuer die Kartennummer
+--      jeder Ebene (data/dungeonmapids.lua). Kennt es ein Questgebiet auf
+--      dieser Ebene, steht dort ein blauer Ring "Questgebiet (vom Spiel)".
+--      Ob der Client das in den klassischen Dungeons beantwortet, ist
+--      ungemessen - antwortet er nicht, steht nichts (`/wcui dungeonkarte`
+--      zaehlt die Antworten);
+--   2. in Worten, wovon der Gegenstand kommt (Questdatenbank: wer ihn fallen
+--      laesst, aus welchem Objekt er kommt) - ohne Lage, nie ein geratener Punkt.
+DM.CLIENT_SPOTS = 12    -- hoechstens so viele Questgebiete je Ebene
+
+-- Felder eines Eintrags der Questdatenbank (leere Felder bleiben leer).
+local function Fields(text)
+    local out, i = {}, 1
+    if type(text) ~= "string" then return out end
+    for f in string.gmatch(text .. "\t", "([^\t]*)\t") do
+        out[i] = f
+        i = i + 1
+    end
+    return out
+end
+DM.Fields = Fields
+
+local function Ids(text)
+    local out = {}
+    for n in string.gmatch(text or "", "%d+") do out[#out + 1] = tonumber(n) end
+    return out
+end
+
+local function DbName(section, id)
+    local db = WeintCodex.QuestDBData
+    local e = db and db[section] and db[section][id]
+    if type(e) ~= "string" then return nil end
+    local name = string.match(e, "^([^\t]*)")
+    return (name and name ~= "") and name or nil
+end
+
+-- Woher die Gegenstaende einer Quest kommen: { { item, npcs = {Namen}, objs = {Namen} }, ... }
+-- und Objekte, die man benutzen muss: { Namen }. Nur, was die Questdatenbank kennt.
+function DM.ItemSources(questId, limit)
+    local db = WeintCodex.QuestDBData
+    local f = Fields(db and db.q and db.q[questId])
+    limit = limit or 3
+    local items, use = {}, {}
+    for _, item in ipairs(Ids(f[12])) do
+        local src = Fields(db.i and db.i[item])
+        local r = { item = item, npcs = {}, objs = {} }
+        for _, n in ipairs(Ids(src[1])) do
+            local name = DbName("n", n)
+            if name and #r.npcs < limit then r.npcs[#r.npcs + 1] = name end
+        end
+        for _, o in ipairs(Ids(src[2])) do
+            local name = DbName("o", o)
+            if name and #r.objs < limit then r.objs[#r.objs + 1] = name end
+        end
+        if #r.npcs > 0 or #r.objs > 0 then items[#items + 1] = r end
+    end
+    for _, o in ipairs(Ids(f[11])) do
+        local name = DbName("o", o)
+        if name and #use < limit then use[#use + 1] = name end
+    end
+    return items, use
+end
+
+-- Eine Zeile je Gegenstand: "Name: aus Truhe, von Gegner A, Gegner B".
+function DM.SourceLines(questId)
+    local items, use = DM.ItemSources(questId)
+    local out = {}
+    for _, r in ipairs(items) do
+        local parts = {}
+        if #r.objs > 0 then parts[#parts + 1] = "aus " .. table.concat(r.objs, ", ") end
+        if #r.npcs > 0 then parts[#parts + 1] = "von " .. table.concat(r.npcs, ", ") end
+        out[#out + 1] = (ItemName(r.item) or "Questgegenstand") .. ": " .. table.concat(parts, "; ")
+    end
+    if #use > 0 then out[#out + 1] = "Benutzen: " .. table.concat(use, ", ") end
+    return out
+end
+
+-- Kartennummern einer Ebene (Liste) oder leer.
+function DM.FloorMaps(inst, floor)
+    local all = WeintCodex.DungeonMapIds
+    return (type(all) == "table" and all[inst] and all[inst][floor]) or {}
+end
+
+-- Questgebiete, die das Spiel auf dieser Ebene nennt: { { id, x, y }, ... }.
+-- nil = das Spiel kennt die Frage nicht; {} = es nennt hier nichts.
+function DM.ClientSpots(inst, floor)
+    local ql = _G.C_QuestLog
+    if not (ql and type(ql.GetQuestsOnMap) == "function") then return nil end
+    local out, seen = {}, {}
+    for _, map in ipairs(DM.FloorMaps(inst, floor)) do
+        local ok, list = pcall(ql.GetQuestsOnMap, map)
+        if ok and type(list) == "table" then
+            for _, info in ipairs(list) do
+                if type(info) == "table" and #out < DM.CLIENT_SPOTS then
+                    local id, x, y = K.Plain(info.questID), K.Plain(info.x), K.Plain(info.y)
+                    if type(id) == "number" and id > 0 and not seen[id] and type(x) == "number" and type(y) == "number"
+                       and x >= 0 and x <= 1 and y >= 0 and y <= 1 then
+                        seen[id] = true
+                        out[#out + 1] = { id = id, x = x, y = y }
+                    end
+                end
+            end
+        end
+    end
+    return out
+end
+
+local function SpotTip(self)
+    local gt = _G.GameTooltip
+    local q = self.spot
+    if not (gt and q) then return end
+    gt:SetOwner(self, "ANCHOR_RIGHT")
+    local b, n, m, ok = C.textBright, C.textNormal, C.textMuted, C.success or C.textNormal
+    gt:SetText(QuestTitle(q.id) or ("Quest " .. q.id), b[1], b[2], b[3])
+    gt:AddLine(self.ready and "Abgabe" or "Questgebiet", m[1], m[2], m[3])
+    for i, o in ipairs(DM.Objectives(q.id) or {}) do
+        if i > 6 then break end
+        local c = o[2] and ok or n
+        gt:AddLine(o[1], c[1], c[2], c[3])
+    end
+    for _, l in ipairs(DM.SourceLines(q.id)) do gt:AddLine(l, m[1], m[2], m[3], true) end
+    gt:AddLine("Ort vom Spiel", m[1], m[2], m[3])
+    gt:Show()
+end
+
+local function SpotPin(i)
+    local b = DM.spotList[i]
+    if b then return b end
+    b = CreateFrame("Frame", nil, view.page)
+    b:EnableMouse(true)
+    b.ring = b:CreateTexture(nil, "ARTWORK")
+    b.ring:SetAllPoints(b)
+    b.ring:SetTexture(K.MEDIA .. "disc_hd")
+    b.hole = b:CreateTexture(nil, "ARTWORK", nil, 1)
+    b.hole:SetPoint("TOPLEFT", b, "TOPLEFT", 4, -4)
+    b.hole:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -4, 4)
+    b.hole:SetTexture(K.MEDIA .. "disc_hd")
+    b.glyph = K.NewText(b, 13)
+    b.glyph:SetPoint("CENTER", b, "CENTER", 0, 0)
+    b:SetScript("OnEnter", SpotTip)
+    b:SetScript("OnLeave", function() if _G.GameTooltip then _G.GameTooltip:Hide() end end)
+    DM.spotList[i] = b
+    return b
+end
+DM.spotList = DM.spotList or {}
+
+-- Questgebiete des Spiels auf der gezeigten Ebene setzen.
+function DM.PlaceClientSpots()
+    for _, b in ipairs(DM.spotList) do b:Hide() end
+    if not view or not view.floor or view.floor == 0 or K.Get(KEY, "dungeonQuests") == false then return 0 end
+    local spots = DM.ClientSpots(view.inst, view.floor)
+    if not spots or #spots == 0 then return 0 end
+    local w, h = K.Plain(view.page:GetWidth()), K.Plain(view.page:GetHeight())
+    if type(w) ~= "number" or type(h) ~= "number" or w <= 0 or h <= 0 then return 0 end
+    local scale = math.max(0.7, PinSize())
+    local col = C.blueBright or C.textBright
+    local dark = C.surface0 or C.surface1
+    local ql = _G.C_QuestLog
+    for i, q in ipairs(spots) do
+        local b = SpotPin(i)
+        local size = math.floor(DM.QPIN * 1.2 * scale + 0.5)
+        b:SetSize(size, size)
+        b.ring:SetVertexColor(col[1], col[2], col[3], 0.9)
+        b.hole:SetVertexColor(dark[1], dark[2], dark[3], 0.55)
+        local okC, done = pcall(ql.IsComplete or function() return nil end, q.id)
+        b.ready = okC and K.Plain(done) == true
+        b.glyph:SetText(b.ready and "?" or "")
+        b.glyph:SetTextColor(col[1], col[2], col[3], 1)
+        b.spot = q
+        b.x, b.y = q.x * w, -q.y * h
+        b:ClearAllPoints()
+        b:SetPoint("CENTER", view.page, "TOPLEFT", b.x, b.y)
+        b:SetFrameLevel((K.Plain(view.page:GetFrameLevel()) or 1) + 6)
+        b:Show()
+    end
+    return #spots
+end
+
 -- Codex-Dungeon einer Instanz (ueber die Bosspunkte) oder nil.
 function DM.DungeonOf(inst)
     for _, p in ipairs(type(WeintCodex.DungeonPins) == "table" and WeintCodex.DungeonPins[inst] or {}) do
@@ -830,6 +1025,16 @@ function DM.HereQuests(inst)
             end
         end
     end
+    -- 1.1.28.0: Questgebiete, die das Spiel auf einer Ebene nennt.
+    for floor in pairs(type(WeintCodex.DungeonMapIds) == "table" and WeintCodex.DungeonMapIds[inst] or {}) do
+        for _, q in ipairs(DM.ClientSpots(inst, floor) or {}) do
+            local st = State({ id = q.id })
+            if st == "active" or st == "ready" then
+                local r = Row(q.id, st)
+                r.places[#r.places + 1] = { floor = floor, x = q.x, y = q.y, label = "Questgebiet", how = "client" }
+            end
+        end
+    end
     local did = DM.DungeonOf(inst)
     local J = WeintCodex.DungeonJournal
     for _, q in ipairs((did and J and J.Quests) and J.Quests(did) or {}) do
@@ -849,7 +1054,11 @@ end
 -- Zweite Zeile einer Quest in der Liste: wo.
 function DM.WhereText(r, floors)
     if #r.places == 0 then
-        return r.state == "ready" and "Fertig – abgeben" or "Ort im Dungeon nicht bekannt"
+        if r.state == "ready" then return "Fertig – abgeben" end
+        -- 1.1.28.0: wenigstens, wovon der Gegenstand kommt.
+        local src = DM.SourceLines(r.id)
+        if src[1] then return src[1] .. " · Ort unbekannt" end
+        return "Ort im Dungeon nicht bekannt"
     end
     local parts, seen = {}, {}
     for _, pl in ipairs(r.places) do
@@ -1349,6 +1558,7 @@ local function QuestRow(panel, i)
     r.where:SetPoint("TOPLEFT", r.title, "BOTTOMLEFT", 0, -2)
     r.where:SetPoint("RIGHT", r, "RIGHT", -2, 0)
     r.where:SetJustifyH("LEFT")
+    if r.where.SetWordWrap then r.where:SetWordWrap(false) end
     local m = C.textMuted or C.textNormal
     r.where:SetTextColor(m[1], m[2], m[3])
     r:SetScript("OnClick", function(self) DM.GoToQuest(self.quest) end)
@@ -1365,6 +1575,9 @@ local function QuestRow(panel, i)
         end
         local mm = C.textMuted or C.textNormal
         GameTooltip:AddLine(DM.WhereText(q, view and view.map and #view.map.floors or 1), mm[1], mm[2], mm[3], true)
+        if #q.places > 0 then
+            for _, l in ipairs(DM.SourceLines(q.id)) do GameTooltip:AddLine(l, mm[1], mm[2], mm[3], true) end
+        end
         if #q.places > 0 then GameTooltip:AddLine("Klick: auf der Karte zeigen", mm[1], mm[2], mm[3]) end
         GameTooltip:Show()
     end)
