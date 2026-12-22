@@ -26181,6 +26181,181 @@ do
     Check(ok, "Dungeonkarten: Quests an ihrer Stelle, Stand nur vom Client" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.28.0 (Wunsch: "dass man auf der Karte erkennen kann, wo man die Quest
+-- machen muss"): Bosse, die eine Quest aus dem Log brauchen, tragen eine
+-- Marke; die Liste "Deine Quests hier" nennt Quest und Ort, ein Klick zeigt
+-- ihn. Fremde Fraktion/Klasse, erledigte Ziele und Quests fremder Dungeons,
+-- die nicht im Log stehen, bleiben stumm.
+do
+    local oII, oGI, oWM, oQL, oFac, oCls = _G.IsInInstance, _G.GetInstanceInfo, _G.WorldMapFrame, _G.C_QuestLog, _G.UnitFactionGroup, _G.UnitClass
+    local oMini, oPins, oBQ = WeintCodex.DungeonMinimap, WeintCodex.DungeonQuestPins, WeintCodex.DungeonBossQuests
+    local ok, err = pcall(function()
+        local DM = WeintCodex.UIDungeonMap
+        -- Bestand: jeder Boss gibt es im Codex, jede Zeile ist vollstaendig.
+        local BQ = WeintCodex.DungeonBossQuests
+        assert(type(BQ) == "table", "Quests je Boss fehlen")
+        local n = 0
+        for did, bosses in pairs(BQ) do
+            for bid, list in pairs(bosses) do
+                assert(DM.Boss(did, bid), "Quest an unbekanntem Boss: " .. did .. "/" .. bid)
+                for _, r in ipairs(list) do
+                    n = n + 1
+                    assert(type(r[1]) == "number" and (r[2] == "k" or r[2] == "i" or r[2] == "n"), "Zeile kaputt: " .. bid)
+                    assert(r[4] == "" or r[4] == "a" or r[4] == "h", "Fraktion kaputt: " .. bid)
+                end
+            end
+        end
+        assert(n >= 100, "zu wenige Quests an Bossen: " .. n)
+        print("  Quests an Bossen: " .. n)
+        assert(DM.ClassAllowed(0, 4) and DM.ClassAllowed(8, 4) and not DM.ClassAllowed(8, 1) and DM.ClassAllowed(8, nil), "Klassenmaske falsch")
+
+        WeintCodex.DungeonMinimap = nil
+        WeintCodex.DungeonQuestPins = { [36] = { { 1, 0.6, 0.6, 102, "Abgabe", {}, { 9101 }, {} } } }
+        WeintCodex.DungeonBossQuests = { the_deadmines = {
+            rhahkzor = { { 9101, "k", 0, "", 0, 0 }, { 9102, "k", 0, "h", 0, 0 } },
+            sneeds_shredder = { { 9103, "i", 0, "", 0, 0 }, { 9104, "n", 0, "", 256, 0 } },
+            miner_johnson = { { 9105, "k", 0, "", 0, 0 } },
+        } }
+        local inLog, complete, objs = { [9101] = true, [9102] = true, [9104] = true, [9105] = true }, {}, {}
+        _G.C_QuestLog = {
+            IsQuestFlaggedCompleted = function() return false end,
+            GetLogIndexForQuestID = function(id) return inLog[id] and 1 or nil end,
+            IsComplete = function(id) return complete[id] == true end,
+            GetTitleForQuestID = function(id) return "Quest " .. id end,
+            GetQuestObjectives = function(id) return objs[id] or {} end,
+        }
+        _G.UnitFactionGroup = function() return "Alliance" end
+        _G.UnitClass = function() return "Krieger", "WARRIOR", 1 end
+        _G.WorldMapFrame = _G.WorldMapFrame or CreateFrame("Frame", "WorldMapFrame", UIParent)
+        _G.IsInInstance = function() return true, "party" end
+        _G.GetInstanceInfo = function() return "Deadmines", "party", 1, "", 5, 0, false, 36 end
+        DM.floorOf[36] = 1
+        assert(DM.Refresh() == true, "Karte nicht gezeigt")
+        DM.view.page:SetSize(1002, 668)
+        DM.PlacePins()
+        local function PinOf(boss)
+            for _, b in ipairs(DM.pinList) do if b:IsShown() and b.boss == boss then return b end end
+        end
+        -- Rhahk'zor: 9101 im Log (Allianz) -> Marke; 9102 nur Horde -> nicht.
+        local r = PinOf("rhahkzor")
+        assert(r and r.qmark == "active" and #r.quests == 1 and r.quests[1].id == 9101, "Questmarke Rhahk'zor falsch")
+        assert(r.qbadge:IsShown() and r.qtext:GetText() == "!", "Marke nicht sichtbar")
+        -- Schredder: 9103 nicht im Log und nicht im Journal des Dungeons -> stumm;
+        -- 9104 nur fuer Priester (Maske 256) -> stumm.
+        local sh = PinOf("sneeds_shredder")
+        assert(sh and sh.qmark == false and #sh.quests == 0 and not sh.qbadge:IsShown(), "fremde Quest am Schredder: " .. tostring(sh and sh.qmark))
+        -- Ziel schon erfuellt: Marke weg, Quest bleibt im Tooltip.
+        local bossName = DM.Boss("the_deadmines", "miner_johnson").name
+        objs[9105] = { { text = bossName .. " getötet: 1/1", finished = true } }
+        DM.PlacePins()
+        local mj = PinOf("miner_johnson")
+        assert(mj.qmark == false and #mj.quests == 1 and mj.quests[1].objDone == true, "erfuelltes Ziel noch markiert")
+        -- Liste: Quests im Log, die zu diesem Dungeon gehoeren (Boss oder Abgabe).
+        local list = DM.HereQuests(36)
+        local ids = {}
+        for _, q in ipairs(list) do ids[q.id] = q end
+        assert(ids[9101] and ids[9105] and not ids[9102] and not ids[9103] and not ids[9104], "Liste falsch")
+        assert(#ids[9101].places == 2, "9101: Boss und Abgabe erwartet, " .. #ids[9101].places)
+        assert(DM.view.qpanel:IsShown() and DM.view.qpanel.rows[1]:IsShown(), "Liste nicht gezeigt")
+        assert(DM.WhereText(ids[9101], 2):find(DM.Boss("the_deadmines", "rhahkzor").name, 1, true), "Ort fehlt im Text")
+        -- Klick: Ebene stimmt, Aufleuchten an der Stelle.
+        assert(DM.GoToQuest(ids[9101]) == true and DM.view.flash:IsShown(), "kein Aufleuchten")
+        DM.FlashStep(5)
+        assert(not DM.view.flash:IsShown(), "Aufleuchten endet nicht")
+        -- Schalter aus: keine Marke, keine Liste.
+        K.Set("comfort", "dungeonQuests", false)
+        DM.PlacePins()
+        assert(PinOf("rhahkzor").qmark == false and not DM.view.qpanel:IsShown(), "Marken trotz Schalter aus")
+        K.Set("comfort", "dungeonQuests", true)
+        -- Statue (data/dungeonmarks) im wiederverwendeten Punkt: keine Marke.
+        local pin = DM.pinList[1]
+        DM.MarkBossPin(pin, nil, nil)
+        assert(pin.qmark == false and not pin.qbadge:IsShown(), "Marke an fremdem Punkt")
+    end)
+    WeintCodex.UIDungeonMap.floorOf[36] = nil
+    _G.IsInInstance, _G.GetInstanceInfo, _G.WorldMapFrame, _G.C_QuestLog, _G.UnitFactionGroup, _G.UnitClass = oII, oGI, oWM, oQL, oFac, oCls
+    WeintCodex.DungeonMinimap, WeintCodex.DungeonQuestPins, WeintCodex.DungeonBossQuests = oMini, oPins, oBQ
+    if WeintCodex.UIDungeonMap.view then WeintCodex.UIDungeonMap.view:Hide() end
+    Check(ok, "Dungeonkarten: Bosse mit Quests markiert, Liste deiner Quests hier" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.28.0 (Wunsch: "wenn man eine Dungeon betritt, die Questverfolgung
+-- deaktiviert ... waehlt man innerhalb eine Quest an, eine Meldung, dass die
+-- Standortermittlung ggf. fehlerhaft ist"): aus beim Betreten, nie im Kampf,
+-- nie SetSuperTrackedQuestID; Hinweis einmal je Quest.
+do
+    local oII, oGI, oST, oIC, oRN, oGT = _G.IsInInstance, _G.GetInstanceInfo, _G.C_SuperTrack, _G.InCombatLockdown, _G.RaidNotice_AddMessage, _G.GetTime
+    local ok, err = pcall(function()
+        local DM = WeintCodex.UIDungeonMap
+        local tracked, cleared, setQ, notes, now, fight = 77, 0, 0, {}, 100, false
+        _G.C_SuperTrack = {
+            GetSuperTrackedQuestID = function() return tracked end,
+            ClearAllSuperTracked = function() cleared = cleared + 1 tracked = 0 end,
+            SetSuperTrackedQuestID = function() setQ = setQ + 1 end,
+        }
+        _G.InCombatLockdown = function() return fight end
+        _G.RaidNotice_AddMessage = function(_, text) notes[#notes + 1] = text end
+        _G.RaidWarningFrame = _G.RaidWarningFrame or CreateFrame("Frame")
+        _G.GetTime = function() return now end
+        local inside = false
+        _G.IsInInstance = function() if inside then return true, "party" end return false, "none" end
+        _G.GetInstanceInfo = function() return "Deadmines", "party", 1, "", 5, 0, false, 36 end
+        local ev = DM.trackEvents:GetScript("OnEvent")
+        DM.track.inside, DM.track.inst = false, nil
+        -- Draussen: nichts.
+        ev(DM.trackEvents, "PLAYER_ENTERING_WORLD")
+        assert(cleared == 0 and #notes == 0, "draussen ausgeschaltet")
+        -- Betreten: aus, mit Hinweis.
+        inside = true
+        ev(DM.trackEvents, "PLAYER_ENTERING_WORLD")
+        assert(cleared == 1 and tracked == 0 and #notes == 1, "beim Betreten nicht aus: " .. cleared)
+        -- Gleich danach stellt das Spiel die alte Verfolgung her: wieder aus, kein Warnhinweis.
+        now = now + 2
+        tracked = 77
+        ev(DM.trackEvents, "SUPER_TRACKING_CHANGED")
+        assert(cleared == 2 and #notes == 1, "Wiederherstellung des Spiels nicht aus (oder doppelt gemeldet)")
+        -- Spaeter waehlt der Spieler eine Quest: Hinweis, die Wahl bleibt.
+        now = now + 30
+        tracked = 88
+        ev(DM.trackEvents, "SUPER_TRACKING_CHANGED")
+        assert(cleared == 2 and tracked == 88 and #notes == 2 and notes[2]:find("fehlerhaft", 1, true), "kein Hinweis bei eigener Wahl")
+        -- Dieselbe Quest noch einmal: kein zweiter Hinweis.
+        tracked = 0
+        ev(DM.trackEvents, "SUPER_TRACKING_CHANGED")
+        tracked = 88
+        ev(DM.trackEvents, "SUPER_TRACKING_CHANGED")
+        assert(#notes == 2, "Hinweis doppelt")
+        -- Wechsel des Gebiets in derselben Instanz: nichts.
+        ev(DM.trackEvents, "ZONE_CHANGED_NEW_AREA")
+        assert(cleared == 2, "beim Gebietswechsel aus")
+        -- Raus und im Kampf wieder rein: erst nach dem Kampf aus.
+        inside = false
+        ev(DM.trackEvents, "ZONE_CHANGED_NEW_AREA")
+        assert(DM.track.inside == false, "Verlassen nicht erkannt")
+        fight, inside, now = true, true, now + 60
+        ev(DM.trackEvents, "PLAYER_ENTERING_WORLD")
+        assert(cleared == 2 and DM.track.pending == true, "im Kampf ausgeschaltet")
+        fight = false
+        DM.UntrackOnEnter()
+        assert(cleared == 3, "nach dem Kampf nicht aus")
+        -- Schalter aus: Verfolgung bleibt, aber der Hinweis kommt trotzdem.
+        inside = false
+        ev(DM.trackEvents, "ZONE_CHANGED_NEW_AREA")
+        K.Set("comfort", "dungeonUntrack", false)
+        tracked, inside, now = 55, true, now + 60
+        ev(DM.trackEvents, "PLAYER_ENTERING_WORLD")
+        assert(cleared == 3 and tracked == 55, "Schalter aus, trotzdem aus")
+        tracked = 56
+        ev(DM.trackEvents, "SUPER_TRACKING_CHANGED")
+        assert(notes[#notes]:find("fehlerhaft", 1, true), "Hinweis fehlt bei Schalter aus")
+        K.Set("comfort", "dungeonUntrack", true)
+        assert(setQ == 0, "SetSuperTrackedQuestID aufgerufen")
+    end)
+    WeintCodex.UIDungeonMap.track.inside, WeintCodex.UIDungeonMap.track.inst = false, nil
+    _G.IsInInstance, _G.GetInstanceInfo, _G.C_SuperTrack, _G.InCombatLockdown, _G.RaidNotice_AddMessage, _G.GetTime = oII, oGI, oST, oIC, oRN, oGT
+    Check(ok, "Dungeonkarten: Questverfolgung im Dungeon aus, Hinweis bei eigener Wahl" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.11.0: Lageplan aus den Minikarten-Bildern des Spiels (ui/dungeonmm.lua).
 do
     local oII, oGI, oWM, oMini = _G.IsInInstance, _G.GetInstanceInfo, _G.WorldMapFrame, WeintCodex.DungeonMinimap

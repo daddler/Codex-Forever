@@ -1418,3 +1418,65 @@ Neu eingefärbt bei `QUEST_LOG_UPDATE`/`QUEST_ACCEPTED`/`QUEST_TURNED_IN`/
 `QUEST_REMOVED`, nur bei offener Karte. Schalter `dungeonQuests`
 (Feineinstellungen, ab Werk an). Ziele, die Beute von Gegnern oder Truhen
 sind („Pitted Iron Chest“), führt Naowh nicht – dafür gibt es keinen Punkt.
+
+## Questziele an den Bossen, „Deine Quests hier“ (1.1.28.0)
+
+Wunsch: „Die Dungeonkarten müssen DEFINITIV besser … wenn man eine Quest für
+die Dungeon hat, auf der Karte erkennen, wo man die Quest machen muss – wie im
+DungeonJournal … Codex soll qualitativ gleichgestellt, wenn nicht besser sein.“
+
+**Welche Quest braucht welchen Boss:** `data/dungeonbossquests.lua`, erzeugt
+von `.github/scripts/import_dungeonbossquests.py`, Art `community`:
+`DungeonBossQuests[Dungeon][Boss] = { { Quest, Art, Gegenstand, Fraktion,
+Klassen, ab Stufe } }`. Zwei Quellen, nur Tatsachen: `data/questdb.lua`
+(Ziel-NPCs, Feld 10; verlangte Gegenstände, Feld 12, mit den NPCs, die sie
+fallen lassen, Abschnitt `i`) und Naowh Forever `Data/BossQuests.lua` (nur die
+Zuordnung NPC → Quests, für Forever-Quests, die die Questdatenbank ohne Ziel
+führt). Boss = NPC aus `data/boss_ids_nf.lua`. Stand: 395 Verknüpfungen an 147
+Bossen in 29 Dungeons, 21 davon nur aus Naowh. Art `k` = Ziel, `i` = Beute
+(Name vom Client), `n` = gebraucht, wie sagt die Quelle nicht.
+
+**Anzeige (`DM.MarkBossPin`, `DM.BossQuests`):** Stand nur vom Client
+(`DungeonPages.QuestState`). Blauer Ring + blaue Marke (Zahl, wenn mehrere):
+eine Quest im Log braucht diesen Boss noch. Graue Marke „!“: eine Quest
+**dieses** Dungeons (Journal), die du annehmen kannst. Keine Marke: erledigt,
+Ziel schon erfüllt (Questziel des Clients nennt den Boss/Gegenstand und ist
+`finished`), andere Fraktion (Rassenmaske) oder Klasse (Klassenmaske, Bit
+Klasse − 1), und Quests fremder Dungeons, die nicht im Log stehen – sonst
+trügen viele Bosse Abzeichen- und Rufquests. Tooltip: Quest, Stand, wie
+(Ziel/Beute: Name), Ziele des Clients mit Fortschritt.
+
+**„Deine Quests hier“ (`DM.HereQuests`, `DM.FillQuestPanel`):** oben links auf
+der Karte jede Quest im Log, die zu dieser Instanz gehört (Boss-Verknüpfung,
+Abgabe/„hier tun“ aus `DungeonQuestPins`, oder im Journal des Dungeons), mit
+Stand, Orten und Zielen im Tooltip; Klick wechselt auf die Ebene des ersten
+offenen Orts und lässt ihn aufleuchten (`DM.GoToQuest`, `DM.FlashStep` im
+`OnUpdate` der Karte, ohne Tabellen je Bild). Einklappbar für die Sitzung.
+
+**Grenze, ehrlich:** Gegner, die keine Bosse sind, haben in keiner Quelle eine
+Lage im Dungeon (die Questdatenbank kennt ihre Spawns nur in der Welt). Ziele
+wie „töte 10 Defias“ oder Beute von Trash stehen deshalb in der Liste mit „Ort
+im Dungeon nicht bekannt“ – nie mit einem geratenen Punkt.
+
+## Questverfolgung im Dungeon (1.1.28.0)
+
+Wunsch: „wenn man eine Dungeon betritt, die Questverfolgung deaktiviert …
+Wählt man innerhalb einer Dungeon eine Quest an, dann sollte eine Meldung
+kommen, dass die Standortermittlung ggf. fehlerhaft ist. Das ist wichtig.“
+
+`ui/dungeonmap.lua`, Abschnitt *Questverfolgung in Dungeons*: beim Wechsel in
+einen Dungeon/Schlachtzug (`IsInInstance` = party/raid, andere Instanznummer)
+schaltet `DM.UntrackOnEnter` die verfolgte Quest aus – `ClearAllSuperTracked`
+über `DP.Quiet`, wie der Knopf „Verfolgung aus“; im Kampf erst danach
+(`K.AfterCombat`). Meldung einmal je Besuch. Stellt das Spiel die alte
+Verfolgung in den ersten `DM.ENTER_GRACE` Sekunden selbst wieder her, geht sie
+wieder aus. Danach gilt eine neue verfolgte Quest als Wahl des Spielers: sie
+bleibt, und es kommt (Mitte + Chat, einmal je Quest und Besuch) der Hinweis,
+dass die eigene Lage ggf. fehlerhaft ist – `ui/dungeonpos.lua` misst nicht,
+solange eine Quest verfolgt wird. Beim Verlassen kommt **nichts** zurück: das
+ginge nur mit `SetSuperTrackedQuestID`, und das ist seit 6.6.0.1 verboten.
+Nimmt man drinnen eine Quest an und das Spiel verfolgt sie von selbst, kommt
+derselbe Hinweis – unterscheiden lässt sich das nicht. Schalter
+`dungeonUntrack` (Seite „Karte“, ab Werk an); der Hinweis kommt auch bei
+ausgeschaltetem Schalter. „Weltkarte verschiebbar“ steht dafür seit 1.1.28.0
+unter „Erweitert“ (höchstens 15 sichtbare Einstellungen).

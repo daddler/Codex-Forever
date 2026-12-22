@@ -395,9 +395,19 @@ local function Pin(i)
     b.num = K.NewText(b, 11)
     b.num:SetPoint("CENTER", b, "CENTER", 0, 0)
     b.num:SetTextColor(gold[1], gold[2], gold[3], 1)
+    -- 1.1.28.0: Questmarke oben links - dieser Boss steht in einer Quest.
+    b.qbadge = b:CreateTexture(nil, "OVERLAY", nil, 2)
+    b.qbadge:SetTexture(K.MEDIA .. "disc_hd")
+    b.qbadge:SetSize(16, 16)
+    b.qbadge:SetPoint("TOPLEFT", b, "TOPLEFT", -4, 4)
+    b.qbadge:Hide()
+    b.qtext = K.NewText(b, 11)
+    b.qtext:SetPoint("CENTER", b.qbadge, "CENTER", 0, 0)
+    b.qtext:Hide()
     b:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(self.label or "?", 1, 1, 1)
+        if self.quests and #self.quests > 0 then DM.QuestTipLines(GameTooltip, self.quests) end
         if self.origin then GameTooltip:AddLine(self.origin, 0.6, 0.6, 0.65) end
         GameTooltip:AddLine("Rechtsklick: im Codex öffnen", 0.7, 0.7, 0.75)
         GameTooltip:Show()
@@ -468,6 +478,7 @@ function DM.PlacePins()
             b.num:SetText(boss.order and tostring(boss.order) or "")
             b.num:SetShown(scale >= 0.7)
             b.badge:SetShown(art and boss.order ~= nil and scale >= 0.7 or false)
+            DM.MarkBossPin(b, p[1], p[2])
             b:SetFrameLevel((K.Plain(view.page:GetFrameLevel()) or 1) + 5)
             b:SetShown(b.x ~= nil)
         end
@@ -493,12 +504,14 @@ function DM.PlacePins()
             b:ClearAllPoints()
             b:SetPoint("CENTER", view.page, "TOPLEFT", b.x, b.y)
             b.dungeon, b.boss, b.label = m[1], m[2], m[7]
+            DM.MarkBossPin(b, nil, nil)
             b.origin = "Reihenfolge von Spielern gesammelt · Lage nur ungefähr"
             b:SetFrameLevel((K.Plain(view.page:GetFrameLevel()) or 1) + 6)
             b:Show()
         end
     end
     if DM.PlaceQuestPins then pcall(DM.PlaceQuestPins) end
+    if DM.FillQuestPanel then pcall(DM.FillQuestPanel) end
     return n
 end
 
@@ -588,6 +601,268 @@ function DM.QuestPinState(p, fac)
     end
     if #rows == 0 then return nil end
     return { art = best, rows = rows }
+end
+
+--------------------------------------------------
+-- Quests an den Bossen (1.1.28.0)
+--------------------------------------------------
+-- Wunsch: "wenn man eine Quest fuer die Dungeon hat, dann auf der Karte
+-- erkennen, wo man die Quest machen muss - wie im DungeonJournal". Welche
+-- Quest einen Boss braucht (Ziel oder Beute): data/dungeonbossquests.lua,
+-- von Spielern gesammelt. Ob sie gerade ansteht, sagt nur der Client:
+--   blau  Ring und Marke: eine Quest im Questlog braucht diesen Boss noch
+--         (Zahl = wie viele)
+--   grau  Marke "!": eine Quest dieses Dungeons, die du annehmen kannst
+--   nichts: erledigt, fuer diesen Boss schon erfuellt, andere Fraktion oder
+--         Klasse - und Quests, die nicht zum Dungeon gehoeren und nicht im
+--         Log stehen (sonst truege jeder Geissel-Boss Abzeichen-Quests).
+DM.BOSS_QUEST_RANK = { active = 1, ready = 2, open = 3, later = 4 }
+
+local function ClassId()
+    local f = _G.UnitClass
+    if type(f) ~= "function" then return nil end
+    local ok, _, _, cid = pcall(f, "player")
+    cid = ok and K.Plain(cid) or nil
+    return (type(cid) == "number" and cid > 0) and cid or nil
+end
+-- Klassenmaske des Spiels: Bit (Klasse - 1). 0 = alle; Klasse unbekannt: alle.
+function DM.ClassAllowed(mask, cid)
+    if type(mask) ~= "number" or mask <= 0 or not cid then return true end
+    return math.floor(mask / 2 ^ (cid - 1)) % 2 == 1
+end
+
+local journalSet = {}
+local function InJournal(dungeonId, id)
+    local set = journalSet[dungeonId]
+    if not set then
+        set = {}
+        local J = WeintCodex.DungeonJournal
+        for _, q in ipairs(J and J.Quests and J.Quests(dungeonId) or {}) do set[q.id] = true end
+        journalSet[dungeonId] = set
+    end
+    return set[id] == true
+end
+
+local function ItemName(id)
+    if type(id) ~= "number" or id <= 0 then return nil end
+    local ci = _G.C_Item
+    local fn = ci and ci.GetItemNameByID or _G.GetItemInfo
+    if type(fn) ~= "function" then return nil end
+    local ok, n = pcall(fn, id)
+    n = ok and K.Plain(n) or nil
+    return (type(n) == "string" and n ~= "") and n or nil
+end
+DM.ItemName = ItemName
+
+-- Ziele einer Quest vom Client: { { text, fertig }, ... } oder nil.
+function DM.Objectives(id)
+    local ql = _G.C_QuestLog
+    if not (ql and ql.GetQuestObjectives) then return nil end
+    local ok, objs = pcall(ql.GetQuestObjectives, id)
+    if not ok or type(objs) ~= "table" then return nil end
+    local out = {}
+    for _, o in ipairs(objs) do
+        local t = type(o) == "table" and K.Plain(o.text) or nil
+        if type(t) == "string" and t ~= "" then
+            local fin = K.Plain(o.finished)
+            out[#out + 1] = { t, fin == true }
+        end
+    end
+    return out
+end
+
+-- Ist das Ziel, das zu `needle` (Name des Bosses oder Gegenstands) gehoert,
+-- schon erfuellt? true/false, nil = kein Ziel nennt den Namen.
+function DM.ObjectiveDone(id, needle)
+    if type(needle) ~= "string" or needle == "" then return nil end
+    for _, o in ipairs(DM.Objectives(id) or {}) do
+        if string.find(o[1], needle, 1, true) then return o[2] end
+    end
+    return nil
+end
+
+-- Quests, die diesen Boss brauchen, mit Stand: { { id, how, item, state, objDone }, ... }.
+function DM.BossQuests(dungeonId, bossId)
+    local all = WeintCodex.DungeonBossQuests
+    local list = dungeonId and type(all) == "table" and all[dungeonId] and all[dungeonId][bossId]
+    if not list then return {} end
+    local DP = WeintCodex.DungeonPages
+    local State = DP and DP.QuestState
+    if type(State) ~= "function" then return {} end
+    local fac, cid = Faction(), ClassId()
+    local boss = DM.Boss(dungeonId, bossId)
+    local out = {}
+    for _, r in ipairs(list) do
+        if (r[4] == "" or not fac or r[4] == fac) and DM.ClassAllowed(r[5], cid) then
+            local st = State({ id = r[1], requires = r[6] })
+            if st == "active" or st == "ready"
+               or ((st == "open" or st == "later") and InJournal(dungeonId, r[1])) then
+                local q = { id = r[1], how = r[2], item = r[3], state = st }
+                if st == "active" then
+                    q.objDone = DM.ObjectiveDone(r[1], r[2] == "i" and ItemName(r[3]) or (boss and boss.name))
+                end
+                out[#out + 1] = q
+            end
+        end
+    end
+    table.sort(out, function(a, b)
+        local x, y = DM.BOSS_QUEST_RANK[a.state] or 9, DM.BOSS_QUEST_RANK[b.state] or 9
+        if x ~= y then return x < y end
+        return a.id < b.id
+    end)
+    return out
+end
+
+-- Questmarke an einen Bosspunkt (oder weg). Rueckgabe: "active", "open" oder
+-- nil; am Punkt steht false fuer "keine" (nil fiele auf den Rahmen durch).
+function DM.MarkBossPin(b, dungeonId, bossId)
+    local qs = (dungeonId and K.Get(KEY, "dungeonQuests") ~= false) and DM.BossQuests(dungeonId, bossId) or {}
+    b.quests = qs
+    local active, open = 0, 0
+    for _, q in ipairs(qs) do
+        if q.state == "active" and q.objDone ~= true then active = active + 1
+        elseif q.state == "open" then open = open + 1 end
+    end
+    local gold = (WeintCodex.GameColors or {}).frameAccent or { 0.76, 0.64, 0.44, 1 }
+    local dark = C.surface0 or C.surface1
+    b.qmark = false
+    if active > 0 then
+        local col = C.blueBright or C.textBright
+        b.ring:SetVertexColor(col[1], col[2], col[3], 1)
+        b.qbadge:SetVertexColor(col[1], col[2], col[3], 1)
+        b.qtext:SetText(active > 1 and tostring(active) or "!")
+        b.qtext:SetTextColor(dark[1], dark[2], dark[3], 1)
+        b.qmark = "active"
+    elseif open > 0 then
+        b.ring:SetVertexColor(gold[1], gold[2], gold[3], 1)
+        local col = C.textMuted or C.textNormal
+        b.qbadge:SetVertexColor(col[1], col[2], col[3], 0.9)
+        b.qtext:SetText("!")
+        b.qtext:SetTextColor(dark[1], dark[2], dark[3], 1)
+        b.qmark = "open"
+    else
+        b.ring:SetVertexColor(gold[1], gold[2], gold[3], 1)
+    end
+    b.qbadge:SetShown(b.qmark ~= false)
+    b.qtext:SetShown(b.qmark ~= false)
+    return b.qmark or nil
+end
+
+local HOW_TEXT = { k = "Ziel der Quest", n = "Für die Quest gebraucht" }
+function DM.HowText(q)
+    if q.how == "i" then
+        local n = ItemName(q.item)
+        return n and ("Beute: " .. n) or "Beute für die Quest"
+    end
+    return HOW_TEXT[q.how] or "Für die Quest gebraucht"
+end
+
+-- Zeilen im Tooltip eines Bosspunkts.
+function DM.QuestTipLines(gt, quests)
+    local Q = (WeintCodex.DungeonPages or {}).QUEST_STATE or {}
+    local n, m, ok = C.textNormal, C.textMuted, C.success or C.textNormal
+    local J = WeintCodex.DungeonJournal
+    for _, q in ipairs(quests) do
+        local title = QuestTitle(q.id) or (J and J.QuestName and J.QuestName(q.id)) or ("Quest " .. q.id)
+        local info = Q[q.state]
+        local word = info and info.text or "Status unbekannt"
+        if q.state == "later" then word = "Stufe zu niedrig" end
+        if q.state == "active" and q.objDone == true then word = "Hier erledigt" end
+        local col = info and C[info.color] or m
+        gt:AddDoubleLine("Quest: „" .. title .. "“", word, n[1], n[2], n[3], col[1], col[2], col[3])
+        gt:AddLine("   " .. DM.HowText(q), m[1], m[2], m[3])
+        if q.state == "active" then
+            for i, o in ipairs(DM.Objectives(q.id) or {}) do
+                if i > 4 then break end
+                local c = o[2] and ok or n
+                gt:AddLine("   · " .. o[1], c[1], c[2], c[3])
+            end
+        end
+    end
+end
+
+-- Codex-Dungeon einer Instanz (ueber die Bosspunkte) oder nil.
+function DM.DungeonOf(inst)
+    for _, p in ipairs(type(WeintCodex.DungeonPins) == "table" and WeintCodex.DungeonPins[inst] or {}) do
+        local D = WeintCodex.DungeonData
+        if D and D.Get and D.Get(p[1]) then return p[1] end
+    end
+    return nil
+end
+
+-- Deine Quests in dieser Instanz, mit allen bekannten Orten:
+-- { { id, state, title, places = { { floor, x, y, label, how, item, done }, ... } }, ... }
+-- Nur Quests im Questlog. Ein Ort nur, wo der Bestand ihn kennt - Gegner
+-- ohne Bosspunkt stehen im Dungeon verteilt, ohne Lage (places leer).
+function DM.HereQuests(inst)
+    local DP = WeintCodex.DungeonPages
+    local State = DP and DP.QuestState
+    if type(State) ~= "function" then return {} end
+    local byId, list = {}, {}
+    local function Row(id, st)
+        local r = byId[id]
+        if not r then
+            r = { id = id, state = st, places = {} }
+            byId[id] = r
+            list[#list + 1] = r
+        end
+        return r
+    end
+    for _, p in ipairs(type(WeintCodex.DungeonPins) == "table" and WeintCodex.DungeonPins[inst] or {}) do
+        local boss = DM.Boss(p[1], p[2])
+        for _, q in ipairs(boss and DM.BossQuests(p[1], p[2]) or {}) do
+            if q.state == "active" or q.state == "ready" then
+                local r = Row(q.id, q.state)
+                r.places[#r.places + 1] = { floor = p[3], x = p[4], y = p[5], label = boss.name,
+                                            how = q.how, item = q.item, done = q.objDone == true }
+            end
+        end
+    end
+    local fac = Faction()
+    for _, p in ipairs(type(WeintCodex.DungeonQuestPins) == "table" and WeintCodex.DungeonQuestPins[inst] or {}) do
+        for _, role in ipairs({ { p[7], "turnin" }, { p[8], "use" } }) do
+            for _, id in ipairs(DM.QuestIds(role[1], fac)) do
+                local st = State({ id = id })
+                if st == "active" or st == "ready" then
+                    local r = Row(id, st)
+                    r.places[#r.places + 1] = { floor = p[1], x = p[2], y = p[3], label = p[5], how = role[2] }
+                end
+            end
+        end
+    end
+    local did = DM.DungeonOf(inst)
+    local J = WeintCodex.DungeonJournal
+    for _, q in ipairs((did and J and J.Quests) and J.Quests(did) or {}) do
+        local st = State(q)
+        if st == "active" or st == "ready" then Row(q.id, st) end
+    end
+    for _, r in ipairs(list) do
+        r.title = QuestTitle(r.id) or (J and J.QuestName and J.QuestName(r.id)) or ("Quest " .. r.id)
+    end
+    table.sort(list, function(a, b)
+        if a.state ~= b.state then return a.state == "active" end
+        return a.title < b.title
+    end)
+    return list
+end
+
+-- Zweite Zeile einer Quest in der Liste: wo.
+function DM.WhereText(r, floors)
+    if #r.places == 0 then
+        return r.state == "ready" and "Fertig – abgeben" or "Ort im Dungeon nicht bekannt"
+    end
+    local parts, seen = {}, {}
+    for _, pl in ipairs(r.places) do
+        local key = pl.label .. "|" .. tostring(pl.floor)
+        if not seen[key] then
+            seen[key] = true
+            local t = pl.how == "turnin" and ("Abgabe: " .. pl.label) or (pl.how == "use" and ("Hier tun: " .. pl.label) or pl.label)
+            if pl.done then t = t .. " – erledigt" end
+            if (floors or 1) > 1 and pl.floor and pl.floor > 0 then t = t .. " (Ebene " .. pl.floor .. ")" end
+            parts[#parts + 1] = t
+        end
+    end
+    return table.concat(parts, ", ")
 end
 
 local ROLE_ORDER = { beginnt = 1, beendet = 2, benutzen = 3 }
@@ -698,7 +973,8 @@ for _, e in ipairs({ "QUEST_LOG_UPDATE", "QUEST_TURNED_IN", "QUEST_ACCEPTED", "Q
     pcall(questEv.RegisterEvent, questEv, e)
 end
 questEv:SetScript("OnEvent", function()
-    if view and view:IsShown() then pcall(DM.PlaceQuestPins) end
+    -- 1.1.28.0: auch die Questmarken an den Bossen und die Liste.
+    if view and view:IsShown() then pcall(DM.PlacePins) end
 end)
 
 -- Eigene Lage auf der gezeigten Ebene: misst (ui/dungeonpos.lua) und setzt
@@ -901,6 +1177,272 @@ function DM.Untrack()
     return true
 end
 
+--------------------------------------------------
+-- Questverfolgung in Dungeons (1.1.28.0)
+--------------------------------------------------
+-- Wunsch: "wenn man eine Dungeon betritt, die Questverfolgung deaktiviert.
+-- Zwar hat man noch die Quests in der Liste auf der rechten Seite, aber
+-- keine aktive Verfolgung. Waehlt man innerhalb einer Dungeon eine Quest
+-- an, dann sollte eine Meldung kommen, dass die Standortermittlung ggf.
+-- fehlerhaft ist. Das ist wichtig."
+-- Warum: solange das Spiel eine Quest verfolgt, misst ui/dungeonpos.lua
+-- nicht (sie kaeme nur mit SetSuperTrackedQuestID zurueck - verboten seit
+-- 6.6.0.1), und der Pfeil des Spiels zeigt in Instanzen oft durch Waende.
+--   * Beim Betreten eines Dungeons oder Schlachtzugs: ClearAllSuperTracked
+--     ueber DP.Quiet - dasselbe wie der Knopf "Verfolgung aus". Nie im
+--     Kampf (dann nach dem Kampf). Die Questliste bleibt, wie sie ist.
+--   * Wird drinnen eine Quest angewaehlt: Meldung in der Mitte und im Chat,
+--     einmal je Quest und Besuch. Die Wahl bleibt - der Spieler hat sie
+--     getroffen. Kurz nach dem Betreten setzt das Spiel die alte Verfolgung
+--     manchmal selbst wieder: das gilt nicht als Wahl, sie geht wieder aus.
+--   * Beim Verlassen kommt nichts zurueck (dafuer braeuchte es eben
+--     SetSuperTrackedQuestID); die Meldung sagt das.
+-- Schalter "Questverfolgung im Dungeon aus" auf der Seite "Karte".
+DM.ENTER_GRACE = 6      -- s nach dem Betreten: neue Verfolgung kam vom Spiel
+DM.OWN_GRACE = 1        -- s nach eigenem Ausschalten: Ereignisse sind unsere
+
+local track = { inside = false, inst = nil, since = 0, own = 0, warned = {}, pending = false }
+DM.track = track
+
+local function Now()
+    local f = _G.GetTime
+    local t = type(f) == "function" and K.Plain(f()) or nil
+    return type(t) == "number" and t or 0
+end
+DM.Now = Now
+
+-- In einem Dungeon oder Schlachtzug? (true/false), Instanznummer.
+function DM.InDungeon()
+    local f = _G.IsInInstance
+    if type(f) ~= "function" then return false, nil end
+    local ok, inside, kind = pcall(f)
+    inside, kind = ok and K.Plain(inside), ok and K.Plain(kind)
+    if not (inside == true and (kind == "party" or kind == "raid")) then return false, nil end
+    local DPm = WeintCodex.UIDungeonPos
+    local inst = DPm and DPm.HereInst and DPm.HereInst() or nil
+    return true, inst
+end
+
+function DM.TrackedQuest()
+    local st = _G.C_SuperTrack
+    if not (st and st.GetSuperTrackedQuestID) then return nil end
+    local ok, q = pcall(st.GetSuperTrackedQuestID)
+    q = ok and K.Plain(q) or nil
+    return (type(q) == "number" and q > 0) and q or nil
+end
+
+local function Say(head, text, color)
+    local col = color or C.gold or C.textBright
+    if _G.RaidNotice_AddMessage and _G.RaidWarningFrame then
+        pcall(_G.RaidNotice_AddMessage, _G.RaidWarningFrame, head, { r = col[1], g = col[2], b = col[3] })
+    end
+    print(WeintCodex.ColorText("accent", "[WeintCodex]") .. " " .. text)
+end
+DM.Say = Say
+
+-- Verfolgung beim Betreten ausschalten (nach dem Kampf, wenn noetig).
+function DM.UntrackOnEnter()
+    track.pending = false
+    if not track.inside or K.Get(KEY, "dungeonUntrack") == false then return false end
+    local q = DM.TrackedQuest()
+    if not q then return false end
+    if K.InCombat() then
+        track.pending = true
+        K.AfterCombat(DM.UntrackOnEnter)
+        return false
+    end
+    track.own = Now()
+    if not DM.Untrack() then return false end
+    track.last = nil
+    -- Die Meldung einmal je Besuch (das Spiel stellt beim Laden manchmal nach).
+    if track.told then return true end
+    track.told = true
+    local title = QuestTitle(q)
+    Say("Questverfolgung im Dungeon aus",
+        "Questverfolgung im Dungeon ausgeschaltet" .. (title and (" („" .. title .. "“)") or "")
+        .. ". Deine Quests bleiben in der Liste; welche hier etwas brauchen, zeigt die Karte (M). "
+        .. "Nach dem Dungeon wählst du die Quest wieder selbst an.")
+    return true
+end
+
+-- Ein Wechsel der Verfolgung: drinnen und eine Quest -> Hinweis.
+function DM.OnSuperTrack()
+    if not track.inside then return end
+    local q = DM.TrackedQuest()
+    if not q then track.last = nil return end
+    if q == track.last then return end
+    track.last = q
+    local now = Now()
+    if now - track.own < DM.OWN_GRACE then return end
+    if now - track.since < DM.ENTER_GRACE and K.Get(KEY, "dungeonUntrack") ~= false then
+        -- Das Spiel stellt beim Laden die alte Verfolgung wieder her.
+        DM.UntrackOnEnter()
+        return
+    end
+    if track.warned[q] then return end
+    track.warned[q] = true
+    local title = QuestTitle(q)
+    Say("Questverfolgung im Dungeon – Standort ggf. fehlerhaft",
+        "Du verfolgst im Dungeon " .. (title and ("„" .. title .. "“") or "eine Quest")
+        .. ". Solange eine Quest verfolgt wird, kann WeintCodex deinen Standort auf der Dungeonkarte "
+        .. "nicht ermitteln – und der Pfeil des Spiels zeigt in Instanzen oft durch Wände. "
+        .. "„Verfolgung aus“ auf der Karte (M) schaltet sie wieder aus.",
+        C.warningBright or C.gold)
+end
+
+-- Betreten/Verlassen: nur beim Wechsel handeln.
+function DM.CheckInstance()
+    local inside, inst = DM.InDungeon()
+    if inside and (not track.inside or inst ~= track.inst) then
+        track.inside, track.inst, track.since = true, inst, Now()
+        track.warned, track.last, track.told = {}, DM.TrackedQuest(), false
+        DM.UntrackOnEnter()
+    elseif not inside and track.inside then
+        track.inside, track.inst, track.last, track.pending = false, nil, nil, false
+    end
+end
+
+local trackEv = CreateFrame("Frame")
+DM.trackEvents = trackEv
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "SUPER_TRACKING_CHANGED" }) do
+    pcall(trackEv.RegisterEvent, trackEv, e)
+end
+trackEv:SetScript("OnEvent", WeintCodex.Measured("Dungeonkarten", function(_, event)
+    if event == "SUPER_TRACKING_CHANGED" then
+        pcall(DM.OnSuperTrack)
+    else
+        pcall(DM.CheckInstance)
+    end
+end))
+
+--------------------------------------------------
+-- Liste "Deine Quests hier" (1.1.28.0)
+--------------------------------------------------
+-- Oben links auf der Karte: jede Quest aus deinem Log, die zu dieser
+-- Instanz gehoert, mit Stand, Zielen und Ort. Klick: die Ebene des Orts
+-- und ein Aufleuchten an der Stelle. Einklappbar (gilt fuer die Sitzung).
+DM.QROWS = 6
+DM.QROW_H = 32
+DM.QPANEL_W = 260
+DM.FLASH_TIME = 2.5
+DM.qpanelOpen = true
+
+local function QuestRow(panel, i)
+    local r = panel.rows[i]
+    if r then return r end
+    r = CreateFrame("Button", nil, panel)
+    r:SetHeight(DM.QROW_H)
+    r:SetPoint("TOPLEFT", panel, "TOPLEFT", 6, -24 - (i - 1) * DM.QROW_H)
+    r:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -6, -24 - (i - 1) * DM.QROW_H)
+    local hl = r:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints(r)
+    hl:SetColorTexture(1, 1, 1, 0.06)
+    r.dot = r:CreateTexture(nil, "ARTWORK")
+    r.dot:SetTexture(K.MEDIA .. "disc_hd")
+    r.dot:SetSize(8, 8)
+    r.dot:SetPoint("TOPLEFT", r, "TOPLEFT", 2, -5)
+    r.title = K.NewText(r, 11)
+    r.title:SetPoint("TOPLEFT", r, "TOPLEFT", 14, -2)
+    r.title:SetPoint("RIGHT", r, "RIGHT", -2, 0)
+    r.title:SetJustifyH("LEFT")
+    r.where = K.NewText(r, 10)
+    r.where:SetPoint("TOPLEFT", r.title, "BOTTOMLEFT", 0, -2)
+    r.where:SetPoint("RIGHT", r, "RIGHT", -2, 0)
+    r.where:SetJustifyH("LEFT")
+    local m = C.textMuted or C.textNormal
+    r.where:SetTextColor(m[1], m[2], m[3])
+    r:SetScript("OnClick", function(self) DM.GoToQuest(self.quest) end)
+    r:SetScript("OnEnter", function(self)
+        local q = self.quest
+        if not q then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(q.title, 1, 1, 1)
+        local n, ok = C.textNormal, C.success or C.textNormal
+        for i2, o in ipairs(DM.Objectives(q.id) or {}) do
+            if i2 > 6 then break end
+            local c = o[2] and ok or n
+            GameTooltip:AddLine(o[1], c[1], c[2], c[3])
+        end
+        local mm = C.textMuted or C.textNormal
+        GameTooltip:AddLine(DM.WhereText(q, view and view.map and #view.map.floors or 1), mm[1], mm[2], mm[3], true)
+        if #q.places > 0 then GameTooltip:AddLine("Klick: auf der Karte zeigen", mm[1], mm[2], mm[3]) end
+        GameTooltip:Show()
+    end)
+    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    panel.rows[i] = r
+    return r
+end
+
+function DM.FillQuestPanel()
+    if not view or not view.qpanel then return 0 end
+    local panel = view.qpanel
+    local list = (K.Get(KEY, "dungeonQuests") ~= false and view.floor ~= nil) and DM.HereQuests(view.inst) or {}
+    view.hereQuests = list
+    if #list == 0 then panel:Hide() return 0 end
+    panel.head:SetText(string.format("Deine Quests hier (%d)", #list))
+    panel.toggle:SetText(DM.qpanelOpen and "–" or "+")
+    local shown = DM.qpanelOpen and math.min(#list, DM.QROWS) or 0
+    local floors = view.map and #view.map.floors or 1
+    local Q = (WeintCodex.DungeonPages or {}).QUEST_STATE or {}
+    for i = 1, math.max(#panel.rows, shown) do
+        local r = i <= shown and QuestRow(panel, i) or panel.rows[i]
+        if r then
+            local q = list[i]
+            if i <= shown and q then
+                r.quest = q
+                local info = Q[q.state]
+                local col = info and C[info.color] or C.textNormal
+                r.dot:SetVertexColor(col[1], col[2], col[3], 1)
+                r.title:SetText(q.title)
+                local b = C.textBright or C.textNormal
+                r.title:SetTextColor(b[1], b[2], b[3])
+                r.where:SetText(DM.WhereText(q, floors))
+                r:Show()
+            else
+                r.quest = nil
+                r:Hide()
+            end
+        end
+    end
+    local more = #list - shown
+    panel.more:SetText((DM.qpanelOpen and more > 0) and string.format("+ %d weitere", more) or "")
+    panel.more:SetShown(DM.qpanelOpen and more > 0)
+    panel:SetHeight(24 + shown * DM.QROW_H + ((DM.qpanelOpen and more > 0) and 16 or 0) + (shown > 0 and 4 or 0))
+    panel:Show()
+    return #list
+end
+
+-- Klick auf eine Quest der Liste: Ebene ihres ersten Orts, dort aufleuchten.
+function DM.GoToQuest(q)
+    if not (view and q and q.places and q.places[1]) then return false end
+    local pl = q.places[1]
+    for _, o in ipairs(q.places) do
+        if not o.done then pl = o break end
+    end
+    if pl.floor and pl.floor > 0 and pl.floor ~= view.floor then DM.ShowFloor(pl.floor) end
+    if view.floor ~= pl.floor then return false end
+    local w, h = K.Plain(view.page:GetWidth()), K.Plain(view.page:GetHeight())
+    if type(w) ~= "number" or type(h) ~= "number" then return false end
+    local fl = view.flash
+    fl:ClearAllPoints()
+    fl:SetPoint("CENTER", view.page, "TOPLEFT", pl.x * w, -pl.y * h)
+    fl.left = DM.FLASH_TIME
+    fl:Show()
+    return true
+end
+
+-- Aufleuchten: waechst und verblasst, ohne neue Tabellen je Bild.
+function DM.FlashStep(el)
+    local fl = view and view.flash
+    if not (fl and fl.left and fl.left > 0) then return end
+    fl.left = fl.left - (el or 0)
+    if fl.left <= 0 then fl.left = nil fl:Hide() return end
+    local t = (DM.FLASH_TIME - fl.left) % 0.8 / 0.8
+    local size = 26 + 40 * t
+    fl:SetSize(size, size)
+    fl:SetAlpha(0.9 * (1 - t))
+end
+
 local function Build(wm)
     local host = type(wm.ScrollContainer) == "table" and wm.ScrollContainer or wm
     local f = CreateFrame("Frame", "WeintCodexDungeonMap", host)
@@ -942,6 +1484,39 @@ local function Build(wm)
     f.ask:SetSize(110, 22)
     f.ask:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -8, 6)
     f.ask:Hide()
+
+    -- 1.1.28.0: "Deine Quests hier" und das Aufleuchten nach einem Klick.
+    local qp = CreateFrame("Frame", nil, f)
+    qp:SetWidth(DM.QPANEL_W)
+    qp:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -DM.HEAD - 4)
+    qp:SetFrameLevel((K.Plain(f:GetFrameLevel()) or 1) + 20)
+    qp:EnableMouse(true)
+    local qbg = qp:CreateTexture(nil, "BACKGROUND")
+    qbg:SetAllPoints(qp)
+    local s1 = C.surface1 or s0
+    qbg:SetColorTexture(s1[1], s1[2], s1[3], 0.92)
+    qp.head = K.NewText(qp, 12)
+    qp.head:SetPoint("TOPLEFT", qp, "TOPLEFT", 8, -6)
+    local hb = C.textBright or C.textNormal
+    qp.head:SetTextColor(hb[1], hb[2], hb[3])
+    qp.toggle = Button(qp, "–", function()
+        DM.qpanelOpen = not DM.qpanelOpen
+        DM.FillQuestPanel()
+    end)
+    qp.toggle:SetSize(20, 18)
+    qp.toggle:SetPoint("TOPRIGHT", qp, "TOPRIGHT", -4, -3)
+    qp.more = K.NewText(qp, 10)
+    qp.more:SetPoint("BOTTOMLEFT", qp, "BOTTOMLEFT", 20, 4)
+    qp.more:SetTextColor(mt0[1], mt0[2], mt0[3])
+    qp.rows = {}
+    qp:Hide()
+    f.qpanel = qp
+    f.flash = f.page:CreateTexture(nil, "OVERLAY", nil, 7)
+    f.flash:SetTexture(K.MEDIA .. "disc_hd")
+    local fb = C.blueBright or C.textBright
+    f.flash:SetVertexColor(fb[1], fb[2], fb[3], 1)
+    if f.flash.SetBlendMode then f.flash:SetBlendMode("ADD") end
+    f.flash:Hide()
 
     f.credit = K.NewText(f, 10)
     f.credit:SetPoint("BOTTOM", f, "BOTTOM", 0, 4)
@@ -988,6 +1563,7 @@ local function Build(wm)
     f:SetScript("OnUpdate", function(_, el)
         local MMm = WeintCodex.UIDungeonMM
         if MMm and MMm.dragX then MMm.DragStep(view) end
+        if f.flash.left then DM.FlashStep(el) end
         acc = acc + (el or 0)
         if acc < DM.POS_TICK then return end
         acc = 0
@@ -997,6 +1573,8 @@ local function Build(wm)
         local DPm = WeintCodex.UIDungeonPos
         if DPm then DPm.Release("map") DPm.Release("ask") end
         DM.askUntil = 0
+        f.flash.left = nil
+        f.flash:Hide()
         if f.me then f.me:Hide() end
         local MMm = WeintCodex.UIDungeonMM
         if MMm then MMm.DragStop() end
@@ -1087,10 +1665,14 @@ function DM.BuildRows(B)
     -- Bosspunkte und eigene Lage unter "Feineinstellungen".
     B:Row({ type = "toggle", label = "Dungeonkarten", key = "dungeonMaps",
             description = "In Dungeons und Schlachtzügen zeigt die Weltkarte (M) die Karte der Instanz, mit Ebenen. Klassische Instanzen: Bilder aus dem Spiel. Neue Dungeons: Zeichnungen von Santiago Reyes (Atlas de Azeroth: Forever)." },
-          -- 1.0.10.10 (Wunsch): die Weltkarte ziehen wie andere Fenster (ui/movewindows.lua).
-          { type = "toggle", label = "Weltkarte verschiebbar", key = "mapMovable",
-            description = "Die Weltkarte lässt sich an der Kopfzeile ziehen wie die anderen Fenster; Umschalt + Rechtsklick setzt sie zurück. Achtung: Das Spiel mag es nicht, wenn ein Addon die Karte versetzt – im Kampf kann es zu Fehlermeldungen kommen („Blockiert …“). Dann wieder ausschalten." })
+          -- 1.1.28.0 (Wunsch): im Dungeon keine aktive Questverfolgung.
+          { type = "toggle", label = "Questverfolgung im Dungeon aus", key = "dungeonUntrack",
+            description = "Beim Betreten eines Dungeons oder Schlachtzugs schaltet WeintCodex die Questverfolgung aus – die Quests bleiben in der Liste. Wählst du drinnen eine Quest an, kommt ein Hinweis: dann ist die eigene Lage auf der Dungeonkarte ggf. fehlerhaft. Nach dem Dungeon wählst du die Quest wieder selbst an." })
     B:Advanced()
+    -- 1.0.10.10 (Wunsch): die Weltkarte ziehen wie andere Fenster (ui/movewindows.lua);
+    -- seit 1.1.28.0 unter "Erweitert" (Platz fuer die Questverfolgung, hoechstens 15 sichtbar).
+    B:Row({ type = "toggle", label = "Weltkarte verschiebbar", key = "mapMovable",
+            description = "Die Weltkarte lässt sich an der Kopfzeile ziehen wie die anderen Fenster; Umschalt + Rechtsklick setzt sie zurück. Achtung: Das Spiel mag es nicht, wenn ein Addon die Karte versetzt – im Kampf kann es zu Fehlermeldungen kommen („Blockiert …“). Dann wieder ausschalten." })
     B:Row({ type = "slider", label = "Bosse auf der Karte", key = "dungeonPinSize", min = 0, max = 150, step = 10,
             format = function(v) return v == 0 and "aus" or string.format("%d %%", v) end,
             description = "Größe der Bosspunkte auf der Dungeonkarte. Rechtsklick auf einen Boss öffnet ihn im Codex." },
@@ -1103,7 +1685,7 @@ function DM.BuildRows(B)
             description = "Goldene Punkte für Questgeber und Gegenstände, die Quests beginnen oder beenden, rote für seltene Gegner. Maus darauf: welche Quests." })
     -- 1.1.19.0: Quests auf den Ebenen der Dungeonkarte.
     B:Row({ type = "toggle", label = "Quests auf der Dungeonkarte", key = "dungeonQuests",
-            description = "Wo in der Instanz eine Quest beginnt, abgegeben wird oder wo du etwas tun musst. Gelbes ! = neue Quest, gelbes ? = abgeben, blauer Punkt = hier etwas tun, grau = noch nicht fertig oder Stufe zu niedrig. Den Stand sagt das Spiel; die Lage ist von Spielern gesammelt." })
+            description = "Wo in der Instanz eine Quest beginnt, abgegeben wird oder wo du etwas tun musst. Gelbes ! = neue Quest, gelbes ? = abgeben, blauer Punkt = hier etwas tun, grau = noch nicht fertig oder Stufe zu niedrig. Bosse, die eine Quest aus deinem Log brauchen, tragen einen blauen Ring mit Marke; oben links listet die Karte deine Quests dieses Dungeons – Klick zeigt den Ort. Den Stand sagt das Spiel; die Lage ist von Spielern gesammelt." })
     if B.EndAdvanced then B:EndAdvanced() end
 end
 

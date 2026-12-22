@@ -9,6 +9,16 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.28.0] – 2026-12-22
+
+### Neu
+- **Questziele an den Bossen der Dungeonkarte** (Wunsch: „wie im DungeonJournal, wenn nicht besser“): `data/dungeonbossquests.lua` (erzeugt von `.github/scripts/import_dungeonbossquests.py`, `community`) verknüpft 395 Quests mit 147 Bossen in 29 Dungeons – aus Ziel-NPCs und verlangten Gegenständen der Questdatenbank (mit den NPCs, die sie fallen lassen) und der Zuordnung aus Naowh Forever. Blauer Ring + Marke: eine Quest im Log braucht den Boss noch (Ziel des Clients noch nicht erfüllt); graue Marke: Quest dieses Dungeons, annehmbar. Fraktion und Klasse werden beachtet. Tooltip mit Quest, Art (Ziel/Beute mit Namen) und Zielen des Clients.
+- **„Deine Quests hier“** oben links auf der Dungeonkarte: alle Quests im Log, die zu dieser Instanz gehören, mit Stand und Ort; Klick wechselt auf die Ebene und lässt die Stelle aufleuchten. Ohne bekannte Lage (Trash-Gegner): „Ort im Dungeon nicht bekannt“, nie ein geratener Punkt.
+- **Questverfolgung im Dungeon aus** (Schalter `dungeonUntrack`, ab Werk an): beim Betreten eines Dungeons/Schlachtzugs `ClearAllSuperTracked` über `DP.Quiet`, nie im Kampf; stellt das Spiel die alte Verfolgung in den ersten Sekunden wieder her, geht sie wieder aus. Wählt der Spieler drinnen eine Quest, bleibt sie, und ein Hinweis (Mitte + Chat, einmal je Quest) sagt, dass die eigene Lage ggf. fehlerhaft ist. Nach dem Verlassen kommt nichts zurück (kein `SetSuperTrackedQuestID`).
+
+### Geändert
+- „Weltkarte verschiebbar“ steht jetzt unter „Erweitert“ der Seite Karte (Platz für den neuen Schalter, höchstens 15 sichtbare Einstellungen).
+
 ## [1.1.27.1] – 2026-12-21
 
 ### Behoben
