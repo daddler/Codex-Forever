@@ -437,7 +437,7 @@ local function ViewDiagnose(y)
         tostring(#((WeintCodex.RaidData and WeintCodex.RaidData.All()) or {})))
 
     y = Info(y, "Dungeons",
-        tostring(#((WeintCodex.DungeonData and WeintCodex.DungeonData.All()) or {})))
+        tostring(#((WeintCodex.DungeonData and WeintCodex.DungeonData.AllInstances()) or {})))
 
     -- Ausdrücklich ein Text und keine Null: "noch nicht veröffentlicht"
     -- ist die Auskunft, eine 0 wäre eine Behauptung. Und eine Zahl

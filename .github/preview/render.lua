@@ -211,6 +211,11 @@ function M:GetFrameLevel()
     return (type(self._parent) == "table" and M.GetFrameLevel(self._parent) or 0) + 1
 end
 function M:SetClipsChildren(v) self._clip = v and true or false end
+function M:GetChildren()
+    local out = {}
+    for _, o in ipairs(all) do if o._parent == self and not o._isRegion then out[#out + 1] = o end end
+    return unpack(out)
+end
 function M:SetScrollChild(c) self._child = c c._parent = self c._scrollOf = self self._clip = true end
 function M:GetScrollChild() return self._child end
 function M:SetVerticalScroll(v)

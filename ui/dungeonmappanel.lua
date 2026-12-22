@@ -123,7 +123,7 @@ function DM.BossList(inst)
     -- Instanz ohne Bosspunkte: ueber den Namen, Schlachtzuege ueber die Nummer.
     local D, R = WeintCodex.DungeonData, WeintCodex.RaidData
     if #ids == 0 then
-        for _, d in ipairs(D and D.All and D.All() or {}) do
+        for _, d in ipairs(D and D.AllInstances and D.AllInstances() or {}) do
             if DM.InstOf(d.id) == inst then Add(d.id) end
         end
     end
@@ -131,7 +131,7 @@ function DM.BossList(inst)
         if r.instance == inst then Add(r.id) end
     end
     local order = {}
-    for _, d in ipairs(D and D.All and D.All() or {}) do order[#order + 1] = d.id end
+    for _, d in ipairs(D and D.AllInstances and D.AllInstances() or {}) do order[#order + 1] = d.id end
     local rank = {}
     for i, id in ipairs(order) do rank[id] = i end
     table.sort(ids, function(a, b) return (rank[a] or 999) < (rank[b] or 999) end)
@@ -324,7 +324,7 @@ local function PaintRow(r, e, floors)
         r.qtext:SetText(active > 1 and tostring(active) or "!")
         x = x - 18
     end
-    local tag = (floors > 1 and not here and ("Ebene " .. e.floor)) or (e.b.optional and "optional") or ""
+    local tag = (not e.floor and "Ort unbekannt") or (floors > 1 and not here and ("Ebene " .. e.floor)) or (e.b.optional and "optional") or ""
     r.tag:SetText(tag)
     r.tag:SetShown(tag ~= "")
     if tag ~= "" then
@@ -653,7 +653,9 @@ function DM.FillStrip()
         strip.name:SetWidth(W - x - 12)
         strip.name:SetText(#DM.BossList(v.inst) > 0 and "Klick auf einen Boss: Tipp, Fähigkeiten und Beute" or "Zu diesem Dungeon ist kein Boss bekannt")
         strip.sub:SetWidth(W - x - 12)
-        strip.sub:SetText("Punkte auf der Karte und Zeilen rechts gehören zusammen. Mausrad: Ebene wechseln.")
+        strip.sub:SetText(v.floor == 0 and "Lageplan: Mausrad zoomt, ziehen verschiebt."
+            or (v.map and #v.map.floors > 1 and "Punkte auf der Karte und Zeilen rechts gehören zusammen. Mausrad: Ebene wechseln.")
+            or "Punkte auf der Karte und Zeilen rechts gehören zusammen.")
         strip.tip:SetText("")
         PaintLegend(strip, x, W - x - 12)
         return true
@@ -964,4 +966,151 @@ function DM.FillPanels()
     DM.FillQuestPanel()
     DM.FillBossPanel()
     DM.FillStrip()
+end
+
+--------------------------------------------------
+-- Kleine Karte fuer die Seiten des Codex (Dungeon: Reiter "Karte", Schlachtzug)
+--------------------------------------------------
+-- Dieselben Bilder und Bosspunkte wie die grosse Karte, nur zum Ansehen:
+-- Klick auf einen Boss ruft onBoss, Klick auf die Karte oeffnet die grosse.
+-- Farbe: der Akzent der Codex-Seiten, nicht das Gold der Spielfenster.
+-- Rueckgabe: Rahmen und seine Hoehe, oder nil (keine Karte).
+DM.previewFloor = {}
+function DM.Preview(parent, inst, maxW, maxH, onBoss)
+    local maps = WeintCodex.DungeonMapData and WeintCodex.DungeonMapData.MAPS
+    local map = maps and maps[inst]
+    if not map or #map.floors == 0 or maxW < 200 or maxH < 120 then return nil end
+    local n = #map.floors
+    local foot = 18 + (n > 1 and 26 or 0)
+    local f = CreateFrame("Button", nil, parent)
+    f.page = CreateFrame("Frame", nil, f)
+    f.tiles, f.pins, f.chips = {}, {}, {}
+    f.credit = Text(f, 10, C.textFaint)
+    f:SetScript("OnClick", function()
+        DM.floorOf[inst] = f.floor
+        DM.ShowInstance(inst)
+    end)
+
+    local function PinAt(i)
+        local b = f.pins[i]
+        if b then return b end
+        b = CreateFrame("Button", nil, f.page)
+        b.ring = b:CreateTexture(nil, "BACKGROUND")
+        b.ring:SetTexture(K.MEDIA .. "disc_hd")
+        b.ring:SetAllPoints(b)
+        b.art = b:CreateTexture(nil, "ARTWORK")
+        b.art:SetPoint("TOPLEFT", b, "TOPLEFT", 2, -2)
+        b.art:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -2, 2)
+        b.num = Text(b, 10, C.textBright, "CENTER")
+        b.num:SetPoint("CENTER", b, "CENTER", 0, 0)
+        b:SetScript("OnEnter", function(self)
+            local gt = _G.GameTooltip
+            gt:SetOwner(self, "ANCHOR_RIGHT")
+            DM.BossTip(gt, self.dungeon, self.boss)
+            gt:Show()
+        end)
+        b:SetScript("OnLeave", function() if _G.GameTooltip then _G.GameTooltip:Hide() end end)
+        b:SetScript("OnClick", function(self) if onBoss then onBoss(self.dungeon, self.boss) end end)
+        f.pins[i] = b
+        return b
+    end
+
+    -- Die Groesse gilt fuer alle Ebenen, damit die Seite beim Blaettern steht.
+    local s = math.min(maxW / DM.PIC_W, (maxH - foot) / DM.PIC_H)
+    local w, h = math.floor(DM.PIC_W * s), math.floor(DM.PIC_H * s)
+    f:SetSize(w, h + foot)
+    f.page:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+    f.page:SetSize(w, h)
+
+    function f.SetFloor(i)
+        f.floor = i
+        DM.previewFloor[inst] = i
+        local fl = map.floors[i]
+        local list = fl.files or fl.tiles or fl.place or {}
+        local fw, fh = (fl.files and 1024) or (fl.place and fl.w) or DM.PIC_W, (fl.files and (fl.h or 684)) or (fl.place and fl.h) or DM.PIC_H
+        local k = math.min(w / fw, h / fh)
+        local ox = (w - fw * k) / 2
+        for j = 1, math.max(#f.tiles, #list) do
+            local t = f.tiles[j]
+            if not t then
+                t = f.page:CreateTexture(nil, "ARTWORK")
+                f.tiles[j] = t
+            end
+            local e = list[j]
+            t:SetShown(e ~= nil)
+            if e then
+                t:ClearAllPoints()
+                if fl.files then
+                    local th = j == 1 and 512 or (fh - 512)
+                    pcall(t.SetTexture, t, e)
+                    t:SetSize(1024 * k, th * k)
+                    t:SetPoint("TOPLEFT", f.page, "TOPLEFT", ox, j == 1 and 0 or -512 * k)
+                    t:SetTexCoord(0, 1, 0, j == 1 and 1 or th / 256)
+                elseif fl.place then
+                    pcall(t.SetTexture, t, e[1])
+                    t:SetSize(e[4] * k, e[5] * k)
+                    t:SetPoint("TOPLEFT", f.page, "TOPLEFT", ox + e[2] * k, -e[3] * k)
+                    if fl.flip then t:SetTexCoord(1, 0, 1, 0) else t:SetTexCoord(0, 1, 0, 1) end
+                else
+                    local col, row = (j - 1) % 4, math.floor((j - 1) / 4)
+                    local tw, th = math.min(256, DM.PIC_W - col * 256), math.min(256, DM.PIC_H - row * 256)
+                    pcall(t.SetTexture, t, e)
+                    t:SetSize(tw * k, th * k)
+                    t:SetPoint("TOPLEFT", f.page, "TOPLEFT", ox + col * 256 * k, -row * 256 * k)
+                    t:SetTexCoord(0, tw / 256, 0, th / 256)
+                end
+            end
+        end
+        for _, b in ipairs(f.pins) do b:Hide() end
+        local m, size = 0, math.max(16, math.floor(30 * math.min(1, k)))
+        for _, p in ipairs(DM.Pins(inst, i)) do
+            local boss = DM.Boss(p[1], p[2])
+            if boss then
+                m = m + 1
+                local b = PinAt(m)
+                b.dungeon, b.boss = p[1], p[2]
+                b:SetSize(size, size)
+                b:ClearAllPoints()
+                b:SetPoint("CENTER", f.page, "TOPLEFT", ox + p[4] * fw * k, -p[5] * fh * k)
+                b:SetFrameLevel((Num(f.page:GetFrameLevel()) or 1) + 5)
+                local quest = DM.QuestCount(p[1], p[2]) > 0
+                local c = quest and C.blueBright or C.accent
+                b.ring:SetVertexColor(c[1], c[2], c[3], 1)
+                local file = DM.ArtFile(p[1], p[2])
+                b.art:SetTexture(file or (K.MEDIA .. "disc_hd"))
+                local d = C.surface0
+                if file then b.art:SetVertexColor(1, 1, 1, 1) else b.art:SetVertexColor(d[1], d[2], d[3], 1) end
+                b.num:SetText(file and "" or tostring(boss.order or ""))
+                b:Show()
+            end
+        end
+        f.count = m
+        f.credit:ClearAllPoints()
+        f.credit:SetPoint("TOPLEFT", f.page, "BOTTOMLEFT", 0, -4)
+        f.credit:SetText(fl.credit and (fl.credit .. "  ·  Klick: groß öffnen") or "Klick: groß öffnen")
+        for j, b in ipairs(f.chips) do
+            local on = j == i
+            local bg, tc = on and C.accent or C.surface2, on and C.surface0 or C.textMuted
+            b.bg:SetColorTexture(bg[1], bg[2], bg[3], 1)
+            b.text:SetTextColor(tc[1], tc[2], tc[3])
+        end
+    end
+    if n > 1 then
+        local label = Text(f, 11, C.textMuted)
+        label:SetPoint("TOPLEFT", f.page, "BOTTOMLEFT", 0, -24)
+        label:SetText("Ebene")
+        for i = 1, n do
+            local b = CreateFrame("Button", nil, f)
+            b:SetSize(24, 20)
+            b:SetPoint("TOPLEFT", f.page, "BOTTOMLEFT", 42 + (i - 1) * 27, -21)
+            b.bg = Fill(b, C.surface2)
+            b.text = Text(b, 11, C.textMuted, "CENTER")
+            b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
+            b.text:SetText(tostring(i))
+            b:SetScript("OnClick", function() f.SetFloor(i) end)
+            f.chips[i] = b
+        end
+    end
+    f.SetFloor(math.min(n, DM.previewFloor[inst] or 1))
+    return f, h + foot
 end

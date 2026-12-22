@@ -1074,6 +1074,9 @@ function DM.QuestTipLines(gt, quests)
                 local c = o[2] and ok or n
                 gt:AddLine("   · " .. o[1], c[1], c[2], c[3])
             end
+            local EV = WeintCodex.UIEveryday
+            local grp = EV and EV.GroupText and EV.GroupText(q.id)
+            if grp then gt:AddLine("   " .. grp, m[1], m[2], m[3]) end
         end
     end
 end

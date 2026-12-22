@@ -22,6 +22,19 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.29.0",
+        date    = "22.12.2026",
+        notes   = {
+            "|cff7C6CFFDungeonkarte neu gestaltet|r: Rechts stehen alle Bosse des Dungeons, unten die Karte des gewählten Bosses mit Bild, Tipp, Fähigkeiten und Beute. Klick auf einen Boss wechselt auf seine Ebene und zeigt ihn. Punkte liegen nie mehr übereinander, und beides lässt sich einklappen.",
+            "|cff7C6CFFEingang, Treppen und besiegte Bosse auf der Karte|r: Du siehst, wo du hereinkommst und welche Treppe wohin führt – ein Klick darauf wechselt die Ebene. Bosse, die in diesem Lauf schon liegen, tragen einen Haken.",
+            "|cff7C6CFF„Dein Stand“ auf Dungeon- und Schlachtzugseite|r: offene und erledigte Quests, die Erfahrung daraus, was von deiner Wunschliste hier fällt, wen du schon besiegt hast und welche Rolle deine Klasse spielen kann. Vorher stand dort in jedem Dungeon dasselbe.",
+            "|cff7C6CFFDie Karte gleich auf der Seite|r: Der Reiter „Karte“ und die Schlachtzüge zeigen die Karte mit allen Bossen direkt im Codex, mit Ebenen zum Umschalten. Klick auf einen Boss öffnet ihn, Klick auf die Karte die große.",
+            "|cff7C6CFFWer in der Gruppe dieselbe Quest hat|r, steht jetzt an der Dungeonquest und im Tooltip der Dungeonkarte.",
+            "|cff7C6CFFBosskarten zeigen mehr|r: Die Bilder sind heller, ein Haken zeigt besiegte Bosse, ein blaues Zeichen eine offene Quest – und bei genug Platz stehen Stufe, Fähigkeiten und Beute darunter.",
+            "|cff7C6CFFAufgeräumt|r: Zahlen im Kopf der Schlachtzüge und die Kosten beim Lehrer überdecken sich nicht mehr, der Text in der Suche bricht nicht mehr um.",
+        },
+    },
+    {
         version = "1.1.28.0",
         date    = "22.12.2026",
         notes   = {

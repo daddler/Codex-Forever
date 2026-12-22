@@ -136,8 +136,8 @@ function CL.CurrentDungeon()
     local ok, m, inst = pcall(DM.Current)
     local name = ok and type(m) == "table" and m.name or nil
     local D = WeintCodex.DungeonData
-    if type(name) == "string" and D and D.All then
-        for _, d in ipairs(D.All()) do
+    if type(name) == "string" and D and D.AllInstances then
+        for _, d in ipairs(D.AllInstances()) do
             if d.name == name then return d.id end
         end
     end

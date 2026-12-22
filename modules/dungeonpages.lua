@@ -186,8 +186,8 @@ local CARD_GAP      = 14    -- Raster -> Kontextkarte
 local BOSS_H_TALL   = 66    -- Karte mit Kopfzeile und Namenssockel
 local BOSS_H_MED    = 46    -- dieselbe Karte, enger gesetzt
 local BOSS_H_FLAT   = 34    -- Karte ohne Kopfzeile
-local BOSS_H_WIDE   = 80    -- soviel, aber nicht mehr, darf sie mitwachsen
-local BOSS_ASPECT   = 0.26  -- Hoehe aus Breite (siehe GridCardHeight)
+local BOSS_H_WIDE   = 104   -- soviel, aber nicht mehr, darf sie mitwachsen
+local BOSS_ASPECT   = 0.30  -- Hoehe aus Breite (siehe GridCardHeight)
 local BOSS_GAP_X    = 12
 local BOSS_GAP_Y    = 10
 local BOSS_MIN_W    = 150   -- schmaler ist keine Karte mehr, sondern eine Pille
@@ -200,8 +200,8 @@ local BOSS_FIT      = 12    -- womit die Spaltenzahl rechnet (siehe GridLayout)
 -- Text; und beim Ueberfahren nur eine Spur heller, weil der Hover
 -- dieses Addons eine Stufe ist und kein Aufblitzen - dieselbe
 -- Zurueckhaltung wie bei surface3 gegenueber der ruhenden Flaeche.
-local ART_DIM       = 0.78   -- Bosskarte, ruhend und ausgewaehlt
-local ART_DIM_HOVER = 0.95   -- Bosskarte, ueberfahren
+local ART_DIM       = 0.92   -- Bosskarte, ruhend und ausgewaehlt
+local ART_DIM_HOVER = 1.0    -- Bosskarte, ueberfahren
 local ART_DIM_HERO  = 0.72   -- Kopfkarte: darauf stehen vier Zeilen
 
 -- Im Kopf der Kontextkarte steht dasselbe Motiv noch einmal, und es
@@ -1011,6 +1011,8 @@ local function GridCardHeight(top, rowCount, headline, reserve, cardW)
     if grown > BOSS_H_TALL and RemainingWith(grown) >= CARD_ROOM then
         return grown
     end
+    -- 1.1.29.0: sonst wenigstens so hoch, dass die Zeile unter dem Namen passt.
+    if grown > 82 and RemainingWith(82) >= CARD_ROOM then return 82 end
     if RemainingWith(BOSS_H_TALL) >= CARD_ROOM then return BOSS_H_TALL end
     return BOSS_H_MED
 end
@@ -1062,6 +1064,21 @@ end
 -- und bis zu 425 px breit; ein Bild darin waere ein 12:1-Streifen,
 -- auf dem nichts zu erkennen ist. Ein Streifen, der nichts zeigt,
 -- ist kein Bild, sondern Unruhe hinter einem Namen.
+-- 1.1.29.0: unter dem Namen, was hinter dem Klick steckt - Stufe, Zahl der
+-- Faehigkeiten und der Beute. Nur Bekanntes; ohne alles "" (keine Null).
+function WeintCodex.DungeonPages.BossLine(dungeon, boss)
+    local J = WeintCodex.DungeonJournal
+    if not (dungeon and boss and J) then return "" end
+    local parts = {}
+    local lv = J.BossLevel and J.BossLevel(dungeon.id, boss.id)
+    if lv then parts[1] = "Stufe " .. tostring(lv):gsub("%s*%-%s*", "–") end
+    local ab = J.Abilities and #(J.Abilities(dungeon.id, boss.id) or {}) or 0
+    if ab > 0 then parts[#parts + 1] = ab .. (ab == 1 and " Fähigkeit" or " Fähigkeiten") end
+    local loot = J.Loot and #(J.Loot(dungeon.id, boss.id) or {}) or 0
+    if loot > 0 then parts[#parts + 1] = loot .. (loot == 1 and " Gegenstand" or " Gegenstände") end
+    return table.concat(parts, "  ·  ")
+end
+
 local function BossCard(f, boss, height, headline, dungeon, cardW)
     local tall = headline and height >= BOSS_H_TALL
 
@@ -1164,8 +1181,21 @@ local function BossCard(f, boss, height, headline, dungeon, cardW)
         name:SetJustifyV("BOTTOM")
         name:SetWordWrap(true)
         name:SetHeight(2 * (BOSS_NAME + 2))
-        name:SetPoint("BOTTOMLEFT",  card, "BOTTOMLEFT",   padX, 10)
-        name:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -padX, 10)
+        -- 1.1.29.0: auf der grossen Karte eine Zeile darunter (BossLine).
+        local line = height >= 80 and WeintCodex.DungeonPages.BossLine(dungeon, boss) or ""
+        local up = line ~= "" and 25 or 10
+        name:SetPoint("BOTTOMLEFT",  card, "BOTTOMLEFT",   padX, up)
+        name:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -padX, up)
+        if line ~= "" then
+            local sub = card:CreateFontString(nil, "OVERLAY")
+            sub:SetFont(WeintCodex.Fonts.sans, 11, "")
+            sub:SetJustifyH("LEFT")
+            sub:SetWordWrap(false)
+            sub:SetPoint("BOTTOMLEFT",  card, "BOTTOMLEFT",   padX, 9)
+            sub:SetPoint("BOTTOMRIGHT", card, "BOTTOMRIGHT", -padX, 9)
+            sub:SetTextColor(C.textMuted[1], C.textMuted[2], C.textMuted[3])
+            sub:SetText(line)
+        end
     else
         name:SetFont(WeintCodex.Fonts.sansMedium, BOSS_NAME_MED, "")
         name:SetWordWrap(false)
@@ -1178,6 +1208,36 @@ local function BossCard(f, boss, height, headline, dungeon, cardW)
         end
     end
     name:SetText(boss.name or "?")
+
+    -- 1.1.29.0: dieselben Zeichen wie auf der Dungeonkarte - blaue Scheibe
+    -- "!" = eine Quest aus deinem Log braucht ihn, Haken = in diesem Lauf
+    -- besiegt (ui/dungeonrun.lua). Oben mittig frei: neben Nummer und Pille.
+    do
+        local DM, DR, x = WeintCodex.UIDungeonMap, WeintCodex.UIDungeonRun, padX + (num and 24 or 0)
+        local topY = tall and -10 or -7
+        if DR and dungeon and DM and DM.InstOf and DR.Killed(DM.InstOf(dungeon.id), dungeon.id, boss.id) then
+            local ok = card:CreateTexture(nil, "OVERLAY", nil, 4)
+            ok:SetTexture("Interface\\AddOns\\WeintCodex\\media\\ui\\icon_check")
+            ok:SetSize(14, 14)
+            ok:SetPoint("TOPLEFT", card, "TOPLEFT", x, topY)
+            ok:SetVertexColor(C.successBright[1], C.successBright[2], C.successBright[3], 1)
+            x = x + 20
+        end
+        local active = dungeon and DM and DM.QuestCount and DM.QuestCount(dungeon.id, boss.id) or 0
+        if active > 0 then
+            local disc = card:CreateTexture(nil, "OVERLAY", nil, 4)
+            disc:SetTexture("Interface\\AddOns\\WeintCodex\\media\\ui\\disc_hd")
+            disc:SetSize(16, 16)
+            disc:SetPoint("TOPLEFT", card, "TOPLEFT", x, topY + 1)
+            disc:SetVertexColor(C.blueBright[1], C.blueBright[2], C.blueBright[3], 1)
+            local bang = card:CreateFontString(nil, "OVERLAY")
+            bang:SetFont(WeintCodex.Fonts.sansSemi, 11, "")
+            if bang.SetDrawLayer then bang:SetDrawLayer("OVERLAY", 5) end
+            bang:SetPoint("CENTER", disc, "CENTER", 0, 0)
+            bang:SetTextColor(C.surface0[1], C.surface0[2], C.surface0[3])
+            bang:SetText(active > 1 and tostring(active) or "!")
+        end
+    end
 
     local nameFont = tall and WeintCodex.Fonts.display or WeintCodex.Fonts.sansMedium
     local nameSemi = tall and WeintCodex.Fonts.displaySemi or WeintCodex.Fonts.sansSemi
@@ -2123,6 +2183,10 @@ local function DrawQuestBody(inner, y, w, q)
     if type(q.objective) == "string" and q.objective ~= "" then
         y = BodyText(inner, y, q.objective, w, { size = 12, color = "textNormal" }) - 2
     end
+    -- 1.1.29.0: wer aus der Gruppe sie auch hat - nur, wo der Client antwortet.
+    local EV = WeintCodex.UIEveryday
+    local grp = EV and EV.GroupText and type(q.id) == "number" and EV.GroupText(q.id)
+    if grp then y = BodyText(inner, y, grp, w, { size = 11, color = "blueBright" }) end
     local giver = NpcText(q.giver, q.giverNpc)
     if giver then y = BodyText(inner, y, "Beginnt: " .. giver, w, { size = 11, color = "textMuted" }) end
     local place = J.Place and J.Place(q.id)
@@ -2557,6 +2621,8 @@ local function DrawJournal(inner, y, w, dungeon, part)
         if #quests > 0 then
             local sum = WeintCodex.Label(inner, "", { size = 11, color = "textMuted", justify = "RIGHT" })
             sum:SetPoint("TOPRIGHT", inner, "TOPRIGHT", 0, y + 1)
+            sum:SetWidth(math.max(120, w - 80))
+            sum:SetWordWrap(false)
             questSummary = { fs = sum, quests = quests }
             PaintSummary()
         end
@@ -2832,6 +2898,129 @@ local function SourceFooter(parent, y, dungeon, w)
     return y
 end
 
+-- DEIN STAND (1.1.29.0, Wunsch: "informativer und uebersichtlicher"). Bis
+-- 1.1.28.0 stand hier zu jedem Dungeon dieselbe Liste aller Talentbaeume je
+-- Rolle - richtig, aber auf jeder Seite gleich. Jetzt steht hier, was nur
+-- dich und diesen Dungeon betrifft. Was der Client nicht beantwortet, fehlt.
+-- Rueckgabe: { { label, value, tone, tab = Reiter, tip = Text }, ... }
+function WeintCodex.DungeonPages.Standing(dungeon)
+    local out = {}
+    local bosses = dungeon.bosses or {}
+    -- Quests: nur, wenn der Client zu jeder antwortet.
+    local qs = J and J.Has(dungeon.id) and J.Quests(dungeon.id, PlayerFaction()) or {}
+    if #qs > 0 then
+        local n, known, xp, xpAll, left = {}, true, 0, true, 0
+        for _, q in ipairs(qs) do
+            local st = WeintCodex.DungeonPages.QuestState(q)
+            if not st then known = false break end
+            n[st] = (n[st] or 0) + 1
+            if st ~= "done" and st ~= "missed" then
+                left = left + 1
+                if type(q.xp) == "number" then xp = xp + q.xp else xpAll = false end
+            end
+        end
+        if known then
+            local parts = {}
+            for _, k in ipairs(SUMMARY_ORDER) do
+                if n[k] then parts[#parts + 1] = n[k] .. " " .. ((k == "open" and n[k] == 1) and "fehlt noch" or SUMMARY_WORD[k]) end
+            end
+            out[#out + 1] = { label = "Quests", value = left == 0 and "alle erledigt" or table.concat(parts, "  ·  "),
+                              tone = (n.ready and "successBright") or (n.active and "blueBright") or nil, tab = "quests" }
+            if left > 0 and xp > 0 then
+                out[#out + 1] = { label = "Erfahrung daraus", value = (xpAll and "" or "mindestens ") .. Thousands(xp) .. " EP" }
+            end
+        else
+            out[#out + 1] = { label = "Quests", value = #qs .. " bekannt", tab = "quests" }
+        end
+    end
+    -- Wunschliste: was davon hier faellt.
+    local LB = WeintCodex.LootBook
+    if LB and LB.IsWished and J and J.Loot then
+        local wish, names = 0, {}
+        for _, b in ipairs(bosses) do
+            for _, e in ipairs(J.Loot(dungeon.id, b.id) or {}) do
+                if LB.IsWished(e[1]) then
+                    wish = wish + 1
+                    if #names < 3 then names[#names + 1] = b.name end
+                end
+            end
+        end
+        if wish > 0 then
+            out[#out + 1] = { label = "Wunschliste", value = wish .. (wish == 1 and " Gegenstand" or " Gegenstände") .. " bei " .. table.concat(names, ", "),
+                              tone = "gold", tab = "beute" }
+        end
+    end
+    -- Siege dieses Charakters (Aufzeichnung der Bosskaempfe, ab 1.10.13.0).
+    local BM = WeintCodex.UIBossMod
+    if BM and BM.TallyOf and #bosses > 0 then
+        local had, kills = 0, 0
+        for _, b in ipairs(bosses) do
+            local t = BM.TallyOf("c:" .. dungeon.id .. "/" .. b.id)
+            if t and (t.k or 0) > 0 then had, kills = had + 1, kills + t.k end
+        end
+        if had > 0 then
+            out[#out + 1] = { label = "Besiegt", value = had .. " von " .. #bosses .. " Bossen  ·  " .. kills .. (kills == 1 and " Sieg" or " Siege"),
+                              tip = "Gezählt von WeintCodex mit diesem Charakter." }
+        end
+    end
+    local DM, DR = WeintCodex.UIDungeonMap, WeintCodex.UIDungeonRun
+    local run = DM and DR and DM.InstOf and DR.Count(DM.InstOf(dungeon.id)) or 0
+    if run > 0 then
+        out[#out + 1] = { label = "Dieser Lauf", value = run .. (run == 1 and " Boss besiegt" or " Bosse besiegt"), tone = "successBright" }
+    end
+    -- Gruppe und was deine Klasse darin sein kann.
+    local frame = WeintCodex.Roles and WeintCodex.Roles.Frame(dungeon.size)
+    if frame then
+        local parts = {}
+        for _, role in ipairs(WeintCodex.Roles.ORDER) do
+            local s = frame[role]
+            if s then parts[#parts + 1] = s .. " " .. (role == "dps" and "Schaden" or WeintCodex.Roles.Label(role)) end
+        end
+        out[#out + 1] = { label = "Gruppe", value = table.concat(parts, "  ·  ") }
+    end
+    local okC, _, class = pcall(_G.UnitClass or function() end, "player")
+    class = okC and Plainly(class) or nil
+    if type(class) == "string" and WeintCodex.Roles then
+        local parts = {}
+        for _, role in ipairs(WeintCodex.Roles.ORDER) do
+            local names = {}
+            for _, e in ipairs(WeintCodex.Roles.Specs(role)) do
+                if e.spec.class == class then names[#names + 1] = e.spec.name end
+            end
+            if #names > 0 then
+                parts[#parts + 1] = (role == "dps" and "Schaden" or WeintCodex.Roles.Label(role)) .. " (" .. table.concat(names, ", ") .. ")"
+            end
+        end
+        if #parts > 0 then out[#out + 1] = { label = "Deine Klasse", value = table.concat(parts, ", ") } end
+    end
+    return out
+end
+
+local STAND_LABEL_W, STAND_ROW_H = 118, 22
+function WeintCodex.DungeonPages.DrawStanding(parent, y, list, w)
+    for _, e in ipairs(list) do
+        local l = WeintCodex.Label(parent, e.label, { color = "textMuted", size = 12 })
+        l:SetPoint("TOPLEFT", parent, "TOPLEFT", 0, y)
+        local v, h = WeintCodex.Paragraph(parent, e.value, { width = w - STAND_LABEL_W, size = 12, spacing = 2, color = e.tone or "textNormal" })
+        v:SetPoint("TOPLEFT",  parent, "TOPLEFT",  STAND_LABEL_W, y)
+        v:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, y)
+        h = math.max(STAND_ROW_H, h + 8)
+        if e.tab or e.tip then
+            local b = CreateFrame("Button", nil, parent)
+            b:SetPoint("TOPLEFT", parent, "TOPLEFT", -6, y + 4)
+            b:SetPoint("TOPRIGHT", parent, "TOPRIGHT", 0, y + 4)
+            b:SetHeight(h)
+            local hl = b:CreateTexture(nil, "HIGHLIGHT")
+            hl:SetAllPoints(b)
+            hl:SetColorTexture(1, 1, 1, 0.05)
+            if e.tab then b:SetScript("OnClick", function() WeintCodex.DungeonPages.SetTab(e.tab) end) end
+            if e.tip then Tooltip(b, e.label, { e.tip }) end
+        end
+        y = y - h
+    end
+    return y
+end
+
 local function DrawRoster(f, y, dungeon)
     local entries = FactEntries(dungeon)
 
@@ -2854,16 +3043,15 @@ local function DrawRoster(f, y, dungeon)
                 right:SetPoint("TOPLEFT", inner, "TOPLEFT", colW + COL_GUTTER, 0)
                 right:SetWidth(colW)
 
-                local lY = WeintCodex.Eyebrow(left, "Besonderheiten",
+                local lY = WeintCodex.Eyebrow(left, "Dein Stand",
                     { color = "textDim", size = 10 })
                 lY:SetPoint("TOPLEFT", left, "TOPLEFT", 0, 0)
-                local leftEnd = DrawFacts(left, -COL_RUBRIC_H, entries, colW)
+                local leftEnd = WeintCodex.DungeonPages.DrawStanding(left, -COL_RUBRIC_H - 2, WeintCodex.DungeonPages.Standing(dungeon), colW)
 
-                local rY = WeintCodex.Eyebrow(right, "Aufstellung",
+                local rY = WeintCodex.Eyebrow(right, "Besonderheiten",
                     { color = "textDim", size = 10 })
                 rY:SetPoint("TOPLEFT", right, "TOPLEFT", 0, 0)
-                local rightEnd = WeintCodex.RolePanel.Roster(right, -COL_RUBRIC_H,
-                    dungeon, { width = colW, compact = true })
+                local rightEnd = DrawFacts(right, -COL_RUBRIC_H, entries, colW)
 
                 local h = math.max(-leftEnd, -rightEnd)
                 left:SetHeight(math.max(1, h))
@@ -2879,18 +3067,16 @@ local function DrawRoster(f, y, dungeon)
 
                 endY = -h
             else
-                endY = 0
+                local stand = WeintCodex.Eyebrow(inner, "Dein Stand",
+                    { color = "textDim", size = 10 })
+                stand:SetPoint("TOPLEFT", inner, "TOPLEFT", 0, 0)
+                endY = WeintCodex.DungeonPages.DrawStanding(inner, -COL_RUBRIC_H - 2, WeintCodex.DungeonPages.Standing(dungeon), w)
                 if #entries > 0 then
                     local rubric = WeintCodex.Eyebrow(inner, "Besonderheiten",
                         { color = "textDim", size = 10 })
-                    rubric:SetPoint("TOPLEFT", inner, "TOPLEFT", 0, 0)
-                    endY = DrawFacts(inner, -COL_RUBRIC_H, entries, w) - 6
+                    rubric:SetPoint("TOPLEFT", inner, "TOPLEFT", 0, endY - 6)
+                    endY = DrawFacts(inner, endY - 6 - COL_RUBRIC_H, entries, w)
                 end
-                local rubric = WeintCodex.Eyebrow(inner, "Aufstellung",
-                    { color = "textDim", size = 10 })
-                rubric:SetPoint("TOPLEFT", inner, "TOPLEFT", 0, endY)
-                endY = WeintCodex.RolePanel.Roster(inner, endY - COL_RUBRIC_H,
-                    dungeon, { width = w, compact = true })
             end
 
             -- Design 12/2026: Eingaenge und Schluessel stehen unter
@@ -3271,7 +3457,10 @@ local function DrawDungeonAt(f, dungeon, withInspector)
     local known = false
     for _, t in ipairs(tabs) do if t.id == selectedTab then known = true end end
     if not known then selectedTab = "bosse" end
-    y = WeintCodex.DungeonPages.DrawTabs(f, y, tabs)
+    -- Luft um die Reiter nur, wo die Seite sie hat (Scholomance fuellt das
+    -- kleinste Fenster auf den Punkt).
+    local roomy = AvailableHeight() >= 740 or #(dungeon.bosses or {}) <= 9
+    y = WeintCodex.DungeonPages.DrawTabs(f, y - (roomy and 6 or 0), tabs) - (roomy and 4 or 0)
 
     if selectedTab == "quests" then
         y = DetailCard(f, y - 8, { build = function(inner, w)
@@ -3305,6 +3494,17 @@ local function DrawDungeonAt(f, dungeon, withInspector)
                 b:SetWidth(200)
                 b:SetPoint("TOPLEFT", inner, "TOPLEFT", 0, yy)
                 yy = yy - 40
+                -- 1.1.29.0: die Karte selbst, mit den Bossen; Klick oeffnet den Boss.
+                local map, mh
+                if DM.Preview then
+                    map, mh = DM.Preview(inner, DM.InstOf(dungeon.id), math.min(w, 640), 440, function(did, bossId)
+                        WeintCodex.DungeonPages.Select(did, bossId)
+                    end)
+                end
+                if map then
+                    map:SetPoint("TOPLEFT", inner, "TOPLEFT", 0, yy)
+                    yy = yy - mh - 14
+                end
             end
             yy = DrawEntrances(inner, yy, w, dungeon)
             yy = DrawKeys(inner, yy, w, dungeon)

@@ -314,6 +314,7 @@ function TR.BuildBill(parent)
         cell.cap:SetPoint("TOPLEFT", cell, "TOPLEFT", 0, 0)
         cell.val = WeintCodex.Label(cell, "", { size = 13, color = "textBright", font = WeintCodex.Fonts.monoBold })
         cell.val:SetPoint("TOPLEFT", cell.cap, "BOTTOMLEFT", 0, -4)
+        cell.val:SetWordWrap(false)
         bill.cells[i] = cell
     end
     bill.note = WeintCodex.Label(bill, "", { size = 11, color = "textDim" })
@@ -324,11 +325,15 @@ function TR.BuildBill(parent)
     local function place()
         local w = Plain(bill:GetWidth())
         if type(w) ~= "number" or w <= 0 then return end
-        local cw = (w - 24) / 3
+        -- 1.1.29.0: die erste Zelle traegt Zahl und Betrag und ist breiter -
+        -- "21 · 6 G 63 S 10 K" lief sonst in "Dein Gold" hinein.
+        local x = 12
         for i, cell in ipairs(bill.cells) do
+            local cw = (w - 24) * (i == 1 and 0.42 or 0.29)
             cell:ClearAllPoints()
-            cell:SetPoint("TOPLEFT", bill, "TOPLEFT", 12 + (i - 1) * cw, -8)
+            cell:SetPoint("TOPLEFT", bill, "TOPLEFT", x, -8)
             cell:SetWidth(cw - 8)
+            x = x + cw
         end
     end
     bill:SetScript("OnSizeChanged", place)

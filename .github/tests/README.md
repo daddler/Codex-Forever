@@ -224,3 +224,20 @@ auch `SetAlpha`/`GetAlpha` (Ruhe und Kampf, abgedunkelte Plaketten).
   Übersicht der beschwörbaren Bosse. Wie lang eine Karte wird,
   entscheidet der Bestand — und ein Text, der unter dem Kartenrand
   weiterläuft, sieht aus wie ein Satz, der aufhört.
+
+## Vorschau (`.github/preview/`, seit 1.1.29.0)
+
+Zeichnet eine Seite des Addons ohne Spiel als Bild – mit derselben Attrappe:
+
+```bash
+TAB=dungeons DUNGEON=the_deadmines VIEW=karte python3 .github/preview/render.py page bild.png 1
+INST=36 python3 .github/preview/render.py map karte.png 1
+```
+
+`page` kennt `TAB`, `DUNGEON`, `BOSS`, `VIEW` (Reiter), `map` kennt `INST`, `FLOOR`,
+`PICK`, `KILL`. `TILES=<Ordner>` legt Kartenbilder des Clients darunter; sie
+gehören Blizzard und **nie** ins Repository.
+
+Es ist kein Bildschirmfoto: Symbole des Spiels fehlen, Schriftbreiten sind
+nachgerechnet, rollende Listen (Beute, Endgame, Berufe, Lehrer) bleiben leer.
+Es zeigt Anordnung, Farben und Überlauf, nie „im Spiel gesehen“.

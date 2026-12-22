@@ -1374,7 +1374,10 @@ function WeintCodex.PageHead(parent, opts)
         val:SetText(st.value ~= nil and tostring(st.value) or "")
 
         head.Stats[st.key or i] = val
-        sx = sx - statGap
+        -- 1.1.29.0: ein langer Wert ("8 + 1 optional") bekommt seinen Platz,
+        -- statt ueber die Kennzahl links davon zu laufen. Gerechnet, nicht gemessen.
+        local need = WeintCodex.Utf8Len(tostring(st.value or "")) * (opts.statSize or 22) * 0.62 + 20
+        sx = sx - math.max(statGap, math.ceil(need))
     end
 
     head.Height = opts.height or 64
@@ -3413,7 +3416,8 @@ searchIcon:SetText(WeintCodex.Icon("Interface\\Common\\UI-Searchbox-Icon", 12))
 local searchPlaceholder = searchBox:CreateFontString(nil, "OVERLAY")
 searchPlaceholder:SetFont(F.sans, 12, "")
 searchPlaceholder:SetPoint("LEFT", searchBox, "LEFT", 28, 0)
-searchPlaceholder:SetPoint("RIGHT", searchBox, "RIGHT", -52, 0)
+searchPlaceholder:SetPoint("RIGHT", searchBox, "RIGHT", -24, 0)
+if searchPlaceholder.SetWordWrap then searchPlaceholder:SetWordWrap(false) end
 searchPlaceholder:SetJustifyH("LEFT")
 searchPlaceholder:SetTextColor(unpack(C.textDim))
 searchPlaceholder:SetText("Suchen oder springen \226\128\166")

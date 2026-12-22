@@ -9,6 +9,24 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.29.0] – 2026-12-22
+
+### Neu
+- **Dungeonkarte mit Bossliste und Bosskarte** (`ui/dungeonmappanel.lua`, Wunsch: „die Dungeonkarte aufgehübschter, informativer und übersichtlicher“): Liste rechts, Bosskarte unten, Ebenen im Kopf, einklappbar (`comfort.dungeonPanel`). Die gezeichnete Karte steht zuerst, der Lageplan nur, wenn er zuletzt gewählt war (`comfort.dungeonPlan`). Bosspunkte weichen einander aus (`DM.Spread`), der wahre Ort bleibt markiert.
+- **Eingänge, Treppen, weitere mögliche Orte** (`data/dungeonways.lua`, erzeugt von `.github/scripts/import_dungeonways.py`, `community`).
+- **Besiegt in diesem Lauf** (`ui/dungeonrun.lua`, `SavedData.dungeonRun` je Charakter): Dungeon verfällt nach 30 Minuten draußen, Schlachtzug bis zum Zurücksetzen oder einer anderen Instanz.
+- **„Dein Stand“** (`DungeonPages.Standing`, `RaidPages.Standing`) statt der überall gleichen Rollenliste; Unbekanntes fehlt, statt als Null dazustehen.
+- **Kleine Karte im Codex** (`DM.Preview`) im Reiter „Karte“ und auf der Schlachtzugseite.
+- **Wer in der Gruppe die Quest auch hat** (`EV.GroupText`, `C_QuestLog.IsUnitOnQuest`) – nichts wird gesendet.
+- **Vorschauwerkzeug** `.github/preview/`: zeichnet Seiten des Addons ohne Spiel als Bild.
+
+### Geändert
+- Bosskarten: hellere Bilder, Haken und Questzeichen, Eckdaten (`DungeonPages.BossLine`) ab 80 px Höhe.
+
+### Behoben
+- Kennzahlen im Seitenkopf überdeckten sich bei langen Werten („8 + 1 optional“), ebenso „Jetzt lernbar“ und „Dein Gold“ beim Lehrer; der Text im Suchfeld brach um; eine Messzeile in „Beute“ ist entfernt; der Text der Companion-Seite zum Sim stimmte nicht mehr.
+- Quests teilen: keine Antwort des Clients galt als „hat die Quest nicht“.
+
 ## [1.1.28.0] – 2026-12-22
 
 ### Neu

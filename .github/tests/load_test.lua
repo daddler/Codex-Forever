@@ -37265,6 +37265,74 @@ do
         .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.29.0: "Dein Stand", Zeile unter dem Bossnamen, kleine Karte, Quests der Gruppe.
+do
+    local G, DP, DM, EV = _G, WeintCodex.DungeonPages, WeintCodex.UIDungeonMap, WeintCodex.UIEveryday
+    local oN, oU, oQ = G.GetNumSubgroupMembers, G.UnitName, G.C_QuestLog
+    local ok, err = pcall(function()
+        local withLine = 0
+        for _, d in ipairs(WeintCodex.DungeonData.AllInstances()) do
+            for _, b in ipairs(d.bosses or {}) do
+                local l = DP.BossLine(d, b)
+                assert(type(l) == "string" and not l:find("––", 1, true) and not l:find("nil", 1, true), d.id .. "/" .. b.id .. ": " .. tostring(l))
+                if l ~= "" then withLine = withLine + 1 end
+            end
+            for _, e in ipairs(DP.Standing(d)) do
+                assert(type(e.label) == "string" and type(e.value) == "string" and e.value ~= "", d.id .. ": Zeile ohne Wert")
+                assert(not e.value:find("^0 "), d.id .. ": eine Null als Stand: " .. e.label .. " " .. e.value)
+            end
+        end
+        for _, d in ipairs(WeintCodex.DungeonData.AllInstances()) do
+            local inst = DM.InstOf(d.id)
+            if inst and #(d.bosses or {}) > 0 then
+                local n = 0
+                for _, e in ipairs(DM.BossList(inst)) do if e.dungeon == d.id then n = n + 1 end end
+                assert(n == #d.bosses, d.id .. ": Bossliste der Karte hat " .. n .. " von " .. #d.bosses)
+            end
+        end
+        assert(withLine > 100, "kaum Bosse mit Eckdaten: " .. withLine)
+        for _, r in ipairs(WeintCodex.RaidData.All()) do
+            assert(#WeintCodex.RaidPages.Standing(r) >= 1, r.id .. ": kein Stand")
+        end
+        -- Kleine Karte: jede Instanz mit Karte, jede Ebene, Klick auf den Boss.
+        local host, hit, seen = CreateFrame("Frame"), nil, 0
+        for inst, m in pairs(WeintCodex.DungeonMapData.MAPS) do
+            local f, h = DM.Preview(host, inst, 600, 420, function(d, b) hit = d .. "/" .. b end)
+            assert(f and h <= 421, inst .. ": keine kleine Karte oder zu hoch: " .. tostring(h))
+            for i = 1, #m.floors do
+                f.SetFloor(i)
+                assert(f.floor == i, inst .. ": Ebene " .. i)
+                if f.count > 0 then
+                    seen = seen + 1
+                    f.pins[1]:GetScript("OnClick")(f.pins[1])
+                    assert(hit == f.pins[1].dungeon .. "/" .. f.pins[1].boss, inst .. ": Klick auf den Boss")
+                end
+            end
+        end
+        assert(seen > 20, "zu wenige Ebenen mit Bossen: " .. seen)
+        assert(DM.Preview(host, 999999, 600, 420) == nil and DM.Preview(host, 36, 600, 60) == nil, "Karte ohne Bestand oder Platz")
+        -- Gruppe: unbekannt ist weder ja noch nein.
+        G.GetNumSubgroupMembers = function() return 0 end
+        assert(EV.GroupText(5) == nil, "allein: Text ueber die Gruppe")
+        G.GetNumSubgroupMembers = function() return 3 end
+        G.UnitName = function(u) return u end
+        local ans = { party1 = true, party2 = false }
+        G.C_QuestLog = { IsUnitOnQuest = function(u) return ans[u] end }
+        ans.party3 = nil
+        assert(EV.GroupText(5) == "In deiner Gruppe: party1", tostring(EV.GroupText(5)))
+        local _, miss = EV.GroupOn(5)
+        assert(#miss == 1 and miss[1] == "party2", "unbekannt als 'hat sie nicht' gezaehlt")
+        ans.party2 = nil
+        assert(EV.GroupText(5) == "In deiner Gruppe: party1", "'alle' trotz fehlender Antwort: " .. tostring(EV.GroupText(5)))
+        ans.party1, ans.party2 = false, false
+        assert(EV.GroupText(5):find("niemand", 1, true), tostring(EV.GroupText(5)))
+        G.C_QuestLog = {}
+        assert(EV.GroupText(5) == nil, "keine Antwort: trotzdem Text")
+    end)
+    G.GetNumSubgroupMembers, G.UnitName, G.C_QuestLog = oN, oU, oQ
+    Check(ok, "Dein Stand, Eckdaten der Bosse, kleine Karte, Quests der Gruppe" .. (ok and "" or (": " .. tostring(err))))
+end
+
 if failures == 0 then
     print("BESTANDEN")
     os.exit(0)

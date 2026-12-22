@@ -690,14 +690,38 @@ local function UnitOn(unit, qid)
     local ql = _G.C_QuestLog
     if not (ql and ql.IsUnitOnQuest) then return nil end
     local ok, v = pcall(ql.IsUnitOnQuest, unit, qid)
-    if not ok then return nil end
-    return K.Bool(P(v), false)
+    v = P(v)
+    if not ok or type(v) ~= "boolean" then return nil end   -- keine Antwort ist kein Nein
+    return v
 end
 local function Party()
     local out = {}
     local n = P(_G.GetNumSubgroupMembers and _G.GetNumSubgroupMembers()) or 0
     for i = 1, type(n) == "number" and n or 0 do out[#out + 1] = "party" .. i end
     return out
+end
+
+-- 1.1.29.0: wer aus der Gruppe diese Quest auch hat, wer nachweislich nicht.
+-- Antwortet der Client fuer jemanden nicht, steht er in keiner der Listen.
+-- nil: keine Gruppe oder gar keine Antwort.
+function EV.GroupOn(qid)
+    local have, miss = {}, {}
+    for _, u in ipairs(Party()) do
+        local on = UnitOn(u, qid)
+        if on ~= nil then
+            local nm = P(_G.UnitName and _G.UnitName(u))
+            local list = on and have or miss
+            list[#list + 1] = type(nm) == "string" and nm or u
+        end
+    end
+    if #have + #miss == 0 then return nil end
+    return have, miss
+end
+function EV.GroupText(qid)
+    local have, miss = EV.GroupOn(qid)
+    if not have then return nil end
+    if #have == 0 then return "In deiner Gruppe hat sie sonst niemand" end
+    return "In deiner Gruppe: " .. table.concat(have, ", ") .. (#have == #Party() and " – alle haben sie" or "")
 end
 
 -- Quests des Dungeons, die du hast: { id, name, need = { Namen } }.

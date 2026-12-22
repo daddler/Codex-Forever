@@ -1505,3 +1505,15 @@ derselbe Hinweis – unterscheiden lässt sich das nicht. Schalter
 `dungeonUntrack` (Seite „Karte“, ab Werk an); der Hinweis kommt auch bei
 ausgeschaltetem Schalter. „Weltkarte verschiebbar“ steht dafür seit 1.1.28.0
 unter „Erweitert“ (höchstens 15 sichtbare Einstellungen).
+
+## Dungeonkarte: Liste, Bosskarte, Lauf (1.1.29.0)
+
+- **Aufteilung** (`ui/dungeonmappanel.lua`): rechts die Bosse aller Ebenen (`DM.BossList`), unten die Bosskarte (`DM.FillStrip`), im Kopf die Ebenen. Einklappen: `comfort.dungeonPanel`. Kennt niemand einen Boss, bekommt die Karte den ganzen Platz. Akzent ist das Gold der Spielfenster (`GameColors.frameAccent`).
+- **Welche Ebene zuerst:** die gezeichnete; der Lageplan (Ebene 0) nur, wenn er zuletzt gewählt war (`comfort.dungeonPlan`).
+- **Punkte** (`DM.Spread`): `b.x, b.y` ist der wahre Ort, `b.px, b.py` der gezeigte; weicht er ab, führt eine Linie zum wahren Ort.
+- **Eingänge, Treppen, weitere mögliche Orte:** `data/dungeonways.lua`, erzeugt, `community`. Ohne Eintrag kein Zeichen.
+- **Besiegt in diesem Lauf** (`ui/dungeonrun.lua`): `SavedData.dungeonRun[Name-Realm]`. Ein Dungeonlauf endet nach 30 Minuten draußen oder in einer anderen Instanz (UID), ein Schlachtzug erst mit dem Zurücksetzen oder einer anderen UID.
+- **Kleine Karte** (`DM.Preview(parent, inst, maxW, maxH, onBoss)`): dieselben Bilder und Punkte im Akzent der Codex-Seiten; `nil` ohne Karte oder ohne Platz. Die Nennung des Zeichners steht auch hier darunter (Bedingung seiner Erlaubnis).
+- **„Dein Stand“** (`DungeonPages.Standing`, `RaidPages.Standing`): nur Zeilen, zu denen es eine Antwort gibt. Erfahrung aus Quests heißt „mindestens“, solange sie nicht für jede offene Quest bekannt ist.
+- **Bosskarten:** `DungeonPages.BossLine` (Stufe, Fähigkeiten, Beute) erst ab 80 px Kartenhöhe – bei vielen Bossen im kleinen Fenster fehlt sie.
+- **Quests der Gruppe** (`EV.GroupOn`/`EV.GroupText`): `C_QuestLog.IsUnitOnQuest`; keine Antwort ist kein Nein.

@@ -244,9 +244,9 @@ DrawSync = function()
         { type = "divider" },
         { type = "header", text = "Was hier nicht ankommt" },
         { type = "card", lines = {
-            "Sim-Ergebnisse, WeakAuras und die Academy",
-            "gibt es in dieser Fassung nicht – sie hingen",
-            "an Daten, die es für Forever nicht gibt.",
+            "WeakAuras und die Academy gibt es in",
+            "dieser Fassung nicht – sie hingen an Daten,",
+            "die es für Forever nicht gibt. Der Sim kommt an.",
             "",
             "Schickt die Companion sie trotzdem, bleiben",
             "sie liegen, ohne einen Fehler auszulösen.",

@@ -868,9 +868,6 @@ function LB.InspectorBlocks()
         { type = "rows", rows = {
             { label = "Bereiche im Bestand", value = tostring(LB.Count()) },
             { label = "Auf deiner Wunschliste", value = tostring(#LB.WishIds()) },
-            -- 6.84.9.0: welcher Weg des Clients Namen liefert (zum Messen).
-            { label = "Namen vom Client", value = string.format("Info %d · Nummer %d · Tooltip %d · Objekt %d · keine %d",
-                LB.diag.byInfo, LB.diag.byName, LB.diag.byTooltip, LB.diag.byObject, LB.diag.missing or 0) },
         }},
     }
     if inst and LB.cat ~= "wish" then

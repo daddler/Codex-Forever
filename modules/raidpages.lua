@@ -76,7 +76,7 @@ local function UnassignedBossNotes()
         end
     end
     for _, dungeon in ipairs((WeintCodex.DungeonData
-            and WeintCodex.DungeonData.All()) or {}) do
+            and WeintCodex.DungeonData.AllInstances()) or {}) do
         for _, boss in ipairs(dungeon.bosses or {}) do
             assigned[boss.name] = true
         end
@@ -116,6 +116,13 @@ end
 -- Detailbereich: der Schlachtzug selbst
 --------------------------------------------------
 
+-- "09.12.2026" -> liegt der Tag schon hinter uns? nil = nicht lesbar.
+local function Opened(raid)
+    local d, m, y = tostring(raid.opensAt or ""):match("^(%d+)%.(%d+)%.(%d+)$")
+    if not d or not (_G.time and _G.date) then return nil end
+    return _G.date("%Y%m%d") >= string.format("%04d%02d%02d", tonumber(y), tonumber(m), tonumber(d))
+end
+
 local function InstanceInspector(raid, lock)
     local known  = WeintCodex.RaidData.HasBosses(raid)
     local source = WeintCodex.RaidData.BossSourceLabel(raid)
@@ -137,7 +144,7 @@ local function InstanceInspector(raid, lock)
         { type = "rows", rows = {
             { label = "Gruppengröße", value = raid.size .. " Spieler" },
             { label = "Inhalt",       value = raid.release or "—" },
-            { label = "Öffnet",       value = raid.opensAt or "—" },
+            { label = Opened(raid) and "Offen seit" or "Öffnet", value = raid.opensAt or "—" },
             { label = "Bosse",        value = bossValue, valueColor = bossColor },
             { label = "Diese Woche",
               value = lock and "ID gespeichert" or "keine ID",
@@ -184,6 +191,48 @@ end
 --------------------------------------------------
 -- Die Instanz: Lockout, Aufstellung, Wegweiser
 --------------------------------------------------
+
+-- Dein Stand (1.1.29.0) - dieselbe Bauart wie auf der Dungeonseite: Siege
+-- dieses Charakters, dieser Lauf, Wunschliste. Unbekanntes fehlt.
+function WeintCodex.RaidPages.Standing(raid)
+    local out = {}
+    local bosses = raid.bosses or {}
+    local BM, LB, DM, DR = WeintCodex.UIBossMod, WeintCodex.LootBook, WeintCodex.UIDungeonMap, WeintCodex.UIDungeonRun
+    local run = DR and raid.instance and DR.Count(raid.instance) or 0
+    if run > 0 then
+        out[#out + 1] = { label = "Diese ID", value = run .. " von " .. #bosses .. " Bossen besiegt", tone = "successBright" }
+    end
+    if BM and BM.TallyOf and #bosses > 0 then
+        local had, kills, wipes = 0, 0, 0
+        for _, b in ipairs(bosses) do
+            local t = BM.TallyOf("c:" .. raid.id .. "/" .. b.id)
+            if t then
+                if (t.k or 0) > 0 then had, kills = had + 1, kills + t.k end
+                wipes = wipes + (t.w or 0)
+            end
+        end
+        if had + wipes > 0 then
+            out[#out + 1] = { label = "Bisher", value = had .. " von " .. #bosses .. " Bossen  ·  " .. kills .. (kills == 1 and " Sieg" or " Siege")
+                .. (wipes > 0 and ("  ·  " .. wipes .. (wipes == 1 and " Wipe" or " Wipes")) or "") }
+        else
+            out[#out + 1] = { label = "Bisher", value = "noch kein Kampf aufgezeichnet" }
+        end
+    end
+    if LB and LB.IsWished and DM and DM.LootOf then
+        local n, names = 0, {}
+        for _, b in ipairs(bosses) do
+            local here = 0
+            for _, e in ipairs(DM.LootOf(raid.id, b.id)) do if LB.IsWished(e[1]) then here = here + 1 end end
+            n = n + here
+            if here > 0 and #names < 3 then names[#names + 1] = b.name end
+        end
+        if n > 0 then
+            out[#out + 1] = { label = "Wunschliste", value = n .. (n == 1 and " Gegenstand" or " Gegenstände") .. " bei " .. table.concat(names, ", "), tone = "gold" }
+        end
+    end
+    out[#out + 1] = { label = "Gruppe", value = raid.size .. " Spieler  ·  Verteilung der Rollen nicht bekannt" }
+    return out
+end
 
 local function DrawInstance(f, raid)
     ClearRows()
@@ -288,7 +337,24 @@ local function DrawInstance(f, raid)
     -- Aufstellung
     --------------------------------------------------
 
-    local roleCard, roleH = WeintCodex.RolePanel.Card(f, raid)
+    -- 1.1.29.0: solange die Plaetze je Rolle unbekannt sind, sagte die Karte
+    -- dreimal "Plätze unbekannt" (die Talentbaeume nennt der Bereich rechts).
+    -- Stattdessen: dein Stand in diesem Schlachtzug.
+    local roleCard, roleH
+    if WeintCodex.Roles.Frame(raid.size) then
+        roleCard, roleH = WeintCodex.RolePanel.Card(f, raid)
+    else
+        local list = WeintCodex.RaidPages.Standing(raid)
+        roleH = 48 + #list * 22
+        roleCard = WeintCodex.CreateSurface(f, { tone = "plain", radius = 14, backdrop = "bgDark", height = roleH })
+        local eb = WeintCodex.Eyebrow(roleCard, "Dein Stand", { color = "textFaint", size = 10 })
+        eb:SetPoint("TOPLEFT", roleCard, "TOPLEFT", 20, -14)
+        local box = CreateFrame("Frame", nil, roleCard)
+        box:SetPoint("TOPLEFT", roleCard, "TOPLEFT", 20, -36)
+        box:SetPoint("BOTTOMRIGHT", roleCard, "BOTTOMRIGHT", -20, 4)
+        local w = tonumber(f:GetWidth())
+        WeintCodex.DungeonPages.DrawStanding(box, 0, list, math.max(320, (w or 600) - 2 * PAD_X - 40))
+    end
     roleCard:SetPoint("TOPLEFT",  f, "TOPLEFT",   PAD_X, y)
     roleCard:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD_X, y)
     rows[#rows + 1] = roleCard
@@ -347,6 +413,19 @@ local function DrawInstance(f, raid)
         local note = WeintCodex.Eyebrow(hint, hintNote,
             { color = "textFaint", size = 10 })
         note:SetPoint("TOPLEFT", hintLbl, "BOTTOMLEFT", 0, -14)
+    end
+
+    -- 1.1.29.0: die Karte mit den Bossen gleich hier; hoechstens so gross, wie
+    -- die Flaeche es hergibt (die Seite rollt nicht). Zu wenig Platz: keine.
+    if DM and DM.Preview and raid.instance then
+        local w, h = tonumber(f:GetWidth()), tonumber(f:GetHeight())
+        if w and h then
+            local top = 122
+            local map = DM.Preview(hint, raid.instance, w - 2 * PAD_X - 40, h + y - PAD_Y - top - 12, function(_, bossId)
+                WeintCodex.RaidPages.Select(raid.id, bossId)
+            end)
+            if map then map:SetPoint("TOPLEFT", hint, "TOPLEFT", 20, -top) end
+        end
     end
 
     WeintCodex.Navigation.SetInspector(InstanceInspector(raid, lock))
