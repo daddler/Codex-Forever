@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.31.0",
+        date    = "23.12.2026",
+        notes   = {
+            "|cff7C6CFFMehr über Spieler im Tooltip|r: Halte die Maus kurz auf einem Spieler in deiner Nähe, dann stehen dort seine Gegenstandsstufe und sein Talentbaum mit der Verteilung der Punkte. Auf Stufe 60 auch, wie viele Plätze keine Verzauberung tragen.",
+            "|cff7C6CFFWann etwas dort steht|r: Das Spiel gibt diese Angaben nur aus der Nähe und außerhalb des Kampfes her, nicht für Gegner. Ist jemand zu weit weg, steht das da. Wen du schon angesehen hast, den zeigt der Tooltip danach auch aus der Ferne.",
+            "|cff7C6CFFEinzeln abschaltbar|r: Einstellungen → Tooltip & Fenster, Abschnitt „Spieler im Tooltip“. Es geht auch ohne die Oberfläche von WeintCodex.",
+        },
+    },
+    {
         version = "1.1.30.3",
         date    = "23.12.2026",
         notes   = {

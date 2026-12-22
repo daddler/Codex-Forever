@@ -5486,6 +5486,36 @@ Nicht gemessen auf Forever:
 
 In allen drei Fällen fehlt die Angabe nur, falsch gezeigt wird nichts.
 
+## Spieler im Tooltip *(1.1.31.0, `ui/playertip.lua`, Seite „Tooltip & Fenster“)*
+
+Zeilen unter dem Tooltip eines Spielers: Gegenstandsstufe, Talentbaum mit
+Punkteverteilung, auf Stufe 60 Plätze ohne Verzauberung. Kein GearScore
+(Entscheidung des Spielers). Einstellungen unter `general` (`tipIlvl`,
+`tipTalents`, `tipEnchants`), ab Werk an, auch ohne Hauptschalter.
+
+- **Quelle ist das Betrachten des Spiels** (`NotifyInspect` →
+  `INSPECT_READY`). Es gibt davon nur eines gleichzeitig, für alle Addons und
+  das Fenster des Spiels zusammen. Darum: 0,25 s Stillstand der Maus, nie im
+  Kampf, nie bei offenem `InspectFrame` oder fremden Talenten, 3 s Abstand zu
+  jeder fremden Frage (`hooksecurefunc("NotifyInspect")`, nur gemerkt).
+  `ClearInspectPlayer` wird hier nie gerufen. Antworten auf fremde Fragen
+  werden mitgenommen, wenn der Client die Einheit noch kennt.
+- **Entfernung zuerst:** `CheckInteractDistance(unit, 1)` vor `CanInspect(unit,
+  false)`, sonst kann das Spiel eine Fehlermeldung zeigen. Im Kampf ist
+  `CheckInteractDistance` geschützt – der Kampf wird davor geprüft.
+- **Talente** aus `C_Traits` mit `Constants.TraitConsts.INSPECT_TRAIT_CONFIG_ID`
+  (so liest sie auch das Fenster des Spiels, `Camelot/ClassTalents`):
+  Name über `GetGroupDisplayInfoByTreeID`, Punkte über `GetGroupCurrencyInfo`.
+- **Nachgetragen, nicht neu aufgebaut:** kommt die Antwort, ändert `Put` die
+  rechte Seite der Zeile. `RefreshData` des Tooltips wird nicht gerufen – aus
+  Addon-Code gebaut, kann der Tooltip bei geheimen Zeilen leer bleiben.
+- **Nie geraten:** „zu weit weg“, „keine Antwort“, „unbekannt“; Gegner und NPCs
+  bekommen keine Zeile. Verzauberungen nur, wenn jeder Platz bekannt ist. „~“
+  vor der Stufe heißt: eigener Durchschnitt, das Spiel nannte keinen.
+- Das Ziel des Spielers steht absichtlich nicht dabei: der Tooltip in der Welt
+  baut sich nicht von selbst neu auf, die Zeile wäre schnell falsch.
+- Im Spiel noch nicht gemessen.
+
 ## Gruppenrahmen 2.0 *(1.0.6.20, `ui/groupframes.lua`)*
 
 Ab Werk die eigenen Rahmen (`source = "own"`), die Rahmen des Spiels

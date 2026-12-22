@@ -174,6 +174,14 @@ local function AverageItemLevel(scan)
     return scan.ilvlSum / scan.ilvlCount
 end
 
+-- 1.1.31.0: auch fuer den Tooltip (ui/playertip.lua) - nur, wenn JEDES Teil
+-- eine Stufe nannte. Ein Durchschnitt ueber die Haelfte waere keiner.
+function WeintCodex.GroupCheck.ItemLevelOf(unit)
+    local scan = ScanUnit(unit)
+    if not scan or scan.unknownItems > 0 then return nil end
+    return AverageItemLevel(scan)
+end
+
 --------------------------------------------------
 -- Inspektionsschlange
 --------------------------------------------------

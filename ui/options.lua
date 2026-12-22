@@ -360,6 +360,13 @@ K.Register({
             B:Row({ type = "toggle", label = "Spielername in Klassenfarbe", key = "tooltipClassName", disabled = off },
                   { type = "toggle", label = "Rand in Klassen- und Qualitätsfarbe", key = "tooltipBorder", disabled = off,
                     description = "Spieler in ihrer Klassenfarbe, Gegenstände ab „selten“ in ihrer Qualität." })
+            B:Section("Spieler im Tooltip", "Maus kurz auf einem Spieler in deiner Nähe halten. Das Spiel gibt diese Angaben nur beim Betrachten her: nicht im Kampf, nicht aus der Ferne, nicht für Gegner.")
+            B:Row({ type = "toggle", label = "Gegenstandsstufe", key = "tipIlvl" },
+                  { type = "toggle", label = "Talente", key = "tipTalents",
+                    description = "Der Baum mit den meisten Punkten und die Verteilung." })
+            B:Row({ type = "toggle", label = "Fehlende Verzauberungen", key = "tipEnchants",
+                    description = "Nur auf Stufe 60: wie viele Plätze keine tragen." },
+                  { type = "empty" })
             B:Section("Fenster", "Charakterfenster (C), Zauberbuch und Talente (P, N), Weltkarte und Questlog (M), Berufe, Gilde & Communitys, Suche nach Gruppe, Gespräche mit NPCs, Quests, Händler, Bücher, Beute, das Würfeln um Beute, Makros, Handel, Auktionshaus, Bank, Post, Kontakte, Lehrer und die Optionen des Spiels als Kachel statt Holz, Metall und Pergament.")
             B:Row({ type = "toggle", label = "Fenster im WeintCodex-Stil", key = "windowSkin", reload = true },
                   { type = "toggle", label = "Stimmung statt Schwarz", key = "windowArt", reload = true,

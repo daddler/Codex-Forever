@@ -38088,6 +38088,194 @@ do
     Check(ok, "Dein Stand, Eckdaten der Bosse, kleine Karte, Quests der Gruppe" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.31.0: Spieler im Tooltip - Gegenstandsstufe, Talente, Verzauberungen.
+do
+    local G = _G
+    local PT, EN = WeintCodex.UIPlayerTip, WeintCodex.UIEnchants
+    local names = { "GameTooltip", "C_Timer", "GetTime", "UnitIsPlayer", "UnitGUID", "UnitIsUnit", "UnitCanAttack",
+        "UnitIsVisible", "CheckInteractDistance", "CanInspect", "NotifyInspect", "C_PaperDollInfo", "C_Traits",
+        "Constants", "InspectFrame", "PlayerSpellsFrame", "InCombatLockdown", "UnitLevel", "GetInventorySlotInfo",
+        "GetInventoryItemLink", "GetInventoryItemID", "UnitTokenFromGUID", "ClearInspectPlayer", "issecretvalue",
+        "GetAverageItemLevel", "C_Item" }
+    local old = {}
+    for _, n in ipairs(names) do old[n] = G[n] end
+    local oldKinds = EN.kinds
+    local ok, err = pcall(function()
+        local now, queue, asks, cleared = 100, {}, {}, 0
+        G.GetTime = function() return now end
+        G.C_Timer = { After = function(d, fn) queue[#queue + 1] = { now + d, fn } end }
+        local function Run(sec)
+            local stop = now + sec
+            while true do
+                local bi
+                for i, q in ipairs(queue) do if q[1] <= stop and (not bi or q[1] < queue[bi][1]) then bi = i end end
+                if not bi then break end
+                local q = table.remove(queue, bi)
+                now = q[1]
+                q[2]()
+            end
+            now = stop
+        end
+        -- Tooltip mit echten Zeilen.
+        local lines, unit = {}, "mouseover"
+        local function FS()
+            local t
+            return { SetText = function(_, v) t = v end, GetText = function() return t end, SetTextColor = function() end }
+        end
+        local tt = { shown = true }
+        function tt:GetName() return "WCPlayerTip" end
+        function tt:IsShown() return self.shown end
+        function tt:Show() end
+        function tt:NumLines() return #lines end
+        function tt:GetUnit() return "X", unit end
+        function tt:AddDoubleLine(l, r)
+            local a, b = FS(), FS()
+            a:SetText(l) b:SetText(r)
+            lines[#lines + 1] = { a, b }
+            G["WCPlayerTipTextLeft" .. #lines], G["WCPlayerTipTextRight" .. #lines] = a, b
+        end
+        G.GameTooltip = tt
+        local function Text()
+            local o = {}
+            for i, l in ipairs(lines) do o[i] = l[1]:GetText() .. "=" .. l[2]:GetText() end
+            return table.concat(o, "|")
+        end
+        local function Hover() for i = #lines, 1, -1 do lines[i] = nil end PT.OnUnit(tt) return Text() end
+        local function Is(have, want, what) assert(have == want, what .. ": '" .. tostring(have) .. "' statt '" .. want .. "'") end
+
+        local combat, guid, far, can, hostile, ilvl, level = false, "Player-1", false, true, false, 58.3, 58
+        G.InCombatLockdown = function() return combat end
+        G.InspectFrame, G.PlayerSpellsFrame = nil, nil
+        G.UnitIsPlayer = function(u) return u ~= "npc" end
+        G.UnitGUID = function(u) return u == "player" and "Player-ich" or guid end
+        G.UnitIsUnit = function(a, b) return a == b end
+        G.UnitTokenFromGUID = function() return nil end
+        G.UnitCanAttack = function() return hostile end
+        G.UnitIsVisible = function() return true end
+        G.CheckInteractDistance = function() assert(not combat, "CheckInteractDistance im Kampf") return not far end
+        G.CanInspect = function(_, showError) assert(showError == false, "Fehlermeldung nicht unterdrueckt") return can end
+        G.NotifyInspect = function(u) asks[#asks + 1] = u PT.OnNotify() end
+        G.ClearInspectPlayer = function() cleared = cleared + 1 end
+        G.C_PaperDollInfo = { GetInspectItemLevel = function() return ilvl end }
+        G.Constants = { TraitConsts = { INSPECT_TRAIT_CONFIG_ID = -1 } }
+        local spent = { [11] = 5, [12] = 6, [13] = 40 }
+        G.C_Traits = {
+            HasValidInspectData = function() return true end,
+            GetConfigInfo = function(c) return c == -1 and { treeIDs = { 7 } } or nil end,
+            GetGroupDisplayInfoByTreeID = function() return {
+                { groupID = 13, displayName = "Schutz", orderIndex = 3 }, { groupID = 11, displayName = "Waffen", orderIndex = 1 },
+                { groupID = 12, displayName = "Furor", orderIndex = 2 } } end,
+            GetGroupCurrencyInfo = function(_, ids)
+                local o = {}
+                for _, id in ipairs(ids) do o[#o + 1] = { traitNodeGroupID = id, currencyInfos = { { spent = spent[id] } } } end
+                return o
+            end,
+        }
+        G.UnitLevel = function() return level end
+        PT.Reset()
+
+        -- Erst die Maus kurz halten, dann genau eine Frage; die Antwort
+        -- aendert die Zeile, statt eine zweite anzuhaengen.
+        Is(Hover(), "Gegenstandsstufe=…", "vor der Antwort")
+        assert(#asks == 0, "sofort gefragt")
+        Hover() Hover()
+        Run(0.3)
+        assert(#asks == 1 and asks[1] == "mouseover", "Fragen: " .. #asks)
+        Hover() Run(0.5)
+        assert(#asks == 1, "doppelt gefragt")
+        PT.OnReady(guid)
+        Is(Text(), "Gegenstandsstufe=58,3|Talente=Schutz  5/6/40", "nach der Antwort")
+        ilvl = 60
+        Run(1)
+        Is(Text(), "Gegenstandsstufe=60|Talente=Schutz  5/6/40", "nachgelesen")
+        Is(Hover(), "Gegenstandsstufe=60|Talente=Schutz  5/6/40", "aus dem Speicher")
+        Run(5)
+        assert(#asks == 1 and cleared == 0, "gemerkt und trotzdem gefragt, oder Fenster geleert")
+        -- Im Kampf: Gemerktes ja, Fragen nein.
+        combat = true
+        Is(Hover(), "Gegenstandsstufe=60|Talente=Schutz  5/6/40", "im Kampf")
+        guid = "Player-2"
+        Is(Hover(), "", "Unbekannter im Kampf")
+        Run(5) assert(#asks == 1, "im Kampf gefragt")
+        combat = false
+        -- Zu weit weg, Gegner, NPC.
+        far = true
+        Is(Hover(), "Gegenstandsstufe=zu weit weg", "fern")
+        far, hostile = false, true
+        Is(Hover(), "", "Gegner")
+        hostile, unit = false, "npc"
+        Is(Hover(), "", "NPC")
+        unit = "mouseover"
+        Run(5) assert(#asks == 1, "gefragt, obwohl es nicht geht")
+        -- Offenes Betrachten-Fenster und Fragen anderer gehen vor.
+        G.InspectFrame = { IsShown = function() return true end }
+        Hover() Run(1) assert(#asks == 1, "Fenster des Spiels gestoert")
+        G.InspectFrame = nil
+        PT.OnNotify()
+        Hover() Run(2) assert(#asks == 1, "anderen dazwischengefragt")
+        Run(3) assert(#asks == 2, "danach nicht gefragt: " .. #asks)
+        -- Keine Antwort: steht da, nie 0, und nicht gleich noch einmal.
+        Run(3)
+        Is(Text(), "Gegenstandsstufe=keine Antwort", "Zeit um")
+        Is(Hover(), "Gegenstandsstufe=keine Antwort", "Zeit um, neu aufgebaut")
+        Run(3) assert(#asks == 2, "sofort wieder gefragt")
+        Run(10) Hover() Run(1) assert(#asks == 3, "nie wieder gefragt")
+        -- Maus weg, bevor gefragt wird; Antwort zu jemandem, der nicht mehr da ist.
+        guid = "Player-3" Hover() tt.shown = false Run(4) assert(#asks == 3, "ohne Tooltip gefragt")
+        tt.shown = true
+        PT.OnReady("Player-weg")
+        assert(not PT.cache["Player-weg"], "Antwort dem Falschen zugeordnet")
+        -- Geheim: nichts anzeigen.
+        local secret = 61
+        G.issecretvalue = function(v) return v == secret end
+        ilvl = secret
+        PT.Reset() Hover() PT.OnReady(guid)
+        assert(not Text():find("61", 1, true), "geheimer Wert gezeigt")
+        ilvl = 60 G.issecretvalue = old.issecretvalue
+
+        -- Verzauberungen: nur auf 60, unbekannter Platz = keine Zeile.
+        EN.kinds = { Cloak = 1, Chest = 1 }
+        local links = { [15] = "|Hitem:1:22:0|h[a]|h", [5] = "|Hitem:2::0|h[b]|h" }
+        local ids = { BackSlot = 15, ChestSlot = 5 }
+        G.GetInventorySlotInfo = function(n) return ids[n] or 1 end
+        G.GetInventoryItemLink = function(_, i) return links[i] end
+        G.GetInventoryItemID = function(_, i) return links[i] and i or nil end
+        assert(PT.Missing("mouseover") == nil, "unter 60 gezaehlt")
+        level = 60
+        assert(PT.Missing("mouseover") == 1, "Plaetze ohne: " .. tostring(PT.Missing("mouseover")))
+        PT.Reset() Hover() PT.OnReady(guid)
+        assert(Text():find("Verzauberungen=1 Platz ohne", 1, true), Text())
+        links[5] = "|Hitem:2:33:0|h[b]|h"
+        PT.Reset() Hover() PT.OnReady(guid)
+        assert(Text():find("Verzauberungen=vollständig", 1, true), Text())
+        links[5] = nil
+        G.GetInventoryItemID = function(_, i) return i == 5 and 2 or nil end
+        assert(PT.Missing("mouseover") == nil, "unbekannter Platz als Befund")
+        -- Noch kein Punkt verteilt: keine Talentzeile statt 0/0/0.
+        spent = {}
+        assert(PT.Trees(-1) == nil, "0/0/0 gezeigt")
+        -- Eigener Charakter: ohne Frage.
+        G.GetAverageItemLevel = function() return 62, 61.5 end
+        unit = "player" level = 58
+        local n = #asks
+        Is(Hover(), "Gegenstandsstufe=61,5", "eigener Charakter")
+        Run(3) assert(#asks == n, "sich selbst betrachtet")
+        -- Alles aus: keine Zeile, keine Frage.
+        unit = "mouseover"
+        local K = WeintCodex.UIKit
+        for _, k in ipairs({ "tipIlvl", "tipTalents", "tipEnchants" }) do
+            assert(K.Get("general", k) == true, "Vorgabe " .. k)
+            K.Set("general", k, false)
+        end
+        PT.Reset() Is(Hover(), "", "abgeschaltet") Run(3) assert(#asks == n, "abgeschaltet und gefragt")
+        for _, k in ipairs({ "tipIlvl", "tipTalents", "tipEnchants" }) do K.Set("general", k, true) end
+    end)
+    for _, n in ipairs(names) do G[n] = old[n] end
+    EN.kinds = oldKinds
+    PT.Reset()
+    Check(ok, "Spieler im Tooltip: Gegenstandsstufe, Talente, Verzauberungen, nie geraten" .. (ok and "" or (": " .. tostring(err))))
+end
+
 if failures == 0 then
     print("BESTANDEN")
     os.exit(0)

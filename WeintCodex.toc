@@ -3,7 +3,7 @@
 ## Notes: Raid Guide & Intelligence System — Forever Edition
 ## Author: Fabian
 ## IconTexture: Interface\AddOns\WeintCodex\media\ui\logo_64
-## Version: 1.1.30.3
+## Version: 1.1.31.0
 ## SavedVariables: WeintCodex_SavedData, WeintCompanionDB, WeintCompanionInboxDB, WeintCodex_WhispersAccount
 ## SavedVariablesPerCharacter: WeintCodex_Whispers, WeintCodex_Backup
 
@@ -514,6 +514,8 @@ ui/windows.lua
 # Das Charakterfenster als Ganzes (6.6.4.0), baut auf ui/windows.lua auf.
 ui/character.lua
 ui/charilvl.lua
+# Gegenstandsstufe, Talente, Verzauberungen anderer Spieler im Tooltip (1.1.31.0).
+ui/playertip.lua
 # Register: Liste des Spiels + Detailkarte (6.7.1.0), dann seine Fenster.
 ui/register.lua
 # Ruf (6.7.0.0) und Fertigkeiten (6.7.1.0), beide ein Register.

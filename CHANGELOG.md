@@ -9,6 +9,12 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.31.0] – 2026-12-23
+
+### Neu
+- **Spieler im Tooltip** (Wunsch, `ui/playertip.lua`): Gegenstandsstufe (`C_PaperDollInfo.GetInspectItemLevel`), Talentbaum mit Punkteverteilung (`C_Traits` mit `INSPECT_TRAIT_CONFIG_ID`, dieselbe Quelle wie das Betrachten-Fenster des Spiels) und auf Stufe 60 die Zahl der Plätze ohne Verzauberung. Kein GearScore. Drei Schalter unter „Tooltip & Fenster“ (`tipIlvl`, `tipTalents`, `tipEnchants`), ab Werk an, auch ohne Hauptschalter.
+- Gefragt wird nach 0,25 s Stillstand, nie im Kampf, nie bei offenem Betrachten-Fenster und erst 3 s nach der Frage eines anderen Addons oder Moduls; gemerkt für 5 Minuten bis zum Ausloggen. „zu weit weg“, „keine Antwort“ und „unbekannt“ stehen so da. Nennt das Spiel keinen Durchschnitt, zählt der der angelegten Teile mit „~“ (`GroupCheck.ItemLevelOf`), nur wenn jedes Teil eine Stufe nannte.
+
 ## [1.1.30.3] – 2026-12-23
 
 ### Geändert
