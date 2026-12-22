@@ -565,6 +565,32 @@ der Stand kommt vom Client, unbekannt bleibt „?“.
   Teile aus `data/loot.lua`, Besitz über `GetItemCount(id, true)`.
 - **Dungeons ab 55** und **Ruf** (`modules/reppage.lua`).
 
+**Die Seite** (seit 1.1.29.0, `modules/endgameview.lua`; Wunsch: „strukturiere
+auch den Bereich Endgame übersichtlicher“). `modules/endgame.lua` sagt weiter,
+*was* gezeigt wird (`EG.Lines`, `EG.Plan` – daraus liest auch die Startseite),
+die neue Datei nur, *wie*:
+
+- `EG.View(cat)` macht aus den Zeilen Abschnitte. Sorten (`EG.HEIGHT`):
+  `header`, `hero` (nächster Lauf mit Dungeonbild und Marken `EG.RunChips`),
+  `row`, `tall`, `slim` (eine Zeile mit Wert und Balken). Offenes zuerst,
+  Erledigtes in einem Abschnitt mit `fold` (nur diese Sitzung, `EG.open`);
+  gibt es nichts Offenes, steht es offen da.
+- „Fertig“ entscheidet `EG.IsDone`, nicht die Farbe allein: Abgabebereites und
+  ein Ruf mit einem Teil der Belohnungen sind grün, aber nicht fertig.
+- Der Stand je Rubrik kommt aus **einer** Stelle, `EG.Stat` (Spalte und Kopf);
+  unbekannt ist „?“ ohne Balken. Einstimmungen zählt überall `EG.AccessCount`
+  (feine Schritte: fertig ist, wer hineinkommt).
+- Während `EG.Show` rechnet jede Frage nur einmal (`memo`); danach fragt alles
+  wieder den Client.
+- `EG.Chosen`: ohne Auswahl die erste offene Zeile, im Fahrplan „Schon
+  geschafft“. Unter `EG.WIDE` wird der Detailbereich schmal, der Fahrplan ohne
+  Auswahl lässt ihn weg; Zeilen unter `EG.GO_MIN_W` haben keinen Knopf (er
+  steht im Detailbereich).
+- Der Fahrplan passt bei 800 px Fensterhöhe ohne Rollen (im kleinsten Fenster
+  fehlt mit allen Meilensteinen offen eine Zeile); `load_test.lua` hält das Maß.
+- `EG.DungeonName`: deutsch aus dem Bestand der Beute, nicht aus dem Gebiet des
+  Clients – dort heißen beide Schwarzfelsspitzen gleich.
+
 **Stufe 60** (`modules/fireworks.lua`): beim Aufstieg auf die Höchststufe
 (`GetMaxPlayerLevel`, sonst 60) ein Feuerwerk – sechs Raketen abwechselnd
 links und rechts, je 48 Funken, Farben der Palette, nur `media/ui/disc`

@@ -23,7 +23,10 @@ nicht zusammen.
 ### Geändert
 - Bosskarten: hellere Bilder, Haken und Questzeichen, Eckdaten (`DungeonPages.BossLine`) ab 80 px Höhe.
 
+- **Endgame neu gegliedert** (Wunsch: „strukturiere auch den Bereich Endgame übersichtlicher“, `modules/endgameview.lua`; Daten weiter in `modules/endgame.lua`): Spalte in Gruppen mit sprechendem Stand („2 von 8 Teilen“ statt „10“), Fahrplan mit Karte für den nächsten Lauf und knappen Meilensteinen, Tier 0 nach Dungeon, Tier 0.5 als „Als Nächstes / Danach / Erledigt“, Ruf nach erreichbaren Belohnungen; Erledigtes eingeklappt. Mehrere Dungeons mit fertigen Quests sind eine Zeile. Dungeons heißen dort deutsch. Im kleinen Fenster wird der Detailbereich schmaler, statt der Liste 200 px zu lassen.
+
 ### Behoben
+- **Endgame**: ohne Auswahl stand im Detailbereich nur eine leere Überschrift („Meilensteine“); der Einleitungstext lief in die erste Zeile; „Einstimmungen fertig“ zählte im Fahrplan anders als in der Rubrik.
 - **Bosstipp beim Anvisieren** (Meldung: „der Tipp geht nicht bei jedem Boss auf, sondern meist erst im Kampf, und auch das nicht immer“, `ui/bosstarget.lua`). In Instanzen verbirgt das Spiel Name und GUID des Ziels; darum:
   - Die Suche über die eigene Lage gab nach 12 s auf – jetzt läuft sie, solange der Gegner im Ziel ist (höchstens 180 s), und nach dem Kampf mit dem Gefolge erneut.
   - In den acht neuen Dungeons mit Bosspunkten fand sie nie etwas: keine Kartengrenzen, und Entfernungen nennt das Spiel dort seit 1.60.1.71309 nicht mehr. Mitte und Rahmen kommen jetzt aus der Weltlage der Bosse (`DP.Extent`) – damit geht dort auch die eigene Lage auf dem Lageplan.

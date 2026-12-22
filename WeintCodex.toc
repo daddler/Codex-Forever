@@ -322,6 +322,7 @@ modules/reppage.lua
 modules/weeklyshare.lua
 modules/reals.lua
 modules/endgame.lua
+modules/endgameview.lua
 # Stufe 60: Feuerwerk und Begruessung (1.0.10.0).
 modules/fireworks.lua
 # Startseite (6.11.0.0): fragt Lehrer, Quests und Dungeons - nach ihnen.

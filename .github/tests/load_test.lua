@@ -35803,6 +35803,108 @@ do
     end)
     Check(ok, "Planer mit Ladebalken, Herstellzeit, Fahrplan mit Schluesseln" .. (ok and "" or (": " .. tostring(err))))
 end
+
+-- 1.1.29.0: Endgame uebersichtlich (modules/endgameview.lua) - Gruppen in der
+-- Spalte, Offenes vor Erledigtem, Erledigtes eingeklappt, kein "?" als Null.
+do
+    local EG, nav = WeintCodex.Endgame, WeintCodex.Navigation
+    local oLv, oCI, oCl, oF, oQL = _G.UnitLevel, _G.C_Item, _G.UnitClass, _G.UnitFactionGroup, _G.C_QuestLog
+    local QH = WeintCodex.UIQuestHelper
+    local oDone = QH.Done
+    local ok, err = pcall(function()
+        _G.UnitLevel = function() return 60 end
+        _G.UnitClass = function() return "Magier", "MAGE" end
+        _G.UnitFactionGroup = function() return "Alliance", "Allianz" end
+        local have = { [16686] = true }
+        _G.C_Item = { GetItemCount = function(id) return have[id] and 1 or 0 end }
+        _G.C_QuestLog = { IsQuestFlaggedCompleted = function(id) return id % 3 == 0 end,
+            GetLogIndexForQuestID = function(id) return id % 3 == 1 and 1 or nil end, IsComplete = function(id) return id % 7 == 0 end }
+        QH.Done = function(id) return id % 3 == 0 end
+        EG.sel, EG.open = nil, {}
+
+        -- Ohne Auswahl nie eine Ueberschrift im Detailbereich.
+        for _, c in ipairs(EG.CATS) do
+            EG.cat = c.key
+            EG.Show()
+            local view = EG.View(c.key)
+            local pick = EG.Chosen(view)
+            assert(not (pick and pick.header), c.key .. ": Ueberschrift ausgewaehlt")
+            if c.key == "path" then assert(pick == nil, "Fahrplan: ungefragt ausgewaehlt")
+            elseif #view > 0 then assert(pick and EG.current == pick.key, c.key .. ": keine erste Zeile") end
+            assert(type(EG.SUBS[c.key]) == "string", c.key .. ": kein Satz im Kopf")
+            -- Jede Zeile gezeichnet, keine uebereinander.
+            local y = 0
+            for i, v in ipairs(view) do
+                assert(EG.HEIGHT[v.kind], "unbekannte Sorte " .. tostring(v.kind))
+                if v.kind == "hero" then assert(EG.heroes[v.line.run.id]:IsShown() and not EG.rows[i]:IsShown(), "Lauf nicht gezeigt")
+                else assert(EG.rows[i]:IsShown(), c.key .. ": Zeile " .. i .. " fehlt") end
+                y = y + EG.HEIGHT[v.kind]
+            end
+            assert(EG.viewHeight == y, c.key .. ": Hoehe falsch")
+        end
+
+        -- Fahrplan: Lauf mit Marken, Meilensteine knapp, Geschafftes zugeklappt.
+        local kinds, names = {}, {}
+        for _, v in ipairs(EG.View("path")) do
+            kinds[v.kind] = (kinds[v.kind] or 0) + 1
+            if v.header then names[#names + 1] = v.name end
+            if v.kind == "slim" then assert(v.line.short or v.line.title, "schmale Zeile ohne kurzen Namen: " .. tostring(v.line.name)) end
+        end
+        assert(names[1] == "Jetzt" and names[2] == "Diese Woche" and names[3] == "Meilensteine" and names[#names] == "Schon geschafft",
+            "Abschnitte: " .. table.concat(names, "/"))
+        assert(kinds.hero == 1 and kinds.row <= EG.PLAN_NOW, "Jetzt zu lang: " .. tostring(kinds.row))
+        assert(#EG.RunChips(EG.Runs()[1]) > 0, "Lauf ohne Marken")
+        -- Der volle Fahrplan passt in das kleinste Fenster (780 px).
+        local worst = 5 * EG.HEIGHT.header + EG.HEIGHT.hero + EG.PLAN_NOW * EG.HEIGHT.row + 3 * EG.HEIGHT.slim + 9 * EG.HEIGHT.slim
+        assert(worst <= 760, "Fahrplan waechst: " .. worst)
+
+        -- Tier 0: nach Dungeon, Vorhandenes hinter "zeigen".
+        EG.cat = "tier"
+        local view, fold, items = EG.View("tier"), nil, 0
+        for _, v in ipairs(view) do
+            if v.fold then fold = v elseif v.line then items = items + 1 assert(v.line.tierItem.owned ~= true, "Vorhandenes unter Fehlendem") end
+        end
+        assert(items == 7 and fold and fold.name == "Hast du" and fold.note == "1", "Tier 0: " .. items)
+        EG.Show()
+        for _, r in ipairs(EG.rows) do if r.fold == "tier" and r:IsShown() then r:Click() break end end
+        assert(#EG.View("tier") == #view + 1, "Aufklappen zeigt nichts")
+        for _, r in ipairs(EG.rows) do if r.fold == "tier" and r:IsShown() then r:Click() break end end
+        assert(#EG.View("tier") == #view, "Zuklappen geht nicht")
+
+        -- Unbekannt: "?" ohne Balken, nicht 0.
+        _G.C_Item = {}
+        local st = EG.Stat("tier")
+        assert(st.done == nil and st.text:find("^%?"), "unbekannt als Zahl: " .. st.text)
+        QH.Done = function() return nil end
+        assert(EG.Stat("t05").done == nil, "Tier 0.5: unbekannt als Zahl")
+
+        local oFac = EG.Factions
+        EG.Factions = function() return { { fid = 1, name = "X", total = 3, reach = 0 } } end
+        local repLine
+        for _, l in ipairs(EG.Path()) do if l.short == "Ruf aufbauen" then repLine = l end end
+        EG.Factions = oFac
+        assert(repLine and repLine.value == "?" and not repLine.sub:find("0", 1, true), "unbekannter Ruf als 0")
+
+        -- Ein Ruf mit einem Teil der Belohnungen ist nicht fertig.
+        assert(not EG.IsDone({ color = "success", rep = { standing = 6, reach = 2, total = 5 } }), "Teil des Rufs als fertig")
+        assert(EG.IsDone({ color = "success", rep = { standing = 8, reach = 5, total = 5 } }), "voller Ruf nicht fertig")
+
+        -- Spalte: Gruppen, je Rubrik ein Eintrag, passt in das kleinste Fenster.
+        local groups, entries = 0, 0
+        for _, it in ipairs(EG.SidebarItems()) do if it.isGroup then groups = groups + 1 else entries = entries + 1 end end
+        assert(groups == 3 and entries == #EG.CATS, "Spalte: " .. groups .. "/" .. entries)
+        assert(nav.SubNavFits == nil or nav.SubNavFits(EG.SidebarItems()), "Spalte zu hoch")
+
+        -- Deutsche Namen, beide Spitzen unterscheidbar.
+        assert(EG.DungeonName(EG.DungeonById("dire_maul")) == "Düsterbruch", "Name nicht deutsch")
+        assert(EG.DungeonName(EG.DungeonById("lower_blackrock_spire")) ~= EG.DungeonName(EG.DungeonById("upper_blackrock_spire")), "Spitzen gleich")
+        assert(EG.DungeonName(EG.DungeonById("sunken_temple")):find("Tempel", 1, true), "Tempel ohne deutschen Namen")
+    end)
+    QH.Done = oDone
+    _G.UnitLevel, _G.C_Item, _G.UnitClass, _G.UnitFactionGroup, _G.C_QuestLog = oLv, oCI, oCl, oF, oQL
+    if EG then EG.cat, EG.sel, EG.open = "path", nil, {} end
+    Check(ok, "Endgame: Abschnitte, Offenes zuerst, Erledigtes eingeklappt, unbekannt bleibt unbekannt" .. (ok and "" or (": " .. tostring(err))))
+end
 end
 
 -- 1.0.10.0: Stufe 60 - Feuerwerk (Bahnen als Formel, Teile wiederverwendet)

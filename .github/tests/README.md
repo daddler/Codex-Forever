@@ -239,5 +239,5 @@ INST=36 python3 .github/preview/render.py map karte.png 1
 gehören Blizzard und **nie** ins Repository.
 
 Es ist kein Bildschirmfoto: Symbole des Spiels fehlen, Schriftbreiten sind
-nachgerechnet, rollende Listen (Beute, Endgame, Berufe, Lehrer) bleiben leer.
+nachgerechnet, Listen im Bildlauf zeigen nur den sichtbaren Teil.
 Es zeigt Anordnung, Farben und Überlauf, nie „im Spiel gesehen“.

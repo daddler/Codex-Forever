@@ -216,7 +216,12 @@ function M:GetChildren()
     for _, o in ipairs(all) do if o._parent == self and not o._isRegion then out[#out + 1] = o end end
     return unpack(out)
 end
-function M:SetScrollChild(c) self._child = c c._parent = self c._scrollOf = self self._clip = true end
+function M:SetScrollChild(c)
+    self._child = c c._parent = self c._scrollOf = self self._clip = true
+    -- Das Spiel legt das Kind selbst an die Ecke des Bildlauffelds.
+    c._points = {}
+    M.SetPoint(c, "TOPLEFT", self, "TOPLEFT", 0, 0)
+end
 function M:GetScrollChild() return self._child end
 function M:SetVerticalScroll(v)
     self._vs = v
