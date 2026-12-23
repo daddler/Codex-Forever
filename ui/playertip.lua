@@ -138,15 +138,18 @@ function PT.Trees(config, class)
     end
     local best, second, bestN, sum, parts = nil, nil, -1, 0, {}
     local Specs = WeintCodex.Specs
+    -- 1.1.32.2 (Bild eines Spielers: "Feingefühl gibt es nicht in WoW"): der
+    -- Client nennt Baeume, wie sie nie hiessen; unser Name geht dann vor.
+    local names = {}
+    for i, t in ipairs(list) do names[i] = t.name end
+    local specs = Specs.Match(class, names, #list)
     for i, t in ipairs(list) do
         -- Einen Baum, den der Client nicht nennt, zeigt sein eigenes Fenster
         -- als 0. Nennt er KEINEN, ist nichts bekannt (sum bleibt 0 -> nil).
         local n = spent[t.id] or 0
         parts[i], sum = tostring(n), sum + n
-        -- Der Name vom Client; schweigt er, der Baum der Klasse an dieser
-        -- Stelle - nur, wenn es wirklich drei sind.
-        t.spec = t.name and Specs.ByName(class, t.name) or (not t.name and #list == 3 and Specs.ByIndex(class, i)) or nil
-        t.name = t.name or (t.spec and t.spec.name)
+        t.spec = specs[i]
+        t.name = Specs.Label(t.spec, t.name)
         if n > bestN then best, second, bestN = t, nil, n
         elseif n == bestN then second = second or t end
     end

@@ -446,6 +446,25 @@ function SE.Candidates()
     return ok and list or nil
 end
 
+-- Kann die Companion damit rechnen? (Ausruestung und Talente beantwortet.)
+function SE.Complete(req)
+    return type(req) == "table" and type(req.gear) == "table" and next(req.gear) ~= nil
+        and type(req.talents) == "table" or false
+end
+
+-- 1.1.32.2 (Bild des Besitzers: "Ich kann mich nicht simmen", Companion:
+-- "Die Talente hat der Client nicht genannt. Keine Ausrüstung in der
+-- Anfrage."): beim Ausloggen beantwortet der Client Ausruestung und Talente
+-- nicht mehr, Stufe und Klasse schon. Das Schreiben beim Abmelden legte
+-- diese leere Antwort ueber die gute Anfrage. Keine Antwort ist nie "leer":
+-- die letzte vollstaendige Anfrage bleibt stehen.
+local function Worse(new, old)
+    if not SE.Complete(old) then return false end
+    if not SE.Complete(new) then return true end
+    -- Baum beantwortet, aber kein einziger Rang: beim Ausloggen ebenso.
+    return new.why == "abmelden" and next(new.talents) == nil and next(old.talents) ~= nil
+end
+
 -- Schreibt die Anfrage, wenn eingeschaltet und auf Stufe 60. Gibt den
 -- Grund zurueck, warum nicht ("aus", "stufe", "client").
 function SE.Capture(why)
@@ -460,6 +479,12 @@ function SE.Capture(why)
     -- bereit) - bleibt stehen, auch wenn beim Abmelden neu geschrieben wird.
     -- Die Companion meldet daran eine Anfrage, die sie schon kennt.
     if type(m.asked) == "number" then req.asked = m.asked end
+    req.why = why
+    if Worse(req, m.request) then
+        SE.kept = (SE.kept or 0) + 1
+        return false, "client"
+    end
+    req.why = nil
     m.request = req
     -- Phase 3: welche Talente zu welchem Fingerabdruck gehoerten. Damit
     -- erkennt modules/simresults.lua neue Talente, ohne dass die Companion
@@ -488,16 +513,22 @@ function SE.Capture(why)
     return true
 end
 
+-- Antwortet der Client (noch) nicht, fragt WeintCodex ein paarmal nach.
+SE.RETRY, SE.RETRIES = 5, 5
 local pending = false
-function SE.Schedule(why)
+function SE.Schedule(why, try)
     if pending then return end
     if SE.Enabled() ~= true then return end
     pending = true
+    try = try or 0
     local t = _G.C_Timer
     if t and t.After then
-        t.After(SE.DEBOUNCE, function()
+        t.After(try > 0 and SE.RETRY or SE.DEBOUNCE, function()
             pending = false
-            SE.Capture(why)
+            local ok, reason = SE.Capture(why)
+            local m = SE.Memory(false)
+            local open = reason == "client" or (ok and not SE.Complete(m and m.request))
+            if open and try < SE.RETRIES then SE.Schedule(why, try + 1) end
         end)
     else
         pending = false
@@ -590,6 +621,9 @@ function SE.StatusLines()
         for _ in pairs(r.gear or {}) do n = n + 1 end
         lines[#lines + 1] = string.format("Bereitgelegt: %d Gegenstände, %d leer, %d unbekannt, Talente %s.",
             n, #(r.empty or {}), #(r.unknown or {}), r.talents and "gelesen" or "unbekannt")
+        if not SE.Complete(r) then
+            lines[#lines + 1] = "Damit kann die Companion noch nicht rechnen – kurz warten, dann neu laden (/reload)."
+        end
         if _G.date and type(r.updated) == "number" then
             lines[#lines + 1] = "Stand: " .. _G.date("%d.%m.%Y %H:%M", r.updated)
         end

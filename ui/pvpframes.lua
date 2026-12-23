@@ -98,7 +98,7 @@ end
 function PV.RoleOfSpec(specName, classToken)
     if type(specName) ~= "string" or specName == "" then return nil end
     for _, s in ipairs(_G.WeintCodex_Specs or {}) do
-        if (s.name == specName or s.english == specName) and (not classToken or s.class == classToken) then
+        if (s.name == specName or s.english == specName or s.client == specName) and (not classToken or s.class == classToken) then
             return s.role
         end
     end
@@ -115,7 +115,10 @@ function PV.ArenaSpec(i)
     if not ok2 then return nil end
     role = Plain(role)
     local r = role == "HEALER" and "healer" or role == "TANK" and "tank" or role == "DAMAGER" and "dps" or nil
-    return { name = Plain(name), icon = Plain(icon), role = r, class = Plain(class) }
+    name, class = Plain(name), Plain(class)
+    local Specs = WeintCodex.Specs
+    name = Specs.Label(Specs.ByName(class, name), name)
+    return { name = name, icon = Plain(icon), role = r, class = class }
 end
 
 --------------------------------------------------

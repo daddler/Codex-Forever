@@ -5587,7 +5587,10 @@ Punkteverteilung, auf Stufe 60 Plätze ohne Verzauberung. Kein GearScore
   Name und Symbol über `GetGroupDisplayInfoByTreeID`, Punkte über
   `GetGroupCurrencyInfo`. Die Rolle ist die des **Baums** (`data/specs.lua`),
   nicht die in der Gruppe gewählte; Gleichstand und „Wilder Kampf“ bekommen
-  keine. Ohne Namen vom Client: der Baum der Klasse an derselben Stelle.
+  keine. Ohne Namen vom Client oder mit einem, den es im Spiel nicht gibt
+  (gemessen: „Feingefühl“ für Täuschung), gilt der Baum der Klasse an derselben
+  Stelle (`Specs.Match`, seit 1.1.32.2) – nur, wenn kein erkannter Name
+  woanders steht. Baumnamen vom Client nie ungeprüft zeigen: `Specs.Label`.
 - **Nachgetragen, nicht neu aufgebaut:** kommt die Antwort, ändert `Put` die
   rechte Seite der Zeile. `RefreshData` des Tooltips wird nicht gerufen – aus
   Addon-Code gebaut, kann der Tooltip bei geheimen Zeilen leer bleiben.

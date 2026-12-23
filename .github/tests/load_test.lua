@@ -37279,6 +37279,45 @@ do
         assert(h.pet.f == nil and h.pet.n == "Drache" and not h.pet.away, "unbekannte Familie geraten")
         G.UnitClass = function() return "Krieger", "WARRIOR", 1 end
 
+        -- 1.1.32.2 (Companion: "Die Talente hat der Client nicht genannt.
+        -- Keine Ausrüstung in der Anfrage."): beim Ausloggen schweigt der
+        -- Client - die gute Anfrage bleibt, auch `due` und Fingerabdruck.
+        assert(SE.Capture("vorher"))
+        local mem = SE.Memory(false)
+        local good, due = mem.request, mem.due
+        assert(SE.Complete(good), "vollstaendige Anfrage nicht erkannt")
+        local gL, gI, gC, gN = G.GetInventoryItemLink, G.GetInventoryItemID, G.C_ClassTalents, G.C_Traits.GetNodeInfo
+        G.GetInventoryItemLink, G.GetInventoryItemID = function() end, function() end
+        G.C_ClassTalents = { GetActiveConfigID = function() end }
+        SE.events:GetScript("OnEvent")(SE.events, "PLAYER_LOGOUT")
+        assert(mem.request == good and mem.due == due, "Ausloggen ueberschreibt die Anfrage mit nichts")
+        local k1, k2 = SE.Capture("abmelden")
+        assert(not k1 and k2 == "client", "Grund: " .. tostring(k2))
+        -- Nur eines von beiden fehlt: ebenso.
+        G.GetInventoryItemLink, G.GetInventoryItemID = gL, gI
+        assert(not SE.Capture("abmelden") and mem.request == good, "ohne Talente ueberschrieben")
+        G.C_ClassTalents = gC
+        G.C_Traits.GetNodeInfo = function() return { activeRank = 0 } end
+        assert(not SE.Capture("abmelden") and mem.request == good, "Baum ohne Raenge beim Abmelden uebernommen")
+        assert(SE.Capture("talente") and next(mem.request.talents) == nil, "verlernte Talente mitten im Spiel nicht uebernommen")
+        G.C_Traits.GetNodeInfo = gN
+        -- Eine schon leer gespeicherte Anfrage heilt sich: nachfragen, bis
+        -- der Client antwortet, aber nicht endlos.
+        mem.request = { v = 1, gear = {}, updated = 1 }
+        assert(table.concat(SE.StatusLines(), "\n"):find("noch nicht rechnen", 1, true), "/wc sim nennt die leere Anfrage nicht")
+        local asked, delays = 0, {}
+        local tim = G.C_Timer
+        G.C_Timer = { After = function(d, f) delays[#delays + 1] = d f() end }
+        G.C_ClassTalents = { GetActiveConfigID = function() asked = asked + 1 if asked > 4 then return 7 end end }
+        SE.Schedule("anmeldung")
+        assert(SE.Complete(mem.request) and mem.request.why == nil and delays[2] == SE.RETRY, "leere Anfrage nicht geheilt")
+        G.C_ClassTalents = { GetActiveConfigID = function() end }
+        delays, mem.request = {}, nil
+        SE.Schedule("anmeldung")
+        assert(#delays == SE.RETRIES + 1, "Nachfragen: " .. #delays)
+        G.C_Timer, G.C_ClassTalents = tim, gC
+        assert(SE.Capture("wieder"))
+
         -- Unter 60 bleibt die alte Anfrage stehen, es wird nichts geschrieben.
         lvl = 50
         local w2, why2 = SE.Capture("stufe")
@@ -38433,6 +38472,34 @@ do
         Is((PT.Trees(-1, "DRUID")), "Wilder Kampf", "Name aus der Klasse")
         spec, pts = PT.Trees(-1)
         assert(spec == nil and pts == "0/46/5", "Baum geraten: " .. tostring(spec))
+        -- 1.1.32.2 (Bild: "Spezialisierung Feingefühl gibt es nicht in WoW"):
+        -- ein Name, den es nicht gibt, weicht dem Baum an seiner Stelle.
+        local function Named(a, b, c)
+            G.C_Traits.GetGroupDisplayInfoByTreeID = function() return { { groupID = 11, displayName = a, orderIndex = 0 },
+                { groupID = 12, displayName = b, orderIndex = 1 }, { groupID = 13, displayName = c, orderIndex = 2 } } end
+        end
+        local SP = WeintCodex.Specs
+        spent = { [11] = 13, [12] = 7, [13] = 31 }
+        Named("Meucheln", "Kampf", "Feingefühl")
+        Is((PT.Trees(-1, "ROGUE")), "Täuschung · Schaden", "Name des Clients, den es nicht gibt")
+        -- Jeder der 27 Baeume, auch wenn der Client alle drei erfindet.
+        for _, s in ipairs(_G.WeintCodex_Specs) do
+            local list = SP.ForClass(s.class)
+            for i = 1, 3 do if list[i] == s then spent = { [10 + i] = 31 } end end
+            for i = 1, 3 do if not spent[10 + i] then spent[10 + i] = 5 end end
+            Named("Quatsch", "Unsinn", "Humbug")
+            local got = PT.Trees(-1, s.class)
+            assert(got == s.name or got:find(s.name .. " · ", 1, true) == 1, s.class .. ": " .. got .. " statt " .. s.name)
+            Named(list[1].english, list[2].english, list[3].english)
+            got = PT.Trees(-1, s.class)
+            assert(got == s.english or got:find(s.english .. " · ", 1, true) == 1, "englischer Client: " .. got)
+        end
+        -- Andere Reihenfolge als unsere: nichts nach der Stelle raten.
+        spent = { [11] = 31, [12] = 0, [13] = 5 }
+        Named("Humbug", "Meucheln", "Kampf")
+        Is((PT.Trees(-1, "ROGUE")), "Humbug", "verschobene Reihenfolge trotzdem nach Stelle benannt")
+        assert(SP.ByName("ROGUE", "Feingefühl").name == "Täuschung" and SP.ByName("MAGE", "Feingefühl") == nil, "client-Name")
+        assert(WeintCodex.UIPvPFrames == nil or WeintCodex.UIPvPFrames.RoleOfSpec("Feingefühl", "ROGUE") == "dps", "Punktetafel")
         -- Noch kein Punkt verteilt: keine Talentzeile statt 0/0/0.
         spent = {}
         assert(PT.Trees(-1) == nil, "0/0/0 gezeigt")

@@ -22,6 +22,10 @@
 -- Der Schlüssel (`key`) ist die Form, in der die Spezialisierung über
 -- die Companion-Brücke geht: `CLASSFILE_ENGLISCHERBAUM`, versal und
 -- ohne Leerzeichen.
+--
+-- `client` (1.1.32.2): der Name, den der deutsche Forever-Client diesem Baum
+-- gibt, wo er vom Namen des Spiels abweicht (gemessen auf dem Bild eines
+-- Spielers: "Feingefühl", 13/7/31, Schurkin). Gelesen wird er, gezeigt nie.
 --------------------------------------------------
 
 WeintCodex_Specs = {
@@ -48,7 +52,7 @@ WeintCodex_Specs = {
 
     { class = "ROGUE",   name = "Meucheln",          english = "Assassination", role = "dps"    },
     { class = "ROGUE",   name = "Kampf",             english = "Combat",        role = "dps"    },
-    { class = "ROGUE",   name = "Täuschung",         english = "Subtlety",      role = "dps"    },
+    { class = "ROGUE",   name = "Täuschung",         english = "Subtlety",      role = "dps",   client = "Feingefühl" },
 
     { class = "SHAMAN",  name = "Elementar",         english = "Elemental",     role = "dps"    },
     { class = "SHAMAN",  name = "Verstärkung",       english = "Enhancement",   role = "dps"    },
@@ -108,9 +112,35 @@ function WeintCodex.Specs.ByName(classFile, name)
     local lower = (strlower or string.lower)(name)
     for _, spec in ipairs(WeintCodex.Specs.ForClass(classFile)) do
         if (strlower or string.lower)(spec.name) == lower
-            or (strlower or string.lower)(spec.english) == lower then
+            or (strlower or string.lower)(spec.english) == lower
+            or (spec.client and (strlower or string.lower)(spec.client) == lower) then
             return spec
         end
     end
     return nil
+end
+
+-- Die Bäume, wie der Client sie der Reihe nach nennt (`names[1..n]`, auch
+-- nil), als Einträge dieser Tabelle. Erkannt wird am Namen; einen Namen, den
+-- es im Spiel nicht gibt, ersetzt der Baum an derselben Stelle - aber nur,
+-- wenn es so viele Bäume sind wie hier und kein erkannter woanders steht.
+-- Sonst bleibt die Stelle nil: geraten wird nichts.
+function WeintCodex.Specs.Match(classFile, names, n)
+    local list, out, same = WeintCodex.Specs.ForClass(classFile), {}, true
+    for i = 1, n do
+        out[i] = WeintCodex.Specs.ByName(classFile, names[i])
+        if out[i] and out[i] ~= list[i] then same = false end
+    end
+    if same and n == #list then
+        for i = 1, n do out[i] = out[i] or list[i] end
+    end
+    return out
+end
+
+-- Wie ein Baum heißt: der Client, solange er ihn so nennt wie das Spiel
+-- (deutsch oder englisch), sonst unser Eintrag.
+function WeintCodex.Specs.Label(spec, clientName)
+    if not spec then return clientName end
+    if clientName == spec.english then return clientName end
+    return spec.name
 end

@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.32.2",
+        date    = "23.12.2026",
+        notes   = {
+            "|cff7C6CFFSims gehen auch nach dem Ausloggen|r: Ausrüstung und Talente für die Companion bleiben gespeichert. Bisher konnte beim Ausloggen eine leere Anfrage übrig bleiben, und „Sim starten“ war gesperrt. Einmal einloggen, kurz warten und wieder ausloggen genügt.",
+            "|cff7C6CFFSpezialisierungen heißen überall richtig|r: Beim Schurken steht im Tooltip „Täuschung“ statt „Feingefühl“, dazu wieder die Rolle.",
+            "|cff7C6CFFDer Talentplaner|r zeigt die Baumnamen der gewählten Klasse, nicht die deiner eigenen.",
+        },
+    },
+    {
         version = "1.1.32.1",
         date    = "23.12.2026",
         notes   = {

@@ -143,6 +143,8 @@ function TL.Names()
         local got = false
         for _, spec in ipairs(Specs.ForClass(token)) do
             if Add(names, spec.name) then got = true end
+            -- So steht er im Fenster des Spiels, wenn er dort anders heisst.
+            if Add(names, spec.client) then got = true end
         end
         if got then from[#from + 1] = "data/specs.lua" end
     end

@@ -86,6 +86,8 @@ if not WeintCodex.MainFrame then
                             end
 
                             local id, name = GetSpecializationInfo(spec)
+                            local known = WeintCodex.Specs.ByIndex(class, spec)
+                            name = known and known.name or name
 
                             if name then
                                 return string.format("%s (%s)", class, name)

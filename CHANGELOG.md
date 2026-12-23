@@ -9,6 +9,14 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.32.2] – 2026-12-23
+
+### Behoben
+- **„Sim starten“ gesperrt, Anfrage „unvollständig“** (Bild: „Ich kann mich nicht simmen? Auch ein Neu einlesen bringt keine Besserung“, Companion: „Die Talente hat der Client nicht genannt. Keine Ausrüstung in der Anfrage.“, `modules/simexport.lua`). Beim Abmelden schreibt `SE.Capture` die Anfrage neu; dort beantwortet der Client Ausrüstung, Munition, Köcher und Talente nicht mehr, Stufe und Klasse schon. Die leere Antwort überschrieb die gute Anfrage. Aus dem Bild abgeleitet, im Spiel nicht nachgemessen. Eine unvollständige Antwort ersetzt jetzt nie eine vollständige Anfrage (`SE.Complete`).
+- Schweigt der Client nach dem Einloggen noch, fragt WeintCodex bis zu fünfmal alle 5 s nach; eine leer gespeicherte Anfrage heilt sich so von selbst. `/wc sim` sagt, wenn die Companion mit der Anfrage nicht rechnen kann.
+- **„Feingefühl“ statt „Täuschung“ im Spieler-Tooltip** (Bild: „Spezialisierung ‚Feingefühl‘ gibt es nicht in WoW“, `ui/playertip.lua`). Der Name kam vom Client; WeintCodex zeigte ihn ungeprüft, und ohne Treffer in `data/specs.lua` fehlte auch die Rolle. Einen Namen, den es im Spiel nicht gibt, ersetzt jetzt der Baum an derselben Stelle (`Specs.Match`), für alle 27 Bäume geprüft. Reihenfolge abgeglichen mit `data/talenttrees.lua`. Ebenso Punktetafel, Arena, Minikarten-Symbol und die Überschriften im Talentfenster.
+- Der Talentplaner nahm die Baumnamen vom Client, also immer die der eigenen Klasse (`ui/talentbuilds.lua`).
+
 ## [1.1.32.1] – 2026-12-23
 
 ### Behoben

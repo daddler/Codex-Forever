@@ -297,12 +297,12 @@ local function Layout()
         b:Show()
         buttons[node] = b
     end
-    -- Namen der Baeume vom Client, sonst aus data/specs.lua, sonst Nummer.
+    -- Namen der Baeume aus data/specs.lua, sonst Nummer. Nicht vom Client:
+    -- der nennt nur die der eigenen Klasse, und nicht alle richtig (1.1.32.2).
     win.specs = {}
     for i = 1, 3 do
-        local ok, name = pcall(_G.GetTalentTabInfo or function() end, i)
-        name = ok and K.Plain(name)
-        win.specs[i] = type(name) == "string" and name or nil
+        local spec = WeintCodex.Specs.ByIndex(TB.class, i)
+        win.specs[i] = spec and spec.name or nil
     end
 end
 
