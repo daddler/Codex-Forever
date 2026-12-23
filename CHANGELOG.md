@@ -9,6 +9,15 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.31.1] – 2026-12-23
+
+### Behoben
+- **„Nur Quests des Gebiets“ zeigte falsche Quests** (Meldung eines Spielers, `ui/questtracker.lua`). `info.isOnMap` meint die Karte, auf die das Questsystem des Spiels zuletzt gestellt war (`QuestLogMixin:SyncQuestSystemWithCurrentMap` → `SetMapForQuestPOIs`) – bei offener Weltkarte die angesehene, nicht die eigene. Jetzt `C_QuestLog.GetQuestsOnMap` für die Karte, auf der man steht, samt Elternkarten bis zum Gebiet (`QT.PlayerMaps`).
+- Dazu zählen Quests, bei denen es hier voranging (`QUEST_WATCH_UPDATE`), und solche, deren Abgabe oder Ziele laut Bestand der Questhilfe hier liegen (höchstens `QT.MAX_MAPS` = 3 Karten).
+- **„Nur Quests des Dungeons“** hatte denselben Fehler: in Instanzen ohne Karte blieben Quests von draußen stehen. Jetzt Überschrift, Dungeonkarte des Spiels und die Quests des Kompendiums zur Instanz.
+- Ein Gebietswechsel, der während des Wartens auf eine andere Meldung kam, ging verloren (`QT.Soon`); nach dem Wechsel ein zweiter Blick nach 6 s; ein noch leeres Questlog beim Einloggen nimmt nichts mehr heraus; Unterzonen rechnen nur neu, wenn sich Gebiet oder Karte ändert.
+- `/wcui questliste` nennt je Quest, warum sie zum Gebiet zählt oder nicht.
+
 ## [1.1.31.0] – 2026-12-23
 
 ### Neu

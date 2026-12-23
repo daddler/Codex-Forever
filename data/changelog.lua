@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.31.1",
+        date    = "23.12.2026",
+        notes   = {
+            "|cff7C6CFF„Nur Quests des Gebiets“ trifft jetzt das richtige Gebiet|r: Bisher konnte die Liste Quests von der Karte zeigen, die du zuletzt auf der Weltkarte angesehen hast. Jetzt zählt nur, wo du stehst.",
+            "|cff7C6CFFMehr Quests am richtigen Ort|r: Auch Klassen- und Berufsquests erscheinen, wenn ihre Ziele oder ihre Abgabe im Gebiet liegen. Dasselbe gilt für Quests, bei denen du hier gerade vorankommst.",
+            "|cff7C6CFF„Nur Quests des Dungeons“|r: Quests von draußen bleiben nicht mehr in der Liste stehen, und die Quests des Dungeons aus dem Kompendium sind dabei.",
+        },
+    },
+    {
         version = "1.1.31.0",
         date    = "23.12.2026",
         notes   = {

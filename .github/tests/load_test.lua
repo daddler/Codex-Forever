@@ -12589,6 +12589,7 @@ do
             { questID = 3, title = "Rote Seide" },
             { questID = 4, title = "Der Defias-Bruder" },
             { isHeader = true, title = "Dämmerwald" },
+            -- isOnMap meint die angesehene Weltkarte (1.1.31.1), nicht den Dungeon.
             { questID = 5, title = "Nachtwache", isOnMap = true },
         }
         local watched = { 1, 2, 3 }
@@ -12607,7 +12608,7 @@ do
         _G.IsInInstance = function() return true, "party" end
         QT.CheckDungeon()
         table.sort(watched)
-        assert(table.concat(watched, ",") == "3,4,5", "im Dungeon falsch verfolgt: " .. table.concat(watched, ","))
+        assert(table.concat(watched, ",") == "3,4", "im Dungeon falsch verfolgt: " .. table.concat(watched, ","))
         _G.IsInInstance = function() return false, "none" end
         QT.CheckDungeon()
         table.sort(watched)
@@ -14004,7 +14005,10 @@ do
     local ok, err = pcall(function()
         local oQL, oName, oInst, oGI = _G.C_QuestLog, _G.UnitName, _G.IsInInstance, _G.GetInstanceInfo
         local watched, who, inside = {}, "Druide", true
-        local log = { { isHeader = true, title = "Verlies" }, { questID = 1 }, { questID = 2, isOnMap = true } }
+        local log = { { isHeader = true, title = "Verlies" }, { questID = 1, isOnMap = true }, { questID = 2 } }
+        local oBID, oJ = WeintCodex.BossID.Here, WeintCodex.DungeonJournal.Quests
+        WeintCodex.BossID.Here = function() return { verlies = true } end
+        WeintCodex.DungeonJournal.Quests = function() return { { id = 2 } } end
         _G.C_QuestLog = {
             GetNumQuestWatches = function() local n = 0 for _ in pairs(watched) do n = n + 1 end return n end,
             GetQuestIDForQuestWatchIndex = function(i) local l = {} for id in pairs(watched) do l[#l + 1] = id end table.sort(l) return l[i] end,
@@ -14042,26 +14046,34 @@ do
         QT.CheckDungeon()
         assert(not watched[1], "Reparatur lief zweimal")
         _G.C_QuestLog, _G.UnitName, _G.IsInInstance, _G.GetInstanceInfo = oQL, oName, oInst, oGI
+        WeintCodex.BossID.Here, WeintCodex.DungeonJournal.Quests = oBID, oJ
         assert(#QT.Report() > 5, "Bericht der Questliste leer")
     end)
     Check(ok, "Questliste: Dungeonfilter je Charakter, keine fremden Quests" .. (ok and "" or (": " .. tostring(err))))
 end
 
--- 1.0.8.14: "Nur Quests des Gebiets" - die Liste folgt dem Gebiet, neue
--- Quests kommen dazu, Ausschalten stellt die alte Auswahl her.
+-- 1.0.8.14 / 1.1.31.1: "Nur Quests des Gebiets" - die Liste folgt dem Gebiet,
+-- in dem man STEHT, nie der angesehenen Karte; Ausschalten stellt die alte
+-- Auswahl her.
 do
-    local QT = WeintCodex.UIQuestTracker
+    local QT, QH = WeintCodex.UIQuestTracker, WeintCodex.UIQuestHelper
     local G = _G
-    local keep = { G.C_QuestLog, G.UnitName, G.IsInInstance, G.GetRealZoneText, G.GetZoneText }
-    local oZone = K.Get("questtracker", "zoneOnly")
+    local names = { "C_QuestLog", "UnitName", "IsInInstance", "GetRealZoneText", "GetZoneText", "C_Map", "C_Timer" }
+    local keep = {}
+    for _, n in ipairs(names) do keep[n] = G[n] end
+    local oPlaces, oZone = QH.QuestPlaces, K.Get("questtracker", "zoneOnly")
     local ok, err = pcall(function()
         local watched = { [50] = true }        -- vorher: eine Quest aus Tanaris
+        local done, places = {}, {}
         local log = {
             { isHeader = true, title = "Brachland" }, { questID = 10 }, { questID = 11 },
-            { isHeader = true, title = "Eschental" }, { questID = 20 }, { questID = 21, isOnMap = false },
-            { isHeader = true, title = "Tanaris" }, { questID = 50 },
-            { isHeader = true, title = "Klasse" }, { questID = 60, isOnMap = true },
+            { isHeader = true, title = "Eschental" }, { questID = 20 }, { questID = 21 },
+            -- isOnMap = die auf der Weltkarte ANGESEHENE Karte: zaehlt nie.
+            { isHeader = true, title = "Tanaris" }, { questID = 50, isOnMap = true },
+            { isHeader = true, title = "Klasse" }, { questID = 60 }, { questID = 61 }, { questID = 62 },
+            { isHeader = true, title = "Tal" }, { questID = 70 },
         }
+        local drawn = { [1] = { { questID = 60 }, { questID = 999 } }, [2] = {} }
         G.C_QuestLog = {
             GetNumQuestWatches = function() local n = 0 for _ in pairs(watched) do n = n + 1 end return n end,
             GetQuestIDForQuestWatchIndex = function(i) local l = {} for id in pairs(watched) do l[#l + 1] = id end table.sort(l) return l[i] end,
@@ -14069,39 +14081,92 @@ do
             RemoveQuestWatch = function(id) watched[id] = nil end,
             GetNumQuestLogEntries = function() return #log end,
             GetInfo = function(i) return log[i] end,
+            GetQuestsOnMap = function(m) return drawn[m] end,
+            IsComplete = function(id) return done[id] or false end,
         }
+        QH.QuestPlaces = function(id, isDone, add)
+            for _, m in ipairs(places[id .. (isDone and "+" or "")] or {}) do add(m, 0.5, 0.5) end
+            return 0
+        end
+        local best = 1
+        local info = { [1] = { mapType = 3, parentMapID = 9, name = "Brachland" }, [2] = { mapType = 3, parentMapID = 9, name = "Eschental" },
+            [3] = { mapType = 5, parentMapID = 1, name = "Tal" }, [9] = { mapType = 2, name = "Kalimdor" } }
+        G.C_Map = { GetBestMapForUnit = function() return best end, GetMapInfo = function(m) return info[m] end }
         G.UnitName = function() return "Wanderer" end
         G.IsInInstance = function() return false, "none" end
         local zone = "Brachland"
         G.GetRealZoneText = function() return zone end
-        local function same(want)
-            local a, b = {}, {}
+        local function Same(what, want)
+            local a = {}
             for id in pairs(watched) do a[#a + 1] = id end
             table.sort(a) table.sort(want)
-            return table.concat(a, ",") == table.concat(want, ","), table.concat(a, ",")
+            assert(table.concat(a, ",") == table.concat(want, ","), what .. ": " .. table.concat(a, ",") .. " statt " .. table.concat(want, ","))
         end
         K.Set("questtracker", "zoneOnly", true)
         QT.CheckDungeon()
-        local okA, got = same({ 10, 11, 60 })
-        assert(okA, "Brachland: " .. got)
-        -- Gebiet gewechselt: automatisch die Quests von dort.
-        zone = "Eschental"
+        Same("Brachland", { 10, 11, 60 })
+        -- Startgebiet mit eigener Karte: beides zaehlt, der Kontinent nie.
+        best = 3
+        drawn[9] = { { questID = 50 } }
         QT.CheckDungeon()
-        okA, got = same({ 20, 21, 60 })
-        assert(okA, "Eschental: " .. got)
+        Same("Startgebiet", { 10, 11, 60, 70 })
+        -- Gebiet gewechselt: automatisch die Quests von dort.
+        zone, best = "Eschental", 2
+        QT.CheckDungeon()
+        Same("Eschental", { 20, 21 })
+        -- Klassenquest, die das Spiel nirgends zeichnet: Ziele aus dem Bestand;
+        -- Ziele auf vielen Karten sagen nichts; fertig zaehlt die Abgabe.
+        places["61"], places["62"] = { 2 }, { 1, 2, 4, 5 }
+        QT.CheckDungeon()
+        Same("Ziele hier", { 20, 21, 61 })
+        done[61], done[62], places["62+"] = true, true, { 2 }
+        QT.CheckDungeon()
+        Same("Abgabe hier", { 20, 21, 62 })
+        done, places = {}, {}
+        -- Hier ging es voran: gehoert hierher, im naechsten Gebiet nicht mehr.
+        QT.OnEvent("QUEST_WATCH_UPDATE", 61)
+        QT.CheckDungeon()
+        Same("Fortschritt", { 20, 21, 61 })
+        assert(QT.ZoneQuests("Eschental")[61] == "Fortschritt", "Grund fehlt")
+        zone, best = "Brachland", 1
+        QT.CheckDungeon()
+        Same("zurueck", { 10, 11, 60 })
+        zone, best = "Eschental", 2
+        QT.progress = {}
         -- Neue Quest angenommen.
         table.insert(log, 7, { questID = 22 })
         QT.CheckDungeon()
-        okA, got = same({ 20, 21, 22, 60 })
-        assert(okA, "neue Quest fehlt: " .. got)
+        Same("neue Quest", { 20, 21, 22 })
+        -- Log noch leer (Einloggen): nichts herausnehmen.
+        local full = log
+        log = {}
+        QT.CheckDungeon()
+        Same("leeres Log", { 20, 21, 22 })
+        log = full
+        -- Ereignisse: was waehrend des Wartens kommt, geht nicht verloren;
+        -- eine Unterzone ohne Gebietswechsel rechnet nichts.
+        local queue = {}
+        G.C_Timer = { After = function(_, fn) queue[#queue + 1] = fn end }
+        QT.ResetWait()
+        QT.OnEvent("ZONE_CHANGED")
+        assert(#queue == 0, "Unterzone rechnet neu")
+        QT.OnEvent("QUEST_ACCEPTED") QT.OnEvent("ZONE_CHANGED_NEW_AREA")
+        assert(#queue == 2, "Zeitgeber: " .. #queue)
+        queue[1]()
+        assert(#queue == 3, "Wechsel waehrend des Wartens verloren")
+        zone, best = "Brachland", 1
+        queue[3]()
+        Same("nach dem Warten", { 10, 11, 60 })
+        assert(table.concat(QT.Report(), "\n"):find("(60) · unter „Klasse“ · hier: Karte · verfolgt: ja", 1, true), "Grund fehlt im Bericht")
         -- Ausschalten: die alte Auswahl kommt zurueck.
         K.Set("questtracker", "zoneOnly", false)
         QT.CheckDungeon()
-        okA, got = same({ 50 })
-        assert(okA, "alte Auswahl nicht zurueck: " .. got)
+        Same("alte Auswahl", { 50 })
         assert(QT.Memory().zoneBefore == nil, "Gemerktes bleibt stehen")
     end)
-    G.C_QuestLog, G.UnitName, G.IsInInstance, G.GetRealZoneText, G.GetZoneText = keep[1], keep[2], keep[3], keep[4], keep[5]
+    for _, n in ipairs(names) do G[n] = keep[n] end
+    QH.QuestPlaces, QT.progress = oPlaces, {}
+    QT.ResetWait()
     K.Set("questtracker", "zoneOnly", oZone)
     Check(ok, "Questliste: nur Quests des Gebiets, folgt dem Gebiet, Ausschalten stellt her" .. (ok and "" or (": " .. tostring(err))))
 end

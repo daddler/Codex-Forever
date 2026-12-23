@@ -189,8 +189,13 @@ function QT.Panel() return panel end
 -- Welche Quest zum Dungeon gehoert, sagt der Client auf zwei Wegen:
 --   * das Questlog gruppiert nach Gebiet - Dungeonquests stehen unter
 --     einer Kopfzeile mit dem Namen des Dungeons (GetInstanceInfo);
---   * isOnMap: die Quest hat Ziele auf der Karte, auf der man steht.
--- Nennt der Client keins von beidem, bleibt die Liste, wie sie ist.
+--   * die Quests, die das Spiel auf die Karte des Dungeons zeichnet
+--     (GetQuestsOnMap) - nur, wenn es dort eine Karte hat.
+-- Dazu die Quests des Kompendiums zu dieser Instanz.
+--
+-- NIE info.isOnMap (bis 1.1.30.3): das Feld meint die Karte, auf die das
+-- Questsystem des Spiels zuletzt gestellt war (SetMapForQuestPOIs) - bei
+-- offener Weltkarte die ANGESEHENE, nicht die eigene. Siehe QT.ZoneQuests.
 --
 -- Gemerkt wird in WeintCodex_SavedData.ui.questWatch. Solange der
 -- Beta-Client nichts speichert, geht das Gemerkte bei einem Neuladen IM
@@ -232,25 +237,88 @@ local function InstanceName()
 end
 QT.InstanceName = InstanceName
 
--- Die Quests des Dungeons (Menge der questIDs) - oder nil, wenn der Client
--- keine Auskunft gibt.
-function QT.DungeonQuests(instance)
+-- Karten, auf denen der Spieler steht: die beste und ihre Eltern bis zum
+-- Gebiet (Hoehle, Startgebiet -> Gebiet). { [mapID] = true }, dazu die Namen.
+-- Nie ein Kontinent.
+QT.MAP_ZONE, QT.MAP_DUNGEON = 3, 4        -- Enum.UIMapType
+local function MapInfo(id)
+    local cm = _G.C_Map
+    if not (cm and cm.GetMapInfo) then return nil end
+    local ok, info = pcall(cm.GetMapInfo, id)
+    if not ok or type(info) ~= "table" then return nil end
+    return K.Plain(info.mapType), K.Plain(info.parentMapID), K.Plain(info.name)
+end
+function QT.PlayerMaps()
+    local maps, names = {}, {}
+    local id = K.BestMap()
+    for _ = 1, 4 do
+        if type(id) ~= "number" or id <= 0 or maps[id] then break end
+        local kind, parent, name = MapInfo(id)
+        if type(kind) == "number" and kind < QT.MAP_ZONE then break end
+        maps[id] = true
+        if type(name) == "string" and name ~= "" then names[name] = true end
+        if type(kind) ~= "number" or kind == QT.MAP_ZONE then break end
+        id = parent
+    end
+    return maps, names
+end
+
+-- Was das Spiel auf diese Karten zeichnet: { [questID] = true }.
+local function DrawnOn(maps)
+    local ql, out = QL(), {}
+    if not (ql and ql.GetQuestsOnMap) then return out end
+    for map in pairs(maps) do
+        local ok, list = pcall(ql.GetQuestsOnMap, map)
+        for _, q in ipairs(ok and type(list) == "table" and list or {}) do
+            local id = type(q) == "table" and K.Plain(q.questID)
+            if type(id) == "number" then out[id] = true end
+        end
+    end
+    return out
+end
+
+-- Ruft fn(questID, Ueberschrift) je Quest im Log. false: der Client sagt nichts
+-- (oder das Log ist noch leer - dann nichts herausnehmen).
+local function EachQuest(fn)
     local ql = QL()
-    if not (ql and ql.GetNumQuestLogEntries and ql.GetInfo) then return nil end
+    if not (ql and ql.GetNumQuestLogEntries and ql.GetInfo) then return false end
     local n = K.Plain(ql.GetNumQuestLogEntries())
-    if type(n) ~= "number" then return nil end
-    local set, header = {}, nil
+    if type(n) ~= "number" or n < 1 then return false end
+    local header
     for i = 1, n do
         local ok, info = pcall(ql.GetInfo, i)
         if ok and type(info) == "table" then
-            if info.isHeader then
+            if K.Bool(info.isHeader, false) then
                 header = K.Plain(info.title)
-            elseif not info.isHidden and info.questID then
+            elseif not K.Bool(info.isHidden, false) then
                 local id = K.Plain(info.questID)
-                if id and (header == instance or K.Bool(info.isOnMap, false)) then set[id] = true end
+                if type(id) == "number" and id > 0 then fn(id, header) end
             end
         end
     end
+    return true
+end
+
+-- Quests des Kompendiums zu der Instanz, in der man steht.
+local function JournalQuests()
+    local BID, J = WeintCodex.BossID, WeintCodex.DungeonJournal
+    local out = {}
+    local here = BID and BID.Here and BID.Here()
+    for d in pairs(type(here) == "table" and here or {}) do
+        for _, q in ipairs(J and J.Quests and J.Quests(d) or {}) do if q.id then out[q.id] = true end end
+    end
+    return out
+end
+
+-- Die Quests des Dungeons (questID -> Grund) - oder nil, wenn der Client
+-- keine Auskunft gibt.
+function QT.DungeonQuests(instance)
+    local set, book = {}, JournalQuests()
+    local map = K.BestMap()
+    local drawn = DrawnOn(map and MapInfo(map) == QT.MAP_DUNGEON and { [map] = true } or {})
+    if not EachQuest(function(id, header)
+        set[id] = header == instance and "Überschrift" or drawn[id] and "Karte" or book[id] and "Kompendium" or nil
+    end) then return nil end
     return set
 end
 
@@ -322,9 +390,19 @@ end
 -- Quests des Gebiets (1.0.8.14)
 --------------------------------------------------
 -- Mit "Nur Quests des Gebiets" verfolgt die Liste genau die Quests, die zum
--- Gebiet gehoeren, in dem man steht: Ueberschrift im Questlog = Gebiet (so
--- ordnet das Spiel sein Log), oder das Spiel sagt, die Quest liegt auf
--- dieser Karte (isOnMap). Beim Wechsel des Gebiets, beim Annehmen und
+-- Gebiet gehoeren, in dem man steht (QT.ZoneQuests, 1.1.31.1). Zaehlt eins:
+--   Überschrift  im Questlog = Gebiet (so ordnet das Spiel sein Log);
+--   Karte        das Spiel zeichnet die Quest auf die Karte, auf der man
+--                STEHT (GetQuestsOnMap);
+--   Fortschritt  hier ging es in dieser Sitzung voran (QUEST_WATCH_UPDATE);
+--   Ort          Abgabe (fertig) oder Ziele (offen) liegen laut Bestand der
+--                Questhilfe hier. Ziele auf mehr als QT.MAX_MAPS Karten
+--                zaehlen nicht - Wolfsfleisch gibt es ueberall.
+-- Bis 1.1.31.0 stand statt "Karte" info.isOnMap - das meint die zuletzt
+-- ANGESEHENE Karte (Meldung: "Quests des Gebiets funktioniert nicht richtig"):
+-- wer auf der Weltkarte ein anderes Gebiet offen hatte, bekam dessen Quests,
+-- und die eigenen fehlten.
+-- Beim Wechsel des Gebiets, beim Annehmen und
 -- Abgeben neu. Was vorher verfolgt war, merkt sich WeintCodex EINMAL beim
 -- Einschalten (je Charakter) und stellt es beim Ausschalten wieder her.
 -- Verfolgt wird nur ausserhalb des Kampfes; im Dungeon hat "Nur Quests des
@@ -335,24 +413,35 @@ function QT.ZoneName()
     return type(z) == "string" and z ~= "" and z or nil
 end
 
--- Menge der questIDs des Gebiets, oder nil (Client sagt nichts).
+QT.MAX_MAPS = 3
+QT.progress = {}         -- [questID] = Gebiet, in dem es zuletzt voranging
+
+-- Liegt die Quest laut Bestand auf einer dieser Karten?
+local placeMaps, placeN, placeHit, placeWant = {}, 0, false, nil
+local function OnePlace(map)
+    if placeMaps[map] then return end
+    placeMaps[map], placeN = true, placeN + 1
+    if placeWant[map] then placeHit = true end
+end
+local function PlacedOn(id, maps)
+    local QH, ql = WeintCodex.UIQuestHelper, QL()
+    if not (QH and QH.QuestPlaces) then return false end
+    wipe(placeMaps)
+    placeN, placeHit, placeWant = 0, false, maps
+    local done = ql.IsComplete and K.Bool(ql.IsComplete(id), false) or false
+    if not pcall(QH.QuestPlaces, id, done, OnePlace) then return false end
+    return placeHit and placeN <= QT.MAX_MAPS
+end
+
+-- questID -> Grund je Quest des Gebiets, oder nil (Client sagt nichts).
 function QT.ZoneQuests(zone)
-    local ql = QL()
-    if not (zone and ql and ql.GetNumQuestLogEntries and ql.GetInfo) then return nil end
-    local n = K.Plain(ql.GetNumQuestLogEntries())
-    if type(n) ~= "number" then return nil end
-    local set, header = {}, nil
-    for i = 1, n do
-        local ok, info = pcall(ql.GetInfo, i)
-        if ok and type(info) == "table" then
-            if info.isHeader then
-                header = K.Plain(info.title)
-            elseif not info.isHidden and info.questID then
-                local id = K.Plain(info.questID)
-                if id and (header == zone or K.Bool(info.isOnMap, false)) then set[id] = true end
-            end
-        end
-    end
+    if not zone then return nil end
+    local maps, names = QT.PlayerMaps()
+    local drawn, set = DrawnOn(maps), {}
+    if not EachQuest(function(id, header)
+        set[id] = (header == zone or header and names[header]) and "Überschrift" or drawn[id] and "Karte"
+            or QT.progress[id] == zone and "Fortschritt" or PlacedOn(id, maps) and "Ort" or nil
+    end) then return nil end
     return set
 end
 
@@ -387,7 +476,7 @@ function QT.ApplyZone()
     for id in pairs(wanted) do if not have[id] then ids[#ids + 1] = id end end
     table.sort(ids)
     for _, id in ipairs(ids) do K.QuietMap(ql.AddQuestWatch, id) end
-    mem.zone = zone
+    mem.zone, QT.lastMap = zone, K.BestMap()
     QT.zoneCount = 0
     for _ in pairs(wanted) do QT.zoneCount = QT.zoneCount + 1 end
 end
@@ -407,24 +496,55 @@ function QT.CheckDungeon()
 end
 
 local dungeonEvents = CreateFrame("Frame")
+QT.SETTLE = 6        -- zweiter Blick nach einem Gebietswechsel (Karte laedt nach)
+local due, again = false, false
+local function RunFilter()
+    due = false
+    K.AfterCombat(QT.CheckDungeon)
+    -- Waehrend des Wartens kam noch etwas: nicht verlieren.
+    if again then again = false QT.Soon(0.5) end
+end
+function QT.Soon(delay)
+    if due then again = true return end
+    due = true
+    if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(delay, RunFilter) else RunFilter() end
+end
+function QT.ResetWait() due, again = false, false end      -- fuer den Prueflauf
+local function Settle() if Opt("zoneOnly") then QT.Soon(0.5) end end
+
+function QT.OnEvent(event, id)
+    if event == "QUEST_WATCH_UPDATE" then
+        -- Das Spiel meldet Fortschritt und nimmt die Quest dabei selbst in die
+        -- Liste. Ging es HIER voran, gehoert sie hierher.
+        id = K.Plain(id)
+        if type(id) == "number" then QT.progress[id] = QT.ZoneName() end
+        return
+    end
+    if event:find("^QUEST_") then
+        if Opt("zoneOnly") then QT.Soon(0.5) end
+        return
+    end
+    if event == "ZONE_CHANGED" or event == "ZONE_CHANGED_INDOORS" then
+        -- Unterzone: nur, wenn sich dabei Gebiet oder Karte aenderte.
+        if not Opt("zoneOnly") then return end
+        local mem = Memory()
+        if mem and mem.zone == QT.ZoneName() and QT.lastMap == K.BestMap() then return end
+        QT.Soon(0.5)
+        return
+    end
+    -- Das Questlog steht beim Betreten erst einen Moment spaeter; und die
+    -- Verfolgung aendert sich nicht im Kampf.
+    QT.Soon(2)
+    if Opt("zoneOnly") and _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(QT.SETTLE, Settle) end
+end
+
 function StartDungeonFilter()
-    for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA",
+    for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS",
                          -- 1.0.8.14: Quests des Gebiets - neue Quest, abgegeben, abgebrochen.
-                         "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN" }) do
+                         "QUEST_ACCEPTED", "QUEST_REMOVED", "QUEST_TURNED_IN", "QUEST_WATCH_UPDATE" }) do
         pcall(dungeonEvents.RegisterEvent, dungeonEvents, e)
     end
-    local pending = false
-    dungeonEvents:SetScript("OnEvent", K.Measured("Questliste", function(_, event)
-        if event:find("^QUEST_") and not Opt("zoneOnly") then return end
-        -- Das Questlog steht beim Betreten erst einen Moment spaeter; und
-        -- die Verfolgung aendert sich nicht im Kampf. Mehrere Ereignisse
-        -- kurz hintereinander: einmal.
-        if pending then return end
-        pending = true
-        local function run() pending = false K.AfterCombat(QT.CheckDungeon) end
-        local delay = event:find("^QUEST_") and 0.5 or 2
-        if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(delay, run) else run() end
-    end))
+    dungeonEvents:SetScript("OnEvent", K.Measured("Questliste", function(_, event, id) QT.OnEvent(event, id) end))
 end
 
 -- 1.0.3.6: /wcui questliste - was mit der Liste des Spiels los ist
@@ -472,6 +592,19 @@ function QT.Report()
     add("Dungeonfilter", mem and tostring(mem.active) or "?")
     add("Nur Quests des Gebiets", Opt("zoneOnly") and ("an – " .. tostring(mem and mem.zone) .. ", " .. tostring(QT.zoneCount or 0) .. " Quests") or "aus")
     add("Instanz", tostring(InstanceName()))
+    -- 1.1.31.1: je Quest, warum sie (nicht) zum Gebiet zaehlt.
+    local zone = QT.ZoneName()
+    local maps = QT.PlayerMaps()
+    local list = {}
+    for m in pairs(maps) do list[#list + 1] = tostring(m) end
+    add("Gebiet", tostring(zone) .. " · Karte " .. (#list > 0 and table.concat(list, ", ") or "keine"))
+    local why, on = QT.ZoneQuests(zone) or {}, {}
+    for _, id in ipairs(Watched()) do on[id] = true end
+    EachQuest(function(id, header)
+        local title = ql.GetTitleForQuestID and K.Plain(ql.GetTitleForQuestID(id))
+        out[#out + 1] = string.format("  %s (%d) · unter „%s“ · hier: %s · verfolgt: %s", tostring(title or "?"), id,
+            tostring(header), why[id] or "nein", on[id] and "ja" or "nein")
+    end)
     return out
 end
 

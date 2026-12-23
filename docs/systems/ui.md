@@ -5486,6 +5486,22 @@ Nicht gemessen auf Forever:
 
 In allen drei Fällen fehlt die Angabe nur, falsch gezeigt wird nichts.
 
+## Questliste: Quests des Gebiets und des Dungeons *(1.1.31.1, `ui/questtracker.lua`)*
+
+Gefiltert wird über die Verfolgung des Spiels (`Add`/`RemoveQuestWatch`, immer
+über `K.QuietMap`). Welche Quest zählt:
+
+| Grund | Gebiet | Dungeon |
+|---|---|---|
+| Überschrift | Questlog-Überschrift = Gebiet oder Name der eigenen Karte | = Name der Instanz |
+| Karte | `GetQuestsOnMap` für die Karte, auf der man **steht**, und ihre Eltern bis zum Gebiet | nur, wenn die beste Karte eine Dungeonkarte ist |
+| Fortschritt | hier ging es in dieser Sitzung voran | – |
+| Ort / Kompendium | Ziele oder Abgabe laut Questhilfe hier, höchstens 3 Karten | Quests des Kompendiums zur Instanz |
+
+**Nie `info.isOnMap`.** Das Feld meint die Karte, auf die das Questsystem des
+Spiels zuletzt gestellt war – bei offener Weltkarte die angesehene. Damit lief
+der Filter bis 1.1.31.0. `/wcui questliste` nennt je Quest den Grund.
+
 ## Spieler im Tooltip *(1.1.31.0, `ui/playertip.lua`, Seite „Tooltip & Fenster“)*
 
 Zeilen unter dem Tooltip eines Spielers: Gegenstandsstufe, Talentbaum mit
