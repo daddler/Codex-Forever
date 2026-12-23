@@ -38231,7 +38231,7 @@ do
         "UnitIsVisible", "CheckInteractDistance", "CanInspect", "NotifyInspect", "C_PaperDollInfo", "C_Traits",
         "Constants", "InspectFrame", "PlayerSpellsFrame", "InCombatLockdown", "UnitLevel", "GetInventorySlotInfo",
         "GetInventoryItemLink", "GetInventoryItemID", "UnitTokenFromGUID", "ClearInspectPlayer", "issecretvalue",
-        "GetAverageItemLevel", "C_Item" }
+        "GetAverageItemLevel", "C_Item", "UnitClass" }
     local old = {}
     for _, n in ipairs(names) do old[n] = G[n] end
     local oldKinds = EN.kinds
@@ -38298,7 +38298,7 @@ do
             HasValidInspectData = function() return true end,
             GetConfigInfo = function(c) return c == -1 and { treeIDs = { 7 } } or nil end,
             GetGroupDisplayInfoByTreeID = function() return {
-                { groupID = 13, displayName = "Schutz", orderIndex = 3 }, { groupID = 11, displayName = "Waffen", orderIndex = 1 },
+                { groupID = 13, displayName = "Schutz", icon = 99, orderIndex = 3 }, { groupID = 11, displayName = "Waffen", orderIndex = 1 },
                 { groupID = 12, displayName = "Furor", orderIndex = 2 } } end,
             GetGroupCurrencyInfo = function(_, ids)
                 local o = {}
@@ -38307,6 +38307,7 @@ do
             end,
         }
         G.UnitLevel = function() return level end
+        G.UnitClass = function() return "Krieger", "WARRIOR" end
         PT.Reset()
 
         -- Erst die Maus kurz halten, dann genau eine Frage; die Antwort
@@ -38319,16 +38320,16 @@ do
         Hover() Run(0.5)
         assert(#asks == 1, "doppelt gefragt")
         PT.OnReady(guid)
-        Is(Text(), "Gegenstandsstufe=58,3|Talente=Schutz  5/6/40", "nach der Antwort")
+        Is(Text(), "Gegenstandsstufe=58,3|Spezialisierung=|T99:14:14:0:0:64:64:5:59:5:59|t Schutz · Tank|Talente=5/6/40", "nach der Antwort")
         ilvl = 60
         Run(1)
-        Is(Text(), "Gegenstandsstufe=60|Talente=Schutz  5/6/40", "nachgelesen")
-        Is(Hover(), "Gegenstandsstufe=60|Talente=Schutz  5/6/40", "aus dem Speicher")
+        Is(Text(), "Gegenstandsstufe=60|Spezialisierung=|T99:14:14:0:0:64:64:5:59:5:59|t Schutz · Tank|Talente=5/6/40", "nachgelesen")
+        Is(Hover(), "Gegenstandsstufe=60|Spezialisierung=|T99:14:14:0:0:64:64:5:59:5:59|t Schutz · Tank|Talente=5/6/40", "aus dem Speicher")
         Run(5)
         assert(#asks == 1 and cleared == 0, "gemerkt und trotzdem gefragt, oder Fenster geleert")
         -- Im Kampf: Gemerktes ja, Fragen nein.
         combat = true
-        Is(Hover(), "Gegenstandsstufe=60|Talente=Schutz  5/6/40", "im Kampf")
+        Is(Hover(), "Gegenstandsstufe=60|Spezialisierung=|T99:14:14:0:0:64:64:5:59:5:59|t Schutz · Tank|Talente=5/6/40", "im Kampf")
         guid = "Player-2"
         Is(Hover(), "", "Unbekannter im Kampf")
         Run(5) assert(#asks == 1, "im Kampf gefragt")
@@ -38386,6 +38387,19 @@ do
         links[5] = nil
         G.GetInventoryItemID = function(_, i) return i == 5 and 2 or nil end
         assert(PT.Missing("mouseover") == nil, "unbekannter Platz als Befund")
+        -- Gleichstand: beide, keine Rolle. Ohne Rolle: Wilder Kampf.
+        spent = { [11] = 20, [12] = 20, [13] = 11 }
+        local spec, pts = PT.Trees(-1, "WARRIOR")
+        Is(spec, "Waffen / Furor", "Gleichstand") Is(pts, "20/20/11", "Punkte")
+        spent = { [11] = 0, [12] = 46, [13] = 5 }
+        Is((PT.Trees(-1, "WARRIOR")), "Furor · Schaden", "Rolle")
+        Is((PT.Trees(-1)), "Furor", "Klasse unbekannt: keine Rolle")
+        -- Der Client nennt keinen Namen: der Baum der Klasse; ohne Klasse nur Punkte.
+        G.C_Traits.GetGroupDisplayInfoByTreeID = function() return { { groupID = 11, displayName = "", orderIndex = 0 },
+            { groupID = 12, displayName = "", orderIndex = 1 }, { groupID = 13, displayName = "", orderIndex = 2 } } end
+        Is((PT.Trees(-1, "DRUID")), "Wilder Kampf", "Name aus der Klasse")
+        spec, pts = PT.Trees(-1)
+        assert(spec == nil and pts == "0/46/5", "Baum geraten: " .. tostring(spec))
         -- Noch kein Punkt verteilt: keine Talentzeile statt 0/0/0.
         spent = {}
         assert(PT.Trees(-1) == nil, "0/0/0 gezeigt")

@@ -2,15 +2,20 @@
 -- WeintCodex :: Oberflaeche - mehr ueber Spieler im Tooltip (1.1.31.0)
 --------------------------------------------------
 -- Wunsch: "direkt ueber einen Spieler mit der Maus gehen und da ein bisschen
--- mehr sehen. Ilvl etc. Gearscore erstmal nicht." Drei Zeilen unter dem
+-- mehr sehen. Ilvl etc. Gearscore erstmal nicht." Zeilen unter dem
 -- Tooltip eines Spielers, jede einzeln abschaltbar:
 --
 --   Gegenstandsstufe    C_PaperDollInfo.GetInspectItemLevel (der Durchschnitt
 --                       des Spiels). Schweigt der Client, der Durchschnitt der
 --                       angelegten Teile - mit "~", weil anders gerechnet.
---   Talente             Baum mit den meisten Punkten und die Verteilung, aus
---                       derselben Quelle wie das Betrachten-Fenster des Spiels
---                       (C_Traits, INSPECT_TRAIT_CONFIG_ID).
+--   Spezialisierung     (1.1.32.0, Wunsch: "neben der Skillung welchen Specc")
+--                       der Baum mit den meisten Punkten: Symbol, Name, Rolle
+--                       des Baums (data/specs.lua). Gleichstand: beide Namen,
+--                       keine Rolle. "Wilder Kampf" traegt keine (Katze oder
+--                       Baer entscheidet die Gestalt).
+--   Talente             die Verteilung "5/6/40", aus derselben Quelle wie das
+--                       Betrachten-Fenster des Spiels (C_Traits,
+--                       INSPECT_TRAIT_CONFIG_ID).
 --   Verzauberungen      nur auf der Hoechststufe: wie viele Plaetze ohne.
 --                       Ein Platz, den der Client nicht nennt: keine Zeile.
 --
@@ -44,7 +49,7 @@ PT.TTL     = 300     -- danach neu fragen (der alte Wert steht solange da)
 PT.RETRY   = 10      -- nach keiner Antwort
 PT.MAX     = 300     -- gemerkte Spieler
 
-PT.LABEL = { ilvl = "Gegenstandsstufe", talents = "Talente", enchants = "Verzauberungen" }
+PT.LABEL = { ilvl = "Gegenstandsstufe", spec = "Spezialisierung", talents = "Talente", enchants = "Verzauberungen" }
 
 -- Vorgaben: gespeichert unter "general" wie der uebrige Tooltip.
 for k, v in pairs({ tipIlvl = true, tipTalents = true, tipEnchants = true }) do
@@ -92,10 +97,20 @@ function PT.Number(v)
     return (string.format("%.1f", v):gsub("%.0$", ""):gsub("%.", ","))
 end
 
--- Punkte je Baum einer Talentkonfiguration: Name des Baums mit den meisten
--- Punkten, "31/20/0". Keine Antwort oder noch kein Punkt: nil.
+PT.ROLE = { tank = "Tank", healer = "Heiler", dps = "Schaden" }
+
+local function ClassOf(unit)
+    if not _G.UnitClass then return nil end
+    local ok, _, token = pcall(_G.UnitClass, unit)
+    token = ok and K.Plain(token) or nil
+    return type(token) == "string" and token or nil
+end
+
+-- Spezialisierung einer Talentkonfiguration: "Schutz · Tank" mit Symbol, und
+-- die Punkte "5/6/40". Keine Antwort oder noch kein Punkt: nil.
+-- `class` nennt die Rolle und den Namen, wenn der Client keinen hat.
 local function ByOrder(a, b) return a.order < b.order end
-function PT.Trees(config)
+function PT.Trees(config, class)
     local tr = _G.C_Traits
     if type(tr) ~= "table" or type(config) ~= "number" then return nil end
     local info = Ask(tr.GetConfigInfo, config)
@@ -106,8 +121,8 @@ function PT.Trees(config)
     local list, ids = {}, {}
     for _, d in ipairs(display) do
         local id, name, order = K.Plain(d.groupID), K.Plain(d.displayName), K.Plain(d.orderIndex)
-        if type(id) ~= "number" or type(name) ~= "string" then return nil end
-        list[#list + 1] = { id = id, name = name, order = type(order) == "number" and order or #list }
+        if type(id) ~= "number" then return nil end
+        list[#list + 1] = { id = id, name = type(name) == "string" and name ~= "" and name or nil, icon = K.Plain(d.icon), order = type(order) == "number" and order or #list }
     end
     if #list == 0 then return nil end
     table.sort(list, ByOrder)
@@ -121,16 +136,27 @@ function PT.Trees(config)
         local n = type(cur) == "table" and K.Plain(cur.spent)
         if type(id) == "number" and type(n) == "number" then spent[id] = n end
     end
-    local best, bestN, sum, parts = nil, -1, 0, {}
+    local best, second, bestN, sum, parts = nil, nil, -1, 0, {}
+    local Specs = WeintCodex.Specs
     for i, t in ipairs(list) do
         -- Einen Baum, den der Client nicht nennt, zeigt sein eigenes Fenster
         -- als 0. Nennt er KEINEN, ist nichts bekannt (sum bleibt 0 -> nil).
         local n = spent[t.id] or 0
         parts[i], sum = tostring(n), sum + n
-        if n > bestN then best, bestN = t.name, n end
+        -- Der Name vom Client; schweigt er, der Baum der Klasse an dieser
+        -- Stelle - nur, wenn es wirklich drei sind.
+        t.spec = t.name and Specs.ByName(class, t.name) or (not t.name and #list == 3 and Specs.ByIndex(class, i)) or nil
+        t.name = t.name or (t.spec and t.spec.name)
+        if n > bestN then best, second, bestN = t, nil, n
+        elseif n == bestN then second = second or t end
     end
     if sum <= 0 then return nil end
-    return best, table.concat(parts, "/")
+    local points = table.concat(parts, "/")
+    if not best.name then return nil, points end
+    if second then return second.name and (best.name .. " / " .. second.name) or nil, points end
+    local role = best.spec and PT.ROLE[best.spec.role]
+    local icon = type(best.icon) == "number" and best.icon > 0 and ("|T" .. best.icon .. ":14:14:0:0:64:64:5:59:5:59|t ") or ""
+    return icon .. best.name .. (role and (" · " .. role) or ""), points
 end
 
 local function InspectConfig()
@@ -183,8 +209,8 @@ function PT.Read(unit, r)
         v = GC and GC.ItemLevelOf and GC.ItemLevelOf(unit) or nil
         if v then r.ilvl, r.approx, any = v, true, true end
     end
-    local tree, points = PT.Trees(InspectConfig())
-    if tree then r.tree, r.points, any = tree, points, true end
+    local tree, points = PT.Trees(InspectConfig(), ClassOf(unit))
+    if points then r.tree, r.points, any = tree, points, true end
     local missing = PT.Missing(unit)
     if missing then r.missing, any = missing, true end
     if any then r.at, r.failed = Now(), false end
@@ -195,7 +221,7 @@ function PT.ReadOwn(r)
     local CI = WeintCodex.UICharItemLevel
     r.ilvl, r.approx = CI and CI.Average and CI.Average() or nil, false
     local ct = _G.C_ClassTalents
-    r.tree, r.points = PT.Trees(type(ct) == "table" and Ask(ct.GetActiveConfigID) or nil)
+    r.tree, r.points = PT.Trees(type(ct) == "table" and Ask(ct.GetActiveConfigID) or nil, ClassOf("player"))
     r.missing = PT.Missing("player")
     r.at, r.failed = Now(), false
 end
@@ -232,8 +258,9 @@ function PT.Paint(tt, r)
         -- Der Client nannte Talente, aber keine Stufe.
         Put(tt, "ilvl", "unbekannt", "textDim")
     end
-    if Opt("tipTalents") and r.tree then
-        Put(tt, "talents", r.tree .. "  " .. r.points, "textNormal")
+    if Opt("tipTalents") and r.points then
+        if r.tree then Put(tt, "spec", r.tree) end
+        Put(tt, "talents", r.points, "textNormal")
     end
     if Opt("tipEnchants") and r.missing then
         if r.missing == 0 then Put(tt, "enchants", "vollständig", "textNormal")

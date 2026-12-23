@@ -5518,7 +5518,8 @@ der Filter bis 1.1.31.0. `/wcui questliste` nennt je Quest den Grund.
 
 ## Spieler im Tooltip *(1.1.31.0, `ui/playertip.lua`, Seite „Tooltip & Fenster“)*
 
-Zeilen unter dem Tooltip eines Spielers: Gegenstandsstufe, Talentbaum mit
+Zeilen unter dem Tooltip eines Spielers: Gegenstandsstufe, Spezialisierung
+(seit 1.1.32.0: Symbol, Name und Rolle des Baums mit den meisten Punkten),
 Punkteverteilung, auf Stufe 60 Plätze ohne Verzauberung. Kein GearScore
 (Entscheidung des Spielers). Einstellungen unter `general` (`tipIlvl`,
 `tipTalents`, `tipEnchants`), ab Werk an, auch ohne Hauptschalter.
@@ -5535,7 +5536,10 @@ Punkteverteilung, auf Stufe 60 Plätze ohne Verzauberung. Kein GearScore
   `CheckInteractDistance` geschützt – der Kampf wird davor geprüft.
 - **Talente** aus `C_Traits` mit `Constants.TraitConsts.INSPECT_TRAIT_CONFIG_ID`
   (so liest sie auch das Fenster des Spiels, `Camelot/ClassTalents`):
-  Name über `GetGroupDisplayInfoByTreeID`, Punkte über `GetGroupCurrencyInfo`.
+  Name und Symbol über `GetGroupDisplayInfoByTreeID`, Punkte über
+  `GetGroupCurrencyInfo`. Die Rolle ist die des **Baums** (`data/specs.lua`),
+  nicht die in der Gruppe gewählte; Gleichstand und „Wilder Kampf“ bekommen
+  keine. Ohne Namen vom Client: der Baum der Klasse an derselben Stelle.
 - **Nachgetragen, nicht neu aufgebaut:** kommt die Antwort, ändert `Put` die
   rechte Seite der Zeile. `RefreshData` des Tooltips wird nicht gerufen – aus
   Addon-Code gebaut, kann der Tooltip bei geheimen Zeilen leer bleiben.

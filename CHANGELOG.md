@@ -9,6 +9,12 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.32.0] – 2026-12-23
+
+### Hinzugefügt
+- **Spezialisierung im Spieler-Tooltip** (Wunsch: „neben der Skillung welchen Specc“, `ui/playertip.lua`): eigene Zeile mit Symbol und Name des Baums mit den meisten Punkten und der Rolle dieses Baums aus `data/specs.lua`; die Punkte stehen darunter. Gleichstand: beide Namen ohne Rolle; „Wilder Kampf“ trägt keine Rolle.
+- Nennt der Client den Baum nicht, kommt der Name aus `data/specs.lua` über die Klasse. Bisher stand dann nur die Verteilung da.
+
 ## [1.1.31.2] – 2026-12-23
 
 ### Behoben

@@ -362,8 +362,8 @@ K.Register({
                     description = "Spieler in ihrer Klassenfarbe, Gegenstände ab „selten“ in ihrer Qualität." })
             B:Section("Spieler im Tooltip", "Maus kurz auf einem Spieler in deiner Nähe halten. Das Spiel gibt diese Angaben nur beim Betrachten her: nicht im Kampf, nicht aus der Ferne, nicht für Gegner.")
             B:Row({ type = "toggle", label = "Gegenstandsstufe", key = "tipIlvl" },
-                  { type = "toggle", label = "Talente", key = "tipTalents",
-                    description = "Der Baum mit den meisten Punkten und die Verteilung." })
+                  { type = "toggle", label = "Spezialisierung und Talente", key = "tipTalents",
+                    description = "Der Baum mit den meisten Punkten samt Rolle, darunter die Verteilung." })
             B:Row({ type = "toggle", label = "Fehlende Verzauberungen", key = "tipEnchants",
                     description = "Nur auf Stufe 60: wie viele Plätze keine tragen." },
                   { type = "empty" })

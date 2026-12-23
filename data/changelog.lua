@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.32.0",
+        date    = "23.12.2026",
+        notes   = {
+            "|cff7C6CFFSpezialisierung im Spieler-Tooltip|r: Eine eigene Zeile zeigt Symbol, Name und Rolle, zum Beispiel „Schutz · Tank“. Darunter steht wie bisher die Verteilung der Talentpunkte.",
+        },
+    },
+    {
         version = "1.1.31.2",
         date    = "23.12.2026",
         notes   = {
