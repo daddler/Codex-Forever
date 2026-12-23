@@ -9,6 +9,20 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.31.2] – 2026-12-23
+
+### Behoben
+- **Der Vollscan galt nach dem ersten Stück als fertig** (Meldung: „Der Scan dauert manchmal echt schon ziemlich lang“, `ui/auctionprices.lua`). Der Server schickt rund 450.000 Auktionen über etwa 50 s, die erste `REPLICATE_ITEM_LIST_UPDATE` kommt mit etwa 40 % (gemessen von anderen Addons, 14./15.12.2026). Der Rest fehlte und stand als „nicht mehr im Angebot“ – auch bei der Gilde. Fertig ist jetzt, wenn die Zahl still steht (`AP.STILL`, `AP.STILL_SHORT`); was danach noch kommt, wird nachgelesen (`AP.restUntil`).
+- Die Zeilen des vorigen Scans, die noch im Client liegen, galten nach 3 s ohne Meldung als neuer Scan. Jetzt zählt nur eine geänderte Zahl (`scan.startN`, `AP.baseN`).
+- Eine verworfene Anfrage (`AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED`) wird wiederholt, und gefragt wird erst, wenn das Auktionshaus Anfragen nimmt.
+- Ein abgebrochener Vollscan hebt keinen frischen, niedrigeren Preis mehr an (`AP.KeepLower`).
+
+### Geändert
+- Gelesen wird schon während des Ankommens, höchstens `AP.FRAME_MS` = 5 ms je Bild; Stichproben prüfen am Ende, dass die Liste nicht ersetzt wurde.
+- Die Suche Seite um Seite startet nur noch ohne brauchbare Preise (jünger als ein Tag) oder auf den zweiten Klick (`AP.WantsSlow`). Schweigt der Server, wartet WeintCodex bis zu 5 Minuten im Hintergrund weiter.
+- Die Suche liest nur die neue Seite aus dem Ereignis statt jedes Mal die ganze Liste.
+- Knopf mit Sekunden und Prozent, `/wcui auktion` mit den Zeiten des Servers und der Dauer des letzten Scans.
+
 ## [1.1.31.1] – 2026-12-23
 
 ### Behoben

@@ -1595,37 +1595,51 @@ nie „0“. Beim letzten vollständigen Scan nicht dabei: „zuletzt vor N
 Tagen · beim letzten Scan nicht im Angebot“ (abgeleitet aus dem Tag des
 Eintrags und `store.full`, ohne eigenes Feld).
 
-**Drei Wege, alle ungemessen auf Forever:**
+**Drei Wege:**
 
 1. **Vollscan** (`C_AuctionHouse.ReplicateItems`), höchstens alle
-   `AP.REPLICATE_EVERY` = 15 min. Gelesen werden `GetReplicateItemInfo`
-   mit **0-basierten** Nummern, `AP.BATCH` = 1000 je Bild über einen
-   Taktgeber, der nur während eines Scans läuft (`AP.Step`). Fertig mit
-   `REPLICATE_ITEM_LIST_UPDATE` – oder ohne Ereignis, wenn
-   `GetNumReplicateItems` zweimal dieselbe Zahl nennt.
-2. **Suche**, wenn der Server nach `AP.REPLICATE_WAIT` = 60 s schweigt
-   (bis 1.1.2.0 35 s; OneForAll hat am 22.11.2026 gemessen, dass der
-   Server nach dem Einloggen länger als 15 s braucht, Naowh Forever wartet
-   ebenfalls 60 s). Kommt die Antwort innerhalb von `AP.LATE` = 180 s doch
-   noch, wird sie gelesen – mitten in der Suche (die dann endet) oder beim
-   nächsten Öffnen. Gesperrt wird der Vollscan erst nach `AP.SILENT_MAX` = 3
-   Mal Schweigen hintereinander, für `AP.SILENT_PAUSE` = 1 Tag
-   (`store.silent`, `store.noReplicate`); bis 1.1.2.0 sperrte schon einmal
-   Schweigen drei Tage. Drei Tage gelten nur noch, wenn der Vollscan
-   antwortet, aber nichts lesbar ist (geheim). `SendBrowseQuery` mit
-   leerem Text (zwei Formen, `AP.Query`; die erste seit 1.1.3.0 mit allen
-   Qualitäten und nach Preis, dann Name sortiert), weitere Seiten
-   (`RequestMoreBrowseResults`) erst, wenn das Auktionshaus Anfragen
-   nimmt; fertig mit `HasFullBrowseResults`, sonst nach `AP.STALL` =
-   30 s ohne Seite **unvollständig** (dann setzt der Scan kein `full`).
-   Nebenwirkung: die Liste im Auktionshaus zeigt dabei, was die Suche
-   bringt. **Eine andere Suche** (der Spieler tippt, Favoriten, ein
-   anderes Addon: Haken an `SendBrowseQuery`, `SearchForFavorites`,
-   `SearchForItemKeys`) oder `AUCTION_HOUSE_BROWSE_FAILURE` beendet sie
-   als unvollständig – bis 1.1.2.0 las WeintCodex deren Treffer als
-   vollständigen Scan, und jeder andere Gegenstand galt als „nicht mehr im
-   Angebot“.
+   `AP.REPLICATE_EVERY` = 15 min. **Der Server schickt ihn stückweise**
+   (gemessen von CheapUpgrades und CraftersJournal, 14./15.12.2026, nur die
+   Zahlen übernommen: rund 450.000 Auktionen über etwa 50 s, die erste
+   `REPLICATE_ITEM_LIST_UPDATE` nach rund 20 s mit etwa 40 %; an vollen Tagen
+   Minuten bis zum Anfang). Seit 1.1.31.2 deshalb:
+   - **Anfragen** (`SendReplicate`) erst, wenn das Auktionshaus Anfragen nimmt
+     (höchstens `AP.SEND_WAIT` = 10 s), und bis `AP.SEND_TRIES` = 3 Mal, wenn
+     das Spiel die Anfrage verwirft (`…THROTTLED_MESSAGE_DROPPED`).
+   - **Lesen** (`ReadStep`) schon während des Ankommens, 0-basiert, höchstens
+     `AP.FRAME_MS` = 5 ms je Bild. Fertig, wenn die Zahl der Zeilen
+     `AP.STILL` = 4 s still steht – `AP.STILL_SHORT` = 20 s, wenn es weniger
+     als halb so viele sind wie beim letzten Mal (`store.rows`). Stichproben
+     (`s.marks`) prüfen am Ende, dass die Liste nicht ersetzt wurde.
+     Was danach noch kommt, liest `AP.Capture` als Rest nach.
+   - **Alte Zeilen sind keine Antwort:** der Client hält den vorigen Scan;
+     ohne Meldung zählt nur eine andere Zahl als vor der Anfrage (`s.startN`,
+     `AP.baseN`).
+   - Bis 1.1.31.1 las WeintCodex bei der ersten Meldung und hielt das für
+     alles – der Rest galt als „nicht mehr im Angebot“.
+   - Schweigt der Server: mit brauchbaren Preisen (jünger als `AP.RECENT` =
+     1 Tag) wartet der Scan bis `AP.REPLICATE_MAX` = 300 s und endet dann,
+     ohne Preise folgt nach `AP.REPLICATE_WAIT` = 60 s die Suche. Eine Antwort
+     innerhalb von `AP.LATE` = 600 s wird noch gelesen. `AP.SILENT_MAX` = 3
+     Mal Schweigen hintereinander: `AP.SILENT_PAUSE` = 1 Tag kein Vollscan;
+     drei Tage, wenn er antwortet, aber nichts lesbar ist (geheim).
+2. **Suche** Seite um Seite – langsam, und die Liste im Auktionshaus zeigt
+   dabei, was sie bringt. Seit 1.1.31.2 nur noch ohne brauchbare Preise oder
+   auf den **zweiten Klick** binnen `AP.CONFIRM` = 20 s (`AP.WantsSlow`); der
+   erste sagt, wie alt die Preise sind und wann der nächste Vollscan geht.
+   `SendBrowseQuery` mit leerem Text (zwei Formen, `AP.Query`; alle
+   Qualitäten, nach Preis, dann Name), weitere Seiten
+   (`RequestMoreBrowseResults`) erst, wenn das Auktionshaus Anfragen nimmt;
+   gelesen wird nur die neue Seite aus dem Ereignis. Fertig mit
+   `HasFullBrowseResults`, sonst nach `AP.STALL` = 30 s ohne Seite
+   **unvollständig** (dann setzt der Scan kein `full`). **Eine andere Suche**
+   (der Spieler tippt, Favoriten, ein anderes Addon: Haken an
+   `SendBrowseQuery`, `SearchForFavorites`, `SearchForItemKeys`) oder
+   `AUCTION_HOUSE_BROWSE_FAILURE` beendet sie als unvollständig.
 3. **Nebenbei** die eigene Suche des Spielers (`ahPassive`).
+
+Ein **unvollständiger** Vollscan hebt keinen frischen, niedrigeren Preis an
+(`AP.KeepLower`): das billigere Angebot kann in der fehlenden Hälfte stehen.
 
 **Seit 1.1.3.0 außerdem** (Verhalten nach Naowh Forever und OneForAll,
 kein Code):

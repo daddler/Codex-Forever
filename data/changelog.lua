@@ -22,6 +22,16 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.31.2",
+        date    = "23.12.2026",
+        notes   = {
+            "|cff7C6CFFAuktionspreise sind vollständig|r: Der Server schickt die Auktionen in Stücken über fast eine Minute. Bisher war der Scan nach dem ersten Stück fertig, und viele Gegenstände standen zu Unrecht als „nicht mehr im Angebot“ da.",
+            "|cff7C6CFFWeniger Warten beim Scannen|r: Sind deine Preise frisch, springt „Preise scannen“ nicht mehr in die langsame Suche Seite für Seite. Du siehst stattdessen, wie alt sie sind und wann der nächste Scan geht; ein zweiter Klick sucht trotzdem.",
+            "|cff7C6CFFDer Knopf zeigt, was gerade passiert|r: wie lange der Server schon braucht und wie viel geladen ist. Handeln kannst du währenddessen, nur das Auktionshaus muss offen bleiben.",
+            "|cff7C6CFFSeltener vergeblich gewartet|r: Ist das Auktionshaus beim Öffnen beschäftigt, wartet die Anfrage kurz, statt verloren zu gehen.",
+        },
+    },
+    {
         version = "1.1.31.1",
         date    = "23.12.2026",
         notes   = {

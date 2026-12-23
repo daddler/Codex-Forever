@@ -57,6 +57,27 @@
 --   * Beim Oeffnen scannt WeintCodex selbst (ahAutoScan), wenn der letzte
 --     Stand - eigener oder von der Gilde - aelter als AP.AUTO_AGE ist, nur
 --     ueber den Vollscan; der neue Stand geht an die Gilde.
+--
+-- 1.1.31.2 (Meldung: "Der Scan dauert manchmal echt schon ziemlich lang").
+-- Gemessen von anderen Addons auf Forever (CheapUpgrades 14./15.12.2026,
+-- CraftersJournal; nur die Zahlen, kein Code): rund 450.000 Auktionen; der
+-- Server schickt sie STUECKWEISE ueber etwa 50 s, die erste Meldung kommt
+-- nach rund 20 s mit etwa 40 %; an vollen Tagen dauert es Minuten, bis er
+-- ueberhaupt anfaengt.
+--   * Bis 1.1.31.1 las WeintCodex bei der ersten Meldung und hielt das fuer
+--     alles: gut die Haelfte fehlte und galt als "nicht mehr im Angebot".
+--     Jetzt endet der Scan erst, wenn die Zahl der Auktionen still steht
+--     (AP.STILL, AP.STILL_SHORT). Gelesen wird schon waehrend des Ankommens,
+--     danach ist nichts mehr zu tun. Stichproben (s.marks) pruefen am Ende,
+--     dass die gelesenen Zeilen noch dieselben sind; sonst noch einmal.
+--   * Die Zeilen des vorigen Scans liegen noch im Client. Ohne Vergleich
+--     mit der Zahl VOR der Anfrage (s.startN) galten sie nach 3 s als neu.
+--   * Die langsame Suche laeuft nur noch, wenn nichts Brauchbares bekannt
+--     ist, oder auf einen zweiten Klick (AP.WantsSlow). Vorher sprang jeder
+--     Klick innerhalb der 15 Minuten in sie.
+--   * Die Anfrage wartet, bis das Auktionshaus Anfragen nimmt, und geht noch
+--     einmal hinaus, wenn das Spiel sie verworfen hat - sonst wartete man
+--     auf eine Antwort, die nie kommt.
 --------------------------------------------------
 
 local K = WeintCodex.UIKit
@@ -77,16 +98,27 @@ AP.DEFAULTS = {
     ahListenFG   = true,  -- aus dem Kanal von ForeverGuide nur empfangen; seit 6.26.12.0 an
 }
 
-AP.REPLICATE_WAIT  = 60          -- so lange auf den Vollscan warten (s); 1.1.3.0: 60 statt 35
+AP.REPLICATE_WAIT  = 60          -- so lange auf den Vollscan warten (s), wenn noch keine Preise da sind - dann die Suche
+AP.REPLICATE_MAX   = 300         -- 1.1.31.2: sonst im Hintergrund so lange weiter
+AP.SEND_WAIT       = 10          -- so lange warten, bis das Auktionshaus Anfragen nimmt
+AP.SEND_TRIES      = 3           -- so oft fragen, wenn das Spiel die Anfrage verwirft ...
+AP.DROP_WINDOW     = 2           -- ... in den ersten Sekunden danach
+AP.STILL           = 4           -- so lange keine neue Auktion: alle da
+AP.STILL_SHORT     = 20          -- ... aber so lange, wenn es weniger als halb so viele sind wie zuletzt
+AP.ARRIVE_MAX      = 300         -- laenger als das kommt nichts mehr an: unvollstaendig
+AP.RECENT          = 86400       -- so alte Preise sind besser als eine lange Suche
+AP.CONFIRM         = 20          -- zweiter Klick innerhalb dieser Zeit: die Suche trotzdem
 AP.REPLICATE_EVERY = 15 * 60     -- das Spiel erlaubt ihn hoechstens so oft - allen Addons zusammen
 AP.NO_REPLICATE    = 3 * 86400   -- Vollscan da, aber nicht lesbar (geheim): so lange gleich die Suche
 AP.SILENT_MAX      = 3           -- 1.1.3.0: so oft hintereinander ohne Antwort ...
 AP.SILENT_PAUSE    = 86400       -- ... dann so lange gleich die Suche
-AP.LATE            = 180         -- eine spaete Antwort auf den Vollscan so lange noch lesen (s)
+AP.LATE            = 600         -- eine spaete Antwort auf den Vollscan so lange noch lesen (s)
 AP.STALL           = 30          -- Suche: so lange ohne neue Seite, dann Schluss (1.1.3.0: 30 statt 15)
 AP.AUTO_AGE        = 30 * 60     -- beim Oeffnen scannen, wenn der Stand aelter ist
 AP.AUTO_DELAY      = 2           -- ... erst so viele Sekunden nach dem Oeffnen
-AP.BATCH           = 1000        -- Vollscan: Angebote je Bild
+AP.BATCH           = 4000        -- Vollscan: hoechstens so viele Angebote je Bild ...
+AP.CHUNK           = 250         -- ... in solchen Stuecken ...
+AP.FRAME_MS        = 5           -- ... und nicht laenger als so viele Millisekunden
 AP.KEEP_DAYS       = 30
 -- 1.0.5.11 (Feedback: "viele Preise sind nicht aktuell und so nicht
 -- brauchbar"): ein Preis gilt im Tooltip nur so viele Tage als Preis ("ab");
@@ -520,9 +552,12 @@ local function Progress()
     if not b then return end
     local text
     if not scan then text = "Preise scannen"
-    elseif scan.phase == "replicate" then text = "Wartet auf den Server …"
+    elseif scan.phase == "replicate" then text = "Wartet … " .. math.floor(scan.wait) .. " s"
     elseif scan.phase == "read" then
-        text = "Liest … " .. (scan.n > 0 and math.floor(scan.i * 100 / scan.n) or 0) .. " %"
+        -- Wie viele es werden, sagt niemand; der letzte Scan ist der Massstab.
+        local rows = scan.store.rows
+        if rows and rows > 0 then text = "Lädt … " .. math.min(99, math.floor(scan.i * 100 / rows)) .. " %"
+        else text = "Lädt … " .. Thousands(scan.i) end
     else text = "Sucht … Seite " .. (scan.pages + 1) end
     if b._text ~= text then
         b._text = text
@@ -542,7 +577,7 @@ end
 -- gezaehlt werden Auktionen, nicht Stueck - eine Auktion traegt einen ganzen
 -- Stapel, und "Verfuegbar" im Auktionshaus zaehlt Stueck. Die Suche liest
 -- je Gegenstand eine Zeile, keine Auktionen - dort nur die Gegenstaende.
-function AP.DoneText(via, lots, n, full)
+function AP.DoneText(via, lots, n, full, closed)
     local t
     if via == "Vollscan" then
         t = "Auktionshaus gelesen: " .. Thousands(n) .. " Gegenstände aus " .. Thousands(lots)
@@ -550,6 +585,7 @@ function AP.DoneText(via, lots, n, full)
     else
         t = "Auktionshaus gelesen: " .. Thousands(n) .. " Gegenstände"
     end
+    if closed and not full then return t .. " – unvollständig, das Auktionshaus wurde vorher geschlossen." end
     return t .. (full and "." or " – unvollständig, der Server hat nicht alles geschickt.")
 end
 
@@ -564,10 +600,11 @@ local function Finish(full, closed)
         -- geschlossen, nichts erhalten" - sah aus wie ein Fehler): zu frueh
         -- geschlossen ist kein Fehler; sagen, was zu tun ist.
         if closed then
+            -- Kommt die Antwort noch, liest sie das naechste Oeffnen.
+            if s.via == "Vollscan" then AP.lateUntil, AP.baseN = Time() + AP.LATE, s.startN end
             AP.last = { ok = false, via = s.via, at = Time(), why = "abgebrochen – Auktionshaus geschlossen, bevor das Spiel die Preise geschickt hat" }
             if not s.auto then
-                Say("Auktionshaus: Scan abgebrochen – das Fenster wurde geschlossen. Der Vollscan braucht bis zu "
-                    .. AP.REPLICATE_WAIT .. " Sekunden; lass das Auktionshaus so lange offen. Kommt die Antwort noch, liest WeintCodex sie beim nächsten Öffnen.")
+                Say("Auktionshaus: Scan abgebrochen – das Fenster wurde geschlossen. Der Server braucht etwa eine Minute, manchmal länger; lass das Auktionshaus so lange offen. Handeln kannst du währenddessen.")
             end
             return
         end
@@ -577,16 +614,37 @@ local function Finish(full, closed)
         return
     end
     local store = s.store
+    if not full and s.via == "Vollscan" then AP.KeepLower(store, s.price) end
     AP.Merge(store, s.price, s.qty, nil, s.names)
     if full then store.full, store.via, store.lots, store.n = Time(), s.via, s.lots, n end
-    if s.via == "Vollscan" then store.silent, AP.lateUntil = nil, nil end
+    if s.via == "Vollscan" then
+        store.silent, AP.lateUntil = nil, nil
+        if full then store.rows, store.took = s.n, s.asked and Time() - s.asked or store.took end
+        -- Die Meldungen koennen Pause machen und der Rest danach kommen.
+        AP.restUntil, AP.baseN = Time() + AP.LATE, s.n
+        if s.asked then Log("Fertig nach " .. (Time() - s.asked) .. " s") end
+    end
     local kept = AP.Prune(store)
     if full and AP.OnOwnScanHook then AP.OnOwnScanHook(s.side) end
     AP.last = { ok = true, full = full, via = s.via, lots = s.lots, n = n, kept = kept, at = Time(), side = s.side }
     Log(s.via .. ": " .. s.lots .. " Angebote, " .. n .. " Gegenstände" .. (full and "" or ", unvollständig"))
-    Say(AP.DoneText(s.via, s.lots, n, full))
+    if not s.rest then Say(AP.DoneText(s.via, s.lots, n, full, closed)) end
 end
 AP.Finish = Finish
+
+-- Ein halber Vollscan sagt nicht, was am guenstigsten ist: das billigere
+-- Angebot kann in der fehlenden Haelfte stehen. Ein frischer, niedrigerer
+-- Preis bleibt.
+function AP.KeepLower(store, price)
+    local today = AP.Day()
+    for id, p in pairs(price) do
+        local v = store.items[id]
+        if v then
+            local old, _, day = AP.Unpack(v)
+            if today - day <= AP.FRESH_DAYS and old <= p then price[id] = nil end
+        end
+    end
+end
 
 local function Fail(why)
     Log(why)
@@ -657,13 +715,22 @@ function AP.StartBrowse()
 end
 
 -- Eine Seite der Suche ist da (Ereignis). Jede Zeile nur einmal.
-local function CollectBrowse()
+-- `added`: nur die neue Seite, wie das Ereignis sie mitgibt - GetBrowseResults
+-- baut jedes Mal die ganze Liste neu und wird mit jeder Seite langsamer.
+local function CollectBrowse(added)
     local s = scan
     local ah = _G.C_AuctionHouse
-    local ok, results = pcall(ah.GetBrowseResults)
-    if not ok or type(results) ~= "table" then return end
-    if #results < s.seen then s.seen = 0 end
-    for k = s.seen + 1, #results do
+    local results, from, total = added, 1, 0
+    if type(added) == "table" then
+        total = s.seen + #added
+    else
+        local ok
+        ok, results = pcall(ah.GetBrowseResults)
+        if not ok or type(results) ~= "table" then return end
+        if #results < s.seen then s.seen = 0 end
+        from, total = s.seen + 1, #results
+    end
+    for k = from, #results do
         local r = results[k]
         local key = type(r) == "table" and r.itemKey
         local id = type(key) == "table" and K.Plain(key.itemID)
@@ -676,7 +743,7 @@ local function CollectBrowse()
             s.lots = s.lots + 1
         end
     end
-    s.seen, s.wait = #results, 0
+    s.seen, s.wait = total, 0
     s.pages = s.pages + 1
     local okf, full = pcall(ah.HasFullBrowseResults)
     if okf and K.Bool(full, false) then
@@ -688,54 +755,189 @@ local function CollectBrowse()
     Progress()
 end
 
+-- Von vorn lesen: am Anfang, und wenn die Zeilen im Client andere wurden.
+local function Rewind(s)
+    s.price, s.qty, s.names, s.lots = {}, {}, {}, 0
+    s.i, s.secret, s.errors, s.marks = 0, nil, nil, {}
+end
+
 local function BeginRead(how)
-    scan.phase, scan.i, scan.n = "read", 0, NumReplicate()
-    Log("Vollscan: " .. scan.n .. " Angebote (" .. how .. ")")
+    local s = scan
+    Rewind(s)
+    s.phase, s.via, s.n = "read", "Vollscan", NumReplicate()
+    s.poll, s.still, s.reading = 0, 0, 0
+    Log("Vollscan: erste Auktionen da" .. (s.asked and " nach " .. (Time() - s.asked) .. " s" or "") .. ", " .. s.n .. " (" .. how .. ")")
     Progress()
 end
 
--- Ein Stueck des Vollscans lesen (je Bild AP.BATCH Angebote).
-local function ReadBatch()
-    local s = scan
-    local f = _G.C_AuctionHouse and _G.C_AuctionHouse.GetReplicateItemInfo
-    if not f then return Fail("Vollscan nicht lesbar") end
-    local last = math.min(s.i + AP.BATCH, s.n) - 1
-    for i = s.i, last do
-        local ok, name, _, count, _, _, _, _, _, _, buyout, _, _, _, _, _, _, itemID = pcall(f, i)
-        if ok then
-            local rawID, rawBuy = itemID, buyout
-            count, buyout, itemID, name = K.Plain(count), K.Plain(buyout), K.Plain(itemID), K.Plain(name)
-            if type(itemID) == "number" and type(buyout) == "number" and buyout > 0 then
-                if type(name) == "string" and name ~= "" then s.names[itemID] = name end
+-- Zeile i, so weit sie lesbar ist: Nummer, Sofortkauf, Anzahl, Name, geheim.
+local function Row(i)
+    local ok, name, _, count, _, _, _, _, _, _, buyout, _, _, _, _, _, _, itemID = pcall(_G.C_AuctionHouse.GetReplicateItemInfo, i)
+    if not ok then return nil end
+    local id, buy = K.Plain(itemID), K.Plain(buyout)
+    local secret = (type(itemID) ~= "nil" and type(id) == "nil") or (type(buyout) ~= "nil" and type(buy) == "nil")
+    return true, id, buy, count, name, secret
+end
+
+-- Je Bild lesen, was in AP.FRAME_MS passt.
+local function ReadSome(s)
+    local clock = _G.debugprofilestop
+    local t0 = clock and clock() or 0
+    local stop = math.min(s.i + AP.BATCH, s.n)
+    local mark = true          -- die erste Zeile je Bild als Stichprobe
+    while s.i < stop do
+        for i = s.i, math.min(s.i + AP.CHUNK, stop) - 1 do
+            local ok, id, buy, count, name, secret = Row(i)
+            if mark then
+                mark = false
+                s.marks[#s.marks + 1] = i
+                s.marks[#s.marks + 1] = id or 0
+                s.marks[#s.marks + 1] = buy or 0
+            end
+            if not ok then
+                s.errors = (s.errors or 0) + 1
+            elseif type(id) == "number" and type(buy) == "number" and buy > 0 then
+                if not s.names[id] then
+                    name = K.Plain(name)
+                    if type(name) == "string" and name ~= "" then s.names[id] = name end
+                end
+                count = K.Plain(count)
                 count = (type(count) == "number" and count > 0) and count or 1
-                Record(s, itemID, math.floor(buyout / count), count)
+                Record(s, id, math.floor(buy / count), count)
                 s.lots = s.lots + 1
-            elseif (type(rawID) ~= "nil" and type(itemID) == "nil") or (type(rawBuy) ~= "nil" and type(buyout) == "nil") then
+            elseif secret then
                 s.secret = (s.secret or 0) + 1   -- da, aber geheim
             end
-        else
-            s.errors = (s.errors or 0) + 1
         end
+        s.i = math.min(s.i + AP.CHUNK, stop)
+        if clock and clock() - t0 >= AP.FRAME_MS then return end
     end
-    s.i = last + 1
-    if s.i >= s.n then
-        -- 1.0.8.7 (Meldung nach dem Patch des Clients: "Auktionshaus-Scan geht
-        -- nicht mehr"): Angebote da, aber keines lesbar (geheim oder Fehler)
-        -- - dann nicht "keine Preise", sondern die Suche, und den Vollscan
-        -- eine Weile nicht mehr versuchen.
-        if Count(s.price) == 0 and s.n > 0 then
-            s.store.noReplicate = Time() + AP.NO_REPLICATE
-            if s.auto or s.capture then
-                Log(string.format("Vollscan: %d Angebote, keines lesbar (geheim %d, Fehler %d)", s.n, s.secret or 0, s.errors or 0))
-                return Stop()
-            end
-            Log(string.format("Vollscan: %d Angebote, keines lesbar (geheim %d, Fehler %d) – weiter mit der Suche",
-                s.n, s.secret or 0, s.errors or 0))
-            return AP.StartBrowse()
+end
+
+-- Stehen die gelesenen Zeilen noch da, wo sie standen?
+local function SameRows(s)
+    for k = 1, #s.marks, 3 do
+        local _, id, buy = Row(s.marks[k])
+        if (id or 0) ~= s.marks[k + 1] or (buy or 0) ~= s.marks[k + 2] then return false end
+    end
+    return true
+end
+
+-- So lange muss die Zahl still stehen. Viel weniger als beim letzten Mal
+-- sieht nach einer Pause mitten im Senden aus, nicht nach dem Ende.
+local function StillNeeded(s)
+    local rows = s.store.rows
+    return (rows and s.n < rows * 0.5) and AP.STILL_SHORT or AP.STILL
+end
+
+local function ReadStep(el)
+    local s = scan
+    if not (_G.C_AuctionHouse and _G.C_AuctionHouse.GetReplicateItemInfo) then return Fail("Vollscan nicht lesbar") end
+    s.poll, s.still, s.reading = s.poll + el, s.still + el, s.reading + el
+    if s.poll >= 0.5 then
+        s.poll = 0
+        local n = NumReplicate()
+        if n ~= s.n then
+            if n < s.i then Rewind(s) end      -- die Liste wurde ersetzt
+            s.n, s.still = n, 0
         end
-        return Finish(true)
+        Progress()
     end
-    Progress()
+    if s.i < s.n then ReadSome(s) end
+    if s.reading >= AP.ARRIVE_MAX then
+        Log("Vollscan: nach " .. AP.ARRIVE_MAX .. " s kommt noch immer etwas – unvollständig")
+        return Finish(false)
+    end
+    if s.i < s.n or s.still < StillNeeded(s) then return end
+    if not SameRows(s) then
+        if s.twice then
+            Log("Vollscan: die Liste ändert sich beim Lesen – unvollständig")
+            return Finish(false)
+        end
+        Log("Vollscan: die Liste wurde beim Lesen ersetzt – noch einmal")
+        s.twice = true
+        return Rewind(s)
+    end
+    -- 1.0.8.7 (Meldung nach dem Patch des Clients: "Auktionshaus-Scan geht
+    -- nicht mehr"): Angebote da, aber keines lesbar (geheim oder Fehler)
+    -- - dann nicht "keine Preise", sondern die Suche, und den Vollscan
+    -- eine Weile nicht mehr versuchen.
+    if Count(s.price) == 0 and s.n > 0 then
+        s.store.noReplicate = Time() + AP.NO_REPLICATE
+        Log(string.format("Vollscan: %d Angebote, keines lesbar (geheim %d, Fehler %d)%s", s.n, s.secret or 0, s.errors or 0,
+            (s.auto or s.capture) and "" or " – weiter mit der Suche"))
+        if s.auto or s.capture then return Stop() end
+        return AP.StartBrowse()
+    end
+    return Finish(s.n > 0)
+end
+
+-- Den Vollscan anfragen, sobald das Auktionshaus Anfragen nimmt. Wer zu frueh
+-- fragt (das Fenster sucht beim Oeffnen selbst), dessen Anfrage verwirft das
+-- Spiel womoeglich ohne ein Wort.
+local function SendReplicate()
+    local s = scan
+    s.send = nil
+    s.tries, s.wait, s.poll, s.asked = (s.tries or 0) + 1, 0, 0, Time()
+    s.startN = NumReplicate()
+    s.store.replicateAt, AP.lateUntil = s.asked, nil
+    AP.sendingReplicate = true
+    local ok, err = pcall(_G.C_AuctionHouse.ReplicateItems)
+    AP.sendingReplicate = nil
+    if ok then
+        Log("Vollscan angefragt" .. (s.tries > 1 and " (noch einmal)" or ""))
+        Progress()
+        return true
+    end
+    Log("Vollscan: " .. tostring(err))
+    if s.auto then Stop() return false end
+    return AP.StartBrowse()
+end
+
+-- Brauchbare Preise: eigener vollstaendiger Scan oder einer von Spielern.
+function AP.KnownAt(store)
+    local sh = store and type(store.shared) == "table" and store.shared.at or 0
+    return math.max(store and store.full or 0, sh)
+end
+
+local function WaitStep(el)
+    local s = scan
+    if s.send then
+        s.sendWait = (s.sendWait or 0) + el
+        if ThrottleReady() or s.sendWait >= AP.SEND_WAIT then SendReplicate() end
+        return
+    end
+    s.wait, s.poll = s.wait + el, s.poll + el
+    if s.poll >= 1 then
+        s.poll = 0
+        -- Auch ohne Meldung kommen die Auktionen an: die Zahl aendert sich.
+        local n = NumReplicate()
+        if n ~= s.startN then
+            if n > 0 then return BeginRead("ohne Meldung") end
+            s.startN = 0
+        end
+        Progress()
+    end
+    local known = AP.KnownAt(s.store) > Time() - AP.RECENT
+    if s.wait < ((known or s.auto) and AP.REPLICATE_MAX or AP.REPLICATE_WAIT) then return end
+    -- 1.1.3.0: Schweigen heisst oft nur "ein anderes Addon war vor
+    -- weniger als 15 Minuten dran" oder "der Server ist langsam" -
+    -- gesperrt wird erst nach AP.SILENT_MAX Mal hintereinander.
+    local st = s.store
+    st.silent = (st.silent or 0) + 1
+    if st.silent >= AP.SILENT_MAX then
+        st.noReplicate, st.silent = Time() + AP.SILENT_PAUSE, nil
+    end
+    AP.lateUntil, AP.baseN = Time() + AP.LATE, s.startN
+    local goOn = not (known or s.auto)
+    Log("Vollscan: keine Antwort nach " .. math.floor(s.wait) .. " s" .. (goOn and " – weiter mit der Suche" or "") .. "; kommt sie noch, wird sie gelesen")
+    if goOn then return AP.StartBrowse() end
+    local quiet = s.auto
+    Stop()
+    AP.last = { ok = false, via = "Vollscan", at = Time(), why = "der Server hat nicht geantwortet" }
+    if not quiet then
+        Say("Auktionshaus: Der Server hat " .. math.floor(AP.REPLICATE_MAX / 60) .. " Minuten lang nicht geantwortet. Deine bisherigen Preise bleiben; kommt die Antwort noch, liest WeintCodex sie von selbst.")
+    end
 end
 
 -- Der Taktgeber, solange ein Scan laeuft. `el` in Sekunden.
@@ -743,39 +945,9 @@ function AP.Step(el)
     local s = scan
     if not s then return end
     el = el or 0
-    if s.phase == "read" then return ReadBatch() end
+    if s.phase == "read" then return ReadStep(el) end
+    if s.phase == "replicate" then return WaitStep(el) end
     s.wait = s.wait + el
-    if s.phase == "replicate" then
-        s.poll = s.poll + el
-        if s.poll >= 1 then
-            s.poll = 0
-            -- Ohne Ereignis: die Angebote kommen trotzdem an. Zweimal
-            -- dieselbe Zahl hintereinander heisst: fertig.
-            local n = NumReplicate()
-            if n > 0 and n == s.lastN then s.stable = s.stable + 1 else s.stable = 0 end
-            s.lastN = n
-            if s.stable >= 2 then return BeginRead("ohne Ereignis") end
-        end
-        if s.wait >= AP.REPLICATE_WAIT then
-            if (s.lastN or 0) > 0 then return BeginRead("nach Wartezeit") end
-            -- 1.1.3.0: Schweigen heisst oft nur "ein anderes Addon war vor
-            -- weniger als 15 Minuten dran" oder "der Server ist langsam" -
-            -- gesperrt wird erst nach AP.SILENT_MAX Mal hintereinander.
-            local st = s.store
-            st.silent = (st.silent or 0) + 1
-            if st.silent >= AP.SILENT_MAX then
-                st.noReplicate, st.silent = Time() + AP.SILENT_PAUSE, nil
-            end
-            AP.lateUntil = Time() + AP.LATE
-            if s.auto then
-                Log("Vollscan: keine Antwort nach " .. AP.REPLICATE_WAIT .. " s – kommt sie noch, wird sie gelesen")
-                return Stop()
-            end
-            Log("Vollscan: keine Antwort nach " .. AP.REPLICATE_WAIT .. " s – weiter mit der Suche; kommt sie noch, wird sie gelesen")
-            return AP.StartBrowse()
-        end
-        return
-    end
     -- Suche: auch das Warten auf "bereit" zaehlt mit.
     if s.wait >= AP.STALL then
         Log("Suche: " .. AP.STALL .. " s keine neue Seite")
@@ -792,8 +964,33 @@ function AP.CanReplicate(store, now)
     now = now or Time()
     if (store and store.noReplicate or 0) > now then return false, "Vollscan: der Server antwortete zuletzt nicht – gleich die Suche" end
     local last = math.max(store and store.replicateAt or 0, AP.foreignAt or 0)
-    if now - last < AP.REPLICATE_EVERY then return false, "Vollscan: keine 15 Minuten seit dem letzten – die Suche" end
+    local left = AP.REPLICATE_EVERY - (now - last)
+    if left > 0 then return false, "Vollscan: keine 15 Minuten seit dem letzten – die Suche", left end
     return true
+end
+
+local function Minutes(sec)
+    local m = math.max(1, math.ceil(sec / 60))
+    return m == 1 and "einer Minute" or (m .. " Minuten")
+end
+AP.Minutes = Minutes
+
+-- Der Vollscan geht gerade nicht. Die Suche Seite um Seite dauert lange: nur,
+-- wenn keine brauchbaren Preise da sind, oder auf den zweiten Klick.
+function AP.WantsSlow(store, now, left)
+    local at = AP.KnownAt(store)
+    if at <= now - AP.RECENT then return true end
+    if AP.askedSlow and now - AP.askedSlow <= AP.CONFIRM then
+        AP.askedSlow = nil
+        return true
+    end
+    AP.askedSlow = now
+    local age = now - at
+    local old = age < 7200 and Minutes(age) or (math.floor(age / 3600) .. " Stunden")
+    Say("Auktionshaus: Deine Preise sind von vor " .. old .. ". "
+        .. (left and ("Den nächsten Vollscan erlaubt das Spiel in " .. Minutes(left) .. ".") or "Der Vollscan antwortet gerade nicht.")
+        .. " Klick noch einmal, wenn du trotzdem jetzt Seite für Seite lesen willst – das dauert deutlich länger.")
+    return false
 end
 
 -- Scan starten (Knopf, /wcui auktion scan; `auto` beim Oeffnen: nur Vollscan, leise).
@@ -806,7 +1003,12 @@ function AP.Start(auto)
         Say("Erst das Auktionshaus öffnen.")
         return false
     end
-    if scan then return false end
+    if scan then
+        -- Klick, waehrend der Scan vom Oeffnen noch wartet: jetzt ist es deiner
+        -- (Meldungen, und ohne Preise nach einer Minute die Suche).
+        if not auto then scan.auto = nil end
+        return false
+    end
     local ah = _G.C_AuctionHouse
     if type(ah) ~= "table" then
         Say("Dieser Client hat kein Auktionshaus, das Addons lesen dürfen.")
@@ -814,32 +1016,21 @@ function AP.Start(auto)
     end
     local store = AP.Store(AP.side, true)
     local now = Time()
-    local can, why = AP.CanReplicate(store, now)
-    if auto and not can then return false end
-    scan = { store = store, side = AP.side, price = {}, qty = {}, names = {}, lots = 0, wait = 0, poll = 0, stable = 0, pages = 0, auto = auto or nil }
+    local can, why, left = AP.CanReplicate(store, now)
+    if not can and (auto or not AP.WantsSlow(store, now, left)) then return false end
+    scan = { store = store, side = AP.side, price = {}, qty = {}, names = {}, lots = 0, wait = 0, poll = 0, pages = 0, auto = auto or nil }
     AP.log = {}
     if auto then Log("Beim Öffnen: der letzte Stand ist älter als " .. math.floor(AP.AUTO_AGE / 60) .. " Minuten") end
     if not can then
         Log(why)
-    else
-        store.replicateAt, AP.lateUntil = now, nil
-        AP.sendingReplicate = true
-        local ok, err = pcall(ah.ReplicateItems)
-        AP.sendingReplicate = nil
-        if ok then
-            scan.phase, scan.via = "replicate", "Vollscan"
-            Log("Vollscan angefragt")
-            drv:Show()
-            Progress()
-            return true
-        end
-        Log("Vollscan: " .. tostring(err))
-        if auto then
-            Stop()
-            return false
-        end
+        return AP.StartBrowse()
     end
-    return AP.StartBrowse()
+    scan.phase, scan.via, scan.send = "replicate", "Vollscan", true
+    drv:Show()
+    if ThrottleReady() then return SendReplicate() end
+    Log("Das Auktionshaus ist beschäftigt – die Anfrage wartet")
+    Progress()
+    return true
 end
 
 -- 1.1.3.0: beim Oeffnen, wenn der letzte Stand (eigener vollstaendiger Scan
@@ -861,15 +1052,23 @@ end
 local function Expected(now)
     return (AP.lateUntil or 0) >= now or (AP.foreignPending or 0) >= now
 end
-function AP.Capture(how)
+-- `told`: das Spiel hat es gemeldet. Ohne Meldung muss sich die Zahl der
+-- Zeilen geaendert haben - sonst sind es die von vorher (AP.baseN).
+-- Nach einem eigenen Vollscan (AP.restUntil) zaehlt nur, was dazukam.
+function AP.Capture(how, told)
     if scan or not (AP.open and AP.Active()) then return false end
-    local now = Time()
-    if not Expected(now) or NumReplicate() <= 0 then return false end
+    local now, n = Time(), NumReplicate()
+    if n <= 0 then return false end
+    local rest = false
+    if not (Expected(now) and (told or n ~= AP.baseN)) then
+        rest = (AP.restUntil or 0) >= now and n > (AP.baseN or 0)
+        if not rest then return false end
+    end
     AP.lateUntil, AP.foreignPending = nil, nil
     local store = AP.Store(AP.side, true)
-    scan = { store = store, side = AP.side, price = {}, qty = {}, names = {}, lots = 0, wait = 0, poll = 0, stable = 0, pages = 0,
-             via = "Vollscan", capture = true }
-    BeginRead(how or "mitgelesen")
+    scan = { store = store, side = AP.side, price = {}, qty = {}, names = {}, lots = 0, wait = 0, poll = 0, pages = 0,
+             via = "Vollscan", capture = true, rest = rest or nil }
+    BeginRead(rest and "der Rest" or how or "mitgelesen")
     drv:Show()
     return true
 end
@@ -878,7 +1077,7 @@ end
 -- gelesen wird der Vollscan (er ist vollstaendig, die Suche noch nicht).
 local function SwitchToReplicate()
     local s = scan
-    s.price, s.qty, s.names, s.lots, s.via, s.pending = {}, {}, {}, 0, "Vollscan", nil
+    s.pending = nil
     AP.lateUntil, AP.foreignPending = nil, nil
     BeginRead("späte Antwort, Suche beendet")
 end
@@ -888,7 +1087,7 @@ end
 local function OnForeignReplicate()
     if AP.sendingReplicate then return end
     local now = Time()
-    AP.foreignAt, AP.foreignPending = now, now + AP.LATE
+    AP.foreignAt, AP.foreignPending, AP.baseN, AP.restUntil = now, now + AP.LATE, NumReplicate(), nil
     local st = AP.side and AP.Store(AP.side, true)
     if st then st.replicateAt = now end
     Log("Vollscan von einem anderen Addon angefragt – wird mitgelesen")
@@ -1052,6 +1251,9 @@ function AP.StatusLines(side)
     else
         out[1] = label .. ": " .. Thousands(n) .. " Gegenstände, noch kein vollständiger Scan"
     end
+    if store.took then out[#out + 1] = "Der letzte Vollscan dauerte " .. store.took .. " s – die meiste Zeit schickt der Server." end
+    local _, _, left = AP.CanReplicate(store)
+    if left then out[#out + 1] = "Nächster Vollscan möglich in " .. Minutes(left) .. "." end
     local sh = store.shared
     if type(sh) == "table" and sh.at and _G.date then
         out[#out + 1] = "Zuletzt von Spielern: " .. Thousands(sh.n or 0) .. " Gegenstände von " .. (sh.from or "?")
@@ -1099,7 +1301,8 @@ local ev = CreateFrame("Frame")
 AP.events = ev
 local AH_EVENTS = { "REPLICATE_ITEM_LIST_UPDATE", "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED",
                     "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "AUCTION_HOUSE_THROTTLED_SYSTEM_READY",
-                    "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_FAILURE" }
+                    "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_FAILURE",
+                    "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" }
 
 local function SetAHEvents(on)
     for _, e in ipairs(AH_EVENTS) do
@@ -1142,15 +1345,21 @@ local function OnEvent(_, event, arg)
         AP.side = nil
         SetAHEvents(false)
     elseif event == "REPLICATE_ITEM_LIST_UPDATE" then
-        if scan and scan.phase == "replicate" then BeginRead("Ereignis")
+        if scan and scan.phase == "replicate" and scan.asked then BeginRead("gemeldet")
         elseif scan and scan.phase == "browse" and Expected(Time()) then SwitchToReplicate()
-        elseif not scan then AP.Capture() end
+        elseif not scan then AP.Capture(nil, true) end
+    elseif event == "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" then
+        -- Das Spiel hat eine Anfrage verworfen, gerade eben - wohl unsere.
+        if scan and scan.phase == "replicate" and not scan.send and scan.wait <= AP.DROP_WINDOW and scan.tries < AP.SEND_TRIES then
+            Log("Vollscan: das Spiel hat die Anfrage verworfen")
+            scan.send, scan.sendWait = true, 0
+        end
     elseif event == "AUCTION_HOUSE_BROWSE_FAILURE" then
         if scan and scan.phase == "browse" then Fail("das Auktionshaus hat die Suche abgelehnt") end
     elseif event == "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" then
         if scan then TrySend() end
     elseif scan and scan.phase == "browse" then
-        CollectBrowse()
+        CollectBrowse(event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" and arg or nil)
     elseif Get("passive") and AP.open then
         AP.CollectPassive(event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
     end

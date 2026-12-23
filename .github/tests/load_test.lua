@@ -9807,7 +9807,10 @@ do
             HasFullBrowseResults = function() return full end,
             IsThrottledMessageSystemReady = function() return ready end,
         }
-        local function Fire(e) AP.OnEvent(nil, e) end
+        local function Fire(e, arg) AP.OnEvent(nil, e, arg) end
+        -- Bis die Zahl der Auktionen still steht. / Zweiter Klick: die Suche.
+        local function Settle(sec) for _ = 1, (sec or AP.STILL) + 1 do if AP.Phase() == "read" then AP.Step(1) end end end
+        local function Slow() AP.askedSlow = os.time() return AP.Start() end
         local function Store(side) return WeintCodex.SavedData.auction["Testrealm|" .. side] end
 
         -- Aus: nichts, auch kein Scan.
@@ -9829,9 +9832,16 @@ do
         assert(AP.Start() == false, "zweiter Scan gleichzeitig")
         Fire("REPLICATE_ITEM_LIST_UPDATE")
         assert(AP.Phase() == "read", "Ereignis nicht gelesen")
-        AP.Step(0.01)
-        assert(AP.Phase() == "read" and AP.button:GetText():find("40 %%"), "Stueckweise: " .. tostring(AP.button:GetText()))
-        AP.Step(0.01) AP.Step(0.01)
+        -- 1.1.31.2: gelesen wird, waehrend es ankommt; fertig erst, wenn die
+        -- Zahl still steht. Erste Meldung mit zwei von fuenf Auktionen:
+        repN = 2
+        Fire("REPLICATE_ITEM_LIST_UPDATE")
+        AP.Step(0.5) AP.Step(0.5) AP.Step(0.5)
+        assert(AP.Phase() == "read" and AP.button:GetText() == "Lädt … 2", "Stueckweise: " .. tostring(AP.button:GetText()))
+        repN = 5
+        AP.Step(0.5) AP.Step(0.5)
+        assert(AP.Phase() == "read", "vor dem Stillstand fertig")
+        Settle()
         assert(not AP.Scanning(), "Vollscan nicht fertig")
         assert(hooked == "Horde", "Spielernetz nicht ueber den eigenen Scan unterrichtet")
         local st = Store("Horde")
@@ -9844,20 +9854,37 @@ do
         assert(AP.DoneText("Suche", 9, 3, false):find("3 Gegenstände – unvollständig", 1, true), "Meldung der Suche")
         AP.BATCH = savedBatch
         -- Keine 15 Minuten spaeter: kein zweiter Vollscan, gleich die Suche.
+        -- Der erste Klick sagt es nur, der zweite sucht.
+        assert(st.rows == 5, "Zahl der Zeilen nicht gemerkt")
+        assert(AP.Start() == false and not AP.Scanning() and lines[#lines]:find("Vollscan erlaubt das Spiel in 15 Minuten", 1, true),
+            "Suche ungefragt: " .. lines[#lines])
         AP.Start()
         assert(calls.replicate == 1 and AP.Phase() == "browse" and table.concat(AP.log, " "):find("keine 15 Minuten", 1, true),
             "Vollscan vor Ablauf der 15 Minuten")
         AP.Step(AP.STALL)
         assert(not AP.Scanning(), "Suche nicht beendet")
         calls.query = 0
-        -- Ohne Ereignis: zweimal dieselbe Zahl hintereinander heisst fertig.
+        -- Ohne Ereignis: die alten Zeilen (5) sind keine Antwort, eine neue
+        -- Zahl schon. Das Auktionshaus ist erst beschaeftigt, dann verwirft
+        -- das Spiel die Anfrage einmal: sie geht noch einmal hinaus.
         st.replicateAt = 0
+        ready = false
         AP.Start()
-        AP.Step(1) AP.Step(1)
-        assert(AP.Phase() == "replicate", "zu frueh gelesen")
         AP.Step(1)
-        assert(AP.Phase() == "read" and table.concat(AP.log, " "):find("ohne Ereignis", 1, true), "ohne Ereignis nicht gelesen")
-        AP.Step(0) AP.Step(0) AP.Step(0)
+        assert(calls.replicate == 1 and AP.Phase() == "replicate", "gefragt, obwohl beschaeftigt")
+        ready = true
+        AP.Step(0.1)
+        assert(calls.replicate == 2, "nicht gefragt, obwohl frei")
+        Fire("AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED")
+        AP.Step(0.1)
+        assert(calls.replicate == 3, "verworfene Anfrage nicht wiederholt")
+        AP.Step(1) AP.Step(1) AP.Step(1) AP.Step(1)
+        assert(AP.Phase() == "replicate", "alte Zeilen als neue gelesen")
+        repN = 4
+        AP.Step(1)
+        assert(AP.Phase() == "read" and table.concat(AP.log, " "):find("ohne Meldung", 1, true), "ohne Ereignis nicht gelesen")
+        Settle()
+        calls.replicate, repN = calls.replicate - 1, 5
         assert(not AP.Scanning() and calls.replicate == 2, "Vollscan ohne Ereignis nicht fertig")
         calls.replicate = 1
         -- 1.0.8.7 (nach dem Patch: "Scan geht nicht mehr"): Angebote da, aber
@@ -9873,7 +9900,7 @@ do
             st.replicateAt, st.noReplicate = 0, nil
             AP.Start()
             Fire("REPLICATE_ITEM_LIST_UPDATE")
-            for _ = 1, 10 do if AP.Phase() == "read" then AP.Step(0) end end
+            Settle()
             assert(AP.Phase() == "browse", "geheimer Vollscan: keine Suche danach (" .. tostring(AP.Phase()) .. ")")
             assert(table.concat(AP.log, " "):find("keines lesbar (geheim 5", 1, true), "Grund nicht im Protokoll: " .. table.concat(AP.log, " | "))
             assert((st.noReplicate or 0) > 0, "Vollscan ruht nicht")
@@ -9917,6 +9944,7 @@ do
         st.replicateAt = 0
         repN = 0
         queryFails = 1
+        st.full = nil          -- noch keine Preise: dann nach einer Minute die Suche
         assert(AP.Start() == true and calls.replicate == 2, "zweiter Vollscan nicht angefragt")
         for _ = 1, AP.REPLICATE_WAIT - 1 do AP.Step(1) end
         assert(AP.Phase() == "replicate", "zu frueh aufgegeben")
@@ -9942,7 +9970,11 @@ do
         assert(calls.more == 2, "weitere Seite nicht angefragt (Ereignis)")
         results[4] = { itemKey = { itemID = 450 }, minPrice = 9, totalQuantity = 1 }
         full = true
-        Fire("AUCTION_HOUSE_BROWSE_RESULTS_ADDED")
+        -- Die neue Seite kommt im Ereignis mit; die ganze Liste wird nicht geholt.
+        local oGet = G.C_AuctionHouse.GetBrowseResults
+        G.C_AuctionHouse.GetBrowseResults = function() error("ganze Liste geholt") end
+        Fire("AUCTION_HOUSE_BROWSE_RESULTS_ADDED", { results[4] })
+        G.C_AuctionHouse.GetBrowseResults = oGet
         assert(not AP.Scanning() and st.via == "Suche" and st.n == 4 and st.lots == 4, "Suche nicht fertig: " .. tostring(st.via))
         assert(select(1, Get(100)) == 70 and select(1, Get(400)) == 5000, "Preise aus der Suche")
 
@@ -9969,7 +10001,7 @@ do
         -- 3. Keine 15 Minuten nach dem Schweigen gleich die Suche; ohne neue
         -- Seite nach AP.STALL s ist Schluss - ohne Ergebnis ehrlich gesagt.
         full, results = false, {}
-        AP.Start()
+        Slow()
         assert(calls.replicate == 2 and AP.Phase() == "browse" and table.concat(AP.log, " "):find("keine 15 Minuten", 1, true),
             "Vollscan trotz Schweigen")
         AP.Step(AP.STALL)
@@ -9989,7 +10021,7 @@ do
         results = { { itemKey = { itemID = 700 }, minPrice = 10, totalQuantity = 1 } }
         st.full = 1
         local fullBefore = st.full
-        AP.Start()
+        Slow()
         Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
         Fire("AUCTION_HOUSE_CLOSED")
         assert(not AP.Scanning() and st.items[700] and st.full == fullBefore and AP.last.full == false, "geschlossen im Scan")
@@ -10025,7 +10057,7 @@ do
             Fire("AUCTION_HOUSE_SHOW")
             assert(AP._hookedAH == G.C_AuctionHouse and #timers == 1, "Haken oder Scan beim Oeffnen fehlen")
             -- a) Dreimal hintereinander Schweigen: erst dann ruht der Vollscan einen Tag.
-            st.silent, st.noReplicate, st.replicateAt, repN = 2, nil, 0, 0
+            st.silent, st.noReplicate, st.replicateAt, repN, st.full = 2, nil, 0, 0, nil
             AP.Start()
             for _ = 1, AP.REPLICATE_WAIT do AP.Step(1) end
             assert(AP.Phase() == "browse" and (st.noReplicate or 0) > os.time() and (st.noReplicate or 0) <= os.time() + AP.SILENT_PAUSE
@@ -10034,12 +10066,13 @@ do
             rep, repN = { { 1001, 2, 900 } }, 1
             Fire("REPLICATE_ITEM_LIST_UPDATE")
             assert(AP.Phase() == "read", "spaete Antwort nicht gelesen: " .. tostring(AP.Phase()))
-            AP.Step(0)
+            st.rows = nil
+            Settle()
             assert(not AP.Scanning() and st.via == "Vollscan" and select(1, Get(1001)) == 450 and st.n == 1, "spaete Antwort nicht abgelegt")
             st.noReplicate = nil
             -- c) Eine andere Suche mitten in der seitenweisen Suche: unvollstaendig, nicht "alles".
             local fullBefore2 = st.full
-            AP.Start()
+            Slow()
             assert(AP.Phase() == "browse", "nicht die Suche (15 Minuten)")
             results, full = { { itemKey = { itemID = 1002 }, minPrice = 5, totalQuantity = 1 } }, false
             Fire("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
@@ -10048,14 +10081,14 @@ do
                 "fremde Suche als vollstaendig gelesen")
             assert(table.concat(AP.log, " "):find("andere Suche", 1, true), "fremde Suche nicht im Protokoll")
             -- ... und ohne eigene Treffer: abgebrochen, ehrlich gesagt.
-            AP.Start()
+            Slow()
             G.C_AuctionHouse.SearchForFavorites = function() end
             AP._hookedAH = nil
             AP.HookClient()
             G.C_AuctionHouse.SearchForFavorites()
             assert(not AP.Scanning() and AP.last.ok == false and lines[#lines]:find("andere Suche", 1, true), "Favoriten nicht erkannt")
             -- d) Die Suche wird abgelehnt.
-            AP.Start()
+            Slow()
             Fire("AUCTION_HOUSE_BROWSE_FAILURE")
             assert(not AP.Scanning(), "Ablehnung nicht beendet")
             -- e) Ein anderes Addon fragt den Vollscan an: 15 Minuten zaehlen, mitgelesen.
@@ -10066,11 +10099,17 @@ do
             rep, repN = { { 1003, 1, 77 } }, 1
             Fire("REPLICATE_ITEM_LIST_UPDATE")
             assert(AP.Scanning() and AP.Phase() == "read", "fremder Vollscan nicht mitgelesen")
-            AP.Step(0)
+            Settle()
             assert(not AP.Scanning() and select(1, Get(1003)) == 77 and AP.foreignPending == nil, "fremder Vollscan nicht abgelegt")
             Fire("REPLICATE_ITEM_LIST_UPDATE")
             assert(not AP.Scanning(), "derselbe Vollscan zweimal gelesen")
-            AP.Start()
+            -- Der Rest kam nach dem Lesen: noch einmal, ohne zweite Meldung.
+            local said = #lines
+            rep, repN = { { 1003, 1, 77 }, { 1004, 1, 88 } }, 2
+            Fire("REPLICATE_ITEM_LIST_UPDATE")
+            Settle()
+            assert(st.items[1004] and st.rows == 2 and #lines == said, "Rest des Vollscans verloren")
+            Slow()
             assert(calls.replicate == before + 1 and AP.Phase() == "browse", "eigener Vollscan trotz fremdem: " .. calls.replicate)
             AP.Step(AP.STALL)
             -- f) Beim Oeffnen: nur wenn alt, nur ueber den Vollscan, leise.
@@ -10086,12 +10125,43 @@ do
             local nLines, q0 = #lines, calls.query
             assert(AP.AutoScan() == true and AP.Phase() == "replicate", "kein Vollscan beim Oeffnen")
             repN = 0
-            for _ = 1, AP.REPLICATE_WAIT do AP.Step(1) end
+            for _ = 1, AP.REPLICATE_MAX do AP.Step(1) end
             assert(not AP.Scanning() and #lines == nLines and calls.query == q0, "Scan beim Oeffnen: Suche oder Meldung nach Schweigen")
             st.full = os.time() - AP.AUTO_AGE - 60
             assert(AP.AutoScan() == false and not AP.Scanning(), "Scan beim Oeffnen ohne Vollscan (Suche)")
             timers[1]()
             assert(not AP.Scanning(), "Zeitgeber beim Oeffnen startet die Suche")
+            -- g) (1.1.31.2) Preise von heute: Schweigen fuehrt nicht in die Suche.
+            st.silent, st.noReplicate, st.replicateAt, AP.foreignAt, st.full = nil, nil, 0, nil, os.time() - 7200
+            q0 = calls.query
+            AP.Start()
+            for _ = 1, AP.REPLICATE_WAIT + 5 do AP.Step(1) end
+            assert(AP.Phase() == "replicate" and AP.button:GetText() == "Wartet … 65 s", "gab zu frueh auf: " .. tostring(AP.button:GetText()))
+            for _ = 1, AP.REPLICATE_MAX do AP.Step(1) end
+            assert(not AP.Scanning() and calls.query == q0 and lines[#lines]:find("nicht geantwortet", 1, true), "Suche trotz Preisen von heute")
+            -- h) Pause mitten im Senden: viel weniger als zuletzt gilt nicht als alles.
+            st.rows, st.replicateAt = 100, 0
+            AP.Start()
+            rep, repN = { { 1005, 1, 50 } }, 1
+            Fire("REPLICATE_ITEM_LIST_UPDATE")
+            Settle()
+            assert(AP.Phase() == "read", "Pause fuer das Ende gehalten")
+            -- Die Liste wird ersetzt: gelesen wird neu, nichts Altes bleibt.
+            st.items[1005], st.rows = nil, nil
+            rep = { { 1006, 1, 60 } }
+            Settle(2 * AP.STILL)
+            assert(not AP.Scanning() and st.items[1006] and not st.items[1005], "ersetzte Liste nicht neu gelesen")
+            -- i) Mittendrin geschlossen: ein halber Scan hebt keinen Preis an.
+            st.items[1006], st.replicateAt = AP.Pack(40, 1, AP.Day()), 0
+            local f0 = st.full
+            AP.Start()
+            rep, repN = { { 1006, 1, 60 }, { 1007, 1, 70 } }, 2
+            Fire("REPLICATE_ITEM_LIST_UPDATE")
+            AP.Step(0.1)
+            Fire("AUCTION_HOUSE_CLOSED")
+            assert(select(1, Get(1006)) == 40 and select(1, Get(1007)) == 70 and st.full == f0
+                and lines[#lines]:find("vorher geschlossen", 1, true), "halber Scan: " .. lines[#lines])
+            Fire("AUCTION_HOUSE_SHOW")
             st.silent, st.noReplicate, AP.lateUntil, AP._hookedAH = nil, nil, nil, nil
             G.hooksecurefunc, G.C_Timer, G.Enum, G.InCombatLockdown = oHook, oTimer, oEnum, oCombat
         end
@@ -10124,7 +10194,7 @@ do
     K.BestMap = savedBest
     AP.BATCH = savedBatch
     AP.OnOwnScanHook = savedHook
-    AP._hookedAH, AP.lateUntil, AP.foreignAt, AP.foreignPending = nil, nil, nil, nil
+    AP._hookedAH, AP.lateUntil, AP.foreignAt, AP.foreignPending, AP.restUntil, AP.baseN, AP.askedSlow = nil, nil, nil, nil, nil, nil, nil
     K.Set("comfort", "ahPrices", false)
     WeintCodex.SavedData.auction = savedAuction
     Check(ok, "Auktionspreise: Vollscan, Suche nach Schweigen, Drosselung, eigene Suche, Tooltip, Stapel, neutral, 30 Tage, spaete Antwort, fremde Suche, mitlesen, beim Oeffnen"
