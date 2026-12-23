@@ -38930,6 +38930,102 @@ do
         .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.33.0: Foto fuer die Companion (modules/charphoto.lua) - zwei
+-- Bildschirmfotos ueber eine Sekunde auseinander, Schwarz dann Weiss, die Guete
+-- der Bilder danach zurueck; ohne Antwort, bei Fehler und im Kampf bleibt das alte.
+do
+    local G = _G
+    local CP, SE, PF = WeintCodex.CharPhoto, WeintCodex.SimExport, WeintCodex.UIProfile
+    local names = { "UnitName", "C_Timer", "InCombatLockdown", "IsEncounterInProgress", "UnitIsDeadOrGhost",
+        "time", "Screenshot", "print", "CreateFrame" }
+    local saved = {}
+    for i, n in ipairs(names) do saved[i] = G[n] end
+    local ui = G.UIParent
+    local uw, uh, us = rawget(ui, "GetWidth"), rawget(ui, "GetHeight"), rawget(ui, "GetEffectiveScale")
+    local savedSim, setCVar, release = WeintCodex.SavedData.sim, PF.SetCVar, PF.ReleaseOwner
+    local ok, err = pcall(function()
+        assert(CP and SE, "CharPhoto fehlt")
+        WeintCodex.SavedData.sim = nil
+        local clock, queue, fight, shots, quality = 1000, {}, false, {}, nil
+        G.UnitName = function() return "Testa" end
+        G.time = function() return math.floor(clock) end
+        G.print = function() end
+        G.InCombatLockdown = function() return fight end
+        G.IsEncounterInProgress = function() return false end
+        G.UnitIsDeadOrGhost = function() return false end
+        G.C_Timer = { After = function(sec, fn) queue[#queue + 1] = { at = clock + sec, fn = fn } end }
+        PF.SetCVar = function(name, v, owner)
+            assert(name == "screenshotQuality" and owner == "photo", "falsche Einstellung") quality = v return true
+        end
+        PF.ReleaseOwner = function(owner) if owner == "photo" then quality = nil end return 0 end
+        local answer = "SCREENSHOT_SUCCEEDED"
+        G.Screenshot = function() shots[#shots + 1] = math.floor(clock) end
+        local fire = CP.events:GetScript("OnEvent")
+        local function Run(seconds)
+            local stop = clock + seconds
+            while true do
+                table.sort(queue, function(a, b) return a.at < b.at end)
+                if not queue[1] or queue[1].at > stop then break end
+                local q = table.remove(queue, 1)
+                clock = math.max(clock, q.at)
+                local before = #shots
+                q.fn()
+                if #shots > before and answer then clock = clock + 0.05 fire(CP.events, answer) end
+            end
+            clock = stop
+        end
+
+        -- Im Kampf nichts.
+        fight = true
+        assert(CP.Start() == false and not CP.Busy(), "Foto im Kampf")
+        fight = false
+
+        -- Rechnung der Lage: Anteile von oben links, auch bei anderer Skalierung.
+        rawset(ui, "GetWidth", function() return 2000 end)
+        rawset(ui, "GetHeight", function() return 1000 end)
+        rawset(ui, "GetEffectiveScale", function() return 0.5 end)
+        local rect = CP.Rect({ GetRect = function() return 100, 50, 300, 400 end, GetEffectiveScale = function() return 1 end })
+        assert(rect and rect.l == 0.1 and rect.r == 0.4 and rect.t == 0.1 and rect.b == 0.9, "Lage falsch: " .. tostring(rect and rect.t))
+        assert(CP.Rect({ GetRect = function() return nil end, GetEffectiveScale = function() return 1 end }) == nil,
+            "Lage geraten")
+        local realRect = CP.Rect
+        CP.Rect = function() return { l = 0.3, t = 0.02, r = 0.7, b = 0.9 } end
+
+        assert(CP.Start() == true and CP.Busy(), "startet nicht")
+        assert(quality == CP.QUALITY, "Guete nicht gesetzt")
+        assert(CP.Start() == false, "zweimal zugleich")
+        Run(10)
+        assert(#shots == 2 and shots[2] > shots[1], "zwei Fotos in derselben Sekunde: " .. table.concat(shots, ","))
+        local p = SE.Memory(false).photo
+        assert(p and p.v == 1 and p.second > p.first and p.l == 0.3 and p.b == 0.9, "Eintrag unvollstaendig")
+        assert(quality == nil and not CP.Busy(), "Guete nicht zurueck")
+        assert(CP.Taken() == p.first, "Taken")
+
+        -- Gescheitert oder ohne Antwort: das alte Foto bleibt, die Guete geht zurueck.
+        for _, how in ipairs({ "SCREENSHOT_FAILED", false }) do
+            answer = how
+            assert(CP.Start() == true, "startet nicht erneut")
+            Run(12)
+            assert(not CP.Busy() and quality == nil, "haengt nach Fehler")
+            assert(SE.Memory(false).photo == p, "altes Foto verloren")
+        end
+        -- Kampf mittendrin.
+        answer = "SCREENSHOT_SUCCEEDED"
+        assert(CP.Start() == true)
+        fire(CP.events, "PLAYER_REGEN_DISABLED")
+        local n = #shots
+        Run(12)
+        assert(#shots == n and not CP.Busy() and SE.Memory(false).photo == p, "Foto im Kampf zu Ende gemacht")
+        CP.Rect = realRect
+        if G.WeintCodexPhotoStage then G.WeintCodexPhotoStage:Hide() end
+    end)
+    rawset(ui, "GetWidth", uw) rawset(ui, "GetHeight", uh) rawset(ui, "GetEffectiveScale", us)
+    PF.SetCVar, PF.ReleaseOwner, WeintCodex.SavedData.sim = setCVar, release, savedSim
+    for i, n in ipairs(names) do G[n] = saved[i] end
+    Check(ok, "Foto fuer die Companion: zwei Bilder, Guete zurueck, bei Fehler und Kampf bleibt das alte"
+        .. (ok and "" or (": " .. tostring(err))))
+end
+
 if failures == 0 then
     print("BESTANDEN")
     os.exit(0)

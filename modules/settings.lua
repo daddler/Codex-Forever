@@ -601,6 +601,18 @@ local function ViewAccess(y)
                 })
             end
         end
+        -- 1.1.33.0: Foto fuer die Companion (modules/charphoto.lua)
+        local CP = WeintCodex.CharPhoto
+        if CP and ready then
+            local at = CP.Taken()
+            y = Buttons(y, { {
+                text = at and "Neues Foto für die Companion" or "Foto für die Companion",
+                tooltip = "Das Spiel macht zwei Bildschirmfotos deines Charakters, so wie er gerade aussieht,"
+                    .. " mit Transmogrifikation. Die Companion schneidet ihn aus und zeigt ihn auf der"
+                    .. " Sim-Seite. Die Bilder bleiben auf deinem Rechner. Auch: /wc foto",
+                onClick = function() CP.Start() end,
+            } })
+        end
         local lines = SE.StatusLines()
         for i = 2, #lines do y = Note(y, lines[i], "textMuted") end
         if not ready and type(lvl) ~= "number" then

@@ -377,7 +377,7 @@ into modules that no longer exist. A green run means "it loads", never
 | Ausrüstungsstand an die Companion (`character_sheet`) | `../Companion-Forever/docs/character-sheet-bridge.md` |
 | Eigene Töne für „Raus da!“ (Begleitordner `WeintCodex_Sounds`, `FA.MergeCustom`) | `../Companion-Forever/docs/custom-sounds-bridge.md` |
 | Live-Brücke (`data/companion_live.lua`) | `../Companion-Forever/docs/live-bridge.md` |
-| Sim-Anfrage für die Companion (`modules/simexport.lua`, `SavedData.sim`, `/wc sim`), Rückweg `data/companion_sim.lua`, Sim-Ergebnis im Tooltip und „neuer Sim“ (`modules/simresults.lua`) | `../Companion-Forever/docs/sim-bridge.md` |
+| Sim-Anfrage für die Companion (`modules/simexport.lua`, `SavedData.sim`, `/wc sim`), Rückweg `data/companion_sim.lua`, Sim-Ergebnis im Tooltip und „neuer Sim“ (`modules/simresults.lua`), Foto des Charakters für die Companion (`modules/charphoto.lua`, `/wc foto`, `SavedData.sim[…].photo`) | `../Companion-Forever/docs/sim-bridge.md` |
 | Raid-Termin, Countdown, Zusagen | `../Companion-Forever/docs/raid-schedule-bridge.md` |
 | WCIMPORT-Import (`/wc import`, Bot-Slash-Commands) | `../Companion-Forever/docs/wcimport-protocol.md` |
 | Raid-Anmeldeliste, `source`/`status`/`lineup` | `../Companion-Forever/docs/wcimport-protocol.md` |

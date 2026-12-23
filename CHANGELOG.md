@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.33.0] – 2026-12-23
+
+### Neu
+- **Foto für die Companion** (Wunsch: „Auch das jeweilige Charaktermodell wäre cool inkl Transmog“, `modules/charphoto.lua`, `/wc foto`, Einstellungen „Sim mit der Companion“). Der Charakter steht kurz angehalten vor einer schwarzen und einer weißen Fläche, das Spiel macht je ein Bildschirmfoto; die Companion (ab 1.8.0) stellt ihn frei. Gespeichert werden nur Zeitpunkte und Lage (`SavedData.sim[Name-Realm].photo`), nichts geht ins Netz. Nur auf Knopfdruck, nie im Kampf; die Güte der Bildschirmfotos wird danach zurückgestellt. **Im Spiel nicht gemessen.** Vertrag: `../Companion-Forever/docs/sim-bridge.md`, Abschnitt *Foto*.
+
 ## [1.1.32.2] – 2026-12-23
 
 ### Behoben

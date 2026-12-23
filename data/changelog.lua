@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.33.0",
+        date    = "23.12.2026",
+        notes   = {
+            "|cff7C6CFFDein Charakter als Bild in der Companion|r: Mit „/wc foto“ fotografiert das Spiel deinen Charakter, so wie er gerade aussieht, mit Transmogrifikation. Danach einmal neu laden. Die Companion zeigt ihn auf der Seite „Sim“ zwischen deiner Ausrüstung.",
+        },
+    },
+    {
         version = "1.1.32.2",
         date    = "23.12.2026",
         notes   = {
