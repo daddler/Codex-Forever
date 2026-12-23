@@ -1740,7 +1740,8 @@ beim Senden, ob der Beitritt eine Zeile im Chat zeigt.
 Wunsch des Spielers nach dem Verhalten von WIM (WoW Instant Messenger
 3.18.1 – „All Rights Reserved“: kein Code, keine Bilder, keine Töne).
 Wird dir etwas zugeflüstert, geht ein Fenster auf: links die Gespräche
-(neuestes oben, Ungelesene als Zahl, × schließt eins), rechts der
+(neuestes oben, Ungelesene als Zahl, × nimmt eins aus der Liste – im
+Verlauf löscht es), rechts der
 Verlauf (Uhrzeit, Name in Klassenfarbe aus der GUID, du im Akzent,
 Links klickbar), unten die Antwortzeile. Gespeichert unter `comfort`
 (`msgOn` … `msgDirect`), der Helfer ab Werk **aus**; geht ohne
@@ -1753,7 +1754,7 @@ Oberfläche. `/wcui flüstern` öffnet und schließt.
   parallel auch im Chat zu sehen sein. Dafür ist dann wirklich dieses
   Messenger Fenster.“) – siehe *Nur im Fenster* unten.
 - **Verlauf nur diese Sitzung** (`MS.conv`, `MS.MAX_LINES` = 200 je
-  Gespräch, `MS.MAX_CONV` = 8). **Nie** in `WeintCodex_SavedData`: die
+  Gespräch, `MS.MAX_CONV` = 80; angeheftete und das offene fallen nie heraus). **Nie** in `WeintCodex_SavedData`: die
   Datei liest die Companion-App, und private Nachrichten gehören dort
   nicht hin. `load_test.lua` durchsucht die gespeicherten Daten nach dem
   Text der Prüfnachrichten.
@@ -1921,6 +1922,35 @@ Farben ohne Link, Bilder und `|r` fallen weg, ein loses `|` wird `||`; gekürzt
 wird nur an ganzen Stücken (nie in einem Link, `||` oder UTF-8-Zeichen), auf
 255 Bytes **einschließlich** „/w Name-Realm “. Der Rest bleibt im Feld des
 Messengers (`MS.Leftover`).
+
+**Offen bleiben und schließen (1.1.32.1).** `CloseAllWindows` des Spiels
+verbirgt alles in `UISpecialFrames` – bei Esc, aber auch beim Öffnen von
+Fenstern in der Mitte oder über den ganzen Schirm, beim Tod, bei
+`PLAYER_CONTROL_LOST` und nach jedem Ladebildschirm (im Quelltext des Spiels
+gelesen). Darum steht dort nur `WeintCodexMessengerEsc`, ein leerer
+Stellvertreter, der mit dem Fenster auf- und zugeht (`MS.SyncEsc`). Geht er
+zu, fragt `MS.EscDown` nach der Taste (Wächter der letzten 0,3 s, dann
+`IsKeyDown`): Esc oder unbekannt = schließen, sonst kommt nur der
+Stellvertreter ein Bild später zurück. Im Kampf liest WeintCodex keine Taste
+mit; sagt der Client dort „nicht gedrückt“, schließt das zweite Esc binnen 2 s.
+
+| Wer schließt | Folge |
+|---|---|
+| Spieler (`MS.CloseWindow`: ×, Esc, Symbol, Befehl) | kein Fehler; höchstens `MS.GLANCE` alte Nachrichten bleiben ungelesen, ohne Symbol zusätzlich im Chat |
+| WeintCodex (`MS.HideWindow`: Kampf, Helfer aus) | wie bisher |
+| etwas anderes (`MS.OnWinHidden`) | Dateiname ins Protokoll; `MS.CheckShown` öffnet wieder (`MS.Heal`) und meldet nur, was danach noch fehlt |
+
+**Ein Gespräch wechselt nur über `MS.SetCurrent`** – es nimmt den Entwurf
+(`c.draft`, nie gespeichert) mit. **Gelesen** ist nur, was `MS.Watching`
+sieht: Fenster offen, dieses Gespräch, ganz unten, weder Verlauf noch
+Markieren. `MS.Redraw` zeichnet neu, hält aber die Stelle
+(`BeginDraw`/`Emit`/`EndDraw`); jede Zeile muss darum durch `Emit`.
+**Battle.net:** `accountName` ist ein Platzhalter der Sitzung (`|Kq…|k`), die
+Nummer in `bn:<Nummer>` ebenso. Beides beweist nach dem Neuladen nie dieselbe
+Person – nur `tagHash`. Gespeicherte Gespräche bekommen darum den Schlüssel
+`bnalt:<n>`; ohne Treffer heißt es „Battle.net-Freund“, und gesendet wird
+nicht. **Ungemessen:** ob `IsKeyDown` während Esc auf Forever „gedrückt“ sagt.
+
 **Ungemessen:** ob `msgDirect` erlaubt ist, ob Battle.net-Namen (`|K…|k`)
 im Fenster richtig erscheinen; seit 6.19.1.0 auch, welcher Chatfilter auf
 Forever da ist, ob das Spiel ohne gezeigte Zeile selbst noch einen Ton

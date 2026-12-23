@@ -10534,7 +10534,7 @@ do
         MS.OnEvent(nil, "CHAT_MSG_BN_WHISPER", "offen", "|Kq7|k", "", "", "", "", 0, 0, "", 0, 1, "", nil)
         assert(MS.locked == 3 and #MS.order == n0, "geheimer Absender oder Konto gelesen")
         secret[who] = nil
-        assert(MS.foot:GetText():find("Sperre", 1, true), "Sperre nicht genannt")
+        assert(table.concat(shown, "\n"):find("Sperre des Spiels nur im Chat", 1, true), "Sperre nicht genannt")
         secret[hidden] = nil
 
         -- Eigenes Fluestern: aufgehen nur auf Wunsch.
@@ -10614,12 +10614,18 @@ do
         -- Grenzen: Zeilen je Gespraech, Zahl der Gespraeche; schliessen.
         for i = 1, MS.MAX_LINES + 5 do MS.Add(MS.conv["w:Anna"], "in", "z" .. i) end
         assert(#MS.conv["w:Anna"].lines == MS.MAX_LINES and MS.conv["w:Anna"].lines[MS.MAX_LINES].text == "z" .. (MS.MAX_LINES + 5), "Zeilen")
+        -- 1.1.32.1: verworfen wird nie das offene oder ein angeheftetes.
+        MS.conv["w:Bob"].pinned = true
+        MS.Select("w:Anna")
         for i = 1, MS.MAX_CONV + 1 do W("x", "Neu" .. i) end
-        assert(#MS.order == MS.MAX_CONV and MS.conv["w:Anna"] == nil, "zu viele Gespraeche")
+        assert(#MS.order == MS.MAX_CONV and MS.conv["w:Carl"] == nil and MS.conv["w:Neu1"] == nil
+            and MS.conv["w:Neu" .. (MS.MAX_CONV + 1)], "zu viele Gespraeche")
+        assert(MS.conv["w:Anna"] and MS.conv["w:Bob"], "offenes oder angeheftetes Gespraech verworfen")
+        MS.conv["w:Bob"].pinned = nil
         local first = MS.order[1]
         MS.Select(first)
         MS.Close(first)
-        assert(MS.conv[first] == nil and MS.current == MS.order[1], "Schliessen")
+        assert(MS.conv[first] == nil and MS.current == MS.VisibleOrder()[1], "Schliessen")
 
         -- Nichts davon in den gespeicherten Daten.
         local function Find(t, needle, seen)
@@ -10872,10 +10878,10 @@ do
         local function PreviewOf()
             for _, r in ipairs(MS.rows) do
                 if r:IsShown() and r.key and MS.conv and MS.conv[r.key] and MS.conv[r.key].name:find("Mara") then
-                    return r.preview:GetText() or ""
+                    return r.time:GetText() or ""
                 end
             end
-            for _, r in ipairs(MS.rows) do if r:IsShown() then return r.preview:GetText() or "" end end
+            for _, r in ipairs(MS.rows) do if r:IsShown() then return r.time:GetText() or "" end end
             return ""
         end
         assert(PreviewOf():find("jetzt", 1, true), "frische Nachricht nicht \"jetzt\": " .. PreviewOf())
@@ -14833,35 +14839,62 @@ do
     end)
     Check(ok, "Entfluchen: Ton beim Aufleuchten" .. (ok and "" or (": " .. tostring(err))))
 
-    -- 1.1.12.1: im Chat verborgenes Fluestern, Fenster nicht zu sehen ->
-    -- Zeile in den Chat und Fehlerfenster mit Melden (ohne Name/Text im Bericht).
-    ok, err = pcall(function()
+    -- 1.1.12.1/1.1.32.1: im Chat verborgenes Fluestern, Fenster nicht zu
+    -- sehen: erst selbst beheben; nur was sich nicht beheben laesst, kommt in
+    -- den Chat und ins Fehlerfenster (ohne Name/Text im Bericht). Vom Spieler
+    -- geschlossen ist kein Fehler.
+    do
         local MS, ER, G = WeintCodex.UIMessenger, WeintCodex.UIErrors, _G
-        local saved = { MS.Active, MS.Hiding, ER.Record, ER.Announce, G.print, G.InCombatLockdown }
-        MS.Active, MS.Hiding = function() return true end, function() return true end
-        G.InCombatLockdown = function() return false end
-        local rec, printed = {}, {}
-        ER.Record = function(kind, msg, _, extra) rec[#rec + 1] = { kind, msg, extra } return {} end
-        ER.Announce = function() end
-        G.print = function(t) printed[#printed + 1] = t end
-        MS.pending = nil
-        MS.Ensure("bn:6", "Freundin", 6, true)
-        MS.Show("bn:6", true)
-        assert(MS.CheckShown("bn:6", "huhu") == nil and #rec == 0, "sichtbares Fenster gemeldet")
-        MS.win:Hide()
-        local why = MS.CheckShown("bn:6", "huhu")
-        assert(why == "Fenster nicht offen" and #rec == 1 and rec[1][1] == "lua", "unsichtbares Fenster nicht gemeldet")
-        assert(printed[#printed]:find("huhu", 1, true), "Nachricht ging verloren")
-        assert(not rec[1][3]:find("huhu", 1, true) and not rec[1][3]:find("Freundin", 1, true), "Text oder Name im Bericht")
-        assert(rec[1][3]:find("Protokoll", 1, true), "Protokoll fehlt im Bericht")
-        for _, l in ipairs(MS.log) do
-            assert(not l:find("huhu", 1, true) and not l:find("Freundin", 1, true), "Text oder Name im Protokoll")
-        end
-        MS.Active, MS.Hiding, ER.Record, ER.Announce, G.print, G.InCombatLockdown =
-            saved[1], saved[2], saved[3], saved[4], saved[5], saved[6]
+        local saved = { MS.Active, MS.Hiding, ER.Record, ER.Announce, G.print, G.InCombatLockdown, MS.Show, G.GetTime }
+        ok, err = pcall(function()
+            local now = 50000
+            G.GetTime = function() return now end
+            MS.Active, MS.Hiding = function() return true end, function() return true end
+            G.InCombatLockdown = function() return false end
+            local rec, printed = {}, {}
+            ER.Record = function(kind, msg, _, extra) rec[#rec + 1] = { kind, msg, extra } return {} end
+            ER.Announce = function() end
+            G.print = function(t) printed[#printed + 1] = t end
+            MS.pending = nil
+            MS.Ensure("bn:6", "Freundin", 6, true)
+            MS.Show("bn:6", true)
+            assert(MS.CheckShown("bn:6", "huhu", now) == nil and #rec == 0, "sichtbares Fenster gemeldet")
+            -- Der Fehlerbericht: Nachricht kam, der Spieler schloss das Fenster.
+            local c = MS.conv["bn:6"]
+            MS.Add(c, "in", "huhu")
+            local at = now
+            now = now + 0.4
+            assert(MS.CloseWindow("Esc") == 1 and not MS.win:IsShown() and c.unread == 1, "gerade Angekommenes nicht ungelesen")
+            now = now + 0.6
+            assert(MS.CheckShown("bn:6", "huhu", at) == nil and #rec == 0 and #printed == 0 and not MS.win:IsShown(),
+                "vom Spieler geschlossen: gemeldet oder wieder aufgerissen")
+            -- Laenger her: gelesen, bleibt gelesen.
+            MS.Show("bn:6")
+            now = now + 10
+            assert(MS.CloseWindow("Kreuz") == 0 and c.unread == 0, "Gelesenes wieder ungelesen")
+            -- Von aussen verborgen: von selbst wieder auf, keine Meldung.
+            now = now + 10
+            MS.Show("bn:6", true)
+            MS.win:Hide()
+            assert(MS.CheckShown("bn:6", "huhu", now) == nil and MS.win:IsShown() and #rec == 0 and #printed == 0,
+                "von aussen verborgen: nicht wieder geoeffnet")
+            -- Laesst es sich nicht oeffnen: melden, Nachricht in den Chat.
+            MS.win:Hide()
+            MS.Show = function() end
+            local why = MS.CheckShown("bn:6", "huhu", now)
+            assert(why == "Fenster nicht offen" and #rec == 1 and rec[1][1] == "lua", "unsichtbares Fenster nicht gemeldet")
+            assert(printed[#printed]:find("huhu", 1, true), "Nachricht ging verloren")
+            assert(not rec[1][3]:find("huhu", 1, true) and not rec[1][3]:find("Freundin", 1, true), "Text oder Name im Bericht")
+            assert(rec[1][3]:find("Protokoll", 1, true), "Protokoll fehlt im Bericht")
+            for _, l in ipairs(MS.log) do
+                assert(not l:find("huhu", 1, true) and not l:find("Freundin", 1, true), "Text oder Name im Protokoll")
+            end
+        end)
+        MS.Active, MS.Hiding, ER.Record, ER.Announce, G.print, G.InCombatLockdown, MS.Show, G.GetTime =
+            saved[1], saved[2], saved[3], saved[4], saved[5], saved[6], saved[7], saved[8]
         MS.Close("bn:6")
-    end)
-    Check(ok, "Messenger: verborgenes Fluestern ohne sichtbares Fenster nicht verloren, gemeldet" .. (ok and "" or (": " .. tostring(err))))
+    end
+    Check(ok, "Messenger: verborgenes Fluestern ohne sichtbares Fenster behoben oder gemeldet, selbst geschlossen ist kein Fehler" .. (ok and "" or (": " .. tostring(err))))
 
     -- 1.1.12.2: Battle.net-Gespraech aus dem Verlauf (ohne Nummer) findet den
     -- Freund wieder - ueber den Pruefwert des BattleTags, sonst eindeutigen Namen.
@@ -38423,6 +38456,247 @@ do
     EN.kinds = oldKinds
     PT.Reset()
     Check(ok, "Spieler im Tooltip: Gegenstandsstufe, Talente, Verzauberungen, nie geraten" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.32.1 (Fehlerbericht "Flüstern nicht zu sehen (Fenster nicht offen)" und
+-- "Der muss besser, ohne Fehler"): Esc-Stellvertreter, Entwuerfe je Gespraech,
+-- Bildlauf, Markieren, Kreuz, Namen, Battle.net-Platzhalter.
+do
+    local G = _G
+    local K = WeintCodex.UIKit
+    local MS = WeintCodex.UIMessenger
+    local names = { "IsKeyDown", "GetBindingKey", "C_Timer", "GetTime", "InCombatLockdown", "print", "C_BattleNet",
+                    "BNGetNumFriends", "BNSendWhisper", "GetNormalizedRealmName", "ChatFrame_AddMessageEventFilter", "ChatFrameUtil" }
+    local saved = {}
+    for i, n in ipairs(names) do saved[i] = G[n] end
+    local was = { K.Get("comfort", "msgOn"), K.Get("comfort", "msgDirect"), K.Get("comfort", "msgKeep"), K.Get("comfort", "msgIcon") }
+    local smfWas = {}
+    local ok, err = pcall(function()
+        local now, down, queue, said, combat = 90000, false, {}, {}, false
+        G.GetTime = function() return now end
+        G.InCombatLockdown = function() return combat end
+        G.print = function(...) said[#said + 1] = table.concat({ ... }, " ") end
+        G.GetNormalizedRealmName = function() return "Testrealm" end
+        G.GetBindingKey = function() end
+        G.IsKeyDown = function(key) return key == "ESCAPE" and down end
+        G.C_Timer = { After = function(d, fn) if d == 0 then queue[#queue + 1] = fn end end, NewTicker = function() return {} end }
+        G.ChatFrameUtil = nil
+        G.ChatFrame_AddMessageEventFilter = function() end
+        G.C_BattleNet, G.BNGetNumFriends = nil, nil
+        local function Next() local q = queue queue = {} for _, f in ipairs(q) do f() end end
+        for k in pairs(MS.conv) do MS.conv[k] = nil end
+        for i = #MS.order, 1, -1 do MS.order[i] = nil end
+        MS.current, MS.histSel, MS.escAt, MS.fighting = nil, nil, nil, false
+        K.Set("comfort", "msgOn", true)
+        K.Set("comfort", "msgDirect", true)
+        K.Set("comfort", "msgKeep", true)
+        K.Set("comfort", "msgIcon", true)
+        MS.Build()
+        MS.input:SetText("")
+        -- Nachrichtenfeld wie im Spiel: Leeren setzt den Bildlauf zurueck.
+        local lines, offset = {}, 0
+        for _, m in ipairs({ "AddMessage", "Clear", "GetScrollOffset", "SetScrollOffset" }) do smfWas[m] = rawget(MS.smf, m) or false end
+        MS.smf.AddMessage = function(_, t) lines[#lines + 1] = t if offset > 0 then offset = offset + 1 end end
+        MS.smf.Clear = function() lines, offset = {}, 0 end
+        MS.smf.GetScrollOffset = function() return offset end
+        MS.smf.SetScrollOffset = function(_, v) offset = math.max(0, math.min(v, #lines - 1)) end
+        local function W(text, who) MS.OnEvent(nil, "CHAT_MSG_WHISPER", text, who, "", "", "", "", 0, 0, "", 0, 1, nil) end
+        local function Out(text, who) MS.OnEvent(nil, "CHAT_MSG_WHISPER_INFORM", text, who, "", "", "", "", 0, 0, "", 0, 1, nil) end
+
+        -- In der Liste des Spiels steht der Stellvertreter, nie das Fenster.
+        local inList = {}
+        for _, n in ipairs(G.UISpecialFrames) do inList[n] = true end
+        assert(inList.WeintCodexMessengerEsc and not inList.WeintCodexMessenger, "UISpecialFrames")
+        W("hallo", "Anna")
+        assert(MS.win:IsShown() and MS.escFrame:IsShown(), "Stellvertreter nicht mit offen")
+        -- Das Spiel schliesst alle Fenster (Talente, Tod, Ladebildschirm).
+        local function GameCloses()
+            MS.escFrame:Hide()
+            MS.escFrame:GetScript("OnHide")(MS.escFrame)   -- die Attrappe ruft OnHide nicht selbst
+        end
+        GameCloses()
+        assert(MS.win:IsShown() and not MS.escFrame:IsShown(), "Messenger vom Spiel geschlossen")
+        Next()
+        assert(MS.escFrame:IsShown(), "Stellvertreter kommt nicht zurueck - Esc ginge nicht mehr")
+        -- Esc: zu.
+        down = true
+        GameCloses()
+        down = false
+        assert(not MS.win:IsShown() and not MS.escFrame:IsShown(), "Esc schliesst nicht")
+        -- Esc nur ueber den Tastenwaechter bekannt.
+        MS.Show("w:Anna")
+        MS.keyWatch:GetScript("OnKeyDown")(MS.keyWatch, "ESCAPE")
+        GameCloses()
+        assert(not MS.win:IsShown(), "Esc ueber den Tastenwaechter")
+        now = now + 5
+        -- Im Kampf meldet der Client die Taste nicht: das zweite Esc schliesst.
+        MS.Show("w:Anna")
+        combat = true
+        GameCloses() Next()
+        assert(MS.win:IsShown(), "im Kampf vom Spiel geschlossen")
+        now = now + 1
+        GameCloses()
+        assert(not MS.win:IsShown(), "zweites Esc im Kampf schliesst nicht")
+        combat = false
+        -- Kennt der Client IsKeyDown nicht, gilt es als Esc.
+        G.IsKeyDown = nil
+        now = now + 5
+        MS.Show("w:Anna")
+        GameCloses()
+        assert(not MS.win:IsShown(), "ohne IsKeyDown laesst sich das Fenster nicht schliessen")
+        G.IsKeyDown = function() return false end
+
+        -- Entwurf: gehoert dem Gespraech, nie dem Naechsten, der schreibt.
+        now = now + 5
+        MS.Show("w:Anna")
+        MS.input:SetText("nur fuer Anna")
+        MS.CloseWindow("Kreuz")
+        now = now + 5
+        W("hey", "Bob")
+        assert(MS.current == "w:Bob" and MS.input:GetText() == "", "Entwurf fuer Anna steht bei Bob: " .. tostring(MS.input:GetText()))
+        assert(MS.Preview(MS.conv["w:Anna"]):find("Entwurf", 1, true), "Entwurf nicht in der Liste")
+        MS.Select("w:Anna")
+        assert(MS.input:GetText() == "nur fuer Anna", "Entwurf verloren")
+        MS.input:SetText("")
+
+        -- Bildlauf: weiter oben bleiben, neue Nachricht wird ungelesen gezaehlt.
+        for i = 1, 6 do W("zeile " .. i, "Anna") end
+        local a = MS.conv["w:Anna"]
+        MS.MarkRead("w:Anna")
+        offset = 4
+        local seen = lines[#lines - offset]
+        W("ganz neu", "Anna")
+        assert(lines[#lines - offset] == seen and a.unread == 1 and MS.jump:IsShown(),
+            "Stelle verloren: " .. tostring(lines[#lines - offset]) .. " / " .. a.unread)
+        MS.win.IsMouseOver = function() return true end
+        MS.win:GetScript("OnUpdate")(MS.win, 1)
+        assert(a.unread == 1, "gelesen, obwohl weiter oben")
+        MS.jump:GetScript("OnClick")(MS.jump)
+        assert(offset == 0 and a.unread == 0 and not MS.jump:IsShown(), "Neue Nachricht springt nicht ans Ende")
+        MS.win.IsMouseOver = nil
+        -- Eigene Nachricht: ans Ende.
+        offset = 3
+        Out("ich", "Anna")
+        assert(offset == 0 and lines[#lines]:find("ich", 1, true), "eigene Nachricht nicht zu sehen")
+        -- Anderes Gespraech: immer das Ende.
+        offset = 3
+        MS.Select("w:Bob")
+        assert(offset == 0, "Bildlauf ins andere Gespraech mitgenommen")
+
+        -- Verlauf offen: Neues im gewaehlten Gespraech ist nicht gelesen;
+        -- zugemacht und neu aufgegangen zeigt es das Gespraech.
+        MS.SetHistoryMode(true)
+        W("siehst du das?", "Bob")
+        assert(MS.conv["w:Bob"].unread == 1, "im Verlauf als gelesen gezaehlt")
+        -- Markieren im Verlauf zeigt den Verlauf.
+        MS.SetCopyMode(true)
+        assert(MS.copyEdit:GetText():find("siehst du das?", 1, true) and MS.copyEdit:GetText():find("zeile 3", 1, true),
+            "Markieren im Verlauf leer")
+        MS.SetCopyMode(false)
+        MS.CloseWindow("Kreuz")
+        now = now + 5
+        W("und jetzt", "Bob")
+        assert(MS.win:IsShown() and not MS.historyMode and lines[#lines]:find("und jetzt", 1, true), "geht im Verlauf auf")
+
+        -- Markieren: Neues ersetzt den Text nicht (die Markierung bliebe weg).
+        MS.SetCopyMode(true)
+        local sets, frozen = 0, MS.copyEdit:GetText()
+        local oSet = MS.copyEdit.SetText
+        MS.copyEdit.SetText = function(self, t) sets = sets + 1 return oSet(self, t) end
+        W("stoert", "Bob")
+        assert(sets == 0 and MS.copyEdit:GetText() == frozen and MS.conv["w:Bob"].unread == 1, "Markieren gestoert")
+        MS.copyEdit.SetText = nil
+        MS.SetCopyMode(false)
+
+        -- Offen ohne Gespraech: das naechste erscheint.
+        MS.Close("w:Bob") MS.Close("w:Anna")
+        assert(MS.win:IsShown() and MS.current == nil, "noch ein Gespraech gewaehlt")
+        W("ich bin neu", "Cleo")
+        assert(MS.current == "w:Cleo" and lines[#lines]:find("ich bin neu", 1, true), "offenes leeres Fenster zeigt Neues nicht")
+
+        -- Kreuz: aus der Liste, nicht aus dem Verlauf; schreibt er wieder, ist er da.
+        MS.Dismiss("w:Cleo")
+        assert(MS.conv["w:Cleo"] and #MS.VisibleOrder() == 0 and MS.current == nil, "Kreuz loescht den Verlauf")
+        assert(MS.Snapshot().chars[MS.Me() or "?"].conv["w:Cleo"], "Kreuz: nicht gespeichert")
+        MS.lastIn = "w:Cleo"
+        MS.OnReply(nil, "test")
+        assert(MS.current == "w:Cleo" and #MS.VisibleOrder() == 1, "R findet das weggeklickte Gespraech nicht")
+        MS.SetHistoryMode(true)
+        MS.Dismiss("w:Cleo")
+        assert(MS.conv["w:Cleo"] == nil, "im Verlauf nicht geloescht")
+        MS.SetHistoryMode(false)
+
+        -- "/w dora" und "Dora" sind eine Person; Umlaute auch.
+        W("hi", "Dörte")
+        assert(MS.KeyForTarget("WHISPER", "dörte") == "w:Dörte" and MS.conv["w:Dörte"].name == "Dörte" and MS.conv["w:dörte"] == nil,
+            "zwei Gespraeche fuer eine Person")
+        MS.KeyForTarget("WHISPER", "egon")
+        assert(MS.conv["w:egon"], "neues Gespraech fehlt")
+        W("ja?", "Egon")
+        assert(MS.conv["w:Egon"] == nil and MS.conv["w:egon"].name == "Egon" and MS.conv["w:egon"].target == "Egon", "Name nicht berichtigt")
+        -- Nie geschriebenes Gespraech verschwindet beim Schliessen.
+        MS.KeyForTarget("WHISPER", "Niemand")
+        MS.CloseWindow("Kreuz")
+        assert(MS.conv["w:Niemand"] == nil and MS.conv["w:Dörte"], "leeres Gespraech bleibt")
+
+        -- Battle.net: gespeicherte Platzhalter und Nummern gelten nicht mehr.
+        for k in pairs(MS.conv) do MS.conv[k] = nil end
+        for i = #MS.order, 1, -1 do MS.order[i] = nil end
+        local t = os.time()
+        local me = MS.Me()
+        MS.Restore({ v = 2, chars = { [me or "?"] = { order = { "bn:7", "bn:8" }, conv = {
+            ["bn:7"] = { name = "|Kq7|k", bn = true, tagHash = MS.TagHash("Lia#1"), lines = { { t = t - 50, kind = "in", text = "von Lia" } } },
+            ["bn:8"] = { name = "|Kq8|k", bn = true, lines = { { t = t - 90, kind = "in", text = "von wem" } } } } } } }, {})
+        if me then
+            assert(MS.conv["bn:7"] == nil and #MS.order == 2 and MS.conv[MS.order[1]].name == MS.BN_UNKNOWN, "alter Platzhalter gezeigt")
+            local friends = { { bnetAccountID = 7, accountName = "|Kq7|k", battleTag = "Mia#2" },
+                              { bnetAccountID = 9, accountName = "|Kq9|k", battleTag = "Lia#1" } }
+            G.BNGetNumFriends = function() return #friends end
+            G.C_BattleNet = { GetFriendAccountInfo = function(i) return friends[i] end,
+                GetAccountInfoByID = function(id) for _, f in ipairs(friends) do if f.bnetAccountID == id then return f end end end }
+            -- Nummer 7 ist heute Mia: nicht in Lias Gespraech.
+            MS.OnEvent(nil, "CHAT_MSG_BN_WHISPER", "ich bin Mia", "|Kq7|k", "", "", "", "", 0, 0, "", 0, 1, "", 7)
+            assert(#MS.conv["bn:7"].lines == 1, "Mia schreibt in Lias Verlauf")
+            -- Ohne Pruefwert: nicht senden, nicht raten.
+            local sentTo
+            G.BNSendWhisper = function(id) sentTo = id end
+            local unknown
+            for k, c in pairs(MS.conv) do if c.lines[1].text == "von wem" then unknown = k end end
+            MS.Select(unknown)
+            assert(MS.Send(unknown, "geheim") == false and sentTo == nil and MS.input:GetText() == "geheim", "an Geratenen gesendet")
+            MS.input:SetText("")
+            -- Lia ueber den Pruefwert: richtiger Name, richtiges Gespraech.
+            now = now + 60
+            MS.FixNames()
+            MS.OnEvent(nil, "CHAT_MSG_BN_WHISPER", "ich bin Lia", "|Kq9|k", "", "", "", "", 0, 0, "", 0, 1, "", 9)
+            assert(#MS.conv["bn:9"].lines == 2 and MS.conv["bn:9"].name == "|Kq9|k", "Lia nicht wiedergefunden")
+        end
+
+        -- Ohne Symbol: gerade erst Angekommenes steht beim Schliessen im Chat.
+        for k in pairs(MS.conv) do MS.conv[k] = nil end
+        for i = #MS.order, 1, -1 do MS.order[i] = nil end
+        MS.current = nil
+        K.Set("comfort", "msgIcon", false)
+        W("schnell", "Fine")
+        local oH = MS.Hiding
+        MS.Hiding = function() return true end
+        MS.CloseWindow("Esc")
+        MS.Hiding = oH
+        assert(said[#said] and said[#said]:find("schnell", 1, true), "ohne Symbol verloren")
+        assert(table.concat(MS.StatusLines(), "\n"):find("Offen geblieben", 1, true), "Selbstpruefung")
+        MS.Close("w:Fine")
+    end)
+    for m, f in pairs(smfWas) do MS.smf[m] = f or nil end
+    MS.win.IsMouseOver, MS.copyEdit.SetText = nil, nil
+    for i, n in ipairs(names) do G[n] = saved[i] end
+    K.Set("comfort", "msgOn", was[1])
+    K.Set("comfort", "msgDirect", was[2])
+    K.Set("comfort", "msgKeep", was[3])
+    K.Set("comfort", "msgIcon", was[4])
+    MS.fighting, MS.lastIn = false, nil
+    MS.ResetNote()
+    Check(ok, "Messenger: Esc-Stellvertreter, Entwurf je Gespraech, Bildlauf, Markieren, Kreuz, Namen, Battle.net-Platzhalter"
+        .. (ok and "" or (": " .. tostring(err))))
 end
 
 if failures == 0 then

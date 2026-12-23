@@ -22,6 +22,19 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.32.1",
+        date    = "23.12.2026",
+        notes   = {
+            "|cff7C6CFFDas Flüsterfenster bleibt offen|r: Talente, die große Karte, ein Ladebildschirm oder der Tod schließen es nicht mehr. Nur Esc, das × und das Symbol schließen es.",
+            "|cff7C6CFFKeine Fehlermeldung mehr, wenn du es selbst schließt|r: Was in diesem Augenblick ankam, bleibt ungelesen und steht als Zahl am Symbol.",
+            "|cff7C6CFFHalb Getipptes gehört zu einem Gespräch|r: Meldet sich jemand anderes, steht dein Entwurf nicht mehr in dessen Feld. In der Liste ist er als „Entwurf“ zu sehen.",
+            "|cff7C6CFFDeine Lesestelle bleibt stehen|r: Kommt beim Hochblättern etwas Neues, erscheint unten „Neue Nachricht“. Auch markierter Text bleibt markiert.",
+            "|cff7C6CFFDas × nimmt ein Gespräch nur aus der Liste|r: Im Verlauf bleibt es stehen. Ganz löschen lässt es sich dort.",
+            "|cff7C6CFFEine aufgeräumte Liste|r: Name, Zeit, Text und Zahl überdecken sich nicht mehr. Der Rest steht im Tooltip der Zeile.",
+            "|cff7C6CFFJede Person nur einmal|r: „/w anna“ und „Anna“ landen im selben Gespräch. Battle.net-Freunde aus älteren Sitzungen werden nicht mehr verwechselt.",
+        },
+    },
+    {
         version = "1.1.32.0",
         date    = "23.12.2026",
         notes   = {

@@ -9,6 +9,22 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.32.1] – 2026-12-23
+
+### Behoben
+- **Messenger meldete „Flüstern nicht zu sehen (Fenster nicht offen)“, obwohl nichts kaputt war** (Fehlerbericht, `ui/messenger.lua`). Das Fenster stand in `UISpecialFrames`; diese Liste schließt das Spiel nicht nur bei Esc, sondern auch bei Fenstern in der Mitte oder über den ganzen Schirm, beim Tod, bei Kontrollverlust und nach jedem Ladebildschirm. Dort steht jetzt ein leerer Stellvertreter (`WeintCodexMessengerEsc`); geht er ohne Esc zu, bleibt der Messenger offen.
+- Selbst geschlossen ist kein Fehler mehr (`MS.CloseWindow`): was höchstens `MS.GLANCE` = 1,5 s alt ist, bleibt ungelesen; ohne Symbol steht es im Chat. Verbirgt etwas anderes das Fenster, öffnet WeintCodex es wieder (`MS.Heal`) und meldet nur, was sich nicht beheben lässt – mit dem Dateinamen des Verursachers.
+- **Halb getippter Text konnte an den Falschen gehen**: er blieb im Feld, wenn das Gespräch wechselte. Jetzt je Gespräch (`c.draft`).
+- **Battle.net-Namen und -Nummern aus früheren Sitzungen** (`|Kq…|k`, `bn:7`) gelten nicht mehr als dieselbe Person; erkannt wird nur über den Prüfwert. Ist der Freund nicht eindeutig, wird nicht gesendet.
+- Jede neue Nachricht sprang ans Ende des Gesprächs und zerstörte beim Markieren die Auswahl; im Verlauf war das Feld zum Markieren leer.
+- Nachrichten galten als gelesen, während Verlauf, Markieren oder eine ältere Stelle offen war. Ein im Verlauf geschlossenes Fenster ging beim nächsten Flüstern im Verlauf auf; ein offenes ohne Gespräch zeigte das neue nicht.
+- „/w anna“ und „Anna“ waren zwei Gespräche. Die Obergrenze verwarf auch angeheftete und das offene Gespräch.
+
+### Geändert
+- × in der Liste nimmt das Gespräch aus der Liste (`MS.Dismiss`), im Verlauf löscht es.
+- Zeile der Liste neu geordnet (Name und Zeit oben, Text und Zahl unten), Tooltip mit Beziehung und letzter Nachricht, Knopf „Neue Nachricht“. Fenster ab Werk 470 × 280, höchstens 80 Gespräche.
+- Vorschau-Szene `messenger`.
+
 ## [1.1.32.0] – 2026-12-23
 
 ### Hinzugefügt

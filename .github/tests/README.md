@@ -232,10 +232,11 @@ Zeichnet eine Seite des Addons ohne Spiel als Bild – mit derselben Attrappe:
 ```bash
 TAB=dungeons DUNGEON=the_deadmines VIEW=karte python3 .github/preview/render.py page bild.png 1
 INST=36 python3 .github/preview/render.py map karte.png 1
+MODE=verlauf python3 .github/preview/render.py messenger messenger.png 2
 ```
 
 `page` kennt `TAB`, `DUNGEON`, `BOSS`, `VIEW` (Reiter), `map` kennt `INST`, `FLOOR`,
-`PICK`, `KILL`. `TILES=<Ordner>` legt Kartenbilder des Clients darunter; sie
+`PICK`, `KILL`, `messenger` kennt `MODE` (`verlauf`, `unten`, `leer`). `TILES=<Ordner>` legt Kartenbilder des Clients darunter; sie
 gehören Blizzard und **nie** ins Repository.
 
 Es ist kein Bildschirmfoto: Symbole des Spiels fehlen, Schriftbreiten sind

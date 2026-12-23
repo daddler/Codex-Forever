@@ -119,12 +119,12 @@ end
 MS.ColorArr = ColorArr
 
 MS.MAX_LINES = 200        -- je Gespraech, nur diese Sitzung
-MS.MAX_CONV  = 40         -- so viele Gespraeche in der Liste (6.30.43.0: 8 -> 40, mit Bildlauf)
+MS.MAX_CONV  = 80         -- so viele Gespraeche ueber alle Charaktere (1.1.32.1: 40 -> 80)
 MS.KEEP_DAYS = 7          -- so lange bleibt der Verlauf (msgKeep)
-MS.W, MS.H   = 420, 260
-MS.LIST_W    = 140
+MS.W, MS.H   = 470, 280
+MS.LIST_W    = 170
 MS.ROW_H     = 36         -- 6.30.34.0: zwei Zeilen - Name, letzte Nachricht
-MS.MIN_W, MS.MIN_H = 380, 220
+MS.MIN_W, MS.MIN_H = 440, 220
 MS.MAX_W, MS.MAX_H = 900, 700
 MS.GROUP_GAP = 120        -- so lange (s) gilt eine Folge desselben Absenders als ein Block
 MS.BLOCK_WINDOW = 1
@@ -166,11 +166,39 @@ local function Touch(key)
         if order[i] == key then table.remove(order, i) end
     end
     table.insert(order, 1, key)
+    -- 1.1.32.1: erst das aelteste, das niemand vermisst. Vorher fiel auch
+    -- Angehefteten oder dem offenen Gespraech der Verlauf weg.
     while #order > MS.MAX_CONV do
-        local old = table.remove(order)
-        conv[old] = nil
+        local drop
+        for pass = 1, 2 do
+            for i = #order, 2, -1 do
+                local c = conv[order[i]]
+                if not c or (not c.pinned and order[i] ~= MS.current
+                    and (pass == 2 or (c.unread == 0 and not c.draft))) then drop = i break end
+            end
+            if drop then break end
+        end
+        conv[table.remove(order, drop or #order)] = nil
     end
 end
+
+-- Das gewaehlte Gespraech wechseln - nur hier (1.1.32.1). Halb Getipptes
+-- gehoert dem Gespraech, in dem es steht: vorher blieb es im Feld, wenn das
+-- Fenster bei jemand anderem aufging, und Enter schickte es dem Falschen.
+local function Current(key)
+    if key == MS.current then return end
+    local box = MS.input
+    if box then
+        local was, new = conv[MS.current or ""], conv[key or ""]
+        local text = K.Plain(box:GetText())
+        text = type(text) == "string" and text or ""
+        if was then was.draft = text:find("%S") and text or nil end
+        local want = new and new.draft or ""
+        if text ~= want then box:SetText(want) end
+    end
+    MS.current = key
+end
+MS.SetCurrent = Current
 
 -- 6.30.46.0 (Beta-Test: "den Verlauf nur sehen, wenn ich auf Verlauf
 -- klicke"): Liste und Gespraech zeigen nur diese Sitzung. Gespeichertes
@@ -201,13 +229,31 @@ function MS.ShownLines(c, out)
     return out
 end
 
+-- 1.1.32.1: den Namen eines Battle.net-Freundes gibt der Client als
+-- Platzhalter heraus ("|Kq12|k", in der Beschreibung des Clients
+-- "kstringAuroraName"). Die Nummer darin gilt nur fuer diese Sitzung -
+-- gespeichert zeigte sie spaeter auf irgendeinen Freund. Ein Platzhalter
+-- beweist darum nie, dass es dieselbe Person ist.
+MS.BN_UNKNOWN = "Battle.net-Freund"
+function MS.IsBNToken(name)
+    return type(name) ~= "string" or name == MS.BN_UNKNOWN or name:find("|K", 1, true) ~= nil
+end
+
+-- Ist das gespeicherte Gespraech `old` dieselbe Person?
+local function SameFriend(old, name, target, hash)
+    if type(target) == "number" and old.target == target then return true end
+    if hash and old.tagHash then return hash == old.tagHash end
+    return old.name == name and not MS.IsBNToken(name)
+end
+
 function MS.Ensure(key, name, target, bn)
     local c = conv[key]
     if not c and bn and name then
         -- Battle.net: die Nummer gilt nur eine Sitzung - ein gespeichertes
-        -- Gespraech derselben Person (Name) wird das neue.
+        -- Gespraech derselben Person wird das neue.
+        local hash = type(target) == "number" and MS.TagHashOf(target) or nil
         for k, old in pairs(conv) do
-            if old.bn and old.name == name and old.restored and (old.char == nil or old.char == MS.Me()) then
+            if old.bn and old.restored and SameFriend(old, name, target, hash) and (old.char == nil or old.char == MS.Me()) then
                 conv[k] = nil
                 for i = #order, 1, -1 do if order[i] == k then table.remove(order, i) end end
                 if MS.current == k then MS.current = key end
@@ -223,7 +269,7 @@ function MS.Ensure(key, name, target, bn)
         conv[key] = c
     end
     if target ~= nil then c.target = target end
-    if name then c.name = name end
+    if name then c.name = name c.stale = nil end
     if bn and type(target) == "number" and not c.tagHash then c.tagHash = MS.TagHashOf(target) end
     Touch(key)
     return c
@@ -233,7 +279,7 @@ end
 function MS.Add(c, kind, text)
     c.live = true
     local lines = c.lines
-    lines[#lines + 1] = { t = Time(), kind = kind, text = text }
+    lines[#lines + 1] = { t = Time(), kind = kind, text = text, at = Clock() }
     while #lines > MS.MAX_LINES do table.remove(lines, 1) end
 end
 
@@ -242,9 +288,28 @@ function MS.Close(key)
     for i = #order, 1, -1 do
         if order[i] == key then table.remove(order, i) end
     end
-    if MS.current == key then MS.current = MS.VisibleOrder()[1] end
+    if MS.histSel == key then MS.histSel = nil end
+    if MS.current == key then Current(MS.VisibleOrder()[1]) end
     MS.Redraw()
     MS.UpdateIcon()
+end
+
+-- Das Kreuz in der Liste (1.1.32.1): nimmt das Gespraech nur aus der Liste,
+-- im Verlauf steht es weiter. Vorher war mit einem Klick daneben alles weg.
+-- Geloescht wird im Verlauf - oder hier, wenn kein Verlauf gefuehrt wird.
+function MS.Dismiss(key)
+    local c = conv[key or ""]
+    if not c then return false end
+    if MS.historyMode or not Get("keep") or #c.lines == 0 then MS.Close(key) return true end
+    c.live, c.showAll, c.pinned, c.draft = nil, nil, nil, nil
+    c.restored, c.unread = true, 0
+    if MS.current == key then
+        if MS.input then MS.input:SetText("") end
+        Current(MS.VisibleOrder()[1])
+    end
+    MS.Redraw()
+    MS.UpdateIcon()
+    return true
 end
 
 local function ClassOf(guid)
@@ -423,6 +488,81 @@ function MS.PlainHistory(c)
     return table.concat(out, "\n")
 end
 
+-- Tooltip einer Listenzeile: was in der schmalen Liste keinen Platz hat.
+function MS.RowTip(r)
+    local c = conv[r.key or ""]
+    if not c then return end
+    local rel, rcv = MS.RELATION[MS.Relation(c) or ""], MS.Receiver(c)
+    GameTooltip:SetOwner(r, "ANCHOR_LEFT")
+    GameTooltip:SetText(MS.NameText(c), 1, 1, 1)
+    local about = c.bn and "Battle.net" or "Flüstern im Spiel"
+    if rel then about = about .. " · " .. rel[1] end
+    if c.pinned then about = about .. " · angeheftet" end
+    if rcv then about = about .. " · erhalten mit " .. rcv end
+    GameTooltip:AddLine(about, 0.7, 0.7, 0.75, true)
+    local last = c.lines[#c.lines]
+    if last then
+        GameTooltip:AddLine((last.kind == "out" and "Du: " or "") .. MS.PlainText(last.text), 0.9, 0.9, 0.92, true)
+    end
+    if c.draft then GameTooltip:AddLine("Entwurf: " .. MS.PlainText(c.draft), unpack(C.accent)) end
+    GameTooltip:AddLine("Rechtsklick: Menü · Alt+Klick: " .. (c.pinned and "lösen" or "anheften"), 0.7, 0.7, 0.75, true)
+    GameTooltip:Show()
+end
+
+-- Ohne Farben, Bilder und Link-Kodes.
+function MS.PlainText(text)
+    return K.PlainText(((text or ""):gsub("|H.-|h(.-)|h", "%1")))
+end
+
+-- Bildlauf (1.1.32.1). Jedes Zeichnen leerte das Feld und sprang ans Ende:
+-- wer weiter oben las, verlor bei jeder Nachricht die Stelle.
+function MS.ScrollOffset()
+    local o = smf and smf.GetScrollOffset and K.Plain(smf:GetScrollOffset())
+    return type(o) == "number" and o or 0
+end
+
+-- Sieht man die neueste Nachricht dieses Gespraechs gerade?
+function MS.Watching(key)
+    return (win and K.Bool(win:IsShown(), false) and key == MS.current and not MS.historyMode
+        and not MS.copyMode and MS.ScrollOffset() == 0) and true or false
+end
+
+local drawn = { after = 0 }
+-- line: die Nachricht dahinter (nil bei Trennern).
+local function Emit(text, line)
+    smf:AddMessage(text)
+    drawn.after = drawn.after + 1
+    if line then
+        if line == drawn.tail then drawn.found, drawn.after = true, 0 end
+        drawn.last = line
+    end
+end
+
+local function BeginDraw()
+    local view = MS.historyMode and ("h:" .. tostring(MS.histSel or "*")) or ("c:" .. tostring(MS.current))
+    drawn.offset = (view == drawn.view and not MS._toBottom) and MS.ScrollOffset() or 0
+    if view ~= drawn.view or MS._toBottom then drawn.new = false end
+    MS._toBottom = nil
+    drawn.view, drawn.tail, drawn.last, drawn.found, drawn.after = view, drawn.last, nil, false, 0
+    smf:Clear()
+end
+
+local function EndDraw()
+    if drawn.offset > 0 then
+        local more = drawn.found and drawn.after or 0
+        if more > 0 then drawn.new = true end
+        if smf.SetScrollOffset then smf:SetScrollOffset(drawn.offset + more) end
+    end
+    MS.UpdateJump()
+end
+
+-- "Neue Nachricht": nur, wenn man weiter oben liest und unten etwas dazukam.
+function MS.UpdateJump()
+    if not MS.jump then return end
+    if MS.ScrollOffset() == 0 then drawn.new = false end
+    MS.jump:SetShown(drawn.new == true and not MS.copyMode)
+end
+
 local function NewRow(i)
     local r = CreateFrame("Button", nil, list)
     r:SetSize(MS.LIST_W, MS.ROW_H)
@@ -436,44 +576,62 @@ local function NewRow(i)
     r.mark:SetPoint("LEFT", r, "LEFT", 0, 0)
     local a = C.accent
     r.mark:SetColorTexture(a[1], a[2], a[3], 1)
+    -- 1.1.32.1: oben Name und Zeit, unten Text und Ungelesenes - jedes hat
+    -- seinen Platz. Vorher lag "angeheftet" auf dem Namen und die Zahl auf
+    -- der Uhrzeit. Gilde, Gruppe und der ganze Text stehen im Tooltip.
     -- Herkunft (6.30.37.0): "BN" blau oder "W" rosa vor dem Namen.
     r.kind = K.NewText(r, 9)
     r.kind:SetPoint("TOPLEFT", r, "TOPLEFT", 8, -7)
     r.kind:SetWidth(16)
     r.kind:SetJustifyH("LEFT")
+    local pm = C.textMuted
+    r.time = K.NewText(r, 10)
+    r.time:SetPoint("TOPRIGHT", r, "TOPRIGHT", -6, -6)
+    r.time:SetJustifyH("RIGHT")
+    r.time:SetTextColor(pm[1], pm[2], pm[3])
     r.label = K.NewText(r, 12)
     r.label:SetPoint("TOPLEFT", r, "TOPLEFT", 26, -5)
-    r.label:SetPoint("RIGHT", r, "RIGHT", -34, 0)
+    r.label:SetPoint("TOPRIGHT", r, "TOPRIGHT", -52, -5)
     r.label:SetJustifyH("LEFT")
     r.label:SetWordWrap(false)
-    -- Zweite Zeile: die letzte Nachricht und wann (6.30.34.0).
+    -- Zweite Zeile: die letzte Nachricht (6.30.34.0).
     r.preview = K.NewText(r, 10)
     r.preview:SetPoint("TOPLEFT", r, "TOPLEFT", 8, -21)
-    r.preview:SetPoint("RIGHT", r, "RIGHT", -6, 0)
+    r.preview:SetPoint("TOPRIGHT", r, "TOPRIGHT", -44, -21)
     r.preview:SetJustifyH("LEFT")
     r.preview:SetWordWrap(false)
-    local pm = C.textMuted
     r.preview:SetTextColor(pm[1], pm[2], pm[3])
-    -- Ungelesen als Kreis im Akzent (1.1.0.3, vorher nur eine Zahl).
+    -- Ungelesen als Flaeche im Akzent (1.1.0.3, vorher nur eine Zahl).
     r.pill = r:CreateTexture(nil, "ARTWORK")
-    r.pill:SetSize(18, 16)
-    r.pill:SetPoint("RIGHT", r, "RIGHT", -20, 0)
+    r.pill:SetSize(18, 14)
+    r.pill:SetPoint("TOPRIGHT", r, "TOPRIGHT", -22, -20)
     r.pill:Hide()
     r.badge = K.NewText(r, 10)
     r.badge:SetPoint("CENTER", r.pill, "CENTER", 0, 0)
-    -- Gilde/Gruppe und angeheftet: kleine Marke rechts oben.
-    r.tag = K.NewText(r, 9)
-    r.tag:SetPoint("TOPRIGHT", r, "TOPRIGHT", -20, -7)
-    r.tag:SetJustifyH("RIGHT")
+    -- Angeheftet: ein Punkt im Akzent, dort, wo sonst die Zahl steht.
+    r.pin = r:CreateTexture(nil, "ARTWORK")
+    r.pin:SetSize(6, 6)
+    r.pin:SetPoint("CENTER", r.pill, "CENTER", 4, 0)
+    r.pin:SetTexture(K.MEDIA .. "disc")
+    r.pin:SetVertexColor(a[1], a[2], a[3], 1)
+    r.pin:Hide()
     r.x = CreateFrame("Button", nil, r)
     r.x:SetSize(16, 16)
-    r.x:SetPoint("RIGHT", r, "RIGHT", -2, 0)
+    r.x:SetPoint("TOPRIGHT", r, "TOPRIGHT", -3, -19)
     r.x.t = K.NewText(r.x, 12)
     r.x.t:SetPoint("CENTER", r.x, "CENTER", 0, 0)
     r.x.t:SetText("\195\151")
-    local m = C.textMuted
-    r.x.t:SetTextColor(m[1], m[2], m[3])
-    r.x:SetScript("OnClick", function(self) MS.Close(self:GetParent().key) end)
+    r.x.t:SetTextColor(pm[1], pm[2], pm[3])
+    r.x:SetScript("OnClick", function(self) MS.Dismiss(self:GetParent().key) end)
+    r.x:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText((MS.historyMode or not Get("keep")) and "Gespräch löschen" or "Aus der Liste nehmen", 1, 1, 1)
+        if not MS.historyMode and Get("keep") then GameTooltip:AddLine("Im Verlauf bleibt es stehen.", 0.7, 0.7, 0.75, true) end
+        GameTooltip:Show()
+    end)
+    r.x:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    r:SetScript("OnEnter", function(self) MS.RowTip(self) end)
+    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
     if r.RegisterForClicks then r:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
     r:SetScript("OnClick", function(self, button)
         if button == "LeftButton" and _G.IsAltKeyDown and K.Bool(K.Plain(_G.IsAltKeyDown()), false) then
@@ -595,7 +753,7 @@ function MS.ResolveBN(c)
             if type(id) == "number" then
                 if c.tagHash and MS.TagHash(K.Plain(acc.battleTag)) == c.tagHash then byTag = id end
                 local an = K.Plain(acc.accountName)
-                if type(an) == "string" and an == c.name then byName, names = id, names + 1 end
+                if type(an) == "string" and an == c.name and not MS.IsBNToken(an) then byName, names = id, names + 1 end
             end
         end
     end
@@ -606,7 +764,26 @@ function MS.ResolveBN(c)
     if not id then return false end
     c.target = id
     c.tagHash = c.tagHash or MS.TagHashOf(id)
+    if c.stale or MS.IsBNToken(c.name) then
+        c.stale = nil
+        c.name = MS.BNetName(c) or c.name
+    end
     return true
+end
+
+-- Gespeicherte Battle.net-Gespraeche ohne gueltigen Namen: den Freund ueber
+-- seinen Pruefwert suchen. Beim Einloggen ist die Freundesliste oft noch
+-- leer, darum erst beim Oeffnen und hoechstens alle paar Sekunden.
+MS.NAMES_EVERY = 5
+local namesAt = -1e9
+function MS.FixNames()
+    if Clock() - namesAt < MS.NAMES_EVERY then return 0 end
+    namesAt = Clock()
+    local n = 0
+    for _, c in pairs(conv) do
+        if c.stale and c.tagHash and MS.ResolveBN(c) then n = n + 1 end
+    end
+    return n
 end
 
 -- 1.1.18.0 (Fehlerbericht, 10x seit 14.12.: "ChatFrameUtil.lua:638: attempt
@@ -656,7 +833,7 @@ local function Build()
     win:EnableMouse(true)
     win:Hide()
     K.Kachel(win, { alpha = 0.96, shadow = 10 })
-    if type(_G.UISpecialFrames) == "table" then table.insert(_G.UISpecialFrames, "WeintCodexMessenger") end
+    MS.BuildEsc()
 
     list = CreateFrame("Frame", nil, win)
     list:SetPoint("TOPLEFT", win, "TOPLEFT", 1, -1)
@@ -684,7 +861,7 @@ local function Build()
     x:SetPoint("CENTER", close, "CENTER", 0, 0)
     x:SetTextColor(m[1], m[2], m[3])
     x:SetText("\195\151")
-    close:SetScript("OnClick", function() win:Hide() end)
+    close:SetScript("OnClick", function() MS.CloseWindow("Kreuz") end)
 
     markBtn = CreateFrame("Button", nil, win)
     markBtn:SetSize(78, 20)
@@ -800,8 +977,30 @@ local function Build()
     end)
     smf:EnableMouseWheel(true)
     smf:SetScript("OnMouseWheel", function(self, d)
-        if d > 0 then self:ScrollUp() else self:ScrollDown() end
+        for _ = 1, 2 do
+            if d > 0 then self:ScrollUp() else self:ScrollDown() end
+        end
+        MS.UpdateJump()
     end)
+    local jump = CreateFrame("Button", nil, win)
+    jump:SetSize(120, 18)
+    jump:SetPoint("BOTTOM", smf, "BOTTOM", 0, 2)
+    jump:SetFrameLevel((K.Plain(smf:GetFrameLevel()) or 1) + 5)
+    jump.bg = jump:CreateTexture(nil, "BACKGROUND")
+    jump.bg:SetAllPoints(jump)
+    local ja, ji = C.accent, C.ink or C.bgDark
+    jump.bg:SetColorTexture(ja[1], ja[2], ja[3], 1)
+    jump.t = K.NewText(jump, 11)
+    jump.t:SetPoint("CENTER", jump, "CENTER", 0, 0)
+    jump.t:SetTextColor(ji[1], ji[2], ji[3])
+    jump.t:SetText("Neue Nachricht")
+    jump:SetScript("OnClick", function()
+        MS._toBottom = true
+        MS.MarkRead(MS.current)
+        MS.Redraw()
+    end)
+    jump:Hide()
+    MS.jump = jump
 
     -- Markieren: ein Textfeld nur zum Lesen an derselben Stelle.
     copy = CreateFrame("ScrollFrame", nil, win, "UIPanelScrollFrameTemplate")
@@ -818,7 +1017,7 @@ local function Build()
     copyEdit:SetTextColor(tn[1], tn[2], tn[3])
     copy:SetScrollChild(copyEdit)
     copyEdit:SetScript("OnTextChanged", function(self, user)
-        if user then self:SetText(MS.PlainHistory(conv[MS.current])) end
+        if user then self:SetText(MS._copyText or "") end
     end)
     copyEdit:SetScript("OnEscapePressed", function() MS.SetCopyMode(false) end)
 
@@ -928,6 +1127,7 @@ local function Build()
             K.Set(KEY, "msgH", math.floor(h + 0.5))
         end
         MS.Resized()
+        MS.Redraw()
     end)
     MS.grip = grip
     local sw, sh = tonumber(K.Get(KEY, "msgW")), tonumber(K.Get(KEY, "msgH"))
@@ -937,7 +1137,7 @@ local function Build()
     K.RegisterMover(win, "messenger", "Flüstern", K.Layout("messenger"))
     -- Ziehen am Fenster selbst (6.19.1.0), nicht nur im Gestaltungsmodus.
     K.DragToMove(win, "messenger")
-    win:SetScript("OnHide", function() MS.UpdateIcon() end)
+    win:SetScript("OnHide", function() MS.OnWinHidden() end)
     -- Hinsehen: liegt die Maus ueber dem Fenster, ist das Gespraech gelesen.
     -- Nur solange etwas ungelesen ist; keine Tabelle, keine Closure je Bild.
     -- 1.1.16.2 (Meldung mit Bild: um 23:56 stand an einer Nachricht von
@@ -956,9 +1156,9 @@ local function Build()
         seenAcc = seenAcc + (el or 0)
         if seenAcc < MS.SEEN_EVERY then return end
         seenAcc = 0
-        if K.Bool(self:IsMouseOver(), false) then MS.MarkRead(MS.current) end
+        if MS.Watching(MS.current) and K.Bool(self:IsMouseOver(), false) then MS.MarkRead(MS.current) end
     end))
-    win:SetScript("OnShow", function() MS.UpdateIcon() end)
+    win:SetScript("OnShow", function() MS.SyncEsc() MS.UpdateIcon() end)
     MS.win, MS.smf, MS.input, MS.title, MS.sub, MS.foot, MS.rows = win, smf, input, title, sub, foot, rows
     MS.copy, MS.copyEdit, MS.markBtn = copy, copyEdit, markBtn
     MS.ApplyFont()
@@ -1002,6 +1202,9 @@ function MS.Resized()
     if not (win and copyEdit) then return end
     local w = K.Plain(win:GetWidth())
     if type(w) == "number" then copyEdit:SetWidth(math.max(100, w - MS.LIST_W - 52)) end
+    -- Mehr oder weniger Platz fuer Gespraeche: die Liste folgt.
+    local fit = MS.ListRows()
+    if MS._fit and MS._fit ~= fit then MS.Redraw() end
 end
 
 function MS.UpdateHint()
@@ -1011,7 +1214,7 @@ function MS.UpdateHint()
     input.hint:SetShown(empty and c ~= nil)
     if c then
         input.hint:SetText(Get("direct") and ("Nachricht an " .. c.name .. " – Enter sendet")
-            or ("Klick: an " .. c.name .. " über die Chatzeile"))
+            or "Antworten: mit R im Chat")
     end
 end
 
@@ -1020,30 +1223,38 @@ function MS.Ago(t)
     local d = Time() - (t or 0)
     if d < 60 then return "jetzt" end
     if d < 3600 then return math.floor(d / 60) .. " Min." end
-    return _G.date and _G.date("%H:%M", t) or ""
+    if not _G.date then return "" end
+    -- Im Verlauf: aelter als heute mit Datum (vorher nur die Uhrzeit).
+    if _G.date("%Y%m%d", t) ~= _G.date("%Y%m%d", Time()) then return _G.date("%d.%m.", t) end
+    return _G.date("%H:%M", t)
 end
 MS.AGE_EVERY = 15
--- Nur die Vorschau der sichtbaren Zeilen neu ("jetzt" -> "4 Min.").
+-- Nur die Zeit der sichtbaren Zeilen neu ("jetzt" -> "4 Min.").
 function MS.RefreshAges()
     if not (win and win:IsShown()) or MS.historyMode then return 0 end
     local n = 0
     for _, r in ipairs(rows) do
         local c = r:IsShown() and r.key and conv[r.key]
         if c then
-            local rcv = MS.Receiver(c)
-            r.preview:SetText((rcv and ("@" .. rcv .. " · ") or "") .. MS.Preview(c))
+            r.time:SetText(MS.LastTime(c))
             n = n + 1
         end
     end
     return n
 end
+function MS.LastTime(c)
+    local last = c and c.lines[#c.lines]
+    return last and MS.Ago(last.t) or ""
+end
 function MS.Preview(c)
     local last = c and c.lines[#c.lines]
+    if c and c.draft and c.key ~= MS.current then
+        return "|c" .. Hex(C.accent) .. "Entwurf:|r " .. WeintCodex.Truncate(MS.PlainText(c.draft), 14)
+    end
     if not last then return "" end
-    local text = K.PlainText(((last.text or ""):gsub("|H.-|h(.-)|h", "%1")))
+    local text = MS.PlainText(last.text)
     if last.kind == "out" then text = "Du: " .. text end
-    text = WeintCodex.Truncate and WeintCodex.Truncate(text, 16) or text
-    return text .. "  ·  " .. MS.Ago(last.t)
+    return WeintCodex.Truncate(text, 24)
 end
 
 -- Bildlauf der Liste (6.30.43.0: bis zu 40 Gespraeche).
@@ -1061,6 +1272,7 @@ end
 function MS.Redraw()
     if not win then return end
     local fit = MS.ListRows()
+    MS._fit = fit
     local vorder = MS.VisibleOrder()
     MS.listOffset = math.max(0, math.min(MS.listOffset, #vorder - fit))
     local shown = 0
@@ -1070,7 +1282,8 @@ function MS.Redraw()
         local c = conv[key]
         local r = rows[i] or NewRow(i)
         r.key = key
-        r.label:SetText(WeintCodex.Truncate and WeintCodex.Truncate(c.name, 14) or c.name)
+        r.label:SetText(c.name:find("|", 1, true) and c.name or WeintCodex.Truncate(c.name, 14))
+        r.time:SetText(MS.LastTime(c))
         local rcv = MS.Receiver(c)
         r.preview:SetText((rcv and ("@" .. rcv .. " · ") or "") .. MS.Preview(c))
         local kc = c.bn and C.battlenet or C.whisper
@@ -1094,17 +1307,14 @@ function MS.Redraw()
             r.badge:SetText("")
             r.pill:Hide()
         end
-        local rel = MS.RELATION[MS.Relation(c) or ""]
-        local tag = rel and ("|c" .. Hex(C[rel[2]] or C.textMuted) .. rel[1] .. "|r") or ""
-        if c.pinned then tag = "|c" .. Hex(C.accent) .. "angeheftet|r" .. (tag ~= "" and (" · " .. tag) or "") end
-        r.tag:SetText(c.unread > 0 and "" or tag)
+        r.pin:SetShown(c.pinned == true and c.unread == 0)
         r:Show()
     end
     for i = shown + 1, #rows do rows[i]:Hide() end
 
     local c = conv[MS.current]
     if not MS.Visible(c) then c = nil end
-    smf:Clear()
+    BeginDraw()
     local hm = C.textMuted
     local ha = MS.historyMode and C.accent or hm
     histBtn.t:SetTextColor(ha[1], ha[2], ha[3])
@@ -1115,8 +1325,12 @@ function MS.Redraw()
             foot:SetText("Ganzes Gespräch der letzten 7 Tage  ·  „Zurück“ verlässt den Verlauf")
         else
             MS.DrawHistory()
-            foot:SetText("Links ein Gespräch wählen oder einen Namen anklicken  ·  „Zurück“ verlässt den Verlauf")
+            foot:SetText("Links ein Gespräch wählen oder einen Namen anklicken")
         end
+        EndDraw()
+        MS.UpdateActions(nil)
+        MS.DrawCopy(nil)
+        MS.UpdateHint()
         return
     end
     if not c then
@@ -1132,6 +1346,7 @@ function MS.Redraw()
         sub:SetText("|c" .. Hex(kc) .. (c.bn and "Battle.net" or "Flüstern im Spiel") .. "|r"
             .. (who and ("  ·  " .. who) or "")
             .. (rel and ("  ·  |c" .. Hex(C[rel[2]] or C.textMuted) .. rel[1] .. "|r") or "")
+            .. (c.pinned and ("  ·  |c" .. Hex(C.accent) .. "angeheftet|r") or "")
             .. (rcv and ("  ·  erhalten mit " .. rcv) or ""))
         MS.UpdateActions(c)
         local prev
@@ -1145,31 +1360,61 @@ function MS.Redraw()
             -- 1.1.0.3: Tagestrenner, sobald der Tag wechselt.
             local day = MS.DaySep(line.t)
             if day and day ~= lastDay then
-                if prev then smf:AddMessage(" ") end
-                smf:AddMessage("|c" .. Hex(C.textDim or C.textMuted) .. "——  " .. day .. "  ——|r")
+                if prev then Emit(" ") end
+                Emit("|c" .. Hex(C.textDim or C.textMuted) .. "——  " .. day .. "  ——|r")
                 lastDay = day
                 prev = nil
             end
-            if prev and not MS.SameBlock(prev, line) then smf:AddMessage(" ") end
-            smf:AddMessage(MS.Format(c, line, prev))
+            if prev and not MS.SameBlock(prev, line) then Emit(" ") end
+            Emit(MS.Format(c, line, prev), line)
             prev = line
         end
     end
-    if MS.copyMode then
-        copyEdit:SetText(MS.PlainHistory(c))
-        local a = C.accent
-        markBtn.t:SetTextColor(a[1], a[2], a[3])
-        foot:SetText("Mit der Maus markieren, Strg+C kopiert  ·  Esc zurück")
-        return
+    local lock = MS.locked - (MS.lockedSeen or 0)
+    if lock > 0 then
+        Emit("|c" .. Hex(C.textMuted) .. (lock == 1 and "Eine Nachricht stand" or (lock .. " Nachrichten standen"))
+            .. " während einer Sperre des Spiels nur im Chat.|r")
     end
-    local m = C.textMuted
-    markBtn.t:SetTextColor(m[1], m[2], m[3])
-    local hint = (Get("direct") and "Enter sendet" or "Antworten: mit R im Chat") .. "  ·  Alt+Klick links: anheften"
-    if MS.locked > 0 then
-        hint = hint .. "  ·  " .. MS.locked .. " während einer Sperre nur im Chat"
-    end
-    foot:SetText(hint)
+    EndDraw()
+    if MS.DrawCopy(c) then return end
+    -- Neben den Schnellaktionen ist kein Platz: "Enter sendet" steht im Feld.
+    foot:SetText((c and not c.bn) and "" or (Get("direct") and "Enter sendet" or "Antworten: mit R im Chat"))
     MS.UpdateHint()
+end
+
+-- Text zum Markieren. Steht er einmal da, bleibt er: vorher ersetzte jede
+-- neue Nachricht den Text, und die Markierung war weg (1.1.32.1). Im Verlauf
+-- blieb das Feld ganz leer.
+function MS.CopyText(c)
+    if not MS.historyMode then return MS.PlainHistory(c) end
+    local out, sel = {}, conv[MS.histSel or ""]
+    if sel then
+        for i, line in ipairs(sel.lines) do out[i] = MS.PlainLine(sel, line) end
+    else
+        for i, e in ipairs(MS.HistoryLines()) do
+            out[i] = K.PlainText(MS.Stamp(e.line.t) .. " " .. (e.line.kind == "out" and ("Du an " .. e.c.name) or e.c.name)
+                .. ": " .. MS.PlainText(e.line.text))
+        end
+    end
+    return table.concat(out, "\n")
+end
+
+function MS.DrawCopy(c)
+    if not MS.copyMode then
+        local m = C.textMuted
+        markBtn.t:SetTextColor(m[1], m[2], m[3])
+        MS._copyFor = nil
+        return false
+    end
+    if MS._copyFor ~= drawn.view then
+        MS._copyFor = drawn.view
+        MS._copyText = MS.CopyText(c)
+        copyEdit:SetText(MS._copyText)
+    end
+    local a = C.accent
+    markBtn.t:SetTextColor(a[1], a[2], a[3])
+    foot:SetText("Mit der Maus markieren, Strg+C kopiert  ·  Esc zurück")
+    return true
 end
 
 -- Alles der letzten 7 Tage, ueber alle Gespraeche und Charaktere, nach
@@ -1217,13 +1462,13 @@ function MS.DrawHistoryConv(c)
     for _, line in ipairs(c.lines) do
         local dl = MS.DayLabel(line.t)
         if dl ~= day then
-            if day then smf:AddMessage(" ") end
-            smf:AddMessage("|c" .. Hex(C.accent) .. dl .. "|r")
+            if day then Emit(" ") end
+            Emit("|c" .. Hex(C.accent) .. dl .. "|r")
             day, prev = dl, nil
         elseif prev and not MS.SameBlock(prev, line) then
-            smf:AddMessage(" ")
+            Emit(" ")
         end
-        smf:AddMessage(MS.Format(c, line, prev))
+        Emit(MS.Format(c, line, prev), line)
         prev = line
     end
 end
@@ -1231,7 +1476,8 @@ end
 function MS.HistorySelect(key)
     if not conv[key] then return end
     MS.histSel = key
-    MS.current = key            -- antworten geht auch hier
+    Current(key)                -- antworten geht auch hier
+    conv[key].unread = 0
     MS.Redraw()
 end
 
@@ -1241,14 +1487,14 @@ function MS.DrawHistory()
     local people = 0
     for _ in pairs(conv) do people = people + 1 end
     sub:SetText(#all .. " Nachrichten · " .. people .. " Gespräche · letzte " .. MS.KEEP_DAYS .. " Tage")
-    if #all == 0 then smf:AddMessage("|c" .. Hex(C.textMuted) .. "Noch nichts im Verlauf." .. "|r") return end
+    if #all == 0 then Emit("|c" .. Hex(C.textMuted) .. "Noch nichts im Verlauf." .. "|r") return end
     local day
     local a = C.accent
     for _, e in ipairs(all) do
         local dl = MS.DayLabel(e.line.t)
         if dl ~= day then
-            if day then smf:AddMessage(" ") end
-            smf:AddMessage("|c" .. Hex(a) .. dl .. "|r")
+            if day then Emit(" ") end
+            Emit("|c" .. Hex(a) .. dl .. "|r")
             day = dl
         end
         local c = e.c
@@ -1259,13 +1505,14 @@ function MS.DrawHistory()
             or (who .. (rcv and ("|c" .. Hex(C.textMuted) .. " → " .. rcv .. "|r") or ""))
         local col = ColorArr(e.line.kind == "out" and "msgColorOut" or "msgColorIn")
         local stamp = _G.date and _G.date("%H:%M", e.line.t) or ""
-        smf:AddMessage("|c" .. Hex(C.textMuted) .. stamp .. "|r  " .. tag .. dir .. ": |c" .. Hex(col) .. e.line.text .. "|r")
+        Emit("|c" .. Hex(C.textMuted) .. stamp .. "|r  " .. tag .. dir .. ": |c" .. Hex(col) .. e.line.text .. "|r", e.line)
     end
 end
 
 function MS.SetHistoryMode(on)
     Build()
-    if on and MS.copyMode then MS.SetCopyMode(false) end
+    if MS.copyMode then MS.SetCopyMode(false) end
+    MS.FixNames()
     MS.historyMode = on and true or false
     MS.histSel = nil
     MS.listOffset = 0
@@ -1308,7 +1555,7 @@ end
 function MS.Select(key)
     if not conv[key] then return end
     MS.historyMode = false
-    MS.current = key
+    Current(key)
     conv[key].unread = 0
     MS.Redraw()
     MS.UpdateIcon()
@@ -1319,18 +1566,168 @@ end
 -- Symbol nie eine Zahl (Beta-Test 6.19.1.0: "Da muss noch ne Zahl hin").
 function MS.Show(key, auto)
     Build()
-    if key then MS.current = key end
-    if not MS.Visible(conv[MS.current or ""]) then MS.current = MS.VisibleOrder()[1] end
+    MS.FixNames()
+    if key and conv[key] then
+        MS.historyMode, MS.histSel = false, nil
+        Current(key)
+    end
+    if not MS.Visible(conv[MS.current or ""]) then Current(MS.VisibleOrder()[1]) end
     if not auto and MS.current and conv[MS.current] then conv[MS.current].unread = 0 end
     MS.pending, MS.folded = nil, nil
     win:Show()
+    MS.SyncEsc()
     MS.Redraw()
     MS.UpdateIcon()
 end
 
+
+--------------------------------------------------
+-- Schliessen (1.1.32.1)
+--------------------------------------------------
+-- Fehlerbericht: "Flüstern nicht zu sehen (Fenster nicht offen)" - die
+-- Nachricht stand im offenen Fenster, keine Sekunde spaeter war es zu, und
+-- WeintCodex hielt das fuer einen Fehler. Zwei Ursachen, beide hier geloest:
+--   * Das Fenster stand in UISpecialFrames. Diese Liste schliesst das Spiel
+--     nicht nur bei Esc (CloseAllWindows im Code des Spiels): auch beim
+--     Oeffnen eines Fensters in der Mitte oder ueber den ganzen Schirm
+--     (Talente, grosse Karte), beim Tod, bei Furcht und nach jedem
+--     Ladebildschirm. Jetzt steht dort ein leerer Stellvertreter; geht er
+--     ohne Esc zu, bleibt der Messenger offen.
+--   * Wer das Fenster selbst schliesst, waehrend gerade etwas ankommt, hat es
+--     vielleicht nicht gesehen: es bleibt ungelesen (Zahl am Symbol), ist
+--     aber kein Fehler.
+MS.GLANCE = 1.5           -- so frisch (s) gilt beim Schliessen als nicht gesehen
+MS.ESC_WINDOW = 0.3
+local escFrame
+
+-- Ist gerade die Taste fuer Esc unten? nil: der Client sagt es nicht.
+function MS.EscDown()
+    if Clock() - (MS.escAt or -1e9) <= MS.ESC_WINDOW then return true end
+    local f = _G.IsKeyDown
+    if type(f) ~= "function" then return nil end
+    local ok, down = pcall(f, "ESCAPE")
+    if not ok then return nil end
+    if K.Bool(K.Plain(down), false) then return true end
+    if type(_G.GetBindingKey) == "function" then
+        local okB, a, b = pcall(_G.GetBindingKey, "TOGGLEGAMEMENU")
+        if okB then
+            for i = 1, 2 do
+                local key = K.Plain(i == 1 and a or b)
+                if type(key) == "string" then
+                    local okD, d = pcall(f, key)
+                    if okD and K.Bool(K.Plain(d), false) then return true end
+                end
+            end
+        end
+    end
+    return false
+end
+
+-- Der Stellvertreter ist genau dann offen, wenn das Fenster es ist.
+function MS.SyncEsc()
+    if not (escFrame and win) then return end
+    local want = K.Bool(win:IsShown(), false)
+    if want == K.Bool(escFrame:IsShown(), false) then return end
+    MS.escQuiet = true
+    if want then escFrame:Show() else escFrame:Hide() end
+    MS.escQuiet = nil
+end
+
+function MS.OnEscHidden(self)
+    -- IsShown noch wahr: nur der Bildschirm (UIParent) ist weg, z. B. Alt+Z.
+    if MS.escQuiet or K.Bool(self:IsShown(), false) or not (win and win:IsShown()) then return end
+    local down, now = MS.EscDown(), Clock()
+    -- Im Kampf liest WeintCodex keine Taste mit: sagt der Client dort
+    -- faelschlich "nicht gedrueckt", schliesst das zweite Esc.
+    local again = (MS.fighting or Fighting()) and now - (MS.gameCloseAt or -1e9) < 2
+    if down ~= false or again then MS.CloseWindow("Esc") return end
+    MS.gameCloseAt = now
+    MS.stats.gameClose = (MS.stats.gameClose or 0) + 1
+    MS.Log("Das Spiel schließt gerade alle Fenster – der Messenger bleibt offen")
+    -- Nicht in der Schleife des Spiels ueber die Liste: ein Bild spaeter.
+    local after = _G.C_Timer and _G.C_Timer.After
+    if type(after) == "function" then after(0, MS.SyncEsc) else MS.SyncEsc() end
+end
+
+function MS.BuildEsc()
+    if escFrame then return escFrame end
+    escFrame = CreateFrame("Frame", "WeintCodexMessengerEsc", UIParent)
+    escFrame:SetSize(1, 1)
+    escFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0)
+    escFrame:Hide()
+    escFrame:SetScript("OnHide", MS.OnEscHidden)
+    if type(_G.UISpecialFrames) == "table" then table.insert(_G.UISpecialFrames, "WeintCodexMessengerEsc") end
+    MS.escFrame = escFrame
+    return escFrame
+end
+
+-- WeintCodex verbirgt das Fenster selbst (Kampf, Helfer aus, Schliessen).
+function MS.HideWindow()
+    if not win then return end
+    MS.hiding = true
+    win:Hide()
+    MS.hiding = nil
+    MS.SyncEsc()
+end
+
+-- Verbirgt ein anderer das Fenster, steht im Protokoll, welche Datei es war.
+function MS.OnWinHidden()
+    if not MS.hiding and not K.Bool(win:IsShown(), false) then
+        local trace = _G.debugstack and K.Plain(_G.debugstack(3, 8, 0))
+        local out = {}
+        for file in (type(trace) == "string" and trace or ""):gmatch("([%w_%-%.]+%.lua\"?%]?:%d+)") do
+            if #out < 4 then out[#out + 1] = (file:gsub("[\"%]]", "")) end
+        end
+        MS.hideBy = #out > 0 and table.concat(out, " < ") or "unbekannt"
+        MS.Log("Fenster von außen verborgen: " .. MS.hideBy)
+    end
+    MS.SyncEsc()
+    MS.UpdateIcon()
+end
+
+-- Der Spieler schliesst das Fenster (Kreuz, Esc, Symbol, Befehl).
+function MS.CloseWindow(how)
+    if not (win and win:IsShown()) then return 0 end
+    local now, fresh = Clock(), 0
+    local c = conv[MS.current or ""]
+    for i = #(c and c.lines or {}), 1, -1 do
+        local l = c.lines[i]
+        if l.kind ~= "in" or not l.at or now - l.at > MS.GLANCE then break end
+        fresh = fresh + 1
+    end
+    if c and fresh > c.unread then c.unread = fresh end
+    MS.closedAt = now
+    MS.lockedSeen = MS.locked
+    if MS.copyMode then MS.SetCopyMode(false) end
+    MS.historyMode, MS.histSel = false, nil
+    MS.HideWindow()
+    MS.Log("Fenster vom Spieler geschlossen (" .. tostring(how) .. ")"
+        .. (fresh > 0 and (", " .. fresh .. " gerade erst angekommen: bleibt ungelesen") or ""))
+    -- Ohne Symbol saehe man die Zahl nicht: dann steht es im Chat.
+    if fresh > 0 and MS.Hiding() and not Get("icon") then
+        for i = #c.lines - fresh + 1, #c.lines do MS.ToChat(c, c.lines[i].text) end
+    end
+    -- Leere Gespraeche ("/w Name", dann doch nichts) raeumt das Schliessen weg.
+    for i = #order, 1, -1 do
+        local key = order[i]
+        local e = conv[key]
+        if e and #e.lines == 0 and not e.draft and key ~= MS.current then
+            conv[key] = nil
+            table.remove(order, i)
+        end
+    end
+    MS.UpdateIcon()
+    return fresh
+end
+
+function MS.ToChat(c, text)
+    if not c or type(text) ~= "string" then return end
+    print(WeintCodex.ColorText("accent", "[WeintCodex]") .. " Flüstern von " .. tostring(c.name or "?") .. ": " .. text)
+end
+
 function MS.Toggle()
     Build()
-    if win:IsShown() then win:Hide() else MS.Show() end
+    if win:IsShown() then MS.CloseWindow("Symbol oder Befehl") else MS.Show() end
 end
 
 --------------------------------------------------
@@ -1447,7 +1844,7 @@ function MS.OnCombat(start)
         if Get("combat") or not (win and win:IsShown()) then return end
         if MS.copyMode then MS.SetCopyMode(false) end
         MS.folded = MS.current or true
-        win:Hide()
+        MS.HideWindow()
         return
     end
     local key = MS.pending or MS.folded
@@ -1464,7 +1861,12 @@ local sendAt = -1e9
 function MS.Send(key, text)
     local c = conv[key]
     if not c or type(text) ~= "string" or text == "" then return false end
-    if c.bn then MS.ResolveBN(c) end
+    if c.bn and not MS.ResolveBN(c) then
+        -- Wer das ist, weiss gerade nur der andere: nie raten.
+        if input then input:SetText(text) end
+        MS.Note("Dieser Battle.net-Freund ist gerade nicht eindeutig zu finden – dein Text steht noch im Messenger. Schreibt er dir, geht es wieder.")
+        return false
+    end
     if not Get("direct") then return OpenGameReply(c, text) end
     -- 1.1.18.1: sperrt das Spiel den Chat fuer Addons gerade (Bosskampf,
     -- gewertete Instanz), gar nicht erst versuchen - der Text bleibt im Feld,
@@ -1634,10 +2036,19 @@ local function RestoreOne(charKey, store, mine)
         local key = keys[i]
         local s = store.conv[key]
         local ck = mine and key or (tostring(charKey) .. "|" .. tostring(key))
+        -- 1.1.32.1: die Nummer in "bn:7" gilt nur eine Sitzung - heute kann
+        -- 7 ein anderer Freund sein, und dessen Fluestern landete im
+        -- gespeicherten Gespraech. Darum ein eigener Schluessel.
+        if mine and type(s) == "table" and s.bn then
+            local k = 1
+            while conv["bnalt:" .. k] do k = k + 1 end
+            ck = "bnalt:" .. k
+        end
         if type(key) == "string" and type(s) == "table" and type(s.name) == "string" and not conv[ck] then
             local lines = MS.Prune(s.lines)
             if #lines > 0 then
-                conv[ck] = { key = ck, name = s.name, target = (not s.bn) and s.target or nil, bn = s.bn and true or false,
+                local stale = s.bn and MS.IsBNToken(s.name) or nil
+                conv[ck] = { key = ck, name = stale and MS.BN_UNKNOWN or s.name, stale = stale, target = (not s.bn) and s.target or nil, bn = s.bn and true or false,
                              tagHash = s.bn and type(s.tagHash) == "string" and s.tagHash or nil,
                              class = s.class, pinned = s.pinned and true or nil,
                              lines = lines, unread = 0, restored = true, char = charKey }
@@ -1663,6 +2074,17 @@ function MS.Restore(account, perChar)
     end
     -- Alt (6.30.43.0, je Charakter): einmal uebernehmen.
     if type(perChar) == "table" then n = n + RestoreOne(me, perChar, true) end
+    -- Neuestes zuerst - ueber alle Charaktere (1.1.32.1).
+    local function Last(key)
+        local c = conv[key]
+        local l = c and c.lines[#c.lines]
+        return l and l.t or 0
+    end
+    table.sort(order, function(a, b)
+        local ta, tb = Last(a), Last(b)
+        if ta ~= tb then return ta > tb end
+        return a < b
+    end)
     MS.restored = n
     return n
 end
@@ -1724,7 +2146,17 @@ end
 
 local function KeyFor(sender, bnID)
     if bnID then return "bn:" .. bnID end
-    return "w:" .. (MS.Short(sender) or sender)
+    local name = MS.Short(sender) or sender
+    local key = "w:" .. name
+    if conv[key] then return key end
+    -- 1.1.32.1: "/w anna" und "Anna" sind dieselbe Person - vorher standen
+    -- zwei Gespraeche in der Liste, eines davon leer.
+    local up = WeintCodex.Upper(name)
+    for k, c in pairs(conv) do
+        local old = not c.bn and k:match("^w:(.+)$")
+        if old and WeintCodex.Upper(old) == up then return k end
+    end
+    return key
 end
 
 local BN_EVENT = { CHAT_MSG_BN_WHISPER = true, CHAT_MSG_BN_WHISPER_INFORM = true }
@@ -1782,12 +2214,16 @@ function MS.OnWhisper(event, text, sender, guid, bnID)
     if not out then MS.lastIn = key end
     if not out and MS.Hiding() then MS.Ping() end
     local visible = win and win:IsShown()
-    if not out and not (visible and MS.current == key and c.unread == 0) then c.unread = c.unread + 1 end
+    -- 1.1.32.1: gelesen gilt nur, was wirklich zu sehen ist - nicht, wenn
+    -- gerade der Verlauf, "Markieren" oder eine aeltere Stelle offen ist.
+    if not out and not (MS.Watching(key) and c.unread == 0) then c.unread = c.unread + 1 end
+    if out and MS.current == key then MS._toBottom = true end
     if out and not visible and not Get("outgoing") then
         MS.UpdateIcon()
         return
     end
-    if not visible then MS.current = key end
+    -- Offen, aber ohne Gespraech ("Noch kein Gespraech"): dann dieses.
+    if not visible or not MS.Visible(conv[MS.current or ""]) then Current(key) end
     Pop(key)
     MS.Log(kindTxt .. ": erfasst, im Chat " .. (MS.Hiding() and "verborgen" or "auch zu sehen")
         .. ", Fenster " .. ((win and win:IsShown()) and "offen" or (MS.pending and "eingeklappt (Kampf)" or "zu")))
@@ -1841,7 +2277,32 @@ function MS.ShowStateLines()
     return out
 end
 
-function MS.CheckShown(key, text)
+-- 1.1.32.1: erst selbst beheben, dann melden. Gibt zurueck, was danach noch
+-- nicht stimmt (nil: jetzt zu sehen).
+function MS.Heal(key)
+    for _ = 1, 3 do
+        local p = MS.ShownProblem()
+        if not p then return nil end
+        if not win or not K.Bool(win:IsShown(), false) then
+            MS.Show(key, true)
+        elseif p:find("durchsichtig", 1, true) then
+            win:SetAlpha(1)
+        elseif p:find("winzig", 1, true) then
+            win:SetScale(1)
+            win:SetSize(MS.W, MS.H)
+        elseif p:find("außerhalb", 1, true) then
+            local ui = K.Profile and K.Profile()
+            if type(ui) == "table" and type(ui.positions) == "table" then ui.positions.messenger = nil end
+            K.ApplyPosition("messenger")
+        else
+            return p
+        end
+    end
+    return MS.ShownProblem()
+end
+
+-- at: wann die Nachricht kam (GetTime).
+function MS.CheckShown(key, text, at)
     if not (MS.Active() and MS.Hiding()) then return nil end
     -- Absichtlich zurueckgehalten (Kampf): das Symbol zeigt es, kein Fehler.
     if MS.pending or (K.InCombat() and not Get("combat")) then return nil end
@@ -1852,6 +2313,23 @@ function MS.CheckShown(key, text)
     local DL = WeintCodex.UIDialogue
     if DL and DL.win and K.Bool(DL.win:IsShown(), false) then return nil end
     local problem = MS.ShownProblem()
+    -- Seither selbst geschlossen: kein Fehler (MS.CloseWindow).
+    if problem and MS.closedAt and MS.closedAt >= (at or (Clock() - MS.SHOW_CHECK))
+        and not (win and K.Bool(win:IsShown(), false)) then
+        MS.stats.closedSoon = (MS.stats.closedSoon or 0) + 1
+        MS.Log("Prüfung: vom Spieler geschlossen – kein Fehler")
+        return nil
+    end
+    if problem then
+        local was = problem
+        problem = MS.Heal(key)
+        if not problem then
+            MS.stats.healed = (MS.stats.healed or 0) + 1
+            MS.stats.healedWhy = was
+            MS.Log("Prüfung: " .. was .. " – wieder geöffnet")
+            return nil
+        end
+    end
     MS.stats.shownOk = (MS.stats.shownOk or 0) + (problem and 0 or 1)
     MS.Log("Prüfung nach " .. MS.SHOW_CHECK .. " s: " .. (problem or "Fenster zu sehen"))
     if not problem then return nil end
@@ -1859,14 +2337,13 @@ function MS.CheckShown(key, text)
     MS.stats.notShownWhy = problem
     local c = conv[key or ""]
     -- Die Nachricht nicht verlieren: als eigene Zeile in den Chat.
-    if c and type(text) == "string" then
-        print(WeintCodex.ColorText("accent", "[WeintCodex]") .. " Flüstern von " .. tostring(c.name or "?") .. ": " .. text)
-    end
+    MS.ToChat(c, text)
     local ER = WeintCodex.UIErrors
     if ER and ER.Record and ER.Announce then
         local lines = { "Messenger: Flüstern im Chat verborgen, Fenster nicht zu sehen.",
             "Art: " .. ((c and c.bn) and "Battle.net" or "Spieler") .. " · Grund: " .. problem }
         for _, l in ipairs(MS.ShowStateLines()) do lines[#lines + 1] = l end
+        if MS.hideBy then lines[#lines + 1] = "Zuletzt von außen verborgen: " .. MS.hideBy end
         lines[#lines + 1] = "Protokoll (Sekunden seit dem Laden):"
         for _, l in ipairs(MS.LogLines(15)) do lines[#lines + 1] = "  " .. l end
         local ok, e = pcall(ER.Record, "lua", "Messenger: Flüstern nicht zu sehen (" .. problem .. ")", "", table.concat(lines, "\n"))
@@ -1878,7 +2355,8 @@ end
 function MS.WatchShown(key, text)
     local t = _G.C_Timer
     if type(t) == "table" and type(t.After) == "function" then
-        t.After(MS.SHOW_CHECK, function() MS.CheckShown(key, text) end)
+        local at = Clock()
+        t.After(MS.SHOW_CHECK, function() MS.CheckShown(key, text, at) end)
     end
 end
 
@@ -2024,7 +2502,9 @@ local lastEdit = setmetatable({}, { __mode = "k" })
 function MS.KeyForTarget(kind, target)
     if kind == "WHISPER" then
         local key = KeyFor(target)
-        MS.Ensure(key, MS.Short(target) or target, target, nil)
+        -- Getippt ("/w anna") nur fuer ein neues Gespraech: den richtigen
+        -- Namen kennt das bestehende schon.
+        if conv[key] then Touch(key) else MS.Ensure(key, MS.Short(target) or target, target, nil) end
         return key
     end
     for key, c in pairs(conv) do
@@ -2116,6 +2596,7 @@ function MS.OnReply(_, src)
     local key = MS.lastIn
     if not (key and conv[key]) then return end
     Touch(key)
+    conv[key].live = true      -- auch, wenn es aus der Liste genommen war
     -- Ausdruecklich gedrueckt: auch im Kampf auf, und gelesen.
     MS.Show(key)
     -- Erst im naechsten Bild (6.19.1.3, Beta-Test: "wenn ich r druecke,
@@ -2154,7 +2635,7 @@ function MS.OnChatEdit(eb)
     if win and win:IsShown() then
         MS.Select(key)
     else
-        MS.current = key
+        Current(key)
         -- 1.1.18.1 (Wunsch: "auch im Kampf"): selbst gefluestert heisst
         -- gewollt - auch im Kampf auf, nicht erst danach.
         if Fighting() then MS.Show(key) else Pop(key) end
@@ -2340,12 +2821,21 @@ function MS.KeyIsReply(key)
     return ok and K.Plain(action) == "REPLY"
 end
 
+-- Esc - oder die Taste, die der Spieler dem Spielmenue gegeben hat.
+function MS.KeyIsMenu(key)
+    if key == "ESCAPE" then return true end
+    if type(key) ~= "string" or type(_G.GetBindingAction) ~= "function" then return false end
+    local ok, action = pcall(_G.GetBindingAction, key)
+    return ok and K.Plain(action) == "TOGGLEGAMEMENU"
+end
+
 local keyWatch = CreateFrame("Frame", "WeintCodexReplyKeyWatch", UIParent)
 MS.keyWatch = keyWatch
 if keyWatch.EnableKeyboard then
     pcall(keyWatch.EnableKeyboard, keyWatch, true)
     if keyWatch.SetPropagateKeyboardInput then pcall(keyWatch.SetPropagateKeyboardInput, keyWatch, true) end
     keyWatch:SetScript("OnKeyDown", function(_, key)
+        if MS.KeyIsMenu(key) then MS.escAt = Clock() end
         -- Liegt R gerade auf unserem Knopf (MS.SyncReplyKey), antwortet der.
         if MS.KeyIsReply(key) then
             if not MS.replyKeys then MS.OnReply(nil, "key") end
@@ -2466,7 +2956,7 @@ local function Apply()
     if K.SetMoverEnabled and icon then K.SetMoverEnabled("messengerIcon", on and Get("icon")) end
     if not on then
         MS.pending, MS.folded = nil, nil
-        if win then win:Hide() end
+        MS.HideWindow()
     elseif win and win:IsShown() then
         MS.ApplyFont()
         MS.Redraw()
@@ -2494,6 +2984,9 @@ function MS.StatusLines()
     out[#out + 1] = string.format("Eingehend im Fenster gezeigt: %d · nicht zu sehen: %d%s · Battle.net ohne Namen: %d",
         MS.stats.shownOk or 0, MS.stats.notShown or 0,
         MS.stats.notShownWhy and (" (zuletzt: " .. MS.stats.notShownWhy .. ")") or "", MS.stats.bnNoName or 0)
+    out[#out + 1] = string.format("Offen geblieben, obwohl das Spiel alle Fenster schloss: %d · selbst wieder geöffnet: %d%s · gleich vom Spieler geschlossen: %d%s",
+        MS.stats.gameClose or 0, MS.stats.healed or 0, MS.stats.healedWhy and (" (" .. MS.stats.healedWhy .. ")") or "",
+        MS.stats.closedSoon or 0, MS.hideBy and (" · von außen verborgen: " .. MS.hideBy) or "")
     for _, l in ipairs(MS.ShowStateLines()) do out[#out + 1] = l end
     out[#out + 1] = "Gespräche dieser Sitzung: " .. #order .. (MS.locked > 0 and (" · " .. MS.locked .. " während einer Sperre nur im Chat") or "")
     -- Nur im Fenster: welcher Chatfilter des Spiels da ist (6.19.1.0).
@@ -2548,7 +3041,7 @@ local function BuildPage(B)
           { type = "color", label = "Eigener Text", key = "msgColorOut", disabled = off })
     B:Row({ type = "color", label = "„Du“", key = "msgColorMe", disabled = off,
             description = "Die Namen der anderen stehen in ihrer Klassenfarbe." })
-    B:Note("Fenster und Symbol lassen sich mit der Maus ziehen. Esc schließt das Fenster. Mausrad über der Liste blättert durch ältere Gespräche, × löscht ein Gespräch samt Verlauf.")
+    B:Note("Fenster und Symbol lassen sich mit der Maus ziehen. Esc schließt das Fenster. Mausrad über der Liste blättert durch ältere Gespräche. × nimmt ein Gespräch aus der Liste; unter „Verlauf“ löscht es das Gespräch ganz.")
 end
 MS.BuildPage = BuildPage
 
