@@ -22,6 +22,16 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.34.0",
+        date    = "23.12.2026",
+        notes   = {
+            "|cff7C6CFFAngenommene Wochenquests leuchten nicht mehr|r: „Gefragt: Seuchenaufzeichnungen“ war noch unbekannt und wurde darum weiter als annehmbar angezeigt. Jetzt steht sie mit ihren drei Bossen da, auch in der Übersicht und auf der Dungeonkarte.",
+            "|cff7C6CFFNur eine „Gefragt“-Quest je Woche|r: Solange nicht klar ist, welche dran ist, nennt die Seite die vier Möglichkeiten und nicht mehr jede als annehmbar.",
+            "|cff7C6CFF„Her mit dem Geld!“|r leuchtet erst, wenn du einen Undermine-Real hast. Vorher führt der Knopf zu den Bossen, die ihn fallen lassen.",
+            "|cff7C6CFFNeue Wochenquests erkennt die Seite selbst|r, sobald du sie annimmst.",
+        },
+    },
+    {
         version = "1.1.33.0",
         date    = "23.12.2026",
         notes   = {

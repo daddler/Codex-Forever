@@ -185,12 +185,12 @@ local function QuestRec(id)
     local QH = WeintCodex.UIQuestHelper
     return QH and QH.Quest and QH.Quest(id) or nil
 end
-function EG.QuestTitle(id)
+function EG.QuestTitle(id, fallback)
     local ql = _G.C_QuestLog
     local t = ql and Ask(ql.GetTitleForQuestID, id)
     if type(t) == "string" and t ~= "" then return t end
     local r = QuestRec(id)
-    return r and r[1] or ("Quest " .. id)
+    return r and r[1] or fallback or ("Quest " .. id)
 end
 local function Side()
     local f = Faction()
@@ -937,14 +937,16 @@ function EG.NoteWeekDone(id)
 end
 function EG.IsWeeklyId(id)
     for _, w in ipairs(WeintCodex.Weeklies or {}) do
-        for _, q in ipairs(w.quests or {}) do if q.id == id then return true end end
+        local WS = WeintCodex.WeeklyShare
+        for _, q in ipairs(WS and WS.QuestsOf(w) or w.quests or {}) do if q.id == id then return true end end
     end
     return false
 end
 -- Wann ist die laufende Woche angebrochen? (fuer "neue ID seit ...")
 function EG.WeekStartedAt()
     local wend = EG.WeekEnd()
-    return wend and (wend - 7 * 86400) or nil
+    -- Auf die Minute: die Restzeit ist abgerundet, sonst stand da "04:59".
+    return wend and (math.floor((wend + 30) / 60) * 60 - 7 * 86400) or nil
 end
 
 -- Stand einer Quest diese Woche: "done", "log", "open" oder "new" (wieder
@@ -969,24 +971,28 @@ function EG.WeekState(id)
     return nil
 end
 
--- { { entry, quests = { { id, name, state, targets = { {item, bosses} } } }, map, x, y, who, place } }
+-- { { entry, quests = { { id, name, state, targets = { {item, bosses} } } }, map, x, y, who, place, phase } }
+-- phase (1.1.34.0) gilt fuer die ganze Reihe und an jeder Stelle: "log", "done",
+-- "wait" (Kosten nicht in der Tasche), "new", "open" oder nil = unbekannt.
 function EG.Weeklies()
     local out = {}
+    if WeintCodex.WeeklyShare then WeintCodex.WeeklyShare.ReadLog() end
     local AT, Q = WeintCodex.UIAttunements, WeintCodex.QuestDBData
     for _, w in ipairs(WeintCodex.Weeklies or {}) do
         local map, x, y, who
         if AT and AT.GiverPlace then map, x, y, who = AT.GiverPlace(w.giver) end
         local e = { entry = w, quests = {}, map = map, x = x, y = y, who = who,
                     place = map and ((EG.MapName(map) or ("Karte " .. map)) .. string.format(" (%.1f, %.1f)", x * 100, y * 100)) or nil }
-        for _, qd in ipairs(w.quests) do
+        local done = {}
+        for _, qd in ipairs(WeintCodex.WeeklyShare and WeintCodex.WeeklyShare.QuestsOf(w) or w.quests) do
             local id = qd.id
             local rec = Q and Q.q and Q.q[id]
-            local q = { id = id, goal = qd.goal, name = EG.QuestTitle(id), state = EG.WeekState(id), targets = {} }
+            local q = { id = id, goal = qd.goal, name = EG.QuestTitle(id, qd.name), state = EG.WeekState(id), targets = {} }
             for item in tostring(rec and QField(rec, 12) or ""):gmatch("%d+") do
                 q.targets[#q.targets + 1] = { item = tonumber(item), bosses = EG.ItemBosses(tonumber(item)) }
             end
             if q.state == "log" then e.active = q end
-            if q.state == "done" and not e.active then e.active = q end
+            if q.state == "done" then done[#done + 1] = q end
             if q.state == "new" then e.renewed = true end
             if q.state == nil then e.unknown = true end
             e.quests[#e.quests + 1] = q
@@ -997,11 +1003,19 @@ function EG.Weeklies()
             local qid, from = WS.Current(w.giver)
             for _, q in ipairs(e.quests) do if q.id == qid then e.current, e.currentFrom = q, from end end
         end
+        -- Meldet der Client mehrere der Reihe als erledigt, ist nicht bekannt,
+        -- welche es war - dann steht kein Name da.
+        if not e.active and #done > 0 then
+            e.active, e.vague = done[1], #done > 1
+            for _, q in ipairs(done) do if q == e.current then e.active, e.vague = q, false end end
+        end
         if w.cost then
             local ci = _G.C_Item
             local n = Ask((ci and ci.GetItemCount) or _G.GetItemCount, w.cost, true)
             e.have = type(n) == "number" and n or nil
         end
+        e.phase = (e.active and e.active.state) or (e.have == 0 and "wait") or (e.renewed and "new")
+            or ((e.current or not e.unknown) and "open") or nil
         out[#out + 1] = e
     end
     return out
@@ -1104,15 +1118,18 @@ function EG.Lines(cat)
     elseif cat == "week" then
         for wi, e in ipairs(EG.Weeklies()) do
             local w, a = e.entry, e.active
-            local st, sub
-            if a and a.state == "log" then st, sub = "log", "im Questlog: " .. a.name
-            elseif a then st, sub = "done", "diese Woche erledigt: " .. a.name
-            elseif e.renewed then st, sub = "new", "Neue ID – wieder annehmbar" .. (EG.WeekStartedAt() and _G.date
-                and (" (seit " .. _G.date("%d.%m. %H:%M", EG.WeekStartedAt()) .. ")") or "")
-            elseif e.current then st, sub = "open", "diese Woche: " .. e.current.name .. (e.currentFrom and (" (laut " .. e.currentFrom .. ")") or "")
-            elseif e.unknown then st, sub = nil, "Stand unbekannt"
-            elseif w.pick == "one" then st, sub = "open", "diese Woche eine von " .. #e.quests .. " – welche, zeigt der Geber"
-            else st, sub = "open", "offen" end
+            local st, sub = e.phase, nil
+            local pick = "eine von " .. #e.quests .. ", der Geber zeigt, welche"
+            if st == "log" then sub = "im Questlog: " .. a.name
+            elseif st == "done" then sub = "diese Woche erledigt" .. (e.vague and "" or (": " .. a.name))
+            elseif st == "wait" then sub = "erst mit einem Undermine-Real"
+            elseif st == "new" then
+                sub = "Neue ID – " .. ((e.current and "diese Woche dran: " .. e.current.name) or (w.pick == "one" and pick) or "wieder annehmbar")
+                    .. (EG.WeekStartedAt() and _G.date and (" (seit " .. _G.date("%d.%m. %H:%M", EG.WeekStartedAt()) .. ")") or "")
+            elseif e.current then sub = "diese Woche: " .. e.current.name .. (e.currentFrom and (" (laut " .. e.currentFrom .. ")") or "")
+            elseif st == nil then sub = "Stand unbekannt"
+            elseif w.pick == "one" then sub = "diese Woche " .. pick
+            else sub = "offen" end
             -- Fuer die Seite: Stand und Aufgabe in eigenen Zeilen, der Titel
             -- nicht doppelt ("Gefragt: Relikte" unter "Gefragt").
             local function Short(q)
@@ -1120,7 +1137,8 @@ function EG.Lines(cat)
                 return (q.name:sub(1, #pre) == pre) and q.name:sub(#pre + 1) or q.name
             end
             local status = (st == "log" and "Im Questlog: " .. Short(a)) or (st == "done" and "Diese Woche erledigt")
-                or (st == "new" and sub) or (e.current and "Diese Woche dran: " .. Short(e.current) .. (e.currentFrom and (" (laut " .. e.currentFrom .. ")") or ""))
+                or (st == "wait" and "Erst mit einem Undermine-Real – du hast keinen")
+                or (st == "new" and not e.current and sub) or (e.current and "Diese Woche dran: " .. Short(e.current) .. (e.currentFrom and (" (laut " .. e.currentFrom .. ")") or ""))
                 or (st == nil and "Stand unbekannt") or (w.pick == "one" and ("Eine von " .. #e.quests .. " – welche, zeigt der Geber")) or "Offen"
             if w.cost then
                 sub = sub .. " · " .. (e.have and (e.have .. " Real in der Tasche") or "Real: ?")
@@ -1131,16 +1149,17 @@ function EG.Lines(cat)
             if w.kind or todo then sub = (w.kind and (w.kind .. " · ") or "") .. sub .. (todo and (" · " .. todo) or "") end
             local where = (e.who or "?") .. (e.place and (", " .. e.place) or "")
             local value = (st == "done" and "erledigt") or (st == "log" and "im Questlog") or (st == "new" and "wieder da")
-                or (st == "open" and "offen") or "?"
+                or (st == "wait" and "kein Real") or (st == "open" and "offen") or "?"
             out[#out + 1] = { key = "week:" .. wi, title = w.title, tag = w.kind, status = status, value = value,
                 state = st and st == "done",
-                task = ((e.active or e.current) and todo) or ("Geber: " .. where),
-                have = (w.cost and st ~= "done") and ((e.have or "?") .. (e.have == 1 and " Real" or " Reals") .. " in der Tasche") or nil,
+                task = (st == "wait" and "Einmal am Tag von jedem der 56 Dungeonbosse") or ((e.active or e.current) and todo) or ("Geber: " .. where),
+                have = (w.cost and st ~= "done" and st ~= "wait") and ((e.have or "?") .. (e.have == 1 and " Real" or " Reals") .. " in der Tasche") or nil,
                 name = w.title .. " – " .. (e.who or "?") .. (e.place and (", " .. e.place) or ""),
-                sub = sub, color = (st == "done" and "success") or ((st == "log" or st == "new") and "accent") or (st == nil and "textMuted") or "textNormal",
+                sub = sub, color = (st == "done" and "success") or ((st == "log" or st == "new") and "accent") or ((st == nil or st == "wait") and "textMuted") or "textNormal",
                 pulse = st == "new" or nil,
                 week = e, why = w.note,
-                go = (st ~= "done" and e.map) and { text = (st == "log") and "Pfeil zur Quest" or "Pfeil zum Geber", fn = function()
+                go = (st == "wait" and { text = "Zu den Reals", fn = function() EG.cat, EG.sel = "reals", nil EG.Show() end })
+                    or (st ~= "done" and e.map) and { text = (st == "log") and "Pfeil zur Quest" or "Pfeil zum Geber", fn = function()
                     local AT = WeintCodex.UIAttunements
                     local ids = {}
                     for _, q in ipairs(e.quests or {}) do ids[#ids + 1] = q.id end
@@ -1348,10 +1367,37 @@ function EG.Inspector(line)
         -- Ist bekannt, welche dran ist, steht nur sie da; die anderen als Namen.
         local only = e.active or e.current
         local rest = {}
-        for _, q in ipairs(e.quests) do if only and q ~= only then rest[#rest + 1] = q.name end end
-        for _, q in ipairs(only and { only } or e.quests) do
+        if e.vague then
+            blocks[#blocks + 1] = { type = "text", text = "Für diese Woche ist die Reihe erledigt." }
+        end
+        for _, q in ipairs(e.quests) do if only and not e.vague and q ~= only then rest[#rest + 1] = q.name end end
+        -- 1.1.34.0 (Spieler: "es werden irgendwie mehrere Weeklys angezeigt,
+        -- aber ich finde nur eine"): ist offen, welche dran ist, stehen sie als
+        -- Moeglichkeiten da - nicht jede fuer sich als "wieder annehmbar".
+        local choice = not only and e.entry.pick == "one" and #e.quests > 1
+        if choice then
+            blocks[#blocks + 1] = { type = "text", text = WeintCodex.ColorText("textBright", "Nur eine davon gibt es diese Woche:")
+                .. "\nSprich den Geber an, dann steht hier nur noch die richtige." }
+            local plain = {}
+            for _, q in ipairs(e.quests) do
+                local pre = e.entry.title .. ": "
+                local short = (q.name:sub(1, #pre) == pre) and q.name:sub(#pre + 1) or q.name
+                local items = {}
+                for _, t in ipairs(q.targets) do
+                    local b = t.bosses[1]
+                    local d = b and EG.DungeonById(b.dungeon)
+                    items[#items + 1] = { label = b and b.boss or (ItemName(t.item) or ("Gegenstand " .. t.item)),
+                        value = b and (d and EG.DungeonName(d) or b.dungeon) or "?" }
+                end
+                if #items > 0 then blocks[#blocks + 1] = { type = "list", title = short, items = items }
+                else plain[#plain + 1] = short .. " – " .. (q.goal or "Ziel noch von niemandem gesammelt.") end
+            end
+            if #plain > 0 then blocks[#blocks + 1] = { type = "text", text = table.concat(plain, "\n") } end
+        end
+        for _, q in ipairs((choice or e.vague) and {} or only and { only } or e.quests) do
             local st = (q.state == "done" and "erledigt") or (q.state == "log" and "im Questlog") or (q.state == "open" and "offen")
                 or (q.state == "new" and "neue ID – wieder annehmbar") or "?"
+            if e.phase == "wait" then st = "erst mit einem Undermine-Real" end
             if q == e.current and q.state ~= "done" and q.state ~= "log" then st = "diese Woche dran" end
             local text = WeintCodex.ColorText((q == e.active or q == e.current) and "accent" or "textBright", q.name) .. " – " .. st
                 .. "\n" .. (q.goal or "Ziel noch von niemandem gesammelt.")
@@ -1533,7 +1579,23 @@ do
         pending = true
         t.After(delay or 2, function() pending = false pcall(AT.Snapshot) end)
     end
+    -- 1.1.34.0: angenommen, abgebrochen, abgegeben - die offene Seite zeigt
+    -- es gleich, nicht erst beim naechsten Oeffnen.
+    pcall(ev.RegisterEvent, ev, "QUEST_ACCEPTED")
+    pcall(ev.RegisterEvent, ev, "QUEST_REMOVED")
+    local drawing = false
+    function EG.RedrawSoon()
+        local t = _G.C_Timer
+        if drawing or not (t and t.After and EG.IsOpen()) then return end
+        drawing = true
+        t.After(0.5, function()
+            drawing = false
+            if EG.IsOpen() then EG.Show(true) end
+        end)
+    end
     ev:SetScript("OnEvent", function(_, event, qid)
+        if event:sub(1, 6) == "QUEST_" then EG.RedrawSoon() end
+        if event == "QUEST_ACCEPTED" or event == "QUEST_REMOVED" then return end
         if event == "PLAYER_LOGIN" then EG.SnapshotSoon(8) return end
         if event == "PLAYER_LEVEL_UP" then EG.SnapshotSoon(2) return end
         qid = Plain(qid)
@@ -1548,7 +1610,7 @@ function EG.RenewedWeeklies()
     local out = {}
     local ok, list = pcall(EG.Weeklies)
     for _, e in ipairs(ok and list or {}) do
-        if e.renewed and not (e.active and e.active.state == "log") then out[#out + 1] = e.entry.title end
+        if e.phase == "new" then out[#out + 1] = e.entry.title end
     end
     return out
 end

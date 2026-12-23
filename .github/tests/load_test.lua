@@ -15146,6 +15146,84 @@ do
     Check(ok, "Wochenquest: neue ID wieder annehmbar, PvE/PvP, Knopf pulsiert" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.34.0: angenommene Wochenquest, nur eine der Reihe, ohne Real nichts (Bild).
+do
+    local EG, WS = WeintCodex.Endgame, WeintCodex.WeeklyShare
+    local ok, err = pcall(function()
+        local oQL, oDT, oCI = _G.C_QuestLog, _G.C_DateAndTime, _G.C_Item
+        local log, flagged, reals = {}, {}, 0
+        _G.C_DateAndTime = { GetSecondsUntilWeeklyReset = function() return 3 * 86400 end }
+        _G.C_Item = { GetItemCount = function() return reals end }
+        _G.C_QuestLog = { IsQuestFlaggedCompleted = function(id) return flagged[id] == true end,
+            GetLogIndexForQuestID = function(id) for i, q in ipairs(log) do if q.questID == id then return i end end end,
+            GetNumQuestLogEntries = function() return #log end, GetInfo = function(i) return log[i] end }
+        local st = EG.WeekStore()
+        for _, id in ipairs({ 83934, 96075, 96076, 96088 }) do st[id] = os.time() - 10 end
+        local function Line(title) for _, l in ipairs(EG.Lines("week")) do if l.title == title then return l end end end
+        local function Renewed() return table.concat(EG.RenewedWeeklies(), ",") end
+        local function Text(l)
+            local t = {}
+            for _, b in ipairs(EG.Inspector(l)) do
+                t[#t + 1] = b.text or b.title or ""
+                for _, it in ipairs(b.items or {}) do t[#t + 1] = it.label .. "|" .. (it.value or "") end
+            end
+            return table.concat(t, "\n")
+        end
+        -- Neue ID, nichts angenommen: eine von vieren, nicht vier Angebote.
+        local g = Line("Gefragt")
+        assert(g.pulse and g.status:find("eine von 4", 1, true), "neue ID: " .. g.status)
+        local _, times = Text(g):gsub("wieder annehmbar", "")
+        assert(times == 0 and Text(g):find("Nur eine davon", 1, true), "jede Moeglichkeit einzeln angeboten")
+        assert(Text(g):find("Balnazzar|Stratholme", 1, true) and Text(g):find("Baron Totenschwur|Stratholme", 1, true)
+            and Text(g):find("Dunkelmeister Gandling|Scholomance", 1, true), "Bosse der Seuchenaufzeichnungen fehlen")
+        assert(Renewed() == "Gefragt", "ohne Real nichts anzunehmen: " .. Renewed())
+        local m = Line("Her mit dem Geld!")
+        assert(not m.pulse and m.value == "kein Real" and m.go.text == "Zu den Reals", "ohne Real leuchtet die Quest")
+        reals = 1
+        assert(Line("Her mit dem Geld!").pulse, "mit Real wieder annehmbar")
+        reals = 0
+        -- Angenommen: leuchtet nirgends mehr, nur sie steht da.
+        log[1] = { questID = 96087, title = "Gefragt: Seuchenaufzeichnungen" }
+        g = Line("Gefragt")
+        assert(not g.pulse and g.status == "Im Questlog: Seuchenaufzeichnungen" and g.go.text == "Pfeil zur Quest", "angenommen: " .. g.status)
+        assert(Renewed() == "", "Uebersicht bietet die angenommene an")
+        assert(Text(g):find("In anderen Wochen", 1, true) and not Text(g):find("Nur eine davon", 1, true), "Einzelheiten der angenommenen")
+        -- Abgegeben, die anderen gelten noch als "neu": erledigt.
+        log[1], flagged[96087] = nil, true
+        EG.NoteWeekDone(96087)
+        g = Line("Gefragt")
+        assert(g.state == true and Renewed() == "", "abgegeben, trotzdem offen")
+        flagged[96075], st[96075] = true, nil
+        g = Line("Gefragt")
+        assert(g.state == true and not g.sub:find("Blackrock", 1, true) and not g.sub:find("Seuchen", 1, true), "Name geraten: " .. g.sub)
+        flagged, st[96087], st[96075] = {}, nil, nil
+        -- Eine Quest der Reihe, die niemand kennt.
+        log[1] = { questID = 99999, title = "Gefragt: Etwas Neues" }
+        log[2] = { questID = 99998, title = "Gefragt etwas anderes" }
+        g = Line("Gefragt")
+        assert(g.status == "Im Questlog: Etwas Neues" and not g.pulse, "unbekannte Quest der Reihe: " .. g.status)
+        assert(WS.Index()[227853][99999] and EG.IsWeeklyId(99999) and not EG.IsWeeklyId(99998), "nicht gemerkt")
+        assert(#EG.Inspector(g) > 2, "Einzelheiten ohne Ziele")
+        WeintCodex.SavedData.weeklyExtra = nil
+        assert(WS.Learn(99997, "Gefragt: X") and WS.Index()[227853][99997] and not WS.Learn(99997, "Gefragt: X"), "Lernen")
+        WeintCodex.SavedData.weeklyExtra = nil
+        assert(WS.Learn(99996, "Gefragt: Y")) WeintCodex.SavedData.weeklyExtra = nil
+        -- Nachtrag in der Questdatenbank, beide Richtungen, nur einmal.
+        local Q = WeintCodex.QuestDBData
+        assert(WS.MergeFacts() == 0 and Q.q[96087] and Q.i[272025] == "10812,10813\t", "Nachtrag")
+        assert(Q.q[96075]:find("96076,96088,96087\t0", 1, true) and Q.q[96087]:find("96088,96075,96076\t0", 1, true), "schliesst nicht aus: " .. Q.q[96075])
+        local _, a = Q.q[96087]:gsub("\t", "") local _, b = Q.q[96088]:gsub("\t", "")
+        assert(a == b, "Felder verrutscht")
+        local seen = false
+        for _, r in ipairs(WeintCodex.DungeonBossQuests.stratholme.baron_rivendare) do if r[1] == 96087 then seen = true end end
+        assert(seen, "Boss ohne die Wochenquest")
+        for _, id in ipairs({ 83934, 96075, 96076, 96088, 96087 }) do st[id] = nil end
+        WeintCodex.SavedData.weeklyNow = nil
+        _G.C_QuestLog, _G.C_DateAndTime, _G.C_Item = oQL, oDT, oCI
+    end)
+    Check(ok, "Wochenquest: angenommen leuchtet nicht, nur eine der Reihe, ohne Real nichts, Unbekanntes gelernt" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.1.0.3: Messenger - anheften, Gilde/Gruppe, Schnellaktionen, Tagestrenner.
 do
     local MS = WeintCodex.UIMessenger

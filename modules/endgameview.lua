@@ -780,5 +780,10 @@ function EG.Show(keepScroll)
     if not ok then error(err, 0) end
 end
 
+-- Steht die Seite gerade auf dem Schirm?
+function EG.IsOpen()
+    return page ~= nil and (page.IsVisible and page:IsVisible() or false) and true or false
+end
+
 -- /wcui speicher: interne Tabellen dieser Datei.
 WeintCodex.Hold("modules/endgameview.lua", function() return { rows = rows, heroes = heroes } end)

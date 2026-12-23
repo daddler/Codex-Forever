@@ -9,6 +9,20 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.34.0] – 2026-12-23
+
+### Behoben
+- **Angenommene Wochenquest leuchtete weiter als annehmbar** (Bild: „Die Quest habe ich angenommen, aber weiterhin leuchtet in Codex auf …“, `modules/endgame.lua`). 96087 „Gefragt: Seuchenaufzeichnungen“ fehlte in `data/weeklies.lua` und in der erzeugten Questdatenbank. Nachgetragen mit Gegenständen (272023–272025) und Bossen; `WS.MergeFacts` ergänzt damit Questdatenbank, Dungeonkarte und den gegenseitigen Ausschluss der Reihe, ohne erzeugte Dateien anzufassen.
+- **„Mehrere Weeklys angezeigt, aber ich finde nur eine“**: Jede Möglichkeit der Reihe stand einzeln als „neue ID – wieder annehmbar“. Der Stand gilt jetzt für die ganze Reihe (`phase` in `EG.Weeklies`), auch in der Übersicht.
+- „Her mit dem Geld!“ leuchtet ohne Undermine-Real nicht mehr (`phase = "wait"`); der Knopf führt zur Rubrik „Reals“.
+- Meldet der Client mehrere Quests einer Reihe als erledigt, nennt die Seite keine davon beim Namen.
+- „neue ID seit 04:59“ ist jetzt auf die Minute gerundet.
+
+### Neu
+- Unbekannte Quests einer Reihe lernt WeintCodex aus Questlog und Gespräch mit dem Geber (`WS.Learn`, `SavedData.weeklyExtra`).
+- Die offene Seite zeichnet sich nach Annehmen, Abbrechen und Abgeben neu.
+- „Feld der Ehre“ kennt auch Woche 5 und 6 (Ziele unbekannt).
+
 ## [1.1.33.0] – 2026-12-23
 
 ### Neu

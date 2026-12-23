@@ -58,15 +58,129 @@ function WS.ResetAt()
     return Now() + math.floor(s)
 end
 
--- Die Reihen je Geber: giver -> { [quest] = true } (nur Reihen mit pick "one").
+--------------------------------------------------
+-- Was die erzeugte Questdatenbank noch nicht kennt (1.1.34.0)
+--------------------------------------------------
+-- Traegt fehlende Wochenquests nach, damit auch Karte, Questhilfe und
+-- Dungeonkarte sie zeigen. Kennt die Datenbank die Quest, bleibt sie, wie sie ist.
+function WS.MergeFacts()
+    local Q, BQ = WeintCodex.QuestDBData, WeintCodex.DungeonBossQuests
+    if not (Q and Q.q) then return 0 end
+    local n = 0
+    for id, f in pairs(WeintCodex.WeeklyQuestFacts or {}) do
+        local like = Q.q[f.like]
+        if not Q.q[id] and like then
+            local c = {}
+            for v in (like .. "\t"):gmatch("([^\t]*)\t") do c[#c + 1] = v end
+            local items = {}
+            for _, it in ipairs(f.items) do
+                items[#items + 1] = tostring(it[1])
+                if Q.i and not Q.i[it[1]] then Q.i[it[1]] = table.concat(it, ",", 4) .. "\t" end
+                if Q.qi and not Q.qi[it[1]] then Q.qi[it[1]] = tostring(id) end
+                local list = BQ and BQ[it[2]]
+                if list then
+                    list[it[3]] = list[it[3]] or {}
+                    table.insert(list[it[3]], { id, "i", it[1], "", 0, tonumber(c[3]) or 60 })
+                end
+            end
+            -- Feld 15: schliesst aus. Beide Richtungen, sonst bietet die Karte
+            -- die Geschwister weiter an, waehrend diese im Questlog steht.
+            local others = { tostring(f.like) }
+            for v in c[15]:gmatch("%d+") do others[#others + 1] = v end
+            c[1], c[12], c[15] = f.name, table.concat(items, ","), table.concat(others, ",")
+            Q.q[id] = table.concat(c, "\t")
+            for _, o in ipairs(others) do
+                o = tonumber(o)
+                local rec, i = Q.q[o], 0
+                if rec then
+                    Q.q[o] = ((rec .. "\t"):gsub("([^\t]*)\t", function(v)
+                        i = i + 1
+                        if i == 15 then v = (v ~= "" and (v .. ",") or "") .. id end
+                        return v .. "\t"
+                    end)):sub(1, -2)
+                end
+            end
+            if type(Q.rq) == "string" then Q.rq = Q.rq .. "," .. id end
+            n = n + 1
+        end
+    end
+    return n
+end
+WS.merged = WS.MergeFacts()
+
+--------------------------------------------------
+-- Quests einer Reihe, auch solche, die noch niemand gesammelt hat
+--------------------------------------------------
+-- 1.1.34.0: "Gefragt: Seuchenaufzeichnungen" stand im Questlog, WeintCodex
+-- kannte die Nummer nicht und bot die Reihe weiter als offen an. Eine
+-- unbekannte Quest mit dem Namen der Reihe ("Gefragt: ...") - beim Geber oder
+-- im Questlog - merkt sich WeintCodex darum selbst: SavedData.weeklyExtra
+-- [Reihe][Quest] = Name. Gesendet werden sie wie bekannte; angenommen nur, was
+-- man selbst kennt.
+function WS.Series(name)
+    if type(name) ~= "string" then return nil end
+    for _, w in ipairs(WeintCodex.Weeklies or {}) do
+        local pre = w.title .. ": "
+        if w.pick == "one" and name:sub(1, #pre) == pre then return w end
+    end
+    return nil
+end
+
+local function Extra(w)
+    local sd = SD()
+    local x = sd and sd.weeklyExtra
+    return type(x) == "table" and x[w.title] or nil
+end
+
+-- { { id, goal, name }, ... }: der Bestand, dahinter die selbst gesehenen.
+function WS.QuestsOf(w)
+    local x = Extra(w)
+    if not x then return w.quests end
+    local out, known, ids = {}, {}, {}
+    for _, q in ipairs(w.quests) do out[#out + 1], known[q.id] = q, true end
+    for id in pairs(x) do if not known[id] then ids[#ids + 1] = id end end
+    table.sort(ids)
+    for _, id in ipairs(ids) do out[#out + 1] = { id = id, name = x[id] } end
+    return out
+end
+
 local index
+-- Merkt sich eine Quest der Reihe, die im Bestand fehlt. true, wenn neu.
+function WS.Learn(id, name)
+    local w = type(id) == "number" and WS.Series(name)
+    if not w then return false end
+    for _, q in ipairs(WS.QuestsOf(w)) do if q.id == id then return false end end
+    local sd = SD()
+    if not sd then return false end
+    if type(sd.weeklyExtra) ~= "table" then sd.weeklyExtra = {} end
+    sd.weeklyExtra[w.title] = sd.weeklyExtra[w.title] or {}
+    sd.weeklyExtra[w.title][id] = name
+    index = nil
+    return true
+end
+
+-- Das Questlog nach unbekannten Quests der Reihen durchsehen.
+function WS.ReadLog()
+    local ql = _G.C_QuestLog
+    if not (ql and ql.GetNumQuestLogEntries and ql.GetInfo) then return end
+    local ok, n = pcall(ql.GetNumQuestLogEntries)
+    n = ok and Plain(n) or nil
+    for i = 1, type(n) == "number" and n or 0 do
+        local ok2, info = pcall(ql.GetInfo, i)
+        if ok2 and type(info) == "table" and not Plain(info.isHeader) then
+            WS.Learn(Plain(info.questID), Plain(info.title))
+        end
+    end
+end
+
+-- Die Reihen je Geber: giver -> { [quest] = true } (nur Reihen mit pick "one").
 function WS.Index()
     if index then return index end
     index = {}
     for _, w in ipairs(WeintCodex.Weeklies or {}) do
         if w.pick == "one" then
             local t = index[w.giver] or {}
-            for _, q in ipairs(w.quests) do t[q.id] = true end
+            for _, q in ipairs(WS.QuestsOf(w)) do t[q.id] = true end
             index[w.giver] = t
         end
     end
@@ -147,14 +261,20 @@ function WS.ReadGossip(event)
                 if ok and type(t) == "table" then
                     for _, q in ipairs(t) do
                         local id = type(q) == "table" and Plain(q.questID)
-                        if type(id) == "number" then idsBuf[#idsBuf + 1] = id end
+                        if type(id) == "number" then
+                            idsBuf[#idsBuf + 1] = id
+                            WS.Learn(id, Plain(q.title))
+                        end
                     end
                 end
             end
         end
     elseif event == "QUEST_DETAIL" or event == "QUEST_PROGRESS" or event == "QUEST_COMPLETE" then
         local id = _G.GetQuestID and Plain(_G.GetQuestID())
-        if type(id) == "number" then idsBuf[1] = id end
+        if type(id) == "number" then
+            idsBuf[1] = id
+            WS.Learn(id, _G.GetTitleText and Plain(_G.GetTitleText()))
+        end
     elseif event == "QUEST_GREETING" then
         local n = _G.GetNumAvailableQuests and Plain(_G.GetNumAvailableQuests()) or 0
         local fn = _G.GetAvailableQuestInfo
