@@ -44,6 +44,19 @@ import os
 import re
 import sys
 
+# 1.1.35.0: deutsche Namen der Ebenen aus den Datentabellen des Live-Clients
+# (AreaTable/WMOAreaTable, Build 1.60.1.71619, deDE gegen enUS). Was hier fehlt,
+# bleibt englisch stehen - nie selbst uebersetzt.
+DE = {
+    "Hyjal Summit": "Hyjalgipfel",
+    "The Undergrove": "Das Unterholz",
+    "Emerald Antechamber": "Die Smaragdgrüne Vorkammer",
+    "Dreambound Pinnacle": "Die Traumgebundene Spitze",
+    "The Barrow Deeps": "Die Tiefengrabhügel",
+    "Vor'danaar Prison": "Das Vor'danaargefängnis",
+    "The Shadow Expanse": "Die Schattenweite",
+}
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "data", "raidmaps.lua")
 DRAWN_DIR = os.path.join(ROOT, "media", "dungeonmaps")
@@ -286,14 +299,14 @@ def main():
     out.append('    SOURCE = { kind = "community", label = "Kartenkacheln des Spiels, von Spielern zusammengestellt" },')
     out.append("    MAPS = {")
     for inst, iname, floors in maps:
-        out.append("        [%d] = { name = %s, raid = true, floors = {" % (inst, lua_str(iname)))
+        out.append("        [%d] = { name = %s, raid = true, floors = {" % (inst, lua_str(DE.get(iname, iname))))
         for fname, w, h, flip, place, _, dkey in floors:
             if dkey:
                 out.append('            { name = %s, files = { PATH .. "%s_a", PATH .. "%s_b" }, h = %d, credit = %s },' % (
-                    lua_str(fname or iname), dkey, dkey, h, lua_str(CREDIT_DRAWN)))
+                    lua_str(DE.get(fname or iname, fname or iname)), dkey, dkey, h, lua_str(CREDIT_DRAWN)))
                 continue
             head = "            { name = %s, w = %d, h = %d%s, credit = %s, place = {" % (
-                lua_str(fname or iname), w, h, ", flip = true" if flip else "", lua_str(CREDIT_TILES))
+                lua_str(DE.get(fname or iname, fname or iname)), w, h, ", flip = true" if flip else "", lua_str(CREDIT_TILES))
             out.append(head)
             for fid, x, y, tw, th in place:
                 out.append("                { %d, %d, %d, %d, %d }," % (fid, x, y, tw, th))

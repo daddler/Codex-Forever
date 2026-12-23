@@ -133,7 +133,7 @@ internet; any further outward message needs the same explicit request.
   it *does* carry the encounter lists for Barrow Deeps and Hyjal
   Summit – since 1.1.2.0 (raids live 09.12.2026) for all three raids,
   Onyxias Hort included, as `community` (`S.LIVE_RAIDS`, with `npc`,
-  `encounter`, `abilities`, `was` = beta name; order still the beta's). Since 5.2.0.0 `data/sources.lua` is the **one** place that
+  `encounter`, `abilities`, `was` = beta name; since 1.1.35.0 `name` is the live client's German name, `en` the English one, order the client's `OrderIndex` – compare via `RaidData.IsNamed`/`Find`/`FindBoss`, never `==`). Since 5.2.0.0 `data/sources.lua` is the **one** place that
   defines what a source is, for raids and dungeons alike, with five
   kinds in decreasing firmness: `release`, `announced`, `beta`,
   `community`, `classic`. **Only `release` counts as confirmed**;

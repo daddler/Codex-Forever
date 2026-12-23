@@ -528,7 +528,7 @@ WeintCodex_Dungeons = {
 
         theme    = "Furbolgstadt hinter dem Tor im Norden Azsharas, von "
                 .. "Verderbnis bedroht. Ihre Tunnel führen weiter zu den "
-                .. "Barrow Deeps.",
+                .. "Tiefengrabhügeln.",
         mapArt   = false,
 
         -- BIS 1.0.6.0 UMSTRITTEN UND LEER: eine kursierende Liste nannte

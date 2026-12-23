@@ -605,7 +605,7 @@ function DM.LootOf(dungeon, boss)
     local out = {}
     local n = LB.FindInstance(r.lootKey)
     for _, e in ipairs(n and LB.Bosses(n) or {}) do
-        if b and ((e.npc and e.npc == b.npc) or e.name == b.name) then
+        if b and ((e.npc and e.npc == b.npc) or R.IsNamed(b, e.name)) then
             for _, it in ipairs(e.items) do out[#out + 1] = { it.id, false, false, false, chance = it.rate } end
             break
         end

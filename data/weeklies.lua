@@ -44,6 +44,7 @@ WeintCodex.Weeklies = {
         { id = 96915, goal = nil },
         { id = 96916, goal = nil },
         { id = 96917, goal = nil },
+        { id = 96918, goal = nil },
       } },
     { title = "Her mit dem Geld!", giver = 227853, pick = "all", cost = 226404, kind = "PvE",
       note = "Kostet einen angelaufenen Undermine-Real. Den lässt jeder der 56 Bosse in Schwarzfelstiefen, Unterer und Oberer Schwarzfelsspitze, Düsterbruch, Scholomance und Stratholme einmal am Tag fallen – nach dem Kampf die Leiche plündern.",

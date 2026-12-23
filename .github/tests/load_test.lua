@@ -408,13 +408,17 @@ do
     _G.WeintCodex_SavedData.bossData = {
         ["Deepscar Matriarch"] = { tank = { "alt" } },
     }
-    Check(WeintCodex.Roles.HasTips("Chillhowl"),
-        "Notizen zur Deepscar Matriarch gelten fuer Chillhowl")
-    Check(WeintCodex.Roles.Tips("Chillhowl", "tank")[1] == "alt",
-        "Chillhowl liest die Tank-Notiz unter dem alten Namen")
-    _G.WeintCodex_SavedData.bossData["Chillhowl"] = { tank = { "neu" } }
-    Check(WeintCodex.Roles.Tips("Chillhowl", "tank")[1] == "neu",
+    Check(WeintCodex.Roles.HasTips("Frostheuler"),
+        "Notizen zur Deepscar Matriarch gelten fuer Frostheuler")
+    Check(WeintCodex.Roles.Tips("Frostheuler", "tank")[1] == "alt",
+        "Frostheuler liest die Tank-Notiz unter dem alten Namen")
+    _G.WeintCodex_SavedData.bossData["Frostheuler"] = { tank = { "neu" } }
+    Check(WeintCodex.Roles.Tips("Frostheuler", "tank")[1] == "neu",
         "der Live-Name gewinnt vor dem alten")
+    -- 1.1.35.0: Notizen des Bots unter dem englischen Namen gelten ebenso.
+    _G.WeintCodex_SavedData.bossData = { ["Chillhowl"] = { tank = { "englisch" } } }
+    Check(WeintCodex.Roles.Tips("Frostheuler", "tank")[1] == "englisch",
+        "Notizen unter dem englischen Namen gelten fuer den deutschen")
 
     _G.WeintCodex_SavedData.bossData = {}
 end
@@ -22093,7 +22097,7 @@ do
             if inst == 1001 then return list[i] end
         end)
         text = table.concat(CC.Run(), "\n")
-        assert(text:find("Dungeonkompendium: 1 Instanzen", 1, true) and text:find("[Name] Barrow Deeps", 1, true)
+        assert(text:find("Dungeonkompendium: 1 Instanzen", 1, true) and text:find("[Name] Die Tiefengrabhügel", 1, true) and text:find("gleich 2: Frostheuler, Amethrax", 1, true)
             and text:find("Kompendium #1001 „Barrow Deeps“", 1, true), "Kompendium nicht gelesen:\n" .. text)
         assert(selected[#selected] == 7, "Erweiterung des Kompendiums nicht zurueckgesetzt")
         -- Ohne Gruppensuche: ein Satz statt eines Fehlers.
@@ -25066,6 +25070,17 @@ do
         now = 2080
         assert(FT.Land() == nil and WeintCodex_SavedData.flightTimes["23>80"] == nil, "abgebrochener Flug als Strecke gemessen")
         assert(WeintCodex_SavedData.flightLegs["23>25"] == 80, "Etappe bis zum Landen nicht gemessen")
+        -- 1.1.35.0: der Knopf des Spiels landet ebenso frueher - auch dann
+        -- keine Messung der ganzen Strecke, und nur einmal.
+        now = 3000
+        FT.ReadMap()
+        FT.OnTake(3)
+        FT.Start()
+        now = 3010
+        assert(FT.NoteEarly() and not FT.NoteEarly(), "Knopf des Spiels nicht bemerkt")
+        now = 3080
+        assert(FT.Land() == nil and WeintCodex_SavedData.flightTimes["23>80"] == nil, "kurzer Flug ueber den Knopf des Spiels als Strecke gemessen")
+        assert(FT.NoteEarly() == false, "ohne Flug nichts zu merken")
         -- Ohne Funktion des Spiels kein Knopf.
         G.TaxiRequestEarlyLanding = nil
         FT.ReadMap()
@@ -30566,7 +30581,7 @@ do
     local ok, err = pcall(function()
         local e = BID.Encounter(3491)
         assert(e and e.dungeon == "barrow_deeps" and e.boss == "deepscar_matriarch" and e.raid, "Chillhowl ueber Encounter")
-        assert(e.de == "Chillhowl", "Name des Raidbosses: " .. tostring(e.de))
+        assert(e.de == "Frostheuler", "Name des Raidbosses: " .. tostring(e.de))
         local o = BID.Npc(10184)
         assert(o and o.dungeon == "onyxias_hort" and o.boss == "onyxia" and o.raid, "Onyxia ueber NPC")
         assert(BID.FromName("Deepscar Matriarch", { barrow_deeps = true }).boss == "deepscar_matriarch", "alter Name findet den Boss")
@@ -39102,6 +39117,116 @@ do
     for i, n in ipairs(names) do G[n] = saved[i] end
     Check(ok, "Foto fuer die Companion: zwei Bilder, Guete zurueck, bei Fehler und Kampf bleibt das alte"
         .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.35.0: Schlachtzuege heissen im Client deutsch. Der gelegte Stand kam
+-- nie an, weil Codex den englischen Namen suchte; Wipes zaehlten nur mit
+-- aufgeschlagenem Boss.
+do
+    local ET, RD, G = WeintCodex.EncounterTracking, WeintCodex.RaidData, _G
+    local names = { "GetNumSavedInstances", "GetSavedInstanceInfo", "GetSavedInstanceEncounterInfo",
+        "UnitExists", "UnitHealth", "UnitHealthMax", "issecretvalue" }
+    local saved = {}
+    for i, n in ipairs(names) do saved[i] = G[n] end
+    local keep = WeintCodex.SavedData.encounterProgress
+    local ok, err = pcall(function()
+        WeintCodex.SavedData.encounterProgress = nil
+        local hyjal, barrow = RD.Get("hyjal_summit"), RD.Get("barrow_deeps")
+        assert(RD.Find(hyjal.instance, "irgendwas") == hyjal and RD.Find(nil, "Hyjalgipfel") == hyjal
+            and RD.Find(nil, "Hyjal Summit") == hyjal and RD.Find(nil, "Die Tiefengrabhügel") == barrow
+            and RD.Find(nil, "Geschmolzener Kern") == nil, "Schlachtzug an Nummer oder Name")
+        assert(RD.FindBoss(3491) and RD.FindBoss(3491).name == "Frostheuler"
+            and RD.FindBoss(nil, "Chillhowl") == RD.FindBoss(3491) and RD.FindBoss(nil, "Deepscar Matriarch") == RD.FindBoss(3491)
+            and RD.FindBoss(nil, "Frostheuler", hyjal) == nil and RD.FindBoss(nil, "Ragnaros") == nil, "Boss an Nummer oder Name")
+        -- Lockout auf Deutsch, in anderer Reihenfolge als unser Bestand.
+        local list = { { "Fährtenleser Stillwind", true }, { "Bandalar, Hüter des Gipfels", false },
+            { "Rat der Dornen", true }, { "Ein neuer Boss", true } }
+        G.GetNumSavedInstances = function() return 1 end
+        G.GetSavedInstanceInfo = function()
+            return "Hyjalgipfel", 1, 3600, 3, true, false, 0, true, 20, "20 Spieler", #list, 3, false, hyjal.instance
+        end
+        G.GetSavedInstanceEncounterInfo = function(_, i) if list[i] then return list[i][1], nil, list[i][2] end end
+        ET.RefreshAll()
+        local function Cleared(b) local st = ET.GetStatus("hyjal_summit", b) return st and st.cleared or false end
+        assert(Cleared("tracker_stillwind") and Cleared("council_of_thorns"), "deutsche Bosse als gelegt erkannt")
+        assert(not Cleared("bandalar") and not Cleared("old_gloomlurker") and not Cleared("sylvesteris_dusksong"),
+            "Haken am falschen Boss (Platz statt Name)")
+        local n = 0
+        for _, b in ipairs(hyjal.bosses) do if Cleared(b.id) then n = n + 1 end end
+        assert(n == 2, "unbekannter Boss wurde einem anderen angerechnet: " .. n)
+        -- Wipe und Kill an der Encounter-Nummer, ohne offenes Fenster.
+        local hp, secret = 42, false
+        G.UnitExists = function(u) return u == "boss1" end
+        G.UnitHealth = function() return hp end
+        G.UnitHealthMax = function() return 100 end
+        G.issecretvalue = function() return secret end
+        stub.FireEvent("ENCOUNTER_START", 3491, "Frostheuler", 3, 10)
+        stub.FireEvent("ENCOUNTER_END", 3491, "Frostheuler", 3, 10, 0)
+        local st = ET.GetStatus("barrow_deeps", "deepscar_matriarch")
+        assert(st and st.wipes == 1 and not st.cleared, "Wipe gezaehlt")
+        stub.FireEvent("ENCOUNTER_END", 3491, "Frostheuler", 3, 10, 1)
+        st = ET.GetStatus("barrow_deeps", "deepscar_matriarch")
+        assert(st.cleared and st.wipes == 1, "Kill gezaehlt")
+        stub.FireEvent("ENCOUNTER_END", 999999, "Dungeonboss", 1, 5, 1)
+        n = 0
+        for _, b in ipairs(barrow.bosses) do
+            local x = ET.GetStatus("barrow_deeps", b.id)
+            if x and x.cleared then n = n + 1 end
+        end
+        assert(n == 1, "fremder Kampf einem Raidboss angerechnet")
+    end)
+    for i, n in ipairs(names) do G[n] = saved[i] end
+    WeintCodex.SavedData.encounterProgress = keep
+    Check(ok, "Schlachtzuege: gelegte Bosse auf deutschen Clients, Wipe/Kill an der Encounter-Nummer"
+        .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.35.0: Del'lynars Kugeln kommen paarweise - Abstaende im Wechsel, und
+-- die Folgezauber haengen an der ersten bzw. zweiten Kugel.
+do
+    local BM, BTM, BID = WeintCodex.UIBossMod, WeintCodex.UIBossTimers, WeintCodex.BossID
+    local sv = { _G.GetTime, _G.C_Spell, BM.fight, BM.Opt }
+    for k in pairs(BTM.merged) do BTM.merged[k] = nil end
+    local ok, err = pcall(function()
+        local now = 0
+        _G.GetTime = function() return now end
+        _G.C_Spell = { GetSpellName = function(id) return "Z" .. id end, GetSpellTexture = function() return 1 end }
+        BM.Opt = function() return true end
+        for k in pairs(BM.timers) do BM.timers[k] = nil end
+        BM.fight = { start = 0, codex = BID.Encounter(3487) }
+        assert(BTM.Start() == 3, "drei Faehigkeiten bei Del'lynar")
+        local orb = BTM.state["Z1295752"]
+        local function near(a, b) return math.abs(a - b) < 0.01 end
+        assert(not BTM.Cast(nil, false, "instant") and not BTM.Cast(nil, true, "channel"), "nur die Zauberleiste ist die Kugel")
+        now = 20
+        assert(BTM.Cast(nil, false, "cast") == orb and near(orb.lo, 40.7) and near(orb.hi, 43), "zweite Kugel 20,7-23 s spaeter")
+        assert(near(BTM.state["Z1296873"].lo, 26) and near(BTM.state["Z1297898"].lo, 44.8), "Tempest nach der ersten, Advance noch nicht")
+        now = 42
+        BTM.state["Z1296873"] = nil
+        assert(BTM.Cast(nil, false, "cast") == orb and near(orb.lo, 79.4) and near(orb.hi, 88.1), "naechstes Paar 37,4-46,1 s spaeter")
+        assert(near(BTM.state["Z1297898"].lo, 48.1) and not BTM.state["Z1296873"], "Advance nach der zweiten, kein Tempest")
+        -- Verpasst: der Wechsel zaehlt weiter.
+        BTM.Advance(orb)
+        assert(near(orb.lo, 100.1) and near(orb.hi, 111.1), "verpasste Kugel haelt den Wechsel")
+        BTM.Stop()
+        for k in pairs(BM.timers) do BM.timers[k] = nil end
+        -- Sonya: zwei Lebensschwellen, keine Kette ueber die Phase hinweg.
+        now = 0
+        for i = #BM.watch, 1, -1 do BM.watch[i] = nil end
+        BM.fight = { start = 0, codex = BID.Encounter(3490) }
+        assert(BTM.Start() == 5, "Sonya: drei Zeiten, zwei Schwellen")
+        local at = {}
+        for _, w in ipairs(BM.watch) do at[w.at] = w.spell end
+        assert(at[75] and at[50] and at[75] == at[50], "Schatten bei 75 und 50 %")
+        BTM.Advance(BTM.state["Z1292753"])
+        assert(near(BTM.state["Z1292753"].lo, 15.6), "Kick rechnet nicht ueber die Phase hinweg")
+    end)
+    _G.GetTime, _G.C_Spell, BM.fight, BM.Opt = sv[1], sv[2], sv[3], sv[4]
+    for i = #BM.watch, 1, -1 do BM.watch[i] = nil end
+    for k in pairs(BM.timers) do BM.timers[k] = nil end
+    for k in pairs(BTM.merged) do BTM.merged[k] = nil end
+    BTM.Stop()
+    Check(ok, "Bosszeiten: Abstaende im Wechsel, Folgezauber je Phase, Schwellen bei Sonya" .. (ok and "" or (": " .. tostring(err))))
 end
 
 if failures == 0 then

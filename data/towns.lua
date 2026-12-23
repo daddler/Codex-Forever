@@ -1,7 +1,7 @@
 --------------------------------------------------
 -- WeintCodex :: Stadt-Pins: Dienste und Briefkaesten
 --------------------------------------------------
--- ERZEUGT von .github/scripts/import_naowh_qol.lua aus Naowh Forever 2.6.1
+-- ERZEUGT von .github/scripts/import_naowh_qol.lua aus Naowh Forever 2.8.0
 -- - nicht von Hand aendern. Herkunft `community`. { x, y, Art, Fraktion (A/H/AH), Klasse }
 --------------------------------------------------
 

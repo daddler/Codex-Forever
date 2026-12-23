@@ -539,7 +539,18 @@ function FT.RequestLanding()
     if not FT.CanLand() then return false end
     local ok = pcall(_G.TaxiRequestEarlyLanding)
     if not ok then return false end
-    flight.early = FT.NextStop(Now() - flight.start) or #flight.stops
+    FT.NoteEarly()
+    return true
+end
+
+-- 1.1.35.0: auch der Knopf des Spiels selbst landet frueher. Bis dahin
+-- merkte Codex das nur beim eigenen Knopf - die kurze Zeit galt dann als
+-- gemessene Zeit der ganzen Strecke. Mitgelesen ueber hooksecurefunc; laeuft
+-- beim eigenen Knopf mit und zaehlt dort nicht doppelt.
+function FT.NoteEarly()
+    local f = flight
+    if not f or f.early then return false end
+    f.early = FT.NextStop(Now() - f.start) or #f.stops
     FT.Tick()
     return true
 end
@@ -665,6 +676,9 @@ ev:SetScript("OnEvent", WeintCodex.Measured("Flugzeit", function(_, event)
         if not hooked and _G.hooksecurefunc and _G.TakeTaxiNode then
             hooked = true
             _G.hooksecurefunc("TakeTaxiNode", FT.OnTake)
+            if type(_G.TaxiRequestEarlyLanding) == "function" then
+                pcall(_G.hooksecurefunc, "TaxiRequestEarlyLanding", FT.NoteEarly)
+            end
         end
         if FT.Active() then Build() end
         if K.SetMoverEnabled then K.SetMoverEnabled("flighttimer", FT.Active()) end

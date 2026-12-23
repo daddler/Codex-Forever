@@ -250,10 +250,10 @@ function BID.Names()
             end
         end
     end
-    -- Schlachtzuege: Live-Name und der aus der Beta (`was`).
+    -- Schlachtzuege: deutsch, englisch, Sammlungen und Beta (`was`).
     local RD = WeintCodex.RaidData
     for _, r in ipairs(RD and RD.All and RD.All() or {}) do
-        for _, b in ipairs(r.bosses or {}) do AddName(b.name, r.id, b.id) AddName(b.was, r.id, b.id) end
+        for _, b in ipairs(r.bosses or {}) do AddName(b.name, r.id, b.id) AddName(b.en, r.id, b.id) AddName(b.alt, r.id, b.id) AddName(b.was, r.id, b.id) end
     end
     return byName
 end

@@ -72,7 +72,7 @@ local function UnassignedBossNotes()
     local assigned = {}
     for _, raid in ipairs(WeintCodex.RaidData.All()) do
         for _, boss in ipairs(raid.bosses or {}) do
-            assigned[boss.name] = true
+            for _, n in ipairs({ boss.name, boss.en or boss.name, boss.alt or boss.name, boss.was or boss.name }) do assigned[n] = true end
         end
     end
     for _, dungeon in ipairs((WeintCodex.DungeonData
@@ -444,7 +444,7 @@ local function DrawBoss(f, raid, boss, index)
 
     local status = WeintCodex.EncounterTracking
         and WeintCodex.EncounterTracking.GetStatus
-        and WeintCodex.EncounterTracking.GetStatus(raid.name, index)
+        and WeintCodex.EncounterTracking.GetStatus(raid.id, boss.id)
 
     local source = WeintCodex.RaidData.BossSourceLabel(raid)
 
@@ -523,7 +523,7 @@ local function BuildTree(f)
             for index, boss in ipairs(raid.bosses or {}) do
                 local st = WeintCodex.EncounterTracking
                     and WeintCodex.EncounterTracking.GetStatus
-                    and WeintCodex.EncounterTracking.GetStatus(raid.name, index)
+                    and WeintCodex.EncounterTracking.GetStatus(raid.id, boss.id)
 
                 items[#items + 1] = {
                     label  = boss.name,
@@ -591,20 +591,4 @@ function WeintCodex.RaidPages.Show()
     f:Show()
 
     BuildTree(f)
-end
-
---------------------------------------------------
--- Anmeldung beim Fortschritts-Tracking
---------------------------------------------------
--- Damit der Lockout-Import auch dann laeuft, wenn das Fenster nie
--- offen war. Der Namensteil ist der Instanzname selbst - lokalisierte
--- Namen faengt SavedLockouts zusaetzlich ueber die Kleinschreibung ab.
-
-do
-    local ET = WeintCodex.EncounterTracking
-    if ET and ET.RegisterInstance then
-        for _, raid in ipairs(WeintCodex.RaidData.All()) do
-            ET.RegisterInstance(raid.name, raid.name)
-        end
-    end
 end

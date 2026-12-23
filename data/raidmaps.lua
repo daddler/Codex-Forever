@@ -2,7 +2,7 @@
 -- WeintCodex :: Karten der Forever-Schlachtzuege (Bildnummern des Clients)
 --------------------------------------------------
 -- ERZEUGT von .github/scripts/import_raidmaps.py - nicht von Hand aendern.
--- HERKUNFT (nur fuer Betreuer): MapUtils 1.10.77 (GPL-3.0),
+-- HERKUNFT (nur fuer Betreuer): MapUtils 1.10.87 (GPL-3.0),
 -- data/forever/instances.lua - nur Zahlen: welche Kachel des Clients an
 -- welcher Stelle einer Ebene liegt. Art `community`. Die Bilder liegen im
 -- Client; WeintCodex liefert keines aus. Laesst sich eine Kachel nicht
@@ -25,12 +25,12 @@ local PATH = "Interface\\AddOns\\WeintCodex\\media\\dungeonmaps\\"
 WeintCodex.RaidMapData = {
     SOURCE = { kind = "community", label = "Kartenkacheln des Spiels, von Spielern zusammengestellt" },
     MAPS = {
-        [2981] = { name = "Hyjal Summit", raid = true, floors = {
-            { name = "Hyjal Summit", files = { PATH .. "2981_a", PATH .. "2981_b" }, h = 683, credit = "Karte: Santiago Reyes – Atlas de Azeroth: Forever" },
-            { name = "The Undergrove", files = { PATH .. "2981_3_a", PATH .. "2981_3_b" }, h = 683, credit = "Karte: Santiago Reyes – Atlas de Azeroth: Forever" },
-            { name = "Emerald Antechamber", files = { PATH .. "2981_4_a", PATH .. "2981_4_b" }, h = 683, credit = "Karte: Santiago Reyes – Atlas de Azeroth: Forever" },
-            { name = "Dreambound Pinnacle", files = { PATH .. "2981_2_a", PATH .. "2981_2_b" }, h = 683, credit = "Karte: Santiago Reyes – Atlas de Azeroth: Forever" },
-            { name = "Hyjal Summit", w = 1280, h = 1024, credit = "Gelände aus den Kartenbildern des Spiels", place = {
+        [2981] = { name = "Hyjalgipfel", raid = true, floors = {
+            { name = "Hyjalgipfel", files = { PATH .. "2981_a", PATH .. "2981_b" }, h = 683, credit = "Karte: Santiago Reyes – Atlas de Azeroth: Forever" },
+            { name = "Das Unterholz", files = { PATH .. "2981_3_a", PATH .. "2981_3_b" }, h = 683, credit = "Karte: Santiago Reyes – Atlas de Azeroth: Forever" },
+            { name = "Die Smaragdgrüne Vorkammer", files = { PATH .. "2981_4_a", PATH .. "2981_4_b" }, h = 683, credit = "Karte: Santiago Reyes – Atlas de Azeroth: Forever" },
+            { name = "Die Traumgebundene Spitze", files = { PATH .. "2981_2_a", PATH .. "2981_2_b" }, h = 683, credit = "Karte: Santiago Reyes – Atlas de Azeroth: Forever" },
+            { name = "Hyjalgipfel", w = 1280, h = 1024, credit = "Gelände aus den Kartenbildern des Spiels", place = {
                 { 7268890, 0, 0, 256, 256 },
                 { 7268892, 256, 0, 256, 256 },
                 { 7268950, 512, 0, 256, 256 },
@@ -52,7 +52,7 @@ WeintCodex.RaidMapData = {
                 { 7268970, 768, 768, 256, 256 },
                 { 7268972, 1024, 768, 256, 256 },
             } },
-            { name = "The Undergrove", w = 2752, h = 1230, credit = "Gelände aus den Kartenbildern des Spiels", place = {
+            { name = "Das Unterholz", w = 2752, h = 1230, credit = "Gelände aus den Kartenbildern des Spiels", place = {
                 { 8415710, 0, 768, 256, 256 },
                 { 8415714, 256, 768, 256, 256 },
                 { 8415717, 512, 768, 256, 256 },
@@ -94,7 +94,7 @@ WeintCodex.RaidMapData = {
                 { 8111132, 1213, 283, 256, 256 },
                 { 8111134, 1469, 283, 256, 256 },
             } },
-            { name = "Emerald Antechamber", w = 843, h = 768, flip = true, credit = "Gelände aus den Kartenbildern des Spiels", place = {
+            { name = "Die Smaragdgrüne Vorkammer", w = 843, h = 768, flip = true, credit = "Gelände aus den Kartenbildern des Spiels", place = {
                 { 8112652, 512, 0, 256, 256 },
                 { 8112657, 256, 0, 256, 256 },
                 { 8415383, 0, 0, 256, 256 },
@@ -105,7 +105,7 @@ WeintCodex.RaidMapData = {
                 { 8415389, 256, 512, 256, 256 },
                 { 8112669, 586, 159, 256, 256 },
             } },
-            { name = "Dreambound Pinnacle", w = 1280, h = 1280, credit = "Gelände aus den Kartenbildern des Spiels", place = {
+            { name = "Die Traumgebundene Spitze", w = 1280, h = 1280, credit = "Gelände aus den Kartenbildern des Spiels", place = {
                 { 7303510, 0, 0, 256, 256 },
                 { 7303512, 256, 0, 256, 256 },
                 { 7303570, 512, 0, 256, 256 },
@@ -133,11 +133,11 @@ WeintCodex.RaidMapData = {
                 { 7303702, 1024, 1024, 256, 256 },
             } },
         } },
-        [3052] = { name = "The Barrow Deeps", raid = true, floors = {
-            { name = "The Barrow Deeps", files = { PATH .. "3052_a", PATH .. "3052_b" }, h = 683, credit = "Karte: Santiago Reyes – Atlas de Azeroth: Forever" },
-            { name = "Vor'danaar Prison", files = { PATH .. "3052_2_a", PATH .. "3052_2_b" }, h = 683, credit = "Karte: Santiago Reyes – Atlas de Azeroth: Forever" },
-            { name = "The Shadow Expanse", files = { PATH .. "3052_3_a", PATH .. "3052_3_b" }, h = 683, credit = "Karte: Santiago Reyes – Atlas de Azeroth: Forever" },
-            { name = "The Barrow Deeps", w = 1024, h = 768, credit = "Gelände aus den Kartenbildern des Spiels", place = {
+        [3052] = { name = "Die Tiefengrabhügel", raid = true, floors = {
+            { name = "Die Tiefengrabhügel", files = { PATH .. "3052_a", PATH .. "3052_b" }, h = 683, credit = "Karte: Santiago Reyes – Atlas de Azeroth: Forever" },
+            { name = "Das Vor'danaargefängnis", files = { PATH .. "3052_2_a", PATH .. "3052_2_b" }, h = 683, credit = "Karte: Santiago Reyes – Atlas de Azeroth: Forever" },
+            { name = "Die Schattenweite", files = { PATH .. "3052_3_a", PATH .. "3052_3_b" }, h = 683, credit = "Karte: Santiago Reyes – Atlas de Azeroth: Forever" },
+            { name = "Die Tiefengrabhügel", w = 1024, h = 768, credit = "Gelände aus den Kartenbildern des Spiels", place = {
                 { 7642971, 0, 0, 256, 256 },
                 { 7642973, 256, 0, 256, 256 },
                 { 7643021, 512, 0, 256, 256 },

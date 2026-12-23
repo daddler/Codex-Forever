@@ -135,8 +135,8 @@ local TOUR_STEPS = {
         .. " unter Eisenschmiede bis zu " .. E("Shaper's Terrace")
         .. " im Krater von Un'Goro. Ob deine Stufe passt, steht rechts "
         .. "daneben.\n\n"
-        .. "Unter " .. A("Schlachtzüge") .. " stehen die drei großen: Barrow "
-        .. "Deeps, Hyjal Summit und Onyxias Hort. Trägst du diese Woche schon "
+        .. "Unter " .. A("Schlachtzüge") .. " stehen die drei großen: die "
+        .. "Tiefengrabhügel, der Hyjalgipfel und Onyxias Hort. Trägst du diese Woche schon "
         .. "eine gespeicherte ID, steht das ganz oben.\n\n"
         .. "Zu jeder Instanz gibt es eine " .. A("Aufstellung") .. ": wie "
         .. "viele Plätze Tank, Heiler und Schaden haben und welche "
@@ -148,12 +148,11 @@ local TOUR_STEPS = {
       title = "Was WeintCodex noch nicht weiß",
       body =
         E("Die Bosslisten sind gesammelt, nicht veröffentlicht.") .. " "
-        .. "Seit dem Start der Schlachtzüge am 09.12.2026 stehen bei Barrow "
-        .. "Deeps, Hyjal Summit und Onyxias Hort die Bosse, die Spieler im "
+        .. "Seit dem Start der Schlachtzüge am 09.12.2026 stehen bei den "
+        .. "Tiefengrabhügeln, dem Hyjalgipfel und Onyxias Hort die Bosse, die Spieler im "
         .. "Spiel gesehen haben. Blizzard hat keine Liste veröffentlicht – "
         .. "deshalb steht " .. E("\"von Spielern gesammelt\"") .. " dabei, "
-        .. "und die Reihenfolge stammt noch aus der Beta, nicht aus einer "
-        .. "Messung.\n\n"
+        .. "Namen und Reihenfolge stammen aus den Dateien des Spiels.\n\n"
         .. "Wo zu einem Boss nichts vorliegt, steht \"noch nicht bekannt\" — "
         .. "das ist kein Fehler: Listen aus einem anderen Spiel zu übernehmen "
         .. "hätte bedeutet, dir Bosse anzuzeigen, die es in deinem Spiel "

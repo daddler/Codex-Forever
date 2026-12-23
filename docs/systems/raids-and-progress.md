@@ -55,9 +55,20 @@ Vier Kämpfe heissen live anders, die Kennung `id` bleibt:
 Gilde zur Deepscar Matriarch etwas hat. Der neue Name gewinnt. Die
 Bossseite zeigt „Früher: …“.
 
-**Die Reihenfolge bleibt die des Beta-Clients.** Naowh nennt seine
-ausdrücklich „die des Erfolgs, nicht bestätigt“, DBM führt keine. Eine
-bessere Quelle gibt es nicht; der Text an der Liste sagt das.
+**Namen und Reihenfolge aus dem Live-Client (1.1.35.0).** `name` ist der
+deutsche Name (`DungeonEncounter`/`Map`, Build 1.60.1.71619, deDE, gelesen
+über wago.tools, Produkt `wowf`), `en` der englische, `alt` der Name der
+Sammlungen (AtlasLoot, Naowh), `was` der aus der Beta. `order` folgt dem
+`OrderIndex` derselben Tabelle; bis 1.1.34.0 galt die Reihenfolge der Beta.
+Verglichen wird nie mit `==`, sondern über `RaidData.IsNamed(entry, text)`,
+`RaidData.Find(instanceId, name)` und `RaidData.FindBoss(encounterId, name)`
+– der Client nennt seine Sprache, Beute und Bot die englische. Die
+Kennungen `id` bleiben, an ihnen hängen Notizen, Zeiten und Fortschritt.
+
+**Warum das wichtig ist:** Bis 1.1.34.0 suchte der Lockout-Abgleich den
+englischen Namen im Namen des Clients und ordnete Bosse nach ihrem Platz
+zu. Auf deutschen Clients kam deshalb nie ein gelegter Boss an, und auf
+englischen stand der Haken ab Platz 2 am falschen.
 
 Erkennung im Kampf (`modules/bossid.lua`): Raidbosse sind Einträge wie
 Dungeonbosse, `dungeon` = Kennung des Schlachtzugs, dazu `raid = true`.
@@ -231,7 +242,7 @@ hat gelegt, der Twink steht am Mittwoch trotzdem vor einem vollen Raid.
 Ablage:
 
 ```
-SavedData.encounterProgress.characters["Name-Realm"][instanz]
+SavedData.encounterProgress.characters["Name-Realm"][raid.id]   -- darin bosses[boss.id] (seit 1.1.35.0)
 ```
 
 `bestTries` liegt bewusst **neben** `bosses`: der Wochenreset leert

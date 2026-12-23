@@ -123,7 +123,10 @@ do
     for _, m in ipairs(FF.MERCHANT_RECIPES) do
         local d = FF.PROFESSION_DATA[m.profession] and FF.PROFESSION_DATA[m.profession][m.name]
         local key = MAP[m.profession]
-        if d and d.spellID and key then
+        -- 23.12.: Preis "?" = beim Gunsthaendler, Preis noch unbekannt -> kein Eintrag, nie 0.
+        if d and d.spellID and key and type(m.cost) ~= "number" then
+            print("Gunst ohne Preis: " .. m.profession .. " / " .. m.name .. (known[d.spellID] and "" or " (Rezept fehlt!)"))
+        elseif d and d.spellID and key then
             favor[#favor + 1] = { d.spellID, m.cost }
             stats.favor = stats.favor + 1
             if not known[d.spellID] then

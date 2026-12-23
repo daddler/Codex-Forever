@@ -53,6 +53,14 @@ function CC.Norm(name)
     return s
 end
 
+-- 1.1.35.0: heisst Schlachtzug oder Boss so - in einer der Sprachen, die
+-- der Bestand kennt (deutsch, englisch, Beta)?
+local function Same(entry, text)
+    local n = CC.Norm(text)
+    if not n or n == "" then return false end
+    return n == CC.Norm(entry.name) or n == CC.Norm(entry.en) or n == CC.Norm(entry.alt) or n == CC.Norm(entry.was)
+end
+
 --------------------------------------------------
 -- Lesen
 --------------------------------------------------
@@ -166,21 +174,21 @@ end
 -- wo der Codex eine behauptet.
 function CC.CompareBosses(inst, clientBosses)
     local res = { same = {}, codexOnly = {}, clientOnly = {}, orderDiff = false }
-    local client = {}
-    for i, b in ipairs(clientBosses) do client[CC.Norm(b) or ""] = i end
-    local codex = {}
+    local known = {}
     for _, b in ipairs(inst.bosses or {}) do
-        local n = CC.Norm(b.name) or ""
-        codex[n] = b
-        if client[n] then
+        local at
+        for i, c in ipairs(clientBosses) do
+            if Same(b, c) then at = i known[i] = true end
+        end
+        if at then
             res.same[#res.same + 1] = b.name
-            if inst.orderKnown and b.order and b.order ~= client[n] then res.orderDiff = true end
+            if inst.orderKnown and b.order and b.order ~= at then res.orderDiff = true end
         else
             res.codexOnly[#res.codexOnly + 1] = b.name
         end
     end
-    for _, b in ipairs(clientBosses) do
-        if not codex[CC.Norm(b) or ""] then res.clientOnly[#res.clientOnly + 1] = b end
+    for i, b in ipairs(clientBosses) do
+        if not known[i] then res.clientOnly[#res.clientOnly + 1] = b end
     end
     return res
 end
@@ -212,10 +220,9 @@ function CC.Report(lfg, lfgWhy, ej, ejWhy)
 
     out[#out + 1] = "== Codex gegen Client =="
     for _, inst in ipairs(CC.CodexInstances()) do
-        local norm = CC.Norm(inst.name)
         local byName = {}
         for _, e in ipairs(all) do
-            if CC.Norm(e.name) == norm then byName[#byName + 1] = e end
+            if Same(inst, e.name) then byName[#byName + 1] = e end
         end
         local head = string.format("%s (%s, %s Bosse im Codex, %s)", inst.name, Levels(inst.minLevel, inst.maxLevel),
             tostring(#(inst.bosses or {})), SourceText(inst))

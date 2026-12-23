@@ -29,7 +29,7 @@ local NEW = {
     [5247] = { map = 1423, x = 0.465, y = 0.16, who = "Aurora Skycaller" }, -- dire_maul: Fragments of the Past
     [5281] = { map = 1423, x = 0.699, y = 0.537, who = "Verwalter Alen" }, -- stratholme: The Restless Souls
     [5505] = { map = 1422, x = 0.427, y = 0.838, who = "Alchimist Arbington" }, -- scholomance: The Key to Scholomance
-    [5511] = { map = 1420, x = 0.831, y = 0.689, who = "Hochexekutor Derrington" }, -- scholomance: The Key to Scholomance
+    [5511] = { map = 1420, x = 0.833, y = 0.692, who = "Apotheker Dithers" }, -- scholomance: The Key to Scholomance
     [5526] = { map = 1450, x = 0.517, y = 0.451, who = "Rabine Saturna" }, -- dire_maul: Shards of the Felvine
     [6821] = { map = 1447, x = 0.793, y = 0.737, who = "Fürst Hydraxis" }, -- upper_blackrock_spire: Eye of the Emberseer
     [7629] = { map = 1428, x = 0.124, y = 0.316, who = "Gorzeeki Wildeyes" }, -- scholomance: Imp Delivery

@@ -24,6 +24,13 @@
 -- the Eclipse laeuft dort in Phasen, Sylvestris nach Wirkende - nicht
 -- uebernommen. Die neuen DBM-Module fuer Del'lynar, Sonya und Umbrinoth sind
 -- noch leer.
+-- Seit 1.1.35.0 (Update_23_12) BigWigs_Forever 12.1.17 und DBM-Raids-Forever
+-- r846: Del'lynar (3 Pulls) und Sonya (4 Pulls) sind jetzt gemessen, dazu
+-- kleine Verschiebungen bei Ravus und Darlissa und Umbrinoth, vom Rat der
+-- Dornen Hurrikan, Machtvolles Bruellen und Baerengestalt (feste Uhr) und das
+-- Ende der Zeit (Berserker, 26662), wo beide Sammlungen dieselbe Zeit nennen
+-- oder nur eine misst. Brunnen des Kummers: dort steht es einmal nach 240 s,
+-- einmal nach 300 s - ein Widerspruch, also keine Leiste.
 -- Art `community` ("von Spielern gesammelt").
 --
 -- NICHT uebernommen:
@@ -41,6 +48,8 @@
 --   { Zauber, "after", Ausloeser, frueh, spaet }   nur nach dem Ausloeser
 --   { Zauber, "seq", { t1, t2, ... }, Breite }     feste Zeitpunkte ab Pull
 --   after = { Ausloeser, frueh, spaet }            zusaetzlich nach dem Ausloeser
+--   gaps = { { frueh, spaet }, ... }               Abstaende im Wechsel (1.1.35.0)
+--   phase = n         beim "after": nur nach dem n-ten Einsatz dieses Wechsels
 --   sync = "channel"  nur ein Kanalisieren des Bosses gilt als dieser Zauber
 --   sync = false      nie mit einem geheimen Zauber abgleichen (nur die Uhr)
 --------------------------------------------------
@@ -117,8 +126,8 @@ WeintCodex.BossTimersLive = {
     -- Encounter-Nummer 3485, dort selbst "CHECK"); Naowh, BigWigs und das
     -- Dungeon Journal bleiben bei "Ravus and Darlissa" - der Name bleibt.
     ["barrow_deeps/ravus_and_darlissa"] = {
-        { 1292397, 15.65, 15.65, 30.4, 30.4, 100, sync = false },        -- Out With a Bang
-        { 1292375, 24.8, 25.4, 39.5, 40.15, 100, sync = false },         -- Primal Attraction
+        { 1292397, 15.65, 15.8, 30.33, 30.41, 100, sync = false },       -- Out With a Bang
+        { 1292375, 24.8, 25.5, 39.5, 41.2, 100, sync = false },          -- Primal Attraction
         { 1293180, 15.4, 15.4, 17, 17, 100, sync = false },              -- Passion Nova
     },
     -- Umbrinoth (1.1.18.0, optionaler Boss): BigWigs_Forever 12.1.12 (nur
@@ -132,8 +141,50 @@ WeintCodex.BossTimersLive = {
     -- Wirken ohne Ziel, nicht einer Uhr: nur in der Faehigkeitenliste.
     ["barrow_deeps/umbrinoth"] = {
         { 1295903, 10, 10, 16.9, 16.9, 100, sync = false },              -- Infernal Slash
-        { 1296016, 15.6, 15.6, 40.1, 40.1, 100, sync = false },          -- Marks of the Legion
-        { 1295719, 30.1, 30.1, 30.7, 30.7, 100, sync = false },          -- Rain of Chaos
+        { 1296016, 15.6, 15.6, 40.12, 40.12, 100, sync = false },        -- Marks of the Legion
+        { 1295719, 30, 30.1, 30.7, 30.7, 100, sync = false },            -- Rain of Chaos
+        { 26662, 510, 514, 0, 0, 100, sync = false },                    -- Berserker
+    },
+    -- Del'lynar Sangholz (1.1.35.0): DBM-Raids-Forever r846 (3 Pulls), die
+    -- untere Grenze aus BigWigs_Forever 12.1.17. Arcane Orb kommt paarweise:
+    -- 20,7-23,0 s auseinander, dann erst nach dem Inexorable Advance
+    -- (6,1-12,2 s nach der zweiten Kugel) und weiteren 31,3-33,9 s, zusammen
+    -- 37,4-46,1 s. Die Kugel ist seine einzige Zauberleiste - daran stellt
+    -- sich die Uhr nach. Runic Tempest folgt der ersten Kugel des Paares,
+    -- Inexorable Advance der zweiten; beide sind fuer Addons unsichtbar.
+    -- Arcane Cascade haengt am Advance, den niemand sieht: keine Leiste.
+    ["barrow_deeps/dellynar_songwood"] = {
+        { 1295752, 18, 20.5, 20.7, 23, 100, sync = "cast",
+          gaps = { { 20.7, 23 }, { 37.4, 46.1 } } },                      -- Arcane Orb
+        { 1296873, 25.7, 26.6, 0, 0, 100, sync = false,
+          after = { 1295752, 6, 8.5, phase = 1 } },                       -- Runic Tempest
+        { 1297898, 44.8, 54.5, 0, 0, 100, sync = false,
+          after = { 1295752, 6.1, 12.2, phase = 2 } },                    -- Inexorable Advance
+    },
+    -- Sonya Darkhallow (1.1.35.0): DBM-Raids-Forever r846 (4 Pulls). Bei 75 %
+    -- und 50 % Leben huellt sie alles in Schatten, danach beginnt ihre Uhr neu
+    -- (Kick 40-41 s, Messerfaecher 45,5-46,5 s nach dem Wirken). Wann das ist,
+    -- entscheidet der Schaden der Gruppe - darum nur die ersten Einsaetze ab
+    -- Pull und die beiden Lebensschwellen, keine Kette, die danach falsch waere.
+    ["barrow_deeps/sonya_darkhallow"] = {
+        { 1292753, 15.6, 15.8, 0, 0, 100, sync = false },                -- Forceful Kick
+        { 1292396, 20.8, 21.1, 0, 0, 100, sync = false },                -- Fan of Knives
+        { 1292989, "hp", 75 },                                           -- Enveloping Shadows
+        { 1292989, "hp", 50 },
+        { 26662, 390, 390, 0, 0, 100, sync = false },                    -- Berserker
+    },
+    -- Faehrtenleser Stillwind (1.1.35.0): nur das Ende der Zeit, alles andere
+    -- steht gemessen in data/boss_timers_logs.lua.
+    ["hyjal_summit/tracker_stillwind"] = {
+        { 26662, 270, 270, 0, 0, 100, sync = false },                    -- Berserker
+    },
+    -- Rat der Dornen (1.1.35.0): BigWigs_Forever 12.1.17 fuehrt Hurrikan und
+    -- Bruellen auf fester Uhr; Baerengestalt 30 s nach der Katzengestalt, die
+    -- laut Aufzeichnungen nach 5,1-6,1 s und dann alle 70,3-70,7 s kommt.
+    ["hyjal_summit/council_of_thorns"] = {
+        { 1289129, 30.3, 30.3, 48.6, 48.6, 100, sync = false },          -- Hurricane
+        { 1289145, 61.8, 61.8, 0, 0, 100, sync = false },                -- Empowering Roar
+        { 1289137, 35.1, 36.1, 70.3, 70.7, 100, sync = false },          -- Dire Bear Form
     },
     -- Ancient of Decay: Putrefaction ist sein einziges Kanalisieren.
     -- 1.1.25.0: DBM r845 (4 Pulls) - Abstand bis 53,5 s.

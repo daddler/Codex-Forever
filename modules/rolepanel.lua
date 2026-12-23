@@ -372,8 +372,11 @@ function WeintCodex.RolePanel.BossBlocks(instance, boss)
     }
     -- 1.1.2.0: im Spiel heisst er anders als in der Beta - der alte Name
     -- bleibt sichtbar, sonst sucht man ihn in alten Notizen vergeblich.
+    if boss and type(boss.en) == "string" and boss.en ~= bossName then
+        table.insert(rows, 2, { label = "Englisch", value = boss.en })
+    end
     if boss and type(boss.was) == "string" then
-        table.insert(rows, 2, { label = "Früher", value = boss.was })
+        table.insert(rows, #rows - 1, { label = "Früher", value = boss.was })
     end
     blocks[#blocks + 1] = { type = "rows", rows = rows }
 
@@ -423,7 +426,7 @@ function WeintCodex.RolePanel.BossBlocks(instance, boss)
     local n = instance and instance.lootKey and LB and LB.FindInstance and LB.FindInstance(instance.lootKey)
     local items
     for _, b in ipairs(n and LB.Bosses(n) or {}) do
-        if boss and (b.name == boss.name or (boss.was and b.name == boss.was)) then items = b.items end
+        if boss and WeintCodex.RaidData.IsNamed(boss, b.name) then items = b.items end
     end
     if items and #items > 0 then
         blocks[#blocks + 1] = { type = "header", text = "Beute (" .. #items .. ")" }

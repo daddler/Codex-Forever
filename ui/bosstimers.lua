@@ -134,6 +134,17 @@ local function Apply(a, e)
     return a
 end
 
+-- 1.1.35.0: Abstand bis zum naechsten Einsatz. `gaps` wechselt der Reihe nach
+-- ab (Del'lynar wirkt seine Kugeln paarweise), sonst immer derselbe. Der
+-- Zaehler laeuft auch bei verpassten Einsaetzen weiter.
+local function Gap(a)
+    local g = a.gaps
+    if not g then return a.rlo, a.rhi end
+    local e = g[a.gi]
+    a.gi = a.gi % #g + 1
+    return e[1], e[2]
+end
+
 local Show
 -- Das Fenster ist vorbei (gesehen oder nicht): das naechste rechnen.
 local function Advance(a)
@@ -147,7 +158,8 @@ local function Advance(a)
     -- Nicht gesehen: wiederholt er, liegt das naechste Fenster
     -- zwischen "frueh nach dem fruehesten" und "spaet nach dem spaetesten".
     if a.rlo > 0 then
-        a.lo, a.hi = a.lo + a.rlo, a.hi + a.rhi
+        local lo, hi = Gap(a)
+        a.lo, a.hi = a.lo + lo, a.hi + hi
         Show(a)
     end
 end
@@ -215,12 +227,14 @@ function BT.Start()
         if own and type(e[2]) == "number" and not watched[name] and not (pref and pref.mode == "off") then
             -- Eigene Messung geht vor; hoert sie auf, geht es hier weiter.
             BT.parked[name] = Apply({ id = e[1], name = name, icon = SpellIcon(e[1]), kind = kind, sync = e.sync,
+                gaps = e.gaps, gi = 1,
                 lo = t0 + e[2], hi = t0 + math.max(e[3], e[2]), rlo = e[4] or 0, rhi = math.max(e[5] or 0, e[4] or 0) }, pref)
         elseif name and not own and not watched[name] and not (pref and pref.mode == "off") then
-            local fol = (e[2] == "after" and { e[3], e[4], e[5] }) or e.after
+            local fol = (e[2] == "after" and { e[3], e[4], e[5], phase = e.phase }) or e.after
             if fol then
                 local l = BT.follow[fol[1]] or {}
-                l[#l + 1] = Apply({ id = e[1], name = name, lo = fol[2], hi = math.max(fol[3] or fol[2], fol[2]), sync = e.sync }, pref)
+                l[#l + 1] = Apply({ id = e[1], name = name, lo = fol[2], hi = math.max(fol[3] or fol[2], fol[2]), sync = e.sync,
+                    phase = fol.phase }, pref)
                 BT.follow[fol[1]] = l
             end
             if e[2] == "after" then
@@ -241,6 +255,7 @@ function BT.Start()
                 end
             else
                 local a = Apply({ id = e[1], name = name, icon = SpellIcon(e[1]), kind = kind, sync = e.sync,
+                    gaps = e.gaps, gi = 1,
                     lo = t0 + e[2], hi = t0 + math.max(e[3], e[2]), rlo = e[4] or 0, rhi = math.max(e[5] or 0, e[4] or 0) }, pref)
                 BT.state[name] = a
                 Show(a)
@@ -269,10 +284,14 @@ function BT.Resume(name, at)
     if at and a.at ~= at then
         a.at = at
         if a.rlo <= 0 then BT.state[name] = nil return nil end
-        a.lo, a.hi = at + a.rlo, at + a.rhi
+        local lo, hi = Gap(a)
+        a.lo, a.hi = at + lo, at + hi
     end
     if a.hi <= now and a.rlo <= 0 then return nil end
-    while a.hi <= now do a.lo, a.hi = a.lo + a.rlo, a.hi + a.rhi end
+    while a.hi <= now do
+        local lo, hi = Gap(a)
+        a.lo, a.hi = a.lo + lo, a.hi + hi
+    end
     BT.state[name] = a
     BT.parked[name] = nil
     Show(a)
@@ -284,11 +303,11 @@ end
 -- und die einen geheimen Zauber dieser Art annimmt (`sync`). `how` (1.1.30.0):
 -- "cast" mit Zauberleiste, "instant" ohne, "channel" kanalisiert - die Art
 -- des Ereignisses ist offen, auch wo der Name geheim ist.
-local function Follow(id, now)
+local function Follow(id, now, phase)
     local BM = WeintCodex.UIBossMod
     for _, fo in ipairs(BT.follow[id] or {}) do
         local a = BT.state[fo.name]
-        if not a or a.rlo == 0 then
+        if (not a or a.rlo == 0) and (not fo.phase or not phase or fo.phase == phase) then
             a = a or { id = fo.id, name = fo.name, icon = SpellIcon(fo.id), rlo = 0, rhi = 0, sync = fo.sync,
                        sound = fo.sound, soon = fo.soon, count = fo.count, warn = fo.warn }
             a.lo, a.hi, a.at = now + fo.lo, now + fo.hi, nil
@@ -327,19 +346,21 @@ function BT.Cast(spellID, channel, how)
     if hit.at and now - hit.at < BT.DEDUP then return hit end
     hit.at = now
     BT.stats.synced = BT.stats.synced + 1
+    local phase = hit.gaps and hit.gi or nil
     if hit.seq then
         hit.idx = hit.idx + 1
         local t = hit.seq[hit.idx]
         if t then hit.lo, hit.hi = hit.t0 + t, hit.t0 + t + hit.spread Show(hit)
         else BT.state[hit.name] = nil BM.Stop("nx" .. hit.name) end
     elseif hit.rlo > 0 then
-        hit.lo, hit.hi = now + hit.rlo, now + hit.rhi
+        local lo, hi = Gap(hit)
+        hit.lo, hit.hi = now + lo, now + hi
         Show(hit)
     else
         BT.state[hit.name] = nil
         BM.Stop("nx" .. hit.name)
     end
-    Follow(hit.id, now)
+    Follow(hit.id, now, phase)
     return hit
 end
 

@@ -204,22 +204,25 @@ local function IsLFR(difficultyID, difficultyName)
     return false
 end
 
--- Ein Charakter kann pro Woche mehrere Lockouts derselben Instanz haben
--- (10/25 Normal, Heroisch, Flex). Wir laufen ueber ALLE passenden und
--- vereinigen die Kills - "diese Woche gelegt" ist unabhaengig davon, in
--- welcher ID der Boss lag.
--- nameFragment: Namensteil, an dem wir die Instanz erkennen (robuster als
--- ein exakter String-Vergleich gegen Lokalisierungsvarianten).
-local function ForEachSavedInstance(nameFragment, fn)
+-- Ein Charakter kann pro Woche mehrere Lockouts derselben Instanz haben.
+-- Wir laufen ueber ALLE passenden und vereinigen die Kills - "diese Woche
+-- gelegt" ist unabhaengig davon, in welcher ID der Boss lag.
+--
+-- 1.1.35.0: erkannt wird der Schlachtzug an der Instanznummer (14. Wert),
+-- sonst am Namen in jeder Sprache (RaidData.Find). Bis dahin suchte Codex
+-- den ENGLISCHEN Namen im Namen des Clients - "Hyjal Summit" steckt nicht in
+-- "Hyjalgipfel", der Fortschritt blieb auf deutschen Clients leer.
+local function ForEachSavedInstance(raid, fn)
     local numSaved = SafeCall(GetNumSavedInstances)
     if type(numSaved) ~= "number" then return end
 
     for i = 1, numSaved do
-        local name, _, reset, difficultyID, locked, extended, _, isRaid, _, difficultyName, numEncounters =
+        local name, _, reset, difficultyID, locked, extended, _, isRaid, _, difficultyName, numEncounters, _, _, instanceId =
             SafeCall(GetSavedInstanceInfo, i)
-        if type(name) == "string" and name:find(nameFragment, 1, true)
+        if type(name) == "string"
             and (locked or extended) and isRaid
-            and not IsLFR(difficultyID, difficultyName) then
+            and not IsLFR(difficultyID, difficultyName)
+            and WeintCodex.RaidData.Find(instanceId, name) == raid then
             fn(i, numEncounters, reset)
         end
     end
@@ -229,12 +232,15 @@ end
 -- Bossnamen mehr liefert (harte Obergrenze als Endlosschleifen-Schutz).
 local MAX_ENCOUNTER_PROBE = 32
 
--- Fragt die Lockout-API fuer die angegebene Instanz ab und uebernimmt
--- den Kill-Status positionsbasiert (Encounter-Index 1..N = bossOrder-
--- Index 1..N, die SoO-Encounter-Reihenfolge ist offiziell fix).
+-- Fragt die Lockout-API fuer den Schlachtzug ab und uebernimmt den
+-- Kill-Status. Zugeordnet wird ueber den Namen des Bosses, nicht mehr ueber
+-- den Platz in der Liste (1.1.35.0); ein Name, den Codex nicht kennt, bleibt
+-- aus - lieber ein Haken weniger als einer am falschen Boss.
+-- Abgelegt unter der Kennung des Bosses, damit eine andere Reihenfolge im
+-- Bestand nichts verschiebt.
 -- Rueckgabe: true, wenn sich dabei etwas geaendert hat.
-function WeintCodex.EncounterTracking.RefreshFromLockout(instanceName, nameFragment)
-    local store = GetInstanceStore(instanceName)
+function WeintCodex.EncounterTracking.RefreshFromLockout(raid)
+    local store = type(raid) == "table" and GetInstanceStore(raid.id)
     if not store then return false end
     EnsureFreshReset(store)
 
@@ -242,7 +248,7 @@ function WeintCodex.EncounterTracking.RefreshFromLockout(instanceName, nameFragm
     local changed  = false
     local expiry   = nil
 
-    ForEachSavedInstance(nameFragment, function(savedIndex, numEncounters, reset)
+    ForEachSavedInstance(raid, function(savedIndex, numEncounters, reset)
         if type(reset) == "number" and reset > 0 then
             local ends = now + reset
             if not expiry or ends > expiry then expiry = ends end
@@ -254,12 +260,13 @@ function WeintCodex.EncounterTracking.RefreshFromLockout(instanceName, nameFragm
         for encIndex = 1, limit do
             local bossName, _, isKilled = SafeCall(GetSavedInstanceEncounterInfo, savedIndex, encIndex)
             if type(bossName) ~= "string" or bossName == "" then break end
-            if isKilled then
-                local entry = store.bosses[encIndex] or {}
+            local boss = isKilled and WeintCodex.RaidData.FindBoss(nil, bossName, raid)
+            if boss then
+                local entry = store.bosses[boss.id] or {}
                 if not entry.cleared then changed = true end
                 entry.cleared   = true
                 entry.clearedAt = entry.clearedAt or now
-                store.bosses[encIndex] = entry
+                store.bosses[boss.id] = entry
             end
         end
     end)
@@ -271,42 +278,22 @@ function WeintCodex.EncounterTracking.RefreshFromLockout(instanceName, nameFragm
     return changed
 end
 
--- --------------------------------------------------
--- Registrierte Instanzen + Aenderungs-Hook
---
--- Die Module, die Fortschritt anzeigen (aktuell modules/raidpages.lua),
--- melden ihre Instanz hier einmalig an. Dadurch laeuft der Lockout-Import
--- auch dann, wenn das WeintCodex-Fenster gar nicht offen war - frueher
--- hing er am aktiven Bossguide und passierte nach einem Login nie.
--- --------------------------------------------------
-
-local registeredInstances = {}
-
-function WeintCodex.EncounterTracking.RegisterInstance(instanceName, nameFragment)
-    if type(instanceName) ~= "string" or type(nameFragment) ~= "string" then return end
-    for _, inst in ipairs(registeredInstances) do
-        if inst.instanceName == instanceName then return end
-    end
-    registeredInstances[#registeredInstances + 1] = {
-        instanceName = instanceName,
-        nameFragment = nameFragment,
-    }
-end
-
 -- Wird nach jeder Aenderung aufgerufen (von der UI gesetzt, optional).
 WeintCodex.EncounterTracking.onChanged = nil
 
-local function NotifyChanged(instanceName)
+local function NotifyChanged(raidId)
     local cb = WeintCodex.EncounterTracking.onChanged
     if type(cb) == "function" then
-        pcall(cb, instanceName)
+        pcall(cb, raidId)
     end
 end
 
+-- Laeuft ueber alle Schlachtzuege des Bestands, auch wenn das
+-- WeintCodex-Fenster nie offen war.
 function WeintCodex.EncounterTracking.RefreshAll()
-    for _, inst in ipairs(registeredInstances) do
-        if WeintCodex.EncounterTracking.RefreshFromLockout(inst.instanceName, inst.nameFragment) then
-            NotifyChanged(inst.instanceName)
+    for _, raid in ipairs(WeintCodex.RaidData.All()) do
+        if WeintCodex.EncounterTracking.RefreshFromLockout(raid) then
+            NotifyChanged(raid.id)
         end
     end
 end
@@ -322,22 +309,10 @@ end
 -- b) Live-Tracking ueber ENCOUNTER_END
 -- --------------------------------------------------
 
--- Der aktuell in der Bossguide-UI angezeigte Boss dient als einziger
--- Kontext fuer die WIPE-Zuordnung (siehe SetActiveContext) - wir
--- versuchen NICHT, encounterID gegen unsere eigene Boss-Liste zu
--- matchen, da wir das hier nicht verifizieren koennen. Lieber ein
--- Wipe nicht zaehlen als ihn dem falschen Boss zuzuschreiben.
--- Kills brauchen diesen Kontext nicht: die holt der Lockout-Import.
-local activeContext = nil -- { instanceName, nameFragment, bossIndex, bossName }
-
-function WeintCodex.EncounterTracking.SetActiveContext(instanceName, nameFragment, bossIndex, bossName)
-    activeContext = {
-        instanceName = instanceName,
-        nameFragment = nameFragment,
-        bossIndex    = bossIndex,
-        bossName     = bossName,
-    }
-end
+-- 1.1.35.0: Zugeordnet wird ueber die Encounter-Nummer (data/raids.lua,
+-- seit dem Start fuer jeden Raidboss bekannt), sonst den Namen. Vorher
+-- brauchte ein Wipe den im Fenster aufgeschlagenen Boss (SetActiveContext) -
+-- das rief niemand mehr auf, also zaehlte nichts.
 
 local trackerFrame = CreateFrame("Frame")
 
@@ -378,6 +353,10 @@ local function SampleBossHealthPct()
         if SafeCall(UnitExists, unit) then
             local h  = SafeCall(UnitHealth, unit)
             local hm = SafeCall(UnitHealthMax, unit)
+            -- Im Kampf kann das Leben des Bosses geheim sein (12.x): dann
+            -- gibt es keinen besten Versuch, keinen geratenen.
+            local secret = _G.issecretvalue
+            if secret and (secret(h) or secret(hm)) then return nil end
             if type(h) == "number" and type(hm) == "number" and hm > 0 then
                 cur = cur + h
                 max = max + hm
@@ -426,7 +405,7 @@ trackerFrame:SetScript("OnEvent", WeintCodex.Measured("Kampferfassung", function
     -- Vararg vor dem pcall in Locals kopieren: "..." ist innerhalb der
     -- pcall-Closure unten nicht mehr gueltig (eigener Funktionskontext,
     -- kein eigener Vararg).
-    local _, encounterName, _, _, success = ...
+    local encounterId, encounterName, _, _, success = ...
 
     local ok = pcall(function()
         if event == "PLAYER_ENTERING_WORLD" then
@@ -440,12 +419,8 @@ trackerFrame:SetScript("OnEvent", WeintCodex.Measured("Kampferfassung", function
             WeintCodex.EncounterTracking.RefreshAll()
 
         elseif event == "ENCOUNTER_START" then
-            -- Gleiche Zuordnungsregel wie beim Wipe unten: nur messen,
-            -- wenn der Boss auch wirklich der im Bossguide gewaehlte ist.
             StopHealthTracking()
-            if activeContext
-                and type(encounterName) == "string"
-                and encounterName == activeContext.bossName then
+            if WeintCodex.RaidData.FindBoss(encounterId, encounterName) then
                 StartHealthTracking()
             end
 
@@ -454,14 +429,12 @@ trackerFrame:SetScript("OnEvent", WeintCodex.Measured("Kampferfassung", function
             -- ist ein Kill. (Frueher wurde true als Wipe gezaehlt.)
             local killed = (success == 1) or (success == true)
 
-            if activeContext
-                and type(encounterName) == "string"
-                and encounterName == activeContext.bossName then
-
-                local store = GetInstanceStore(activeContext.instanceName)
+            local boss, raid = WeintCodex.RaidData.FindBoss(encounterId, encounterName)
+            if boss then
+                local store = GetInstanceStore(raid.id)
                 if store then
                     EnsureFreshReset(store)
-                    local entry = store.bosses[activeContext.bossIndex] or {}
+                    local entry = store.bosses[boss.id] or {}
                     if killed then
                         entry.cleared   = true
                         entry.clearedAt = time()
@@ -475,18 +448,18 @@ trackerFrame:SetScript("OnEvent", WeintCodex.Measured("Kampferfassung", function
                         local best = trackRun and trackRun.best
                         if type(best) == "number" then
                             store.bestTries = store.bestTries or {}
-                            local prev = store.bestTries[activeContext.bossIndex]
+                            local prev = store.bestTries[boss.id]
                             if type(prev) ~= "number" or best < prev then
-                                store.bestTries[activeContext.bossIndex] = best
+                                store.bestTries[boss.id] = best
                             end
                         end
                     end
-                    store.bosses[activeContext.bossIndex] = entry
-                    NotifyChanged(activeContext.instanceName)
+                    store.bosses[boss.id] = entry
+                    NotifyChanged(raid.id)
                 end
             end
 
-            -- Immer beenden, auch wenn activeContext nicht passte - sonst
+            -- Immer beenden, auch wenn kein Raidboss passte - sonst
             -- laeuft die OnUpdate-Schleife nach dem Kampf weiter.
             StopHealthTracking()
 
@@ -513,11 +486,11 @@ end))
 -- Oeffentliche Abfrage
 -- --------------------------------------------------
 
--- Gibt { cleared, wipes, clearedAt, bestTry } fuer instanceName/bossIndex
+-- Gibt { cleared, wipes, clearedAt, bestTry } fuer Schlachtzug/Boss (Kennungen)
 -- zurueck. Fehlt jegliche Information, ist cleared=false, wipes=0 und
 -- bestTry=nil (neutraler "Offen"-Zustand, nie geraten).
-function WeintCodex.EncounterTracking.GetStatus(instanceName, bossIndex)
-    local store = GetInstanceStore(instanceName)
+function WeintCodex.EncounterTracking.GetStatus(raidId, bossId)
+    local store = GetInstanceStore(raidId)
     if not store then
         return { cleared = false, wipes = 0, clearedAt = nil, bestTry = nil }
     end
@@ -526,9 +499,9 @@ function WeintCodex.EncounterTracking.GetStatus(instanceName, bossIndex)
     -- VOR dem entry-Check lesen: nach dem Wochenreset ist store.bosses
     -- leer, der Best Try aus den Vorwochen soll aber weiter angezeigt
     -- werden - genau dafuer liegt er ausserhalb von store.bosses.
-    local bestTry = store.bestTries and store.bestTries[bossIndex]
+    local bestTry = store.bestTries and store.bestTries[bossId]
 
-    local entry = store.bosses[bossIndex]
+    local entry = store.bosses[bossId]
     if not entry then
         return { cleared = false, wipes = 0, clearedAt = nil, bestTry = bestTry }
     end
@@ -549,14 +522,11 @@ end
 -- fragen "habe ich diese Woche schon", und diese Frage beantwortet
 -- der Server, nicht unser Zaehler.
 --
--- Zugeordnet wird ueber den Namen des Schlachtzugs aus
--- data/raids.lua. Die Namen von Forever sind englisch ("Hyjal
--- Summit"), der Client liefert sie lokalisiert - deshalb wird
--- BEIDES probiert, und was nicht passt, faellt still heraus. Eine
--- falsche Zuordnung waere schlimmer als keine: sie zeigte eine ID
--- auf einem Schlachtzug an, den man nie betreten hat.
+-- Zugeordnet wird ueber die Instanznummer, sonst den Namen in jeder
+-- Sprache (RaidData.Find, 1.1.35.0); was nicht passt, faellt still heraus.
+-- Eine falsche Zuordnung waere schlimmer als keine: sie zeigte eine ID am
+-- falschen Schlachtzug.
 --
--- Rueckgabe: { [<raid.id>] = { name, reset, difficulty, encounters } }
 -- Eine LEERE Tabelle heisst "keine gespeicherte ID" - fehlt die API
 -- ganz, kommt ebenfalls eine leere Tabelle, und die Oberflaeche sagt
 -- dann nichts ueber IDs statt "keine".
@@ -572,31 +542,25 @@ function WeintCodex.EncounterTracking.SavedLockouts()
     if type(numSaved) ~= "number" then return out end
 
     for i = 1, numSaved do
-        local name, _, reset, difficultyID, locked, extended, _, isRaid, _, difficultyName, numEncounters =
+        local name, _, reset, difficultyID, locked, extended, _, isRaid, _, difficultyName, numEncounters, _, _, instanceId =
             SafeCall(GetSavedInstanceInfo, i)
 
-        if type(name) == "string" and (locked or extended) and isRaid
-            and not IsLFR(difficultyID, difficultyName) then
+        local raid = type(name) == "string" and (locked or extended) and isRaid
+            and not IsLFR(difficultyID, difficultyName)
+            and WeintCodex.RaidData.Find(instanceId, name) or nil
 
-            local lower = name:lower()
-
-            for _, raid in ipairs(raids) do
-                if lower:find(raid.name:lower(), 1, true) then
-                    -- Mehrere IDs derselben Instanz (Groessen,
-                    -- Schwierigkeiten): die mit der laengsten Restzeit
-                    -- gewinnt, weil sie die ist, die noch bindet.
-                    local previous = out[raid.id]
-                    if not previous or (tonumber(reset) or 0) > (previous.reset or 0) then
-                        out[raid.id] = {
-                            name       = name,
-                            reset      = tonumber(reset) or 0,
-                            difficulty = difficultyName,
-                            encounters = tonumber(numEncounters),
-                        }
-                    end
-                end
+        if raid then
+            -- Mehrere IDs derselben Instanz: die mit der laengsten Restzeit
+            -- gewinnt, weil sie die ist, die noch bindet.
+            local previous = out[raid.id]
+            if not previous or (tonumber(reset) or 0) > (previous.reset or 0) then
+                out[raid.id] = {
+                    name       = name,
+                    reset      = tonumber(reset) or 0,
+                    difficulty = difficultyName,
+                    encounters = tonumber(numEncounters),
+                }
             end
-
         end
     end
 
@@ -604,4 +568,4 @@ function WeintCodex.EncounterTracking.SavedLockouts()
 end
 
 -- /wcui speicher: interne Tabellen dieser Datei (1.0.8.27).
-WeintCodex.Hold("modules/encounter_tracking.lua", function() return { LFR_DIFFICULTY_IDS = LFR_DIFFICULTY_IDS, registeredInstances = registeredInstances } end)
+WeintCodex.Hold("modules/encounter_tracking.lua", function() return { LFR_DIFFICULTY_IDS = LFR_DIFFICULTY_IDS } end)

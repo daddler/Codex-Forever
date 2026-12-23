@@ -172,6 +172,8 @@ end
 -- alten Namen geliefert hat, gelten weiter - sonst stünde bei Chillhowl
 -- "nichts geliefert", obwohl die Gilde zur Deepscar Matriarch etwas hat.
 -- Der neue Name gewinnt, wenn beide da sind.
+-- 1.1.35.0: `name` ist jetzt der deutsche; der Bot kennt die englischen -
+-- alle bekannten Namen gelten (`en`, `alt`, `was`).
 local wasOf
 local function Entry(data, bossName)
     local entry = data[bossName]
@@ -181,13 +183,14 @@ local function Entry(data, bossName)
         local raids = WeintCodex.RaidData and WeintCodex.RaidData.All and WeintCodex.RaidData.All()
         for _, raid in ipairs(type(raids) == "table" and raids or {}) do
             for _, boss in ipairs(raid.bosses or {}) do
-                if boss.was and boss.name then wasOf[boss.name] = boss.was end
+                if boss.name then wasOf[boss.name] = { boss.en or false, boss.alt or false, boss.was or false } end
             end
         end
     end
-    local old = wasOf[bossName]
-    entry = old and data[old]
-    if type(entry) == "table" then return entry end
+    for _, old in ipairs(wasOf[bossName] or {}) do
+        entry = old and data[old]
+        if type(entry) == "table" then return entry end
+    end
     return nil
 end
 

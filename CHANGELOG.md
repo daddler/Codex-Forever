@@ -9,6 +9,28 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.35.0] – 2026-12-23
+
+Updaterunde 23.12.: alle beiliegenden Addons verglichen (Naowh Forever 2.8.0, OneForAll 6.20.0, BigWigs_Forever 12.1.17, DBM r846, MapUtils 1.10.87, DungeonNav 2.9.7, Dungeon Journal 3.0.15, CraftersJournal 0.80.8, Questie/QuestieDB, AtlasLoot); übernommen werden nur Fakten.
+
+### Behoben
+- **Raidfortschritt blieb auf deutschen Clients leer** (`modules/encounter_tracking.lua`). Der Lockout wurde gesucht, indem der englische Raidname im Namen des Clients stecken musste – „Hyjal Summit“ steckt nicht in „Hyjalgipfel“. Jetzt an der Instanznummer, sonst am Namen in jeder bekannten Sprache (`RaidData.Find`).
+- Gelegte Bosse wurden dem Platz in der Liste zugeordnet statt dem Boss; unsere Reihenfolge wich vom Client ab. Jetzt über den Namen (`RaidData.FindBoss`), Unbekanntes bleibt aus.
+- Wipes und bester Versuch zählten nur mit `SetActiveContext`, das niemand mehr aufrief. Jetzt an der Encounter-Nummer. Geheimes Bossleben ergibt keinen besten Versuch.
+- **Flugzeit nach früher Landung über den Knopf des Spiels** galt als Zeit der ganzen Strecke (`ui/flighttimer.lua`, `FT.NoteEarly`; denselben Fehler hat OneForAll 6.20.0 behoben, eigener Code).
+- „Wappen von Lordaeron“ (Horde, 95204) nennt den richtigen Gegenstand (275521).
+- Schwächungszauber der Gruppe: „Raid Debuffs“ in Naowh 2.8.0 fasst nach Wirkung zusammen; der Import trennt wieder nach Zauber, sonst trügen Felder den falschen Namen.
+- `/wc abgleich` vergleicht Raids und Bosse in beiden Sprachen.
+
+### Geändert
+- **Raids und Bosse mit deutschem Namen** aus den Datentabellen des Live-Clients (Build 1.60.1.71619); englischer, gesammelter und früherer Name bleiben für Beute, Bot-Notizen, Suche und Erkennung (`en`, `alt`, `was`). Reihenfolge nach demselben Bestand. Ebenen der Raidkarten ebenso.
+
+### Neu
+- Bosszeiten: Del'lynar Sangholz, Sonya Darkhallow, Rat der Dornen (Hurrikan, Machtvolles Brüllen, Bärengestalt), Berserker bei Sonya, Stillwind und Umbrinoth; Ravus und Darlissa und Umbrinoth nachgezogen. Brunnen des Kummers: zwei Quellen nennen 240 und 300 s – keine Leiste.
+- Bosszeiten können Abstände im Wechsel (`gaps`) und Folgezauber je Einsatz (`phase`).
+- „Feld der Ehre“ Woche 7, 20 neue Quests, Raidbeute und Rezeptquellen; Fähigkeiten von Del'lynar, Umbrinoth und dem Wildniskönig.
+- Rezepte, deren Preis in „Gunst“ niemand kennt, werden nicht mit 0 geführt, sondern ausgelassen.
+
 ## [1.1.34.0] – 2026-12-23
 
 ### Behoben

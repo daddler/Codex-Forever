@@ -498,7 +498,7 @@ J.DATA = {
                 xp = 8320,
                 choice = false,
                 rewards = { { 280567, "Small Sack of Gems", 1 } },
-                startItem = { 268579, "Crest of Lordaeron" },
+                startItem = { 275521, "Crest of Lordaeron" },
                 note = "Das Wappen erscheint an einer von mehreren Stellen im Dungeon; berichtet sind obere Turmböden, Seiten- und Gruftkammern nahe The Baron und die Gegend um Bjork.",
             },
             {

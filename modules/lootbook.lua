@@ -128,7 +128,14 @@ function LB.BossName(b)
         n = ok and Plain(n) or nil
         if type(n) == "string" and n ~= "" then return n end
     end
-    return b.name
+    -- 1.1.35.0: Raidbosse heissen wie im Spiel (data/raids.lua); im Bestand
+    -- der Beute steht der englische Name, an dem auch die Wunschliste haengt.
+    if b.label == nil then
+        local RD = WeintCodex.RaidData
+        local boss = RD and RD.FindBoss and RD.FindBoss(nil, b.name)
+        b.label = boss and boss.name or false
+    end
+    return b.label or b.name
 end
 
 -- 1.0.8.0 (Reiter Sets auf Forever-Stand, data/loot_ofa.lua): ob es ein

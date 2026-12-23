@@ -147,6 +147,7 @@ local function BuildStatic()
         index[#index + 1] = {
             category = "raid",
             label    = raid.name .. " (" .. raid.size .. "er)",
+            extra    = WeintCodex.SearchText.Fold(raid.en or raid.name),
             onClick  = Open(WeintCodex.RaidPages, raid.id, nil, "raids"),
         }
 
@@ -157,6 +158,7 @@ local function BuildStatic()
             index[#index + 1] = {
                 category = "boss",
                 label    = boss.name,
+                extra    = WeintCodex.SearchText.Fold(table.concat({ boss.en or "", boss.alt or "", boss.was or "" }, " ")),
                 onClick  = Open(WeintCodex.RaidPages, raid.id, boss.id, "raids"),
             }
         end

@@ -2,8 +2,8 @@
 -- WeintCodex :: Undermine Reals (1.1.27.0)
 --------------------------------------------------
 -- ERZEUGT von .github/scripts/import_reals.py - nicht von Hand aendern.
--- HERKUNFT (nur fuer Betreuer): Bossliste aus Naowh Forever 2.6.1
--- (UndermineReal/Data/Bosses.lua), Preise aus Naowh Forever und OneForAll 6.19.1
+-- HERKUNFT (nur fuer Betreuer): Bossliste aus Naowh Forever 2.8.0
+-- (UndermineReal/Data/Bosses.lua), Preise aus Naowh Forever und OneForAll 6.20.0
 -- (Data/RealRewards.lua, GPL-3.0, nur Daten) - nur, wo sie sich nicht
 -- widersprechen. Art `community`. Wer wirklich einen wirft, ist umstritten
 -- (Anleitungen nennen ab Bossstufe 52 oder 55) - im Spiel Gesehenes geht vor

@@ -22,6 +22,17 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.35.0",
+        date    = "23.12.2026",
+        notes   = {
+            "|cff7C6CFFGelegte Raidbosse werden wieder abgehakt|r: Auf deutschen Clients kam der Stand dieser Woche nie an, weil die Raids dort anders heißen. Wipes und der beste Versuch zählen jetzt auch, ohne dass der Boss im Codex aufgeschlagen ist.",
+            "|cff7C6CFFRaids und Bosse heißen wie im Spiel|r: „Hyjalgipfel“, „Die Tiefengrabhügel“, „Frostheuler“. Den englischen Namen nennt die Bossseite daneben, und die Suche findet beide. Auch die Karten der Raids sind deutsch beschriftet, und die Bosse stehen in der Reihenfolge des Spiels.",
+            "|cff7C6CFFMehr Zeiten im Bossmod|r: Del'lynar Sangholz und Sonya Darkhallow sind neu dabei, dazu der Rat der Dornen und die Zeit bis zum Berserker bei Sonya, Fährtenleser Stillwind und Umbrinoth.",
+            "|cff7C6CFFFlugzeiten stimmen, auch wenn du früher landest|r: Wer über den Knopf des Spiels am nächsten Halt ausstieg, bekam die kurze Zeit als Dauer der ganzen Strecke. Falsche Zeiten berichtigt der nächste ganze Flug.",
+            "|cff7C6CFF„Feld der Ehre“|r kennt auch die siebte Woche. Neue Quests, Beute der Raids und Rezeptquellen sind nachgetragen.",
+        },
+    },
+    {
         version = "1.1.34.0",
         date    = "23.12.2026",
         notes   = {
