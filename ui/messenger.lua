@@ -2554,6 +2554,8 @@ end
 -- draussen. Darum IMMER: ist eine Chatzeile des Spiels offen, nimmt
 -- WeintCodex ihr den Fokus nicht - geschrieben wird dann dort, gezielt auf
 -- das Gespraech (MS.FocusOrReply). Schliessen darf sie nur der Spieler.
+-- 1.1.32.1: schliessen darf die Zeile aber das Spiel selbst - siehe
+-- MS.CloseGameEdit.
 function MS.SafeFocus(box)
     if not (box and box.SetFocus) then return false end
     if ActiveEdit() then
@@ -2563,11 +2565,98 @@ function MS.SafeFocus(box)
     box:SetFocus()
     return true
 end
+--------------------------------------------------
+-- Die Chatzeile dem Fenster uebergeben (1.1.32.1)
+--------------------------------------------------
+-- Meldung: "wenn man als erstes jemanden anwhispern will, oeffnet sich zwar
+-- der Messenger, aber geschrieben wird die erste Nachricht unten im Chat".
+-- Den Fokus selbst nehmen geht nicht (SafeFocus): das Schliessen der Zeile
+-- liefe dann in unserem Aufruf und verunreinigte sie bis zum Neuladen.
+-- Der SecureStateDriver des Spiels verbirgt Rahmen dagegen in SEINEM Code:
+-- "[nocombat] hide" wird beim Eintragen sofort ausgefuehrt, danach wird der
+-- Eintrag gleich wieder geloescht. Dass dieser Weg sauber bleibt, zeigen die
+-- Gruppenrahmen: sie werden genau so im Kampf ein- und ausgeblendet.
+-- Eintragen geht nur ausserhalb des Kampfes.
+-- Ob es wirklich sauber bleibt, misst MS.CheckTaken (issecurevariable nennt
+-- das Addon): steht dort WeintCodex, schaltet sich der Weg ab.
+
+-- Hat WeintCodex die Chatzeile verunreinigt? nil: nicht messbar.
+function MS.EditTainted(eb)
+    local isv = _G.issecurevariable
+    if type(isv) ~= "function" then return nil end
+    for _, name in ipairs({ "ACTIVE_CHAT_EDIT_BOX", "LAST_ACTIVE_CHAT_EDIT_BOX" }) do
+        local ok, secure, by = pcall(isv, name)
+        if ok and not secure and by == "WeintCodex" then return true end
+    end
+    -- Schreibt das Spiel beim Schliessen selbst (ResetChatType).
+    if eb then
+        local ok, secure, by = pcall(isv, eb, "tabCompleteTableIndex")
+        if ok and not secure and by == "WeintCodex" then return true end
+    end
+    return false
+end
+
+function MS.TakeBlocked()
+    local ui = K.Profile and K.Profile()
+    return type(ui) == "table" and ui.msgTakeBlocked == WeintCodex.Version or false
+end
+
+-- Nach dem Uebergeben und beim naechsten Oeffnen der Zeile.
+function MS.CheckTaken(eb)
+    if not MS.takeWatch then return end
+    if not MS.EditTainted(eb) then
+        if ActiveEdit() then MS.takeWatch = nil end   -- wieder offen und sauber
+        return
+    end
+    MS.takeWatch = nil
+    local ui = K.Profile and K.Profile()
+    if type(ui) == "table" then ui.msgTakeBlocked = WeintCodex.Version end
+    MS.Log("Chatzeile übergeben verunreinigt sie – ab jetzt bleibt sie offen")
+end
+
+-- Verbirgt die Chatzeile mit dem Code des Spiels. true: sie ist zu.
+-- plain: Chatart, auf die sie danach steht (sonst fluesterte das naechste
+-- Enter weiter und kaeme nie wieder in Gilde oder Gruppe).
+function MS.CloseGameEdit(eb, plain)
+    local set, unset = _G.RegisterAttributeDriver, _G.UnregisterAttributeDriver
+    if type(set) ~= "function" or type(unset) ~= "function" or not eb or Fighting() or MS.fighting
+        or MS.TakeBlocked() or MS.ChatLockdown() then return false end
+    local before = MS.EditTainted(eb)
+    local function Once(attr, value)
+        pcall(set, eb, attr, "[nocombat] " .. value)
+        pcall(unset, eb, attr)
+    end
+    local function Usable(v)
+        return type(v) == "string" and v:find("^[%u_]+$") and not v:find("WHISPER", 1, true) and v or nil
+    end
+    local sticky = Usable(K.Plain(eb:GetAttribute("stickyType")))
+    plain = sticky or Usable(plain) or "SAY"
+    if not sticky then Once("stickyType", plain) end
+    Once("chatType", plain)
+    Once("state-visibility", "hide")
+    -- Im Stil "im" steht die leere Zeile sonst blass da: wieder zeigen.
+    local PF = WeintCodex.UIProfile
+    if ActiveEdit() ~= eb and PF and PF.GetCVar and PF.GetCVar("chatStyle") == "im" then
+        Once("state-visibility", "show")
+    end
+    local closed = ActiveEdit() == nil
+    MS.stats[closed and "taken" or "takeFailed"] = (MS.stats[closed and "taken" or "takeFailed"] or 0) + 1
+    if before == false then
+        MS.takeWatch = true
+        MS.CheckTaken(eb)
+    end
+    return closed
+end
+
 -- Ins eigene Feld, sonst die Chatzeile des Spiels auf das Gespraech.
 -- 1.1.18.0: ist die Chatzeile des Spiels offen, bleibt sie, wie sie ist -
 -- WeintCodex richtet sie nicht mehr selbst aus (s. OpenGameReply).
 function MS.FocusOrReply(key)
     if input and MS.SafeFocus(input) then return true end
+    -- R des Spiels oeffnet seine Zeile gerade erst: MS.OnChatEdit uebernimmt.
+    local eb = ActiveEdit()
+    if eb and eb.setText == 1 then return false end
+    if eb and MS.EditAimsAt(key) and MS.TakeFocus(eb) then return true end
     if conv[key] and not MS.EditAimsAt(key) then
         MS.Note("Die Chatzeile des Spiels ist offen – schreib dort oder schließe sie mit Esc und antworte im Fenster.")
     end
@@ -2612,16 +2701,26 @@ function MS.OnReply(_, src)
     if type(t) == "table" and type(t.After) == "function" then t.After(0, Hand) else Hand() end
 end
 
+-- Letzte Chatart ohne Fluestern und letztes Ziel je Zeile.
+local lastPlain = setmetatable({}, { __mode = "k" })
+local lastTell = setmetatable({}, { __mode = "k" })
+
 function MS.OnChatEdit(eb)
+    MS.CheckTaken()
     if not (MS.Active() and Get("outgoing")) or type(eb) ~= "table" or not eb.GetAttribute then return end
     local kind, target = K.Plain(eb:GetAttribute("chatType")), K.Plain(eb:GetAttribute("tellTarget"))
     if (kind ~= "WHISPER" and kind ~= "BN_WHISPER") or type(target) ~= "string" or target == "" then
         lastEdit[eb] = nil
+        if type(kind) == "string" and not kind:find("WHISPER", 1, true) then lastPlain[eb] = kind end
         return
     end
     local sig = kind .. "\1" .. target
     if lastEdit[eb] == sig then return end
     lastEdit[eb] = sig
+    -- Nur Enter gedrueckt, und das Spiel fluestert von selbst weiter (Stil
+    -- der Zeile): wer jetzt "/g" tippt, tippt es nicht in den Messenger.
+    local again = lastTell[eb] == sig and K.Plain(eb:GetAttribute("stickyType")) == kind
+    lastTell[eb] = sig
     local key = MS.KeyForTarget(kind, target)
     if not key then return end
     -- 1.0.2.6 (Video einer Spielerin: Rechtsklick > Fluestern oeffnete den
@@ -2641,23 +2740,35 @@ function MS.OnChatEdit(eb)
         if Fighting() then MS.Show(key) else Pop(key) end
     end
     -- 6.30.35.0 (Beta-Test: "Rechtsklick > Fluestern oeffnet den Messenger,
-    -- aber unten ist trotzdem die Eingabe"): mit "direkt senden" schreibt
-    -- man im Fenster - es nimmt den Fokus, die Chatzeile des Spiels schliesst
-    -- sich dabei von selbst (so wie bei jedem Klick woanders hin). Nur wenn
-    -- dort noch nichts getippt ist ("/w Name Text" bleibt, wie es ist).
-    MS.TakeFocus(eb)
+    -- aber unten ist trotzdem die Eingabe"), 1.1.32.1: mit "direkt senden"
+    -- schreibt man im Fenster - auch die erste Nachricht. Schon Getipptes
+    -- ("/w Name Text") kommt mit.
+    if not again then MS.TakeFocus(eb) end
 end
 
+MS.TAKE_TRIES = 4
 function MS.TakeFocus(eb)
     if not Get("direct") or not (win and win:IsShown()) or not input or Fighting() then return false end
+    local t = _G.C_Timer
+    local after = type(t) == "table" and type(t.After) == "function" and t.After or nil
+    local key, tries = MS.current, 0
     local function Take()
-        if not (win and win:IsShown()) then return end
-        local text = eb and eb.GetText and K.Plain(eb:GetText())
-        if type(text) == "string" and text:find("%S") then return end
+        if not (win and win:IsShown()) or MS.current ~= key or MS.historyMode or MS.copyMode then return end
+        if ActiveEdit() ~= eb or not eb then MS.SafeFocus(input) return end
+        -- Das Spiel setzt den Text erst im naechsten Bild ein: abwarten.
+        tries = tries + 1
+        if eb.setText == 1 and after and tries < MS.TAKE_TRIES then after(0, Take) return end
+        local text = eb.GetText and K.Plain(eb:GetText())
+        if type(text) ~= "string" or text:find("^%s*/") then return end   -- unlesbar oder ein Befehl
+        if not MS.CloseGameEdit(eb, lastPlain[eb]) then return end
+        if text:find("%S") then
+            local have = K.Plain(input:GetText())
+            have = type(have) == "string" and have or ""
+            input:SetText((have:find("%S") and (have:gsub("%s+$", "") .. " ") or "") .. text)
+        end
         MS.SafeFocus(input)
     end
-    local t = _G.C_Timer
-    if type(t) == "table" and type(t.After) == "function" then t.After(0, Take) else Take() end
+    if after then after(0, Take) else Take() end
     return true
 end
 
@@ -2987,6 +3098,9 @@ function MS.StatusLines()
     out[#out + 1] = string.format("Offen geblieben, obwohl das Spiel alle Fenster schloss: %d · selbst wieder geöffnet: %d%s · gleich vom Spieler geschlossen: %d%s",
         MS.stats.gameClose or 0, MS.stats.healed or 0, MS.stats.healedWhy and (" (" .. MS.stats.healedWhy .. ")") or "",
         MS.stats.closedSoon or 0, MS.hideBy and (" · von außen verborgen: " .. MS.hideBy) or "")
+    out[#out + 1] = string.format("Chatzeile ans Fenster übergeben: %d · ging nicht: %d%s · Chatzeile durch WeintCodex verunreinigt: %s",
+        MS.stats.taken or 0, MS.stats.takeFailed or 0, MS.TakeBlocked() and " · abgeschaltet" or "",
+        MS.EditTainted() == nil and "nicht messbar" or (MS.EditTainted() and "ja" or "nein"))
     for _, l in ipairs(MS.ShowStateLines()) do out[#out + 1] = l end
     out[#out + 1] = "Gespräche dieser Sitzung: " .. #order .. (MS.locked > 0 and (" · " .. MS.locked .. " während einer Sperre nur im Chat") or "")
     -- Nur im Fenster: welcher Chatfilter des Spiels da ist (6.19.1.0).
@@ -3021,7 +3135,7 @@ local function BuildPage(B)
     B:Row({ type = "toggle", label = "Im Kampf offen lassen", key = "msgCombat", disabled = off,
             description = "Sonst klappt es im Kampf ein und geht danach wieder auf." },
           { type = "toggle", label = "Bei eigenem Flüstern aufgehen", key = "msgOutgoing", disabled = off,
-            description = "„/w Name“ in der Chatzeile oder ein Klick auf einen Namen öffnet das Gespräch, auch im Kampf. Schreiben im Fenster: Rechtsklick auf einen Spieler, „Im Messenger flüstern“." })
+            description = "„/w Name“ in der Chatzeile oder ein Klick auf einen Namen öffnet das Gespräch. Mit „direkt senden“ schreibst du gleich im Fenster weiter. Im Kampf bleibt die Chatzeile offen: ins Feld klicken oder Rechtsklick, „Im Messenger flüstern“." })
     B:Row({ type = "toggle", label = "Symbol zeigen", key = "msgIcon", disabled = off,
             description = "Klick öffnet das Fenster, die Zahl zeigt Ungelesenes. Ziehen verschiebt." },
           { type = "toggle", label = "Uhrzeit", key = "msgStamps", disabled = off })

@@ -1923,6 +1923,24 @@ wird nur an ganzen Stücken (nie in einem Link, `||` oder UTF-8-Zeichen), auf
 255 Bytes **einschließlich** „/w Name-Realm “. Der Rest bleibt im Feld des
 Messengers (`MS.Leftover`).
 
+**Die Chatzeile dem Fenster übergeben (1.1.32.1, `MS.CloseGameEdit`).** Nach
+„/w Name“ oder Rechtsklick → Flüstern ist die Zeile des Spiels offen. Ihr den
+Fokus zu nehmen, verunreinigt sie (`MS.SafeFocus`). Darum schließt sie der
+Code des Spiels: `RegisterAttributeDriver(zeile, "state-visibility",
+"[nocombat] hide")` wird beim Eintragen sofort ausgeführt und gleich wieder
+gelöscht (blieb der Eintrag, wäre die Zeile dauerhaft zu). Vorher setzt
+derselbe Weg `stickyType`/`chatType` auf die letzte Chatart ohne Flüstern –
+sonst flüsterte jedes Enter weiter und käme nie mehr in Gilde oder Gruppe.
+Im Chatstil „im“ wird die leere Zeile danach wieder gezeigt. Getipptes kommt
+mit; Befehle („/…“), Unlesbares und ein Weiterflüstern des Spiels nach einem
+bloßen Enter bleiben im Chat. Nie im Kampf, nie in der Chatsperre.
+*Warum das sauber sein sollte:* der Treiber schreibt Gruppenrahmen von Addons
+genau so ein und blendet sie im Kampf aus – liefe sein `OnAttributeChanged`
+verunreinigt, ginge das nicht. **Ungemessen**, darum prüft `MS.CheckTaken` mit
+`issecurevariable` nach dem Schließen und beim nächsten Öffnen; steht dort
+WeintCodex, ist der Weg für diese Fassung aus (`ui.msgTakeBlocked`).
+`/wcui prüfen` nennt, wie oft es ging.
+
 **Offen bleiben und schließen (1.1.32.1).** `CloseAllWindows` des Spiels
 verbirgt alles in `UISpecialFrames` – bei Esc, aber auch beim Öffnen von
 Fenstern in der Mitte oder über den ganzen Schirm, beim Tod, bei

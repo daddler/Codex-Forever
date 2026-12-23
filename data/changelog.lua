@@ -26,6 +26,7 @@ WeintCodex_ChangelogData = {
         date    = "23.12.2026",
         notes   = {
             "|cff7C6CFFDas Flüsterfenster bleibt offen|r: Talente, die große Karte, ein Ladebildschirm oder der Tod schließen es nicht mehr. Nur Esc, das × und das Symbol schließen es.",
+            "|cff7C6CFFAuch die erste Nachricht schreibst du im Fenster|r: Nach „/w Name“ oder Rechtsklick → Flüstern steht die Schreibmarke gleich im Flüsterfenster, nicht mehr unten im Chat. Im Kampf bleibt die Chatzeile offen – klick dann ins Fenster.",
             "|cff7C6CFFKeine Fehlermeldung mehr, wenn du es selbst schließt|r: Was in diesem Augenblick ankam, bleibt ungelesen und steht als Zahl am Symbol.",
             "|cff7C6CFFHalb Getipptes gehört zu einem Gespräch|r: Meldet sich jemand anderes, steht dein Entwurf nicht mehr in dessen Feld. In der Liste ist er als „Entwurf“ zu sehen.",
             "|cff7C6CFFDeine Lesestelle bleibt stehen|r: Kommt beim Hochblättern etwas Neues, erscheint unten „Neue Nachricht“. Auch markierter Text bleibt markiert.",

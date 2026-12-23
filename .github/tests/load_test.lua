@@ -38699,6 +38699,170 @@ do
         .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.32.1 (Meldung: "wenn man als erstes jemanden anwhispern will ...
+-- geschrieben wird die erste Nachricht unten im Chat"): das Spiel schliesst
+-- seine Zeile selbst (SecureStateDriver), dann erst nimmt das Fenster den
+-- Fokus. Die Attrappe spielt den Treiber und OnHide der Zeile nach.
+do
+    local G = _G
+    local K = WeintCodex.UIKit
+    local MS = WeintCodex.UIMessenger
+    local PF = WeintCodex.UIProfile
+    local names = { "RegisterAttributeDriver", "UnregisterAttributeDriver", "issecurevariable", "C_Timer", "InCombatLockdown",
+                    "ChatFrameUtil", "ChatEdit_GetActiveWindow", "print" }
+    local saved = {}
+    for i, n in ipairs(names) do saved[i] = G[n] end
+    local was = { K.Get("comfort", "msgOn"), K.Get("comfort", "msgDirect"), K.Get("comfort", "msgOutgoing"), PF.GetCVar, MS.ChatLockdown }
+    local ui = K.Profile()
+    local ok, err = pcall(function()
+        local queue, active, combat, style, taint, drivers = {}, nil, false, "im", nil, {}
+        G.print = function() end
+        G.C_Timer = { After = function(d, fn) if d == 0 then queue[#queue + 1] = fn end end, NewTicker = function() return {} end }
+        local function Next() local q = queue queue = {} for _, f in ipairs(q) do f() end end
+        G.InCombatLockdown = function() return combat end
+        G.ChatFrameUtil = { GetActiveWindow = function() return active end }
+        G.issecurevariable = function(a, b) if taint and (a == taint or b == taint) then return false, "WeintCodex" end return true end
+        PF.GetCVar = function(n) if n == "chatStyle" then return style end return was[4](n) end
+        MS.ChatLockdown = function() return false end
+        K.Set("comfort", "msgOn", true)
+        K.Set("comfort", "msgDirect", true)
+        K.Set("comfort", "msgOutgoing", true)
+        ui.msgTakeBlocked = nil
+        MS.takeWatch, MS.fighting = nil, false
+        MS.Build()
+        local focus = 0
+        MS.input.SetFocus = function() assert(active == nil, "Fokus genommen, waehrend die Chatzeile offen ist") focus = focus + 1 end
+        local function Box()
+            local b = { attr = { chatType = "SAY", stickyType = "GUILD" }, text = "", shown = false }
+            function b:GetAttribute(k) return self.attr[k] end
+            function b:GetText() return self.text end
+            return b
+        end
+        G.RegisterAttributeDriver = function(f, attr, values)
+            assert(not combat, "Treiber im Kampf eingetragen")
+            drivers[attr] = values
+            local v = values:match("^%[nocombat%] (.+)$")
+            assert(v, "ohne nocombat: " .. values)
+            if attr == "state-visibility" then
+                f.shown = v == "show"
+                if v == "hide" then
+                    if active == f then active = nil end
+                    f.text = ""
+                    f.attr.chatType = f.attr.stickyType
+                end
+            else f.attr[attr] = v end
+        end
+        G.UnregisterAttributeDriver = function(_, attr) drivers[attr] = nil end
+        local function Open(b, kind, target, text)
+            active, b.shown = b, true
+            b.attr.chatType, b.attr.tellTarget, b.text = kind, target, text or ""
+            MS.OnChatEdit(b)
+        end
+        for k in pairs(MS.conv) do MS.conv[k] = nil end
+        for i = #MS.order, 1, -1 do MS.order[i] = nil end
+        MS.current = nil
+        MS.input:SetText("")
+        MS.win:Hide()
+
+        -- "/w Erste ": Fenster auf, Zeile zu, Schreibmarke im Fenster.
+        local b = Box()
+        Open(b, "WHISPER", "Erste")
+        assert(active == b and focus == 0, "nicht erst im naechsten Bild")
+        Next()
+        assert(MS.win:IsShown() and MS.current == "w:Erste" and active == nil and focus == 1, "erste Nachricht weiter unten im Chat")
+        assert(b.shown and b.attr.chatType == "GUILD" and b.attr.stickyType == "GUILD", "Chatart danach: " .. tostring(b.attr.chatType))
+        assert(next(drivers) == nil, "Treiber bleibt eingetragen - die Chatzeile waere fuer immer zu")
+        -- Enter danach: Gilde, nichts springt ins Fenster.
+        MS.OnChatEdit(b)
+        Open(b, "GUILD", "Erste") Next()
+        assert(active == b and focus == 1, "Gildenzeile genommen")
+        active = nil
+
+        -- Schon Getipptes kommt mit, ein Entwurf bleibt davor.
+        Open(b, "WHISPER", "Zweite", "hallo du") Next()
+        assert(MS.input:GetText() == "hallo du" and active == nil and focus == 2, "Getipptes verloren: " .. tostring(MS.input:GetText()))
+        MS.OnChatEdit(b)
+        Open(b, "WHISPER", "Zweite", "noch was") Next()
+        assert(MS.input:GetText() == "hallo du noch was", "Entwurf ueberschrieben: " .. tostring(MS.input:GetText()))
+        MS.input:SetText("")
+        MS.OnChatEdit(b)
+
+        -- Das Spiel setzt seinen Text erst spaeter ein: abwarten.
+        b.setText = 1
+        Open(b, "WHISPER", "Dritte") Next()
+        assert(active == b, "nicht auf den Text des Spiels gewartet")
+        b.setText = 0
+        Next()
+        assert(active == nil and focus == 4, "nach dem Text nicht uebernommen")
+
+        -- Stil "classic": die Zeile bleibt zu.
+        style = "classic"
+        MS.OnChatEdit(b)
+        Open(b, "WHISPER", "Vierte") Next()
+        assert(not b.shown and active == nil, "classic: Zeile wieder gezeigt")
+        style = "im"
+
+        -- Ein Befehl gehoert dem Chat.
+        MS.OnChatEdit(b)
+        Open(b, "WHISPER", "Vierte", "/g hi") Next()
+        assert(active == b and focus == 5, "Befehl in den Messenger genommen")
+        active = nil
+
+        -- Das Spiel fluestert nach einem Enter von selbst weiter: nicht nehmen;
+        -- ein neues Ziel schon - und danach steht die Zeile wieder auf Gilde.
+        local w = Box()
+        w.attr.chatType = "GUILD"
+        MS.OnChatEdit(w)
+        w.attr.stickyType = "WHISPER"
+        combat = true
+        Open(w, "WHISPER", "Fuenfte") Next()
+        assert(active == w and focus == 5, "im Kampf uebernommen")
+        combat, active = false, nil
+        w.attr.chatType = "SAY" MS.OnChatEdit(w)
+        Open(w, "WHISPER", "Fuenfte") Next()
+        assert(active == w and focus == 5, "Enter landet ungefragt im Messenger")
+        w.attr.chatType = "GUILD" MS.OnChatEdit(w)
+        Open(w, "WHISPER", "Sechste") Next()
+        assert(active == nil and focus == 6 and w.attr.chatType == "GUILD" and w.attr.stickyType == "GUILD",
+            "danach fluestert Enter weiter: " .. tostring(w.attr.chatType))
+
+        -- Verunreinigt es die Zeile doch: einmal, dann bleibt sie offen.
+        MS.OnChatEdit(b)
+        taint = "LAST_ACTIVE_CHAT_EDIT_BOX"
+        Open(b, "SAY", "x")
+        assert(MS.TakeBlocked(), "Verunreinigung nicht bemerkt")
+        Open(b, "WHISPER", "Siebte") Next()
+        assert(active == b and focus == 6, "trotz Verunreinigung weiter")
+        assert(table.concat(MS.StatusLines(), "\n"):find("abgeschaltet", 1, true), "Selbstpruefung nennt es nicht")
+        -- Schon vorher verunreinigt (anderer Weg): nicht diesem angelastet.
+        ui.msgTakeBlocked, MS.takeWatch, active = nil, nil, nil
+        MS.OnChatEdit(w)
+        Open(w, "WHISPER", "Achte") Next()
+        MS.OnChatEdit(w)
+        assert(focus == 7 and not MS.TakeBlocked(), "fremde Verunreinigung angelastet")
+        -- Ohne den Treiber des Spiels: wie bisher, nie den Fokus nehmen.
+        taint, G.RegisterAttributeDriver = nil, nil
+        w.attr.chatType = "GUILD" MS.OnChatEdit(w)
+        Open(w, "WHISPER", "Neunte") Next()
+        assert(active == w and focus == 7, "ohne Treiber")
+    end)
+    MS.input.SetFocus = nil
+    MS.ChatLockdown, PF.GetCVar = was[5], was[4]
+    for i, n in ipairs(names) do G[n] = saved[i] end
+    K.Set("comfort", "msgOn", was[1])
+    K.Set("comfort", "msgDirect", was[2])
+    K.Set("comfort", "msgOutgoing", was[3])
+    ui.msgTakeBlocked, MS.takeWatch = nil, nil
+    MS.input:SetText("")
+    for k in pairs(MS.conv) do MS.conv[k] = nil end
+    for i = #MS.order, 1, -1 do MS.order[i] = nil end
+    MS.current = nil
+    MS.win:Hide()
+    MS.ResetNote()
+    Check(ok, "Messenger: die erste Nachricht schreibt man im Fenster, die Chatzeile schliesst das Spiel selbst"
+        .. (ok and "" or (": " .. tostring(err))))
+end
+
 if failures == 0 then
     print("BESTANDEN")
     os.exit(0)
