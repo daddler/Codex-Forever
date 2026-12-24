@@ -221,9 +221,13 @@ local function BuildStatic()
     local CQ = WeintCodex.ClassQuests
     if CQ and CQ.List and CQ.Title and TR and TR.PlayerState then
         local st = TR.PlayerState()
+        -- 1.1.36.0: dieselbe Quest bei mehreren Gebern steht einmal da.
+        local group, seenQ = WeintCodex.ClassQuestData and WeintCodex.ClassQuestData.GROUP or {}, {}
         for _, q in ipairs(CQ.List(st.class, CQ.PlayerRace and CQ.PlayerRace() or nil)) do
             local title = CQ.Title(q)
-            if title then
+            local g = group[q.id] or q.id
+            if title and not seenQ[g] then
+                seenQ[g] = true
                 Add(index, "quest", title .. (q.lv and ("  · Klassenquests, Stufe " .. q.lv) or "  · Klassenquests"),
                     function() GoTo("klassenquests") end)
             end

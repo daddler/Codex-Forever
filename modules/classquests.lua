@@ -35,8 +35,10 @@ end
 -- Bestand
 --------------------------------------------------
 
--- Volk des Spielers als Nummer (dritter Wert von UnitRace) oder nil.
+-- Volk des Spielers als Stelle in der Voelkermaske (K.RaceBit) oder nil.
 function CQ.PlayerRace()
+    local K = WeintCodex.UIKit
+    if K and K.RaceBit then return K.RaceBit("player") end
     if not _G.UnitRace then return nil end
     local ok, _, _, id = pcall(_G.UnitRace, "player")
     id = ok and Plain(id) or nil
@@ -47,7 +49,7 @@ end
 -- bekanntes Volk des Spielers auch - ausgelassen wird nur, was sicher
 -- nicht passt.
 function CQ.ForRace(q, race)
-    if not q.ra or q.ra == 0 or not race or race > 31 then return true end
+    if not q.ra or q.ra == 0 or not race then return true end
     return math.floor(q.ra / 2 ^ (race - 1)) % 2 == 1
 end
 
@@ -64,6 +66,17 @@ end
 -- NPC: { name, map, x, y, faction } oder nil.
 function CQ.Npc(id)
     local n = id and Q and Q.NPCS and Q.NPCS[id]
+    -- 1.1.36.0: Name auf Deutsch und Lage aus der Questdatenbank; so sind
+    -- auch Geber bekannt, die dem Bestand der Klassenlehrer fehlen.
+    local db = WeintCodex.QuestDBData
+    local rec = type(id) == "number" and db and db.n and db.n[id]
+    if type(rec) == "string" then
+        local name, map, x, y = rec:match("^([^\t]*)\t(%d+):([%d%.]+),([%d%.]+)")
+        if name then
+            return { id = id, name = name, map = tonumber(map), x = tonumber(x) * 100, y = tonumber(y) * 100,
+                     faction = n and n[5] or nil }
+        end
+    end
     -- 1.0.8.0: Geber aus dem Abgleich mit OneForAll ohne NPC-Nummer.
     if not n and type(id) == "number" and id < 0 then n = Q.OFA_NPCS and Q.OFA_NPCS[id] end
     if not n then return nil end
@@ -281,6 +294,7 @@ CQ.SECTIONS = {
     { key = "unknown", label = "Stand unbekannt",     color = "textMuted" },
     { key = "chain",   label = "Nach einer Vorquest", color = "textMuted", collapsible = true },
     { key = "later",   label = "Später",              color = "textMuted", collapsible = true },
+    { key = "notyet",  label = "Noch nicht im Spiel", color = "textMuted", collapsible = true },
     { key = "done",    label = "Erledigt",            color = "textDim",   collapsible = true },
 }
 
@@ -305,6 +319,12 @@ function CQ.Learned(q)
     return TR.Known(spell) and true or false
 end
 
+-- Quest einer spaeteren Phase (Raids, die Forever noch nicht hat)?
+function CQ.NotYet(q)
+    local QH = WeintCodex.UIQuestHelper
+    return QH and QH.NotYet and QH.NotYet(q.id) or false
+end
+
 -- Wartet die Quest auf eine Vorquest? Questie nennt mehrere Vorquests oft
 -- als Wahl (je Volk eine) - gesperrt ist sie erst, wenn der Client fuer
 -- jede antwortet und keine erledigt ist. Schweigt er: nicht gesperrt.
@@ -324,16 +344,80 @@ local function ByLevel(a, b)
     return a.id < b.id
 end
 
--- { sections = { [key] = { q, ... } }, states = { [id] = state }, total }
-function CQ.Categorize(list, level)
-    local out = { sections = {}, states = {}, total = #list }
-    for _, s in ipairs(CQ.SECTIONS) do out.sections[s.key] = {} end
+-- Entfernung zum Geber (gleicher Kontinent) oder nil.
+local function GiverDistance(q, pc, pn, pw)
+    local K = WeintCodex.UIKit
+    local n = pc and CQ.Npc(q.giver)
+    if not (n and n.map and K and K.ToWorld) then return nil end
+    local c, wn, ww = K.ToWorld(n.map, n.x / 100, n.y / 100)
+    if not c or c ~= pc then return nil end
+    return math.sqrt((wn - pn) ^ 2 + (ww - pw) ^ 2)
+end
+
+-- 1.1.36.0 (Bild einer Priesterin: sechsmal "Verzweifeltes Gebet"):
+-- dieselbe Quest gibt es je Geber mit eigener Nummer, annehmen laesst sich
+-- nur eine. Eine Zeile je Gruppe (Q.GROUP): die im Questlog oder erledigte,
+-- sonst die mit dem naechsten Geber. Gibt die Vertreter, alle Staende und
+-- je Vertreter die uebrigen zurueck.
+local RANK = { ready = 1, active = 2, done = 3 }
+function CQ.Merge(list)
+    local K = WeintCodex.UIKit
+    local pc, pn, pw
+    if K and K.PlayerWorld then pc, pn, pw = K.PlayerWorld() end
+    local out, states, alts, groups = {}, {}, {}, {}
     for _, q in ipairs(list) do
         local st = CQ.State(q)
-        out.states[q.id] = st
+        states[q.id] = st
+        local g = Q and Q.GROUP and (Q.GROUP[q.id] or q.id) or q.id
+        if not groups[g] then groups[g] = {} out[#out + 1] = g end
+        local dist = GiverDistance(q, pc, pn, pw)
+        table.insert(groups[g], { q = q, rank = RANK[st] or 4, dist = dist, known = CQ.Npc(q.giver) and 0 or 1 })
+    end
+    for i, g in ipairs(out) do
+        local l = groups[g]
+        table.sort(l, function(a, b)
+            if a.rank ~= b.rank then return a.rank < b.rank end
+            if (a.dist ~= nil) ~= (b.dist ~= nil) then return a.dist ~= nil end
+            if a.dist and a.dist ~= b.dist then return a.dist < b.dist end
+            if a.known ~= b.known then return a.known < b.known end
+            return a.q.id < b.q.id
+        end)
+        out[i] = l[1].q
+        if #l > 1 then
+            local rest = {}
+            for j = 2, #l do rest[#rest + 1] = l[j].q end
+            alts[l[1].q.id] = rest
+        end
+    end
+    return out, states, alts
+end
+
+-- Bekannte andere Geber derselben Quest (ohne den der Zeile).
+function CQ.OtherGivers(q, alts)
+    local out, seen = {}, { [q.giver or 0] = true }
+    for _, a in ipairs(alts and alts[q.id] or {}) do
+        if a.giver and not seen[a.giver] then
+            seen[a.giver] = true
+            local n = CQ.Npc(a.giver)
+            if n then out[#out + 1] = n end
+        end
+    end
+    return out
+end
+
+-- { sections = { [key] = { q, ... } }, states = { [id] = state }, total,
+--   alts = { [id] = { gleichwertige Quests } }, list = Vertreter }
+function CQ.Categorize(all, level)
+    local list, states, alts = CQ.Merge(all)
+    local out = { sections = {}, states = states, total = #list, alts = alts, list = list }
+    for _, s in ipairs(CQ.SECTIONS) do out.sections[s.key] = {} end
+    for _, q in ipairs(list) do
+        local st = states[q.id]
         local sec
         if st == "done" or st == "ready" or st == "active" then
             sec = st
+        elseif CQ.NotYet(q) then
+            sec = "notyet"
         elseif st == nil or type(level) ~= "number" then
             sec = "unknown"
         elseif CQ.Blocked(q) then
@@ -557,6 +641,16 @@ local function Tooltip(row)
     line("Stufe " .. q.lv .. (q.rl ~= q.lv and (" · ab Stufe " .. q.rl) or ""), "textMuted")
     if q.spell then line("Lehrt: " .. CQ.SpellName(q), "successBright") end
     line("Beginnt " .. CQ.GiverText(q), "textNormal")
+    local others = CQ.OtherGivers(q, CQ.alts)
+    if #others > 0 then
+        local names = {}
+        for i, n in ipairs(others) do
+            if i > 4 then names[#names + 1] = "…" break end
+            local zone = ZoneName(n.map)
+            names[#names + 1] = n.name .. (zone and (" (" .. zone .. ")") or "")
+        end
+        line("Oder bei: " .. table.concat(names, ", ") .. ". Du brauchst sie nur einmal.", "textMuted")
+    end
     local t = CQ.Npc(q.turnin)
     if t and q.turnin ~= q.giver then
         local zone = ZoneName(t.map)
@@ -652,6 +746,8 @@ local function QuestRow(body, y, w, q, state, dim)
         row.state:SetText("")
     end
     local sub = CQ.GiverText(q)
+    local others = #CQ.OtherGivers(q, CQ.alts)
+    if others > 0 then sub = sub .. "  ·  oder " .. (others == 1 and "ein anderer Geber" or (others .. " andere Geber")) end
     if q.spell then sub = WeintCodex.ColorText(dim and "textDim" or "successBright", "Lehrt " .. CQ.SpellName(q)) .. "  ·  " .. sub end
     if not dim and CQ.Upgrade(q) then
         sub = WeintCodex.ColorText("successBright", "Belohnung besser als angelegt") .. "  ·  " .. sub
@@ -733,6 +829,16 @@ function CQ.QuestBlocks(q)
         blocks[#blocks + 1] = { type = "button", label = "Geber auf der Karte",
             onClick = function() ShowOnMap(g, CQ.Title(q)) end }
     end
+    local others = CQ.OtherGivers(q, CQ.alts)
+    if #others > 0 then
+        local rowsO = {}
+        for i, n in ipairs(others) do
+            if i > 6 then break end
+            rowsO[#rowsO + 1] = { label = n.name, value = ZoneName(n.map) or "—" }
+        end
+        blocks[#blocks + 1] = { type = "text", text = "Dieselbe Quest gibt es auch hier – du brauchst sie nur einmal:" }
+        blocks[#blocks + 1] = { type = "rows", rows = rowsO }
+    end
     blocks[#blocks + 1] = { type = "divider" }
     blocks[#blocks + 1] = { type = "card", lines = {
         "Haken: höhere Gegenstandsstufe als",
@@ -745,7 +851,8 @@ function CQ.QuestBlocks(q)
 end
 CQ.ITEM_ROW_H = 30
 
-local function InspectorBlocks(className, list, cat)
+local function InspectorBlocks(className, cat)
+    local list = cat.list
     local spells, done = 0, 0
     local answered = false
     for _, q in ipairs(list) do
@@ -789,10 +896,11 @@ function CQ.Draw()
     local level = PlayerLevel()
     local list = CQ.List(class, CQ.PlayerRace())
     local cat = CQ.Categorize(list, level)
+    CQ.alts = cat.alts
     local selQ
     for _, q in ipairs(list) do if q.id == CQ.sel then selQ = q end end
     if not selQ then CQ.sel = nil end
-    WeintCodex.Navigation.SetInspector(selQ and CQ.QuestBlocks(selQ) or InspectorBlocks(className, list, cat))
+    WeintCodex.Navigation.SetInspector(selQ and CQ.QuestBlocks(selQ) or InspectorBlocks(className, cat))
 
     local total = Plain(f:GetWidth())
     if type(total) == "number" and total > 400 then

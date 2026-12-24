@@ -140,7 +140,7 @@ end
 
 -- Volk passt: ueber die klassische Nummer, sonst - Volk unbekannt - ob die
 -- Quest irgendein Volk der eigenen Fraktion zulaesst (1.0.5.27).
-QH.FACTION_RACES = { Alliance = { 1, 3, 4, 7, 11 }, Horde = { 2, 5, 6, 8, 10 } }
+QH.FACTION_RACES = { Alliance = { 1, 3, 4, 7, 11, 33 }, Horde = { 2, 5, 6, 8, 10, 34 } }
 function QH.RaceOK(mask, me)
     if not mask or mask == 0 then return true end
     if me.race then return Bit(mask, me.race) end
@@ -152,7 +152,7 @@ end
 
 function QH.Me()
     local lvl = _G.UnitLevel and K.Plain(_G.UnitLevel("player"))
-    local race = K.ClassicRace("player")
+    local race = K.RaceBit("player")
     local fac = _G.UnitFactionGroup and K.Plain(_G.UnitFactionGroup("player"))
     local class = _G.UnitClass and K.Plain(select(3, _G.UnitClass("player")))
     local gray = QH.GRAY_DIFF
@@ -208,13 +208,24 @@ function QH.HasSkill(line, min)
     return type(s) == "table" and type(s.rank) == "number" and s.rank >= (min or 0)
 end
 
+-- 1.1.36.0: Quests einer spaeteren Phase (Geschmolzener Kern, Zul'Gurub,
+-- Naxxramas ...) stehen im Bestand, das Spiel bietet sie noch nicht an.
+local notYet
+function QH.NotYet(id)
+    if not notYet then
+        notYet = {}
+        for v in (Data().np or ""):gmatch("%d+") do notYet[tonumber(v)] = true end
+    end
+    return notYet[id] or false
+end
+
 QH.ABOVE = 10
 
 -- "avail", "low" oder nil: kann ich die Quest annehmen?
 function QH.Offer(id, q, me)
     if not (me.level and (me.race or me.faction) and me.class) then return nil end
     if log[id] then return nil end
-    if QH.NotOffered(id) then return nil end
+    if QH.NotOffered(id) or QH.NotYet(id) then return nil end
     if (q[3] or 0) > me.level then return nil end
     -- 1.0.7.25 (Spieler, Stufe 44: "Your Reward has Arrived!" als neue
     -- Quest beim Gastwirt, nicht annehmbar): Stufe 0 heisst im Bestand

@@ -2529,6 +2529,10 @@ Voraussetzungen, Ausschlüsse, Lagen je uiMapID (Gebiete über
 `areaIdToUiMapId.lua` der Datenbank). Lagen gedeckelt: 6 je Geber, 10 je
 Ziel und Karte. 5010 Quests, ~1 MB Datei. Seit 6.30.5.0 je Eintrag **ein Text** (Tabulator/Komma), gelesen bei Bedarf – als Tabellen waren es 7,3 MB Speicher (80 000 Tabellen), jetzt 1,6 MB. Herkunft `community`: jeder Tooltip
 sagt „Unbestätigt“, kein Spielertext nennt die Quelle.
+Seit 1.1.36.0 bleibt die Völkermaske ungekürzt (Skyborne in den Bits 32/33,
+`K.RaceBit`; vorher galten Quests nur für Skyborne als „für alle“), und
+`np` nennt Quests einer späteren Phase (`QH.NotYet`) – sie werden nicht
+angeboten. Die laufende Phase liest der Import aus Questie.
 
 **Was der Client weiß, fragt die Hilfe ihn:** erledigt
 (`C_QuestLog.IsQuestFlaggedCompleted` – fehlt sie, wird nichts angeboten),

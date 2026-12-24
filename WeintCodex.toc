@@ -3,7 +3,7 @@
 ## Notes: Raid Guide & Intelligence System — Forever Edition
 ## Author: Fabian
 ## IconTexture: Interface\AddOns\WeintCodex\media\ui\logo_64
-## Version: 1.1.35.0
+## Version: 1.1.36.0
 ## SavedVariables: WeintCodex_SavedData, WeintCompanionDB, WeintCompanionInboxDB, WeintCodex_WhispersAccount
 ## SavedVariablesPerCharacter: WeintCodex_Whispers, WeintCodex_Backup
 
@@ -137,6 +137,8 @@ data/classquests.lua
 data/classquests_ofa.lua
 data/classquests_rewards.lua
 data/questspell_map.lua
+# 1.1.36.0: Voelker, Geber, fehlende und ersetzte Klassenquests (erzeugt, nach _ofa).
+data/classquests_fix.lua
 # Wildtierkunde des Jaegers (erzeugt); gelesen von modules/beasts.lua.
 data/beasts.lua
 data/beasts_ofa.lua

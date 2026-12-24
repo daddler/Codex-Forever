@@ -183,6 +183,29 @@ def num(v):
     return s if s else "0"
 
 
+def later_phase(questie):
+    """Quests spaeterer Phasen (Geschmolzener Kern, Zul'Gurub, Naxxramas ...).
+
+    Questie fuehrt je Phase, was noch nicht im Spiel ist, und die laufende
+    Phase von Forever. Auskommentierte Zeilen zaehlen nicht.
+    """
+    base = os.path.join(questie, "Database", "Corrections", "ContentPhases")
+    with open(os.path.join(base, "ContentPhases.lua"), encoding="utf-8") as f:
+        now = int(re.search(r"activePhases = \{.*?Forever = (\d+)", f.read(), re.S).group(1))
+    out, phase = set(), None
+    with open(os.path.join(base, "Forever.lua"), encoding="utf-8") as f:
+        for line in f:
+            m = re.match(r"    \[(\d+)\] = \{", line)
+            if m:
+                phase = int(m.group(1))
+            m = re.match(r"        \[(\d+)\] = true", line)
+            if m and phase and phase > now:
+                out.add(int(m.group(1)))
+    if not out:
+        raise SystemExit("Phasenliste nicht gelesen")
+    return out
+
+
 def main():
     if len(sys.argv) not in (2, 3):
         raise SystemExit(__doc__)
@@ -251,6 +274,7 @@ def main():
         "-- i[Gegenstand] = NPCs, Objekte   (wer ihn fallen laesst)",
         "-- qi[Gegenstand] = Quests, die ihn brauchen, mitgeben oder mit ihm starten",
         "-- rq = wiederholbare Quests (taeglich, woechentlich, beliebig oft)",
+        "-- np = noch nicht im Spiel (spaetere Phase von Forever)",
         "--------------------------------------------------",
         "",
         "WeintCodex = WeintCodex or {}",
@@ -271,7 +295,13 @@ def main():
 
         def targets(k):
             return [el(e, 0) for e in vals(el(ob, k)) if isinstance(el(e, 0), int)]
-        races = int(q.get(6) or 0) & 0xFFFFFFFF
+        # 1.1.36.0: die ganze Maske. Skyborne stehen in den Bits 32 (Hoher
+        # Orden, Allianz) und 33 (Windformer, Horde); bis dahin auf 32 Bit
+        # gekappt - eine Quest nur fuer sie wurde 0 = "fuer alle Voelker".
+        # Negativ heisst alle Bits gesetzt: alle.
+        races = int(q.get(6) or 0)
+        if races < 0:
+            races = 0
         fields = [name.replace("\t", " "), str(int(q.get(5) or 0)), str(int(q.get(4) or 0)),
                   str(races), str(int(q.get(7) or 0)),
                   csv(grp(sb, 0)), csv(grp(sb, 1)), csv(grp(fb, 0)), csv(grp(fb, 1)),
@@ -310,6 +340,10 @@ def main():
         lines.append('        [%d] = "%s",' % (it, csv(sorted(uses[it]))))
     lines.append("    },")
     lines.append('    rq = "%s",' % csv(sorted(repeat)))
+    # 1.1.36.0: noch nicht im Spiel (spaetere Phase) - nur, was im Bestand steht.
+    later = sorted(i for i in later_phase(sys.argv[2]) if i in quests and i not in blocked) if len(sys.argv) == 3 else []
+    lines.append('    np = "%s",' % csv(later))
+    print("noch nicht im Spiel:", len(later))
 
     def places(table, names, key, out_name):
         lines.append("    %s = {" % out_name)

@@ -184,7 +184,7 @@ Waffen“ | „Klassenquests“, `TR.view` merkt den Reiter; `/wc klassenquests`
 `GoToTab("klassenquests")` über `Navigation.SUBTABS`). Gebraucht, weil
 manche Zauber kein Lehrer hat: Begleiter des Hexenmeisters, Zähmen des
 Jägers, Totems des Schamanen, Haltungen des Kriegers, Gestalten des
-Druiden – 90 der 801 Quests lehren einen Zauber.
+Druiden – 120 der 975 Quests lehren einen Zauber.
 
 **Zwei Bestände, nie vermischt:**
 
@@ -197,8 +197,8 @@ Druiden – 90 der 801 Quests lehren einen Zauber.
   Classic, `Q.REWARD_SOURCE`, Herkunft `classic`). **Keine Ziele, keine
   Texte.** Je Klasse eine Funktion, gebaut beim ersten Zugriff (wie
   `T.CLASSES`). `Q.NPCS` nennt Name und Lage nur für 220 NPCs (vor allem
-  Klassenlehrer) – bei 658 Quests ist der Geber nur eine Nummer, die Seite
-  sagt dann „Geber nicht hinterlegt“, statt zu raten. `Q.TRAINERS`: die
+  Klassenlehrer); seit 1.1.36.0 kommen Name und Lage zuerst aus
+  `data/questdb.lua` (`CQ.Npc`), sonst „Geber nicht hinterlegt“. `Q.TRAINERS`: die
   Klassenlehrer je Klasse.
 * **Wie weit du bist** – der Client, über
   `WeintCodex.DungeonPages.QuestState` (erledigt, im Questlog,
@@ -207,9 +207,25 @@ Druiden – 90 der 801 Quests lehren einen Zauber.
   `RequestLoadQuestByID`, neu gezeichnet bei `QUEST_DATA_LOAD_RESULT`),
   Zaubernamen ebenso.
 
+**Abgleich mit der Questdatenbank *(1.1.36.0)*.** Die ältere Sammlung irrte
+bei Völkern und Gebern („Verzweifeltes Gebet“ für Menschen; der Client führt
+den Zauber nur für Zwerge). `data/classquests_fix.lua`, **erzeugt** von
+`.github/scripts/import_classquest_fix.lua` (nach `import_questdb.py`
+laufen lassen, danach im `.toc` hinter `classquests_ofa.lua`), hängt sich
+in den Bau je Klasse: `DROP` (in Forever gesperrt oder ersetzt), `FIX`
+(Volk, Geber, Abgabe), `ADD` (fehlte) und `Q.GROUP` (gleichwertig:
+schließen sich aus, gleicher Name oder Zauber). `CQ.Merge` macht aus einer
+Gruppe eine Zeile: die im Questlog oder erledigte, sonst die mit dem
+nächsten Geber; `CQ.OtherGivers` nennt die übrigen. Nicht aufgenommen:
+Nummern der Saison der Entdeckungen und Quests ohne Geber – ob Forever sie
+anbietet, ist nicht belegt. Quests späterer Phasen (`np` der
+Questdatenbank, `QH.NotYet`) stehen im Fach „Noch nicht im Spiel“.
+Skyborne: `K.RaceBit` (Volk 95 = Stelle 33, 96 = Stelle 34).
+
 **Fächer:** Abgabebereit · Im Questlog · Jetzt möglich · Bald (bis 5
 Stufen über dir) · Stand unbekannt · Nach einer Vorquest · Später ·
-Erledigt (die letzten drei zugeklappt). **Vorquest:** Questie nennt
+Noch nicht im Spiel ·
+Erledigt (ab „Nach einer Vorquest“ zugeklappt). **Vorquest:** Questie nennt
 mehrere oft als Wahl (je Volk eine) – gesperrt ist eine Quest erst, wenn
 der Client für jede antwortet und keine erledigt ist (`CQ.Blocked`).
 **Volk:** ausgelassen wird nur, was sicher nicht passt (`CQ.ForRace`).

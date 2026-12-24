@@ -9,6 +9,24 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.36.0] – 2026-12-24
+
+Meldung einer Spielerin: Menschen können „Verzweifeltes Gebet“ nicht annehmen. Sie hat recht – der Client führt Zauber 13908 nur für Zwerge (SkillLineAbility, Völkermaske 4).
+
+### Behoben
+- **Klassenquests mit falschem Volk oder Geber** (`data/classquests_fix.lua`, **erzeugt** von `.github/scripts/import_classquest_fix.lua`): Volk, Geber und Abgabe nach `data/questdb.lua` statt nach der älteren Sammlung. 66 Quests entfernt, die in Forever gesperrt oder durch eine neue Nummer ersetzt sind (Belohnungen übernommen).
+- **Skyborne in der Völkermaske** (`import_questdb.py`): Die Maske wurde auf 32 Bit gekappt; Quests nur für Skyborne galten dadurch für alle Völker. `K.RaceBit` ordnet Volk 95/96 den Stellen 33/34 zu.
+- **Quests späterer Phasen** (`np` in `data/questdb.lua`, 470) werden weder auf der Karte noch unter „Jetzt möglich“ angeboten.
+
+### Neu
+- 201 fehlende Klassenquests, darunter „Göttliche Anmut“ (Mensch), „Verwirrender Lichtblitz“ und „Notfallplan“ (Gnom).
+- Gleichwertige Quests bei mehreren Gebern stehen in einer Zeile (`Q.GROUP`, `CQ.Merge`), mit dem nächsten Geber.
+- Name und Lage der Geber aus der Questdatenbank (`CQ.Npc`).
+- Fach „Noch nicht im Spiel“.
+
+### Bewusst ausgelassen
+- Klassenquests im Nummernbereich der Saison der Entdeckungen und ohne Geber: Ob Forever sie anbietet, ist nicht belegt.
+
 ## [1.1.35.0] – 2026-12-23
 
 Updaterunde 23.12.: alle beiliegenden Addons verglichen (Naowh Forever 2.8.0, OneForAll 6.20.0, BigWigs_Forever 12.1.17, DBM r846, MapUtils 1.10.87, DungeonNav 2.9.7, Dungeon Journal 3.0.15, CraftersJournal 0.80.8, Questie/QuestieDB, AtlasLoot); übernommen werden nur Fakten.

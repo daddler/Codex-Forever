@@ -22,6 +22,17 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.36.0",
+        date    = "24.12.2026",
+        notes   = {
+            "|cff7C6CFFKlassenquests passen zu deinem Volk|r: „Verzweifeltes Gebet“ bekommen nur Zwerge. Menschen sehen dafür „Göttliche Anmut“, Gnome „Verwirrender Lichtblitz“ und „Notfallplan“. Auch bei anderen Klassen stimmten Völker und Geber nicht immer.",
+            "|cff7C6CFFDieselbe Quest steht nur noch einmal da|r: Gibt es sie bei mehreren Lehrern, nennt die Zeile den nächsten. Die übrigen stehen im Tooltip und rechts.",
+            "|cff7C6CFFGeber mit Namen und Ort|r: Fast jede Klassenquest nennt jetzt, bei wem sie beginnt, und führt dich dorthin.",
+            "|cff7C6CFF„Noch nicht im Spiel“|r: Quests zu Raids, die Forever noch nicht hat, stehen nicht mehr unter „Jetzt möglich“ und nicht mehr auf der Karte.",
+            "|cff7C6CFFQuests nur für Skyborne|r erscheinen auf der Karte nicht mehr bei allen anderen Völkern.",
+        },
+    },
+    {
         version = "1.1.35.0",
         date    = "23.12.2026",
         notes   = {

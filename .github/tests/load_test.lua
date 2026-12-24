@@ -9585,7 +9585,7 @@ do
         -- Schweigt der Client: unbekannt, nie "fehlt".
         G.C_QuestLog.IsQuestFlaggedCompleted = nil
         cat = CQ.Categorize(list, 10)
-        assert(#cat.sections.unknown == #list and #cat.sections.now == 0, "ohne Antwort ein Stand behauptet")
+        assert(#cat.sections.unknown + #cat.sections.notyet == #cat.list and #cat.sections.now == 0, "ohne Antwort ein Stand behauptet")
         G.C_QuestLog.IsQuestFlaggedCompleted = function(id) return done[id] == true end
 
         -- Startseite: die naechste Quest, die einen Zauber lehrt.
@@ -9629,6 +9629,66 @@ do
     CQ.ShowAll(false)
     TR.view = "spells"
     Check(ok, "Klassenquests: Volk, Stand vom Client, Vorquest, Reiter unter Lehrer, Startseite, Lehrer nach Entfernung"
+        .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.36.0 (Bild: "Verzweifeltes Gebet" sechsmal bei einer Menschenpriesterin,
+-- "Menschen koennen diese Quest nicht annehmen"): Volk laut Questdatenbank,
+-- ersetzte Nummern weg, dieselbe Quest bei mehreren Gebern eine Zeile.
+do
+    local G = _G
+    local CQ, Q = WeintCodex.ClassQuests, WeintCodex.ClassQuestData
+    local K = WeintCodex.UIKit
+    local saved = { G.C_QuestLog, K.PlayerWorld, K.ToWorld }
+    local ok, err = pcall(function()
+        local done = {}
+        G.C_QuestLog = {
+            IsQuestFlaggedCompleted = function(id) return done[id] == true end,
+            GetLogIndexForQuestID = function() return nil end,
+            IsComplete = function() return false end,
+        }
+        local function Rows(race, spells)
+            local cat, n, first = CQ.Categorize(CQ.List("PRIEST", race), 60), 0, nil
+            for _, l in pairs(cat.sections) do
+                for _, q in ipairs(l) do
+                    if spells[q.spell or 0] then n, first = n + 1, q end
+                end
+            end
+            return n, first, cat
+        end
+        local PRAYER, GRACE = { [13908] = true, [19338] = true }, { [1277370] = true }
+        assert(Rows(1, PRAYER) == 0, "Verzweifeltes Gebet fuer Menschen")
+        local n, q, cat = Rows(1, GRACE)
+        assert(n == 1 and cat.alts[q.id] and #cat.alts[q.id] >= 4, "Goettliche Anmut nicht in einer Zeile: " .. n)
+        assert(#CQ.OtherGivers(q, cat.alts) >= 4, "andere Geber fehlen")
+        n, q = Rows(3, PRAYER)
+        assert(n == 1 and CQ.Npc(q.giver) and CQ.GiverText(q):find("bei ", 1, true), "Zwerg: eine Zeile mit Geber, " .. n)
+        assert(Rows(3, GRACE) == 0, "Goettliche Anmut fuer Zwerge")
+        -- Der naechste Geber steht in der Zeile.
+        K.PlayerWorld = function() return 1, 0, 0 end
+        K.ToWorld = function(map) return 1, map == 1455 and 10 or 5000, 0 end
+        n, q = Rows(3, PRAYER)
+        assert(CQ.Npc(q.giver).map == 1455, "nicht der naechste Geber: " .. tostring(CQ.Npc(q.giver).name))
+        K.PlayerWorld = function() return nil end
+        -- Eine erledigt: die Zeile gilt als erledigt, die anderen sind weg.
+        done[5638] = true
+        local _, dq, dc = Rows(3, PRAYER)
+        assert(dq.id == 5638 and dc.states[5638] == "done", "erledigte Fassung nicht erkannt")
+        -- Spaetere Phase: weder "jetzt moeglich" noch ein "!" auf der Karte.
+        local where
+        for key, l in pairs(cat.sections) do for _, x in ipairs(l) do if x.id == 7621 or x.id == 9111 then where = (where or "") .. key end end end
+        assert(where == "notyetnotyet", "Quest einer spaeteren Phase: " .. tostring(where))
+        assert(WeintCodex.UIQuestHelper.NotYet(7621) and not WeintCodex.UIQuestHelper.NotYet(94773), "Phase")
+        -- Ersetzte Nummern (T0.5) sind weg, die neue traegt die Belohnung.
+        for _, class in ipairs({ "WARRIOR", "PRIEST", "MAGE" }) do
+            for _, x in ipairs(Q.CLASSES[class]) do
+                assert(not (x.id >= 8905 and x.id <= 8920), "ersetzte Quest noch da: " .. x.id)
+                if x.id == 84154 then assert(x.items and x.items[1] == 21996, "Belohnung nicht uebernommen") end
+            end
+        end
+    end)
+    G.C_QuestLog, K.PlayerWorld, K.ToWorld = saved[1], saved[2], saved[3]
+    Check(ok, "Klassenquests: Volk laut Datenbank, eine Zeile je Quest, naechster Geber, ersetzte weg"
         .. (ok and "" or (": " .. tostring(err))))
 end
 
@@ -31591,12 +31651,23 @@ do
     local ok, err = pcall(function()
         _G.UnitRace = function() return "Mensch", "Human", 95 end
         assert(K.ClassicRace("player") == 1, "Volk 95/Human nicht als 1 erkannt")
-        _G.UnitRace = function() return "Neu", "Unbekannt", 95 end
+        _G.UnitRace = function() return "Neu", "Unbekannt", 97 end
         _G.UnitFactionGroup = function() return "Alliance" end
         assert(K.ClassicRace("player") == nil, "unbekanntes Volk geraten")
         local me = QH.Me()
         assert(me.race == nil and me.faction == "Alliance", "Fraktion fehlt")
         assert(QH.RaceOK(77, me) == true and QH.RaceOK(178, me) == false, "Fraktion statt Volk falsch")
+        -- 1.1.36.0: Skyborne (95 Hoher Orden, 96 Windformer) stehen in den
+        -- Bits 32/33 der Maske; auf 32 Bit gekappt galt eine Quest nur fuer
+        -- sie als "fuer alle Voelker".
+        _G.UnitRace = function() return "Skyborne", "Skyborne", 95 end
+        me = QH.Me()
+        assert(me.race == 33 and QH.RaceOK(4294967373, me) and not QH.RaceOK(8589934770, me) and not QH.RaceOK(4, me), "Skyborne der Allianz")
+        local q = QH.Quest(94003)
+        assert(q and QH.RaceOK(q[4], me), "Quest der Skyborne fuer Skyborne gesperrt")
+        _G.UnitRace = function() return "Mensch", "Human", 1 end
+        me = QH.Me()
+        assert(QH.RaceOK(q[4], me) == false and QH.RaceOK(4294967373, me), "Quest der Skyborne fuer Menschen offen")
     end)
     _G.UnitRace, _G.UnitFactionGroup = oR, oF
     Check(ok, "Volk aus Forever" .. (ok and "" or (": " .. tostring(err))))

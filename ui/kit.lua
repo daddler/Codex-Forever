@@ -120,6 +120,18 @@ function K.ClassicRace(unit)
     return nil
 end
 
+-- 1.1.36.0: Volk als Stelle in der Voelkermaske der Questdaten (Stelle n =
+-- 2^(n-1)): die klassischen Nummern, dazu die Skyborne (Volk 95 Hoher
+-- Orden = Stelle 33, Volk 96 Windformer = Stelle 34).
+K.RACE_BITS = { [95] = 33, [96] = 34 }
+function K.RaceBit(unit)
+    local id = K.ClassicRace(unit)
+    if id then return id end
+    if not _G.UnitRace then return nil end
+    local ok, _, _, raw = pcall(_G.UnitRace, unit or "player")
+    return ok and K.RACE_BITS[K.Plain(raw) or 0] or nil
+end
+
 function K.Plain(v)
     if K.IsSecret(v) then return nil end
     return v
