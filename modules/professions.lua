@@ -1164,7 +1164,7 @@ local function RecipeRow(body, y, w, r, opts)
             end
             local cs = _G.C_Spell
             local link = cs and cs.GetSpellLink and cs.GetSpellLink(self.recipe.spell)
-            if type(link) == "string" then _G.ChatEdit_InsertLink(link) end
+            if type(link) == "string" then WeintCodex.UIKit.ChatTouch("Link aus Codex", _G.ChatEdit_InsertLink, link) end
         end)
         rowPool[used.row] = row
     end

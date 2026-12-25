@@ -4932,7 +4932,7 @@ function FG.ToGuild()
     local line = FG.GuildLine(FG.lastResult)
     if not line then return false end
     local open = (_G.ChatFrameUtil and _G.ChatFrameUtil.OpenChat) or _G.ChatFrame_OpenChat
-    if open then pcall(open, (K.ChatSafe(line, K.CHAT_MAX))) end
+    if open then K.ChatTouch("Flugspiele: an die Gilde", open, (K.ChatSafe(line, K.CHAT_MAX))) end
     FG.Close()
     return true
 end

@@ -9,6 +9,20 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.37.0] – 2026-12-25
+
+Fehlerbericht (1.1.32.2, Magier, Zul'Farrak, im Kampf): „Blockiert: SendChatMessage()“ beim Enter in der Chatzeile des Spiels. **Ursache nicht bewiesen**: Öffnet Addon-Code die Zeile, bleibt sie bis zum Neuladen verunreinigt, und im Kampf sperrt das Spiel dann das Senden. Welche Stelle es war, sagt der Bericht nicht; in Frage kommen Danke, Link-Rettung, Melden, Flugspiele, Pfeiltasten und das Übergeben an den Messenger (1.1.32.1).
+
+### Behoben
+- „Danke für Buffs“ öffnet die Chatzeile nicht mehr, wenn das Spiel das Flüstern sperrt (`TH.Offer`: Hinweis mit anklickbarem Namen). Es war die einzige Stelle, die das ohne Zutun des Spielers tat.
+
+### Neu
+- `K.ChatTouch`/`K.ChatTaintNote`/`K.ChatTaintReport` (`ui/kit.lua`): jede Stelle, die die Chatzeile anfasst, wird mit Zustand vorher/nachher (`issecurevariable`) mitgeschrieben; hängt am Fehlerbericht (`ER.Extra`) und steht in `/wcui prüfen` → „Chat: Senden im Kampf“. Nie Text, Empfänger oder Namen.
+- Sperrt das Spiel eine Nachricht aus der Chatzeile, sagt WeintCodex es sofort.
+
+### Offen
+- Melden der Schadensanzeige, Flugspiele, Link-Rettung und Pfeiltasten fassen die Zeile auf Klick bzw. Taste weiter an.
+
 ## [1.1.36.0] – 2026-12-24
 
 Meldung einer Spielerin: Menschen können „Verzweifeltes Gebet“ nicht annehmen. Sie hat recht – der Client führt Zauber 13908 nur für Zwerge (SkillLineAbility, Völkermaske 4).

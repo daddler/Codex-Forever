@@ -315,6 +315,12 @@ ER.Hook()
 -- was im Stapel steht.
 function ER.Extra(func, stack)
     local f = tostring(K.Plain(func) or "") .. " " .. tostring(stack or "")
+    -- 1.1.37.0: Senden aus der Chatzeile gesperrt - wer hat sie angefasst?
+    if (f:find("ChatFrameEditBox", 1, true) or f:find("ChatFrameUtil", 1, true) or f:find("SendChatMessage", 1, true))
+       and K.ChatTaintReport then
+        local okC, linesC = pcall(K.ChatTaintReport)
+        if okC and type(linesC) == "table" then return "--- Chatzeile, Taint-Bericht ---\n" .. table.concat(linesC, "\n") end
+    end
     -- 1.0.6.7: Sperren aus der Weltkarte - der Bericht nennt, welches Feld
     -- der Karte verunreinigt ist und nach welcher Aktion es auffiel.
     if (f:find("MapCanvas", 1, true) or f:find("WorldMap", 1, true) or f:find("DataProvider", 1, true)) and K.MapTaintReport then
@@ -580,6 +586,11 @@ ev:SetScript("OnEvent", WeintCodex.Measured("Fehlerfenster", function(_, event, 
     local stack = _G.debugstack and _G.debugstack(2) or ""
     local extra = ER.Extra(func, stack)
     local sit = ER.Situation()
+    -- Die Nachricht ist weg: gleich sagen, nicht erst nach dem Kampf.
+    if tostring(func):find("SendChatMessage", 1, true) and stack:find("ChatFrameEditBox", 1, true) then
+        print(WeintCodex.ColorText("accent", "[WeintCodex]")
+            .. " Das Spiel hat deine Nachricht nicht gesendet. Nach dem Kampf /reload eingeben, dann sollte der Chat auch im Kampf wieder gehen.")
+    end
     ER.Announce(ER.Record("blocked", msg, stack, extra and (extra .. "\n" .. sit) or sit))
 end))
 ER.events = ev

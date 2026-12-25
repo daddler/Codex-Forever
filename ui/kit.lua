@@ -1546,6 +1546,92 @@ function K.MapTaintReport()
     return out
 end
 
+--------------------------------------------------
+-- Die Chatzeile des Spiels (1.1.37.0)
+--------------------------------------------------
+-- Fehlerbericht: "Blockiert: SendChatMessage()" beim Enter in der Chatzeile,
+-- Kampf im Dungeon. Oeffnet Addon-Code die Zeile, schreibt das Spiel seine
+-- Merker (LAST_ACTIVE_CHAT_EDIT_BOX ...) aus dem Addon heraus und traegt den
+-- Makel bis zum Neuladen mit; im Kampf sperrt es dann das Senden. WELCHE
+-- Stelle es war, sagte der Bericht nicht. Darum laeuft jede Stelle, an der
+-- WeintCodex die Zeile anfasst, durch K.ChatTouch: wann, was, vorher und
+-- nachher sauber? Der Fehlerbericht haengt das an (ER.Extra). Nie Text,
+-- Empfaenger oder Namen.
+K.CHAT_LOG_MAX = 8
+K.CHAT_TAINT_GLOBALS = { "ACTIVE_CHAT_EDIT_BOX", "LAST_ACTIVE_CHAT_EDIT_BOX" }
+K.CHAT_TAINT_FIELDS = { "text", "setText", "languageID", "tabCompleteTableIndex", "tabCompleteText", "command" }
+K.chatLog = {}
+K.chatTaint = nil      -- zuerst bemerkt: { t, key, by, when, last }
+
+-- Erster verunreinigter Merker und das Addon dazu; false: sauber; nil: nicht messbar.
+function K.ChatTainted(eb)
+    local isv = _G.issecurevariable
+    if type(isv) ~= "function" then return nil end
+    for _, key in ipairs(K.CHAT_TAINT_GLOBALS) do
+        local ok, secure, by = pcall(isv, key)
+        if ok and secure == false then return key, by end
+    end
+    eb = eb or _G.ChatFrame1EditBox
+    if type(eb) == "table" then
+        for _, key in ipairs(K.CHAT_TAINT_FIELDS) do
+            local ok, secure, by = pcall(isv, eb, key)
+            if ok and secure == false then return "Zeile." .. key, by end
+        end
+    end
+    return false
+end
+
+local function ChatClock()
+    local t = _G.GetTime and K.Plain(_G.GetTime())
+    return type(t) == "number" and t or 0
+end
+
+-- Beim Oeffnen und Schliessen der Zeile: ab wann ist sie verunreinigt?
+function K.ChatTaintNote(when, eb)
+    if K.chatTaint then return end
+    local key, by = K.ChatTainted(eb)
+    if not key then return end
+    local last = K.chatLog[#K.chatLog]
+    local ER = WeintCodex.UIErrors
+    local step = ER and ER.trace and ER.trace[#ER.trace]
+    K.chatTaint = { t = ChatClock(), key = key, by = by, when = when, last = last and last.who, step = step and step.text }
+end
+
+-- Fasst die Chatzeile an (oeffnen, etwas einsetzen). Gibt zurueck wie pcall.
+function K.ChatTouch(who, fn, ...)
+    local before = K.ChatTainted()
+    local r = { pcall(fn, ...) }
+    local after, by = K.ChatTainted()
+    local l = K.chatLog
+    l[#l + 1] = { t = ChatClock(), who = who, before = before, after = after, by = by }
+    while #l > K.CHAT_LOG_MAX do table.remove(l, 1) end
+    K.ChatTaintNote(who)
+    return unpack(r, 1, 4)
+end
+
+function K.ChatTaintReport()
+    local out, now = {}, ChatClock()
+    local function State(v) return v == nil and "nicht messbar" or v == false and "sauber" or ("verunreinigt: " .. v) end
+    local key, by = K.ChatTainted()
+    out[1] = "Jetzt: " .. State(key) .. (key and (" (" .. tostring(by or "?") .. ")") or "")
+    local f = K.chatTaint
+    if f then
+        out[#out + 1] = string.format("Zuerst bemerkt vor %.0f s: %s (%s), bei: %s, letzter Zugriff von WeintCodex: %s, letzter Schritt: %s",
+            now - f.t, f.key, tostring(f.by or "?"), tostring(f.when), tostring(f.last or "keiner"), tostring(f.step or "–"))
+    end
+    if #K.chatLog == 0 then out[#out + 1] = "WeintCodex hat die Chatzeile in dieser Sitzung nicht angefasst." end
+    for _, e in ipairs(K.chatLog) do
+        out[#out + 1] = string.format("  vor %.0f s  %s: vorher %s, danach %s", now - e.t, e.who, State(e.before), State(e.after))
+    end
+    local MS = WeintCodex.UIMessenger
+    local s = MS and MS.stats
+    if s then
+        out[#out + 1] = string.format("Messenger: Zeile übergeben %d×, nicht gelungen %d×, Weg abgeschaltet: %s",
+            s.taken or 0, s.takeFailed or 0, MS.TakeBlocked and MS.TakeBlocked() and "ja" or "nein")
+    end
+    return out
+end
+
 K.MAP_FRAMES = { "WorldMapFrame", "BattlefieldMapFrame" }
 K.MAP_QUIET_EVENTS = { "USER_WAYPOINT_UPDATED", "SUPER_TRACKING_CHANGED", "SUPER_TRACKING_PATH_UPDATED",
                        "QUEST_WATCH_LIST_CHANGED", "QUEST_POI_UPDATE", "QUEST_LOG_UPDATE" }

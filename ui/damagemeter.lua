@@ -2752,7 +2752,7 @@ function DM.ToChatBox(text)
     if type(open) ~= "function" then return false end
     -- 1.1.16.3: was WeintCodex in die Chatzeile legt, nimmt der Server an.
     text = K.ChatSafe(text, K.CHAT_MAX)
-    return (pcall(open, text))
+    return (K.ChatTouch("Schadensanzeige: melden", open, text))
 end
 
 -- Melden. Liefert, ob etwas gesendet (oder in die Eingabezeile gelegt) wurde.

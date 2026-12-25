@@ -34885,6 +34885,47 @@ do
     Check(ok, "Kampfhilfen: Verlauf, Heiler unter Kontrolle, Gegner" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.37.0 (Fehlerbericht: "Blockiert: SendChatMessage()", Kampf in
+-- Zul'Farrak): der Bericht nennt, was von WeintCodex die Chatzeile angefasst
+-- hat und ab wann sie verunreinigt ist; Danke oeffnet sie nicht mehr.
+do
+    local G = _G
+    local ER, TH, DM = WeintCodex.UIErrors, WeintCodex.UIThanks, WeintCodex.UIDamageMeter
+    local oI, oO, oU, oP = G.issecurevariable, G.ChatFrame_OpenChat, G.ChatFrameUtil, G.print
+    local oLog, oT = K.chatLog, K.chatTaint
+    local ok, err = pcall(function()
+        K.chatLog, K.chatTaint = {}, nil
+        local dirty, opened, lines = false, 0, {}
+        G.issecurevariable = function(a, b)
+            if (b or a) == "LAST_ACTIVE_CHAT_EDIT_BOX" and dirty then return false, "WeintCodex" end
+            return true
+        end
+        G.ChatFrameUtil = nil
+        G.ChatFrame_OpenChat = function() opened = opened + 1 dirty = true end
+        G.print = function(...) lines[#lines + 1] = table.concat({ ... }, " ") end
+        assert(K.ChatTainted() == false and #K.chatLog == 0, "sauber nicht erkannt")
+        assert(DM.ToChatBox("/g geheimer Text") and opened == 1, "Melden legt nichts mehr in die Zeile")
+        local x = ER.Extra("SendChatMessage()", "")
+        assert(x and x:find("Schadensanzeige: melden: vorher sauber, danach verunreinigt: LAST_ACTIVE_CHAT_EDIT_BOX", 1, true), "Stelle fehlt: " .. tostring(x))
+        assert(x:find("Zuerst bemerkt", 1, true) and not x:find("geheimer", 1, true), "Zeitpunkt fehlt oder Text im Bericht")
+        -- Fehler werden wie bei pcall gemeldet, das Protokoll bleibt kurz.
+        assert(K.ChatTouch("x", function() error("gesperrt") end) == false, "Fehler verschluckt")
+        for _ = 1, 20 do K.ChatTouch("y", function() end) end
+        assert(#K.chatLog == K.CHAT_LOG_MAX, "Protokoll waechst")
+        -- Danke: nur ein Hinweis mit Namen, die Zeile bleibt zu.
+        opened, lines = 0, {}
+        TH.Offer("Rita")
+        assert(opened == 0 and #lines == 1 and lines[1]:find("|Hplayer:Rita|h[Rita]|h", 1, true), "Danke ohne Namen")
+        -- Gesperrt: der Spieler erfaehrt es sofort.
+        lines = {}
+        G.issecurevariable = nil
+        assert(K.ChatTainted() == nil and K.ChatTaintReport()[1]:find("nicht messbar", 1, true), "ohne Abfrage ein Stand behauptet")
+    end)
+    G.issecurevariable, G.ChatFrame_OpenChat, G.ChatFrameUtil, G.print = oI, oO, oU, oP
+    K.chatLog, K.chatTaint = oLog, oT
+    Check(ok, "Chatzeile: Bericht nennt die Stelle, Danke oeffnet sie nicht" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.8.6 (Fehlerbericht "Blockiert: SendChatMessage()" aus der Chatzeile
 -- im Kampf): im Kampf fasst der Messenger die Chatzeile des Spiels nie an.
 do

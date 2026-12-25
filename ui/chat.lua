@@ -1287,7 +1287,7 @@ function CH.RightGuild(cf, button)
     if not (_G.IsInGuild and _G.IsInGuild()) then return false end
     local open = (_G.ChatFrameUtil and _G.ChatFrameUtil.OpenChat) or _G.ChatFrame_OpenChat
     if not open then return false end
-    return pcall(open, "/g ", cf) and true or false
+    return K.ChatTouch("Rechtsklick: an die Gilde", open, "/g ", cf) and true or false
 end
 function CH.HookRightGuild(cf)
     if type(cf) ~= "table" or rightHooked[cf] or not cf.HookScript then return end
@@ -1526,9 +1526,9 @@ function CH.Reopen(c, link)
     local bnTell = (_G.ChatFrameUtil and _G.ChatFrameUtil.SendBNetTell) or _G.ChatFrame_SendBNetTell
     local okOpen, err
     if c.kind == "BN_WHISPER" and bnTell and type(c.tell) == "string" and c.tell ~= "" then
-        okOpen, err = pcall(bnTell, c.tell)
+        okOpen, err = K.ChatTouch("Link-Rettung", bnTell, c.tell)
     else
-        okOpen, err = pcall(open, prefix, c.frame)
+        okOpen, err = K.ChatTouch("Link-Rettung", open, prefix, c.frame)
     end
     if not okOpen then CH.Log("Rettung: Öffnen gescheitert: " .. tostring(err)) return false end
     local eb = ActiveEdit()
@@ -1585,7 +1585,7 @@ function CH.Verify(link, tries)
         local c = CH.closed or CH.lastState
         if eb and eb.Insert then
             if not K.ChatSendable(link) then CH.Log("Prüfung: Link nicht sendbar – nicht nachgetragen") return end
-            pcall(eb.Insert, eb, link)
+            K.ChatTouch("Link nachgetragen", eb.Insert, eb, link)
             CH.Log("Prüfung: Link nachgetragen")
         elseif not (c and CH.Reopen(c, link)) then
             CH.Fail("Link verloren – die Chatzeile ließ sich nicht wieder öffnen")
@@ -1677,9 +1677,9 @@ function CH.HookEdit(eb)
     for _, s in ipairs({ "OnShow", "OnHide", "OnEditFocusGained", "OnEditFocusLost" }) do
         pcall(eb.HookScript, eb, s, function() CH.UpdateEditState() end)
     end
-    pcall(eb.HookScript, eb, "OnEditFocusGained", function(self) CH.closed = nil CH.NoteEdit(self) end)
+    pcall(eb.HookScript, eb, "OnEditFocusGained", function(self) CH.closed = nil CH.NoteEdit(self) K.ChatTaintNote("Zeile geöffnet", self) end)
     pcall(eb.HookScript, eb, "OnTextChanged", function(self) CH.NoteEdit(self) end)
-    pcall(eb.HookScript, eb, "OnEditFocusLost", function(self) CH.OnClosed(self) end)
+    pcall(eb.HookScript, eb, "OnEditFocusLost", function(self) CH.OnClosed(self) K.ChatTaintNote("Zeile geschlossen", self) end)
     for _, s in ipairs({ "OnEnterPressed", "OnEscapePressed" }) do
         pcall(eb.HookScript, eb, s, CH.OnSent)
     end

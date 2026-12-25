@@ -773,7 +773,7 @@ function LB.Click(item, button)
     local inf = LB.Info(item.id)
     local link = inf.link
     if link and _G.IsModifiedClick and _G.IsModifiedClick("CHATLINK") and _G.ChatEdit_InsertLink then
-        _G.ChatEdit_InsertLink(link)
+        WeintCodex.UIKit.ChatTouch("Link aus Codex", _G.ChatEdit_InsertLink, link)
         return "link"
     end
     if link and _G.IsModifiedClick and _G.IsModifiedClick("DRESSUP") and _G.DressUpItemLink then

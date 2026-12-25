@@ -492,7 +492,7 @@ local function SpellRow(body, y, w, sp, opts)
         local cs = _G.C_Spell
         if _G.IsModifiedClick and _G.IsModifiedClick("CHATLINK") and _G.ChatEdit_InsertLink then
             local link = cs and cs.GetSpellLink and cs.GetSpellLink(self.spellID)
-            if type(link) == "string" then _G.ChatEdit_InsertLink(link) end
+            if type(link) == "string" then WeintCodex.UIKit.ChatTouch("Link aus Codex", _G.ChatEdit_InsertLink, link) end
             return
         end
         -- 6.104.0.0 (Wunsch: "auf den Zauber klicken, rechts wie bei den

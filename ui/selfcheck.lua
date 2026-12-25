@@ -98,6 +98,16 @@ Check("Chat: Verlinken", function(add)
     end
 end)
 
+-- 1.1.37.0 ("Blockiert: SendChatMessage()" im Kampf): ist die Chatzeile
+-- verunreinigt, und was von WeintCodex hat sie zuletzt angefasst?
+Check("Chat: Senden im Kampf", function(add)
+    local key, by = K.ChatTainted()
+    add(key and (by == "WeintCodex" and SC.BAD or SC.OPEN) or key == nil and SC.OPEN or SC.OK,
+        key and "Die Chatzeile ist verunreinigt – im Kampf kann das Spiel das Senden sperren. /reload behebt es."
+        or key == nil and "Nicht messbar." or "Die Chatzeile ist sauber.")
+    for _, l in ipairs(K.ChatTaintReport()) do add("", "   " .. l) end
+end)
+
 -- 1.1.11.6 (Meldung: "Knoepfe oben rechts im Chat lassen sich nicht mehr
 -- bedienen"): Lage der Knopfleiste und was einen Klick darauf zuletzt fing.
 Check("Chat: Knöpfe", function(add)

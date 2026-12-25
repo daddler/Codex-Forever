@@ -544,7 +544,7 @@ local function Icon(strip, i)
             local gi = _G.C_Item and _G.C_Item.GetItemInfo or _G.GetItemInfo
             local ok, _, link = pcall(gi, self.item)
             link = ok and K.Plain(link) or nil
-            if link and _G.ChatEdit_InsertLink then pcall(_G.ChatEdit_InsertLink, link) end
+            if link and _G.ChatEdit_InsertLink then WeintCodex.UIKit.ChatTouch("Link aus Codex", _G.ChatEdit_InsertLink, link) end
         elseif DM.pick then
             DM.OpenBoss(DM.pick.dungeon, DM.pick.boss)
         end

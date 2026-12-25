@@ -2645,6 +2645,7 @@ function MS.CloseGameEdit(eb, plain)
         MS.takeWatch = true
         MS.CheckTaken(eb)
     end
+    K.ChatTaintNote("Messenger: Zeile übergeben", eb)
     return closed
 end
 

@@ -1824,8 +1824,14 @@ gelöst bei `PLAYER_REGEN_DISABLED`. Statt „Flüstern“ des Spiels umzulenken
 (nur durch Ersetzen von Code des Spiels möglich) steht im Rechtsklickmenü
 „Im Messenger flüstern“ (`MS.HookMenus`, `Menu.ModifyMenu`, auch im Kampf).
 Eine Sperre im Kampf schaltet „direkt senden“ nicht ab. **Noch offen:**
-Schadensanzeige (Melden), Flugspiele, Danke und die Link-Rettung im Chat
-öffnen die Chatzeile auf Klick weiter selbst.
+Schadensanzeige (Melden), Flugspiele und die Link-Rettung im Chat
+öffnen die Chatzeile auf Klick weiter selbst; Danke seit 1.1.37.0 nicht mehr
+(`TH.Offer`, nur ein Hinweis mit Namen). **Jede Stelle, die die Chatzeile
+anfasst, geht durch `K.ChatTouch(wer, fn, …)`** (`ui/kit.lua`, 1.1.37.0):
+Zustand vorher/nachher über `issecurevariable`, `K.ChatTaintNote` merkt, ab
+wann sie verunreinigt ist. `ER.Extra` hängt `K.ChatTaintReport` an
+„Blockiert: SendChatMessage()“ (Fehlerbericht aus Zul'Farrak, Ursache offen);
+`/wcui prüfen` → „Chat: Senden im Kampf“. Nie Text oder Empfänger.
 
 **Zeit in der Liste geht weiter (1.1.16.2).** Meldung mit Bild: bei offenem
 Fenster stand „jetzt“, bis man klickte (`MS.Preview` rechnet nur beim

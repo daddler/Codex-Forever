@@ -18,8 +18,8 @@
 --
 -- SENDEN: ob Forever ein Addon fluestern laesst, ist ungemessen (an die
 -- Gilde gesperrt, 6.10.4.6). WeintCodex versucht es; meldet das Spiel eine
--- Sperre, merkt es sich das und legt den Dank ab dann in die Chatzeile -
--- Enter sendet.
+-- Sperre, merkt es sich das und zeigt ab dann nur einen Hinweis mit
+-- anklickbarem Namen (1.1.37.0; vorher legte es den Dank in die Chatzeile).
 --------------------------------------------------
 
 WeintCodex = WeintCodex or {}
@@ -358,8 +358,14 @@ function TH.Where()
     return true
 end
 
-local function OpenChat(text)
-    if _G.ChatFrame_OpenChat then pcall(_G.ChatFrame_OpenChat, text) end
+-- 1.1.37.0 (Fehlerbericht "Blockiert: SendChatMessage()"): bis dahin legte
+-- WeintCodex den Dank ungefragt in die Chatzeile. Von einem Addon geoeffnet,
+-- sperrt das Spiel in ihr bis zum Neuladen das Senden im Kampf. Jetzt nur ein
+-- Hinweis mit anklickbarem Namen - das Fluestern oeffnet dann das Spiel.
+function TH.Offer(name)
+    st.offered = (st.offered or 0) + 1
+    print(WeintCodex.ColorText("accent", "[WeintCodex]") .. " |Hplayer:" .. name .. "|h[" .. name .. "]|h"
+        .. " hat dich gebufft. Selbst flüstern darf WeintCodex gerade nicht – klick auf den Namen, wenn du dich bedanken willst.")
 end
 
 -- Sperrt das Spiel gerade das Fluestern (C_ChatInfo.InChatMessagingLockdown,
@@ -391,7 +397,7 @@ function TH.Send(name, text, waited)
     local whisper = K.ChatSafe(text, K.CHAT_MAX - #("/w " .. tostring(name) .. " "))
     if not whisper:find("%S") then return "empty" end
     if K.Get(KEY, "thanksBlocked") then
-        OpenChat("/w " .. name .. " " .. whisper)
+        TH.Offer(name)
         return "chat"
     end
     st.sendAt = now
@@ -399,8 +405,8 @@ function TH.Send(name, text, waited)
     local f = (_G.C_ChatInfo and _G.C_ChatInfo.SendChatMessage) or _G.SendChatMessage
     local ok = f and pcall(f, whisper, "WHISPER", nil, name)
     if not ok or st.blockedNow then
-        TH.Trace("Flüstern gesperrt – Dank in die Chatzeile gelegt (Enter sendet)")
-        OpenChat("/w " .. name .. " " .. whisper)
+        TH.Trace("Flüstern gesperrt – Hinweis mit Namen gezeigt")
+        TH.Offer(name)
         return "chat"
     end
     st.sent = st.sent + 1
@@ -531,9 +537,9 @@ function TH.OnBlocked(addon)
     if K.Plain(addon) ~= "WeintCodex" or Now() - st.sendAt > TH.BLOCK_WINDOW then return false end
     st.blockedNow = true
     K.Set(KEY, "thanksBlocked", true)
-    TH.Fail("das Spiel hat das Flüstern gesperrt (" .. tostring(K.Plain(addon)) .. ") – ab jetzt über die Chatzeile")
+    TH.Fail("das Spiel hat das Flüstern gesperrt (" .. tostring(K.Plain(addon)) .. ") – ab jetzt nur ein Hinweis mit Namen")
     print(WeintCodex.ColorText("accent", "[WeintCodex]")
-        .. " Das Spiel lässt WeintCodex nicht selbst flüstern – der Dank steht ab jetzt in der Chatzeile, Enter sendet.")
+        .. " Das Spiel lässt WeintCodex nicht selbst flüstern – ab jetzt nennt es dir, wer dich gebufft hat, und du klickst auf den Namen.")
     return true
 end
 
@@ -855,7 +861,7 @@ end))
 function TH.StatusLine()
     return string.format("Danke für Buffs: %s · gedankt %d× · %s%s",
         TH.Active() and "an" or "aus", st.sent,
-        K.Get(KEY, "thanksBlocked") and "Flüstern gesperrt, über die Chatzeile" or "flüstert selbst",
+        K.Get(KEY, "thanksBlocked") and "Flüstern gesperrt, nur Hinweis mit Namen" or "flüstert selbst",
         st.why and (" · zuletzt kein Dank: " .. st.why) or "")
 end
 

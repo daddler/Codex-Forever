@@ -487,7 +487,7 @@ function EV.HistRecall(eb, key)
         UpdateHeader(eb)
     end
     local text = e and e.text or ""
-    pcall(eb.SetText, eb, text)
+    K.ChatTouch("Pfeiltaste: Gesendetes zurückgeholt", eb.SetText, eb, text)
     if eb.SetCursorPosition then pcall(eb.SetCursorPosition, eb, #text) end
     return true
 end

@@ -1923,7 +1923,7 @@ local function ItemRow(parent, y, w, id, name, slot, quality, prefix, chance)
         end
         local _, link = ItemInfo(self.itemID)
         if link and _G.IsModifiedClick and _G.IsModifiedClick("CHATLINK") and _G.ChatEdit_InsertLink then
-            _G.ChatEdit_InsertLink(link)
+            WeintCodex.UIKit.ChatTouch("Link aus Codex", _G.ChatEdit_InsertLink, link)
         end
     end)
     return y - ITEM_ROW_H

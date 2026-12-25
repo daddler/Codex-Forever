@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.37.0",
+        date    = "25.12.2026",
+        notes   = {
+            "|cff7C6CFFDein Chat bleibt im Kampf eher frei|r: Durfte „Danke für Buffs“ nicht selbst flüstern, öffnete es ungefragt die Chatzeile. Danach konnte das Spiel im Kampf das Senden sperren. Jetzt kommt nur ein Hinweis mit dem Namen zum Anklicken.",
+            "|cff7C6CFFNachricht nicht gesendet?|r Sperrt das Spiel deine Nachricht, sagt WeintCodex es dir sofort und was hilft.",
+            "|cff7C6CFFGenauere Fehlerberichte zum Chat|r: „Melden“ nennt jetzt, was die Chatzeile zuletzt angefasst hat – nie, was du schreibst oder wem.",
+        },
+    },
+    {
         version = "1.1.36.0",
         date    = "24.12.2026",
         notes   = {
