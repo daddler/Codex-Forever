@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.38.1] – 2026-12-27
+
+### Behoben
+- Die Chatmeldung „Der Container des Spiels zeigte keine Symbole, obwohl das Spiel N Auren nennt“ beruhte auf einer einzigen Messung 0,6 s nach dem Setzen der Einheit und riet zu „Selbst lesen“, das im Kampf leer ist. Jetzt drei Messungen im Abstand von 5 s, das Ergebnis steht nur noch in `/wcui auren`. Warum die eine Messung leer war, ist nicht geklärt.
+
 ## [1.1.38.0] – 2026-12-27
 
 Wunsch eines Paladins mit Bild: „Immer bei 3 Stapeln soll er sein Siegel wechseln … das müsste man auch links im Symbol sehen.“ Die Stapel gehören nicht zum Siegel, sondern zum „Echo“ des Talents Unsealed Wrath (1310735) – ein eigener Buff mit demselben Bild.

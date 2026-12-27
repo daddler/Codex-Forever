@@ -634,10 +634,12 @@ Seit 6.2.0.0:
   Sichtbarkeit und Einheit.
 * **Selbstheilung** in „Automatisch“: 0,6 s nach `SetUnit`/`Refresh`
   zählt `GetAuraDataByIndex`, wie viele Auren das Spiel nennt (nur
-  gezählt, kein Feld gelesen). Nennt es welche und der Container zeigt
-  keine (sichtbare Rahmen in Symbolgröße unter ihm), liest WeintCodex ab
-  da selbst – für alle Objekte, einmal im Chat gemeldet. Zeigt er
-  welche, ist der Weg bestätigt.
+  gezählt, kein Feld gelesen). Zeigt der Container Symbole (sichtbare
+  Rahmen in Symbolgröße unter ihm), ist der Weg bestätigt. Zeigt er keine,
+  wird nach 5 s neu gemessen; erst drei leere Messungen (`A.STRIKES`)
+  stehen als Vermerk in `/wcui auren`. Umgeschaltet wird seit 1.0.16.4
+  nicht mehr (selbst lesen ist im Kampf leer), im Chat gemeldet seit
+  1.1.38.1 auch nicht: die Meldung riet genau dazu.
 * `/wcui auren` (mit Ziel): Weg, Zustand, was das Spiel am Ziel nennt,
   und je Objekt angelegte und gezeigte Symbole mit Rahmengröße.
 * `/wcui chat`: Chatfenster, eigene Fläche, Reiter, Knöpfe, Eingabe- und

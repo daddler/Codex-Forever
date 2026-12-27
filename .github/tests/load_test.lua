@@ -6968,7 +6968,15 @@ do
         local oldAfter = _G.C_Timer.After
         _G.C_Timer.After = function(_, fn) fn() end
         A._ResetVerdict()
+        -- 1.1.38.1: eine leere Messung ist kein Urteil, und im Chat steht nie etwas.
+        local errs, later = #K.errors, {}
+        _G.C_Timer.After = function(s, fn) later[#later + 1] = { s, fn } end
         o:Refresh()
+        later[1][2]()
+        assert(not A.stats.autoFallback and later[2] and later[2][1] == A.RECHECK, "eine Messung reicht fuer das Urteil")
+        _G.C_Timer.After = function(_, fn) fn() end
+        o:Refresh()
+        assert(#K.errors == errs, "leere Messung im Chat gemeldet")
         _G.C_Timer.After = oldAfter
         -- 1.0.16.4: vermerkt, aber kein Rueckfall mehr (selbst lesen = im Kampf leer).
         assert(o.engine and A.stats.autoFallback, "Container ohne Symbole: Rueckfall statt Vermerk")

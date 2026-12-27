@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.38.1",
+        date    = "27.12.2026",
+        notes   = {
+            "|cff7C6CFFKein falscher Alarm zu Auren mehr|r: Die Meldung, der Container des Spiels zeige keine Symbole, konnte nach einer einzigen Prüfung erscheinen, obwohl alles funktionierte. Codex prüft jetzt mehrmals und schreibt dazu nichts mehr in den Chat.",
+        },
+    },
+    {
         version = "1.1.38.0",
         date    = "27.12.2026",
         notes   = {

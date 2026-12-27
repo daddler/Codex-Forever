@@ -93,7 +93,7 @@ function A.StatusText()
             .. (stats.probeError and (" (" .. stats.probeError .. ")") or "")
     end
     if stats.legacy > 0 then parts[#parts + 1] = string.format("%d über den alten Weg", stats.legacy) end
-    if stats.autoFallback then parts[#parts + 1] = "Container zeigte einmal nichts – bleibt trotzdem (im Kampf nur er)" end
+    if stats.autoFallback then parts[#parts + 1] = "Container zeigte mehrmals nichts – bleibt trotzdem (im Kampf nur er)" end
     if stats.verified then parts[#parts + 1] = "Container zeigt Symbole" end
     for step, err in pairs(stats.errors) do parts[#parts + 1] = step .. ": " .. err end
     return table.concat(parts, " · ")
@@ -747,11 +747,16 @@ end
 
 -- SELBSTHEILUNG ("Automatisch"). Nennt das Spiel fuer eine Einheit Auren,
 -- und der Container zeigt einen Augenblick spaeter keine einzige, dann
--- geht der Container-Weg auf diesem Client nicht - WeintCodex liest ab da
--- selbst, fuer alle Symbole, und sagt es einmal im Chat. Zeigt er welche,
--- ist der Weg bestaetigt und die Pruefung ruht. So muss niemand im Beta-
--- Client einen Schalter finden, um Debuffs zu sehen.
+-- wird das vermerkt (seit 1.0.16.4 nicht mehr umgeschaltet). Zeigt er
+-- welche, ist der Weg bestaetigt und die Pruefung ruht.
+-- 1.1.38.1 (Bild: "Der Container des Spiels zeigte keine Symbole, obwohl
+-- das Spiel 8 Auren nennt" - einmalig): EINE Messung 0,6 s nach dem Setzen
+-- der Einheit ist kein Beweis. Erst A.STRIKES in Folge zaehlen, und es steht
+-- nur noch in /wcui auren - die Meldung im Chat riet zu "Selbst lesen",
+-- und das ist im Kampf immer leer.
+A.STRIKES, A.RECHECK = 3, 5
 local verdict      -- nil = offen, "ok" oder "broken"
+local strikes = 0
 local pending = setmetatable({}, { __mode = "k" })
 function Obj:AutoCheck()
     -- 1.0.7.33 (Spieler: Gruppenrahmen ohne Erneuerung, auch ausserhalb des
@@ -788,16 +793,19 @@ function Obj:AutoCheck()
         -- falsch ausgeloest - und selbst lesen ist im Kampf immer leer. Im
         -- Modus "Automatisch" bleibt der Container jetzt stehen; das Urteil
         -- wird nur noch vermerkt (/wcui auren), umschalten geht von Hand.
+        strikes = strikes + 1
+        if strikes < A.STRIKES then
+            _G.C_Timer.After(A.RECHECK, function() self:AutoCheck() end)
+            return
+        end
         verdict = "broken"
         stats.autoFallback = true
-        K.Report("auren", "Der Container des Spiels zeigte keine Symbole, obwohl das Spiel "
-            .. n .. " Auren nennt. Bleiben Felder leer: Namensplaketten → Auren → Weg „Selbst lesen“ (im Kampf leer).")
     end)
 end
 
 -- Fuer den Prueflauf.
 function A._ResetVerdict()
-    verdict, engineBroken = nil, false
+    verdict, engineBroken, strikes = nil, false, 0
     stats.autoFallback, stats.verified = nil, nil
     for k in pairs(pending) do pending[k] = nil end
 end
