@@ -32588,6 +32588,135 @@ do
         .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.38.0 (Paladin mit Bild: "3 Stapel muesste man auch links im Symbol
+-- sehen"; Symbol 29 s, Buffleiste 18 s): Stapel des Echos am laufenden
+-- Siegel, Rand ab drei - vom Spiel verglichen; ein Treffer mit dem Namen
+-- des Siegels stellt die Uhr nicht neu.
+do
+    local G = _G
+    local A, BT, OC = WeintCodex.UIAuras, WeintCodex.UIBuffTimes, WeintCodex.UIOwnCooldowns
+    local saved = { G.C_Spell, G.C_AddOns, G.AnchorUtil, G.CreateFrame, G.InCombatLockdown, G.GetTime }
+    local oldKnown, oldSlot, oldClass = OC.known, OC.Slot, BT.class
+    local ok, err = pcall(function()
+        local names = { [20920] = "Siegel des Befehls", [20915] = "Siegel des Befehls", [20375] = "Siegel des Befehls",
+                        [20424] = "Siegel des Befehls", [20308] = "Siegel des Kreuzfahrers", [999] = "Siegel des Lichts",
+                        [20165] = "Siegel des Lichts" }
+        G.C_Spell = { GetSpellName = function(id) return names[id] end, GetSpellTexture = function() return 1 end }
+        local t = 100
+        G.GetTime = function() return t end
+        BT.SetClass("PALADIN")
+        -- Uhr: der Treffer (20424) laesst sie laufen, neues Wirken stellt sie.
+        assert(BT.OnCast(20920, 100) == "start", "Siegel nicht verfolgt")
+        assert(BT.OnCast(20424, 111) == "proc" and BT.Remaining("seal", 112) == 18, "Treffer stellte die Uhr neu")
+        assert(BT.active.seal.spell == 20920, "Treffer als Siegel gemerkt")
+        for class, groups in pairs(BT.CLASSES) do
+            for _, g in ipairs(groups) do
+                for _, p in ipairs(g.procs or {}) do
+                    for _, id in ipairs(g.spells) do assert(id ~= p, class .. ": " .. p .. " ist Zauber und Treffer") end
+                    for _, e in ipairs(g.echoes or {}) do
+                        for _, id in ipairs(e.ids) do assert(id ~= p, class .. ": " .. p .. " ist Siegel und Treffer") end
+                    end
+                end
+            end
+        end
+        -- Zuordnung: Nummer, Name, keins.
+        local g = BT.EchoGroup()
+        assert(BT.EchoFor(g, 20920) == 1311703 and BT.EchoFor(g, 999) == 1328198, "Echo falsch zugeordnet")
+        assert(BT.EchoFor(g, 20308) == nil, "Kreuzfahrer hat kein Echo")
+        -- Anzeige ueber den Behaelter des Spiels.
+        local real, built = saved[4], {}
+        G.C_AddOns = { IsAddOnLoaded = function() return true end, LoadAddOn = function() end }
+        G.AnchorUtil = { FlowDirection = { Left = 1, Right = 2, Up = 3, Down = 4 } }
+        G.CreateFrame = function(kind, name, parent, template)
+            local f = real(kind, name, parent, template)
+            if kind == "AuraContainer" then
+                f.AddAuraGroup = function(self, _, filter, spec)
+                    local rec = { filter = filter, max = spec.maxFrameCount, frame = self }
+                    built[#built + 1] = rec
+                    local b = real("Button", nil, self)
+                    b.SetIcon = function() rec.icon = true end
+                    b.SetDurationCooldown = function() rec.cd = true end
+                    b.SetApplicationCount = function(_, fs) rec.count = fs end
+                    b.SetApplicationBar = function(_, bar, o) rec.bar, rec.min = bar, o.minApplications end
+                    spec.initializeFrame(b)
+                end
+                f.SetAuraGroupCandidateFilters = function(_, _, c) built[#built].ids = c.includeSpellIDs end
+                f.SetUnit = function(_, u) for _, r in ipairs(built) do if r.frame == f then r.unit = u end end end
+            end
+            return f
+        end
+        A._ResetEngineProbe()
+        -- Im Kampf wird nichts gebaut.
+        local row = real("Frame", nil, G.UIParent)
+        row.icons = {}
+        local icon, icon2 = real("Frame", nil, row), real("Frame", nil, row)
+        G.InCombatLockdown = function() return true end
+        BT.DrawEcho(row, icon, 1311703, 28)
+        assert(not BT.echoMarks[row] and #built == 0, "im Kampf gebaut")
+        G.InCombatLockdown = function() return false end
+        BT.DrawEcho(row, icon, 1311703, 28)
+        local m = BT.echoMarks[row]
+        assert(m and #built == 6, "nicht je Echo ein Feld: " .. #built)
+        for _, r in ipairs(built) do
+            assert(r.filter == "HELPFUL" and r.max == 1 and r.unit == "player" and r.ids, "Feld falsch")
+            assert(r.count and r.min == 3 and r.bar and not r.icon and not r.cd, "mehr oder weniger als Zahl und Rand")
+            assert(not r.bar:IsShown(), "Rand ohne Stapel zu sehen")
+        end
+        assert(m.fields[1311703]:GetAlpha() == 1 and m.fields[1328198]:GetAlpha() == 0, "nicht nur das laufende Siegel")
+        -- Wechsel im Kampf: nur Deckkraft und Lage.
+        G.InCombatLockdown = function() return true end
+        BT.DrawEcho(row, icon2, 1328198, 28)
+        assert(#built == 6 and m.icon == icon2 and m.fields[1311703]:GetAlpha() == 0 and m.fields[1328198]:GetAlpha() == 1,
+            "Wechsel des Siegels falsch")
+        BT.DrawEcho(row, nil, nil, 28)
+        assert(m.fields[1328198]:GetAlpha() == 0, "ohne Siegel eine Zahl")
+        G.InCombatLockdown = function() return false end
+        -- Eigene Reihe des Abklingzeitmanagers: Siegel als eigener Eintrag,
+        -- auch wenn die Reihe ausserhalb des Kampfes leer ist.
+        t = 112
+        OC.known = { { key = "s:1", id = 20920, name = "Siegel des Befehls", tex = 1 },
+                     { key = "s:2", id = 20165, name = "Siegel des Lichts", tex = 1 } }
+        OC.Slot = function() return "big" end
+        local r2 = real("Frame", nil, G.UIParent)
+        r2.icons = {}
+        OC.DrawSpells(r2, "big", 40, false)
+        assert(BT.echoMarks[r2], "leere Reihe: vor dem Kampf nicht gebaut")
+        OC.DrawSpells(r2, "big", 40, true)
+        assert(BT.echoMarks[r2].icon == r2.items[1] and BT.echoMarks[r2].want == 1311703, "nicht am laufenden Siegel")
+        local r3 = real("Frame", nil, G.UIParent)
+        r3.icons = {}
+        OC.DrawSpells(r3, "small", 40, true)
+        assert(not BT.echoMarks[r3], "Reihe ohne Siegel gebaut")
+        -- Schalter aus.
+        K.Set("reminders", "echoStacks", false)
+        BT.DrawEcho(row, icon, 1311703, 28)
+        assert(m.fields[1311703]:GetAlpha() == 0, "Schalter wirkt nicht")
+        K.Set("reminders", "echoStacks", true)
+        -- Ohne Behaelter: selbst gelesen, nur Zahl, Rand ab drei.
+        G.CreateFrame = real
+        local oCU, n = G.C_UnitAuras, 2
+        G.C_UnitAuras = { GetAuraDataByIndex = function(_, i)
+            if i == 1 then return { icon = 1, applications = n, spellId = 1311703, duration = 15, expirationTime = 120 } end end }
+        A._ResetEngineProbe()
+        G.C_AddOns, G.AnchorUtil = nil, nil
+        local o = A.Create(G.UIParent, { filter = "HELPFUL", max = 1, size = 28, countOnly = true, fullAt = 3, spells = { [1311703] = true } })
+        o:SetUnit("player")
+        local b = o.buttons[1]
+        assert(b and b.count:GetText() == "2" and b.icon:GetAlpha() == 0 and not b.full:IsShown(), "alter Weg: Zahl falsch")
+        n = 3
+        o:Refresh()
+        assert(b.count:GetText() == "3" and b.full:IsShown(), "alter Weg: kein Rand bei drei")
+        G.C_UnitAuras = oCU
+    end)
+    G.C_Spell, G.C_AddOns, G.AnchorUtil, G.CreateFrame, G.InCombatLockdown, G.GetTime =
+        saved[1], saved[2], saved[3], saved[4], saved[5], saved[6]
+    A._ResetEngineProbe()
+    OC.known, OC.Slot = oldKnown, oldSlot
+    K.Set("reminders", "echoStacks", true)
+    BT.SetClass(oldClass)
+    Check(ok, "Paladin: Stapel des Echos am Siegel, Rand ab drei, Treffer stellen die Uhr nicht" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.6.27: eigene Debuffs am Ziel im Abklingzeitmanager - ueber den
 -- Aurenbehaelter (HARMFUL|PLAYER, Einheit target), nie selbst gelesen.
 do

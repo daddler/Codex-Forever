@@ -179,6 +179,57 @@ end
 -- Ein Symbol
 --------------------------------------------------
 
+-- Pulsierender Schein im Akzent - Animation der Engine, kein OnUpdate.
+local function PulseGlow(host, size)
+    local g = K.Glow(host, { spread = math.max(4, math.floor(size * 0.2)), blend = "ADD", color = WeintCodex.Colors.accent })
+    if g.tex.CreateAnimationGroup then
+        local okA = pcall(function()
+            local ag = g.tex:CreateAnimationGroup()
+            ag:SetLooping("BOUNCE")
+            local a = ag:CreateAnimation("Alpha")
+            a:SetFromAlpha(1)
+            a:SetToAlpha(0.3)
+            a:SetDuration(0.6)
+            if a.SetSmoothing then a:SetSmoothing("IN_OUT") end
+            ag:Play()
+        end)
+        if not okA then g.tex:SetAlpha(1) end
+    end
+    return g
+end
+
+-- 1.1.38.0 (opts.countOnly): NUR die Stapelzahl einer Aura, ohne Bild und
+-- Uhr - sie liegt auf einem Symbol, das schon da ist (Siegel des Paladins,
+-- ui/bufftimes.lua). opts.fullAt: ab so vielen Stapeln Rand und Schein. Ob
+-- es so viele sind, vergleicht das Spiel (SetApplicationBar mit
+-- minApplications zeigt die Leiste erst dann) - Lua kennt die Zahl nie.
+-- opts.glowLevel: Ebene des Scheins, HINTER dem Symbol darunter.
+local function StyleCount(button, size, o)
+    local base = K.Plain(button:GetFrameLevel()) or 1
+    local top = CreateFrame("Frame", nil, button)
+    top:SetAllPoints(button)
+    top:SetFrameLevel(base + 4)
+    top:EnableMouse(false)
+    local count = K.NewText(top, math.max(11, math.floor(size * 0.42)))
+    count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 5, -5)
+    local full
+    if o.fullAt then
+        full = K.NewSwitchBar(button)
+        full:SetAllPoints(button)
+        full:SetFrameLevel(o.glowLevel or base)
+        PulseGlow(full, size)
+        local edge = CreateFrame("Frame", nil, full)
+        edge:SetAllPoints(button)
+        edge:SetFrameLevel(base + 3)
+        edge:EnableMouse(false)
+        local ac = WeintCodex.Colors.accent
+        K.Border(edge, 2, ac[1], ac[2], ac[3], 1, "OVERLAY")
+        full:Hide()
+    end
+    return count, full
+end
+A.StyleCount = StyleCount
+
 local function StyleIcon(button, size, o)
     local icon = button:CreateTexture(nil, "ARTWORK")
     icon:SetAllPoints(button)
@@ -202,23 +253,7 @@ local function StyleIcon(button, size, o)
     -- 1.1.28.0 (opts.glow, Procs am Charakter): ein Schein im Akzent um das
     -- Symbol, der pulsiert - Animation der Engine, kein OnUpdate. Er haengt
     -- am Knopf: blendet das Spiel den Knopf aus (Aura weg), ist er mit weg.
-    if o and o.glow then
-        local ac = WeintCodex.Colors.accent
-        local g = K.Glow(button, { spread = math.max(4, math.floor(size * 0.2)), blend = "ADD", color = ac })
-        if g.tex.CreateAnimationGroup then
-            local okA = pcall(function()
-                local ag = g.tex:CreateAnimationGroup()
-                ag:SetLooping("BOUNCE")
-                local a = ag:CreateAnimation("Alpha")
-                a:SetFromAlpha(1)
-                a:SetToAlpha(0.3)
-                a:SetDuration(0.6)
-                if a.SetSmoothing then a:SetSmoothing("IN_OUT") end
-                ag:Play()
-            end)
-            if not okA then g.tex:SetAlpha(1) end
-        end
-    end
+    if o and o.glow then PulseGlow(button, size) end
     local count = K.NewText(top)
     count:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", 2, -1)
     -- Die Schrift MUSS stehen, bevor das Spiel die Zahl setzt: eine
@@ -364,6 +399,18 @@ local function BuildEngine(self, minimal)
             -- Aura kannte ("Spiel nennt 2, gezeigt 0"). Groesse zuerst.
             pcall(button.SetSize, button, size, size)
             pcall(button.EnableMouse, button, false)
+            if o.countOnly then
+                -- Auch vereinfacht nie ein Bild: es verdeckte das Symbol.
+                local count, full = StyleCount(button, size, minimal and { size = size } or o)
+                local okA, errA = pcall(button.SetApplicationCount, button, count)
+                if not okA then Note("SetApplicationCount", errA) end
+                if full then
+                    local okB, errB = pcall(button.SetApplicationBar, button, full,
+                        { minApplications = o.fullAt, maxApplications = o.fullAt + 1 })
+                    if not okB then Note("SetApplicationBar", errB) full:Hide() end
+                end
+                return
+            end
             if minimal then
                 -- Zweiter Versuch: nur Symbol und Uhr, nichts darum herum.
                 local icon = button:CreateTexture(nil, "ARTWORK")
@@ -437,6 +484,15 @@ local function LegacyButton(self)
     local b = CreateFrame("Frame", nil, self.frame)
     b:SetSize(self.opts.size, self.opts.size)
     b.icon, b.cd, b.count, b.dur = StyleIcon(b, self.opts.size, self.opts)
+    b.full = false
+    if self.opts.countOnly then
+        b.icon:SetAlpha(0)
+        for _, r in ipairs({ b:GetRegions() }) do r:SetAlpha(0) end
+        for _, f in ipairs({ b:GetChildren() }) do f:SetAlpha(0) end
+        local full
+        b.count, full = StyleCount(b, self.opts.size, self.opts)
+        b.full, b.fullAt = full or false, self.opts.fullAt
+    end
     b:Hide()
     return b
 end
@@ -450,6 +506,10 @@ local function PaintLegacy(b, unit, aura)
     else
         local n = K.Plain(aura.applications)
         b.count:SetText((type(n) == "number" and n > 1) and tostring(n) or "")
+    end
+    if b.full then
+        local n = K.Plain(aura.applications)
+        b.full:SetShown(type(n) == "number" and n >= b.fullAt)
     end
     b.cd:Hide()
     b._exp, b._durObj = nil, nil

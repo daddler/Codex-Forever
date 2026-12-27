@@ -2683,6 +2683,21 @@ kein Lehrer lehrt, und die Kriegerhaltungen fehlen deshalb.
   verschiebbar im Gestaltungsmodus; Takt eine Sekunde ohne Neuanlage.
 - `/wcui prüfen`, Abschnitt „Buffzeiten“: Zauber gesehen, verfolgt, ob die
   ID im Kampf geheim war (sonst „ungemessen“), Abgleiche.
+- **Treffer sind kein Wirken (1.1.38.0, `procs`).** Manche Wirkung heißt wie
+  ihr Zauber (20424 „Siegel des Befehls“, die Blitze des Blitzschlagschilds).
+  Über den Namen erkannt, stellte sie die Uhr neu – im Bild 29 s am Symbol,
+  18 s in der Buffleiste. Diese Nummern übergeht `BT.OnCast`.
+- **Stapel am Siegel (1.1.38.0, `echoes`, `BT.DrawEcho`).** Das Talent
+  Unsealed Wrath (1310735) sammelt Kopien des laufenden Siegels als eigene
+  Aura („Echo“, 15 s, bis 3); ein Treffer mit einem anderen Siegel löst sie
+  aus. Je Echo liegt ein Auren-Container des Spiels nur mit der Stapelzahl
+  über dem Symbol (`countOnly`), ab `BT.ECHO_FULL` = 3 zeigt das Spiel Rand
+  und Schein (`fullAt`, `SetApplicationBar` mit `minApplications`). Lua kennt
+  die Zahl nie; es blendet nur das Feld des laufenden Siegels ein. Gebaut nie
+  im Kampf. Dieselbe Marke nutzt der Abklingzeitmanager
+  (`ui/owncooldowns.lua`, Buffs und Reihen mit einem Siegel). Nummern aus
+  wowsims/forever (MIT); Siegel des Kreuzfahrers hat kein Echo. Im Spiel
+  ungemessen.
 
 ## Eigene Farbe der Oberfläche *(6.21.1.0)*
 

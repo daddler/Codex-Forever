@@ -1828,8 +1828,20 @@ local function DrawSpells(row, slot, size, show)
     for j = n + 1, #items do items[j] = nil end
     Arrange(row, n, size, slot)
     local numbers = OC.Get("numbers") and true or false
+    -- 1.1.38.0: Paladin, Siegel in dieser Reihe - Stapel am laufenden.
+    local BT = WeintCodex.UIBuffTimes
+    local eg = not row._preview and BT and BT.EchoGroup and BT.EchoGroup() or nil
+    local echo = eg and BT.ActiveEcho() or nil
+    local hasSeal, echoIcon = false, nil
     for k = 1, n do
         local b, e = items[k], items[k]._e
+        if eg and e and not e.item and not b.isBar then
+            local own = BT.EchoFor(eg, e.id)
+            if own then
+                hasSeal = true
+                if own == echo then echoIcon = b end
+            end
+        end
         if e and b._track then
             -- Laufzeit-Balken: kein Leuchten, kein Ton (das macht das Symbol).
             local st = State(b, e)
@@ -1899,6 +1911,13 @@ local function DrawSpells(row, slot, size, show)
             b:Show()
         end
     end
+    -- "Nur im Kampf": die Reihe ist vorher leer, gebaut wird aber nur davor.
+    if eg and not hasSeal and not BT.echoMarks[row] and not K.InCombat() then
+        for _, e in ipairs(OC.known) do
+            if not e.item and BT.EchoFor(eg, e.id) and OC.Slot(e) == slot then hasSeal = true break end
+        end
+    end
+    if eg and (hasSeal or BT.echoMarks[row]) then BT.DrawEcho(row, echoIcon, echo, size) end
     for j = ni + 1, #row.icons do row.icons[j]:Hide() end
     for j = nb + 1, #row.bars do row.bars[j]:SetScript("OnUpdate", nil) row.bars[j]:Hide() end
 end
@@ -1909,6 +1928,7 @@ local function DrawBuffs(row, size, show)
     local list = (BT and BT.Entries and (show and OC.Get("buffs") or row._unlock))
         and BT.Entries(_G.GetTime and _G.GetTime() or 0, fighting or K.InCombat(), true, row._unlock) or nil
     local n = list and #list or 0
+    local echoIcon, echo
     Ensure(row, n)
     Arrange(row, n, size, "buffs")
     for i = 1, n do
@@ -1920,8 +1940,11 @@ local function DrawBuffs(row, size, show)
         b.icon:SetDesaturated(e.state == "missing")
         OC.ShowGlow(b, false)
         b.state:SetText(e.state == "on" and "an" or e.state == "runs" and "läuft" or e.state == "missing" and "!" or "")
+        if e.group.echoes and e.state == "time" then echo = BT.EchoFor(e.group, e.spell) echoIcon = echo and b end
         b:Show()
     end
+    -- 1.1.38.0: Stapel des Echos am Siegel (ui/bufftimes.lua).
+    if BT and BT.DrawEcho and not row._preview and (OC.Get("buffs") or BT.echoMarks[row]) then BT.DrawEcho(row, echoIcon, echo, size) end
     for j = n + 1, #row.icons do row.icons[j]:Hide() end
 end
 

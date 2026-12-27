@@ -52,6 +52,9 @@ local MIN, SEC = 60, 1
 --   others    auch auf andere wirkbar - nur mit klarem Selbstziel
 --   weapon    Waffenverzauberung: Abgleich ueber GetWeaponEnchantInfo
 --   remind    im Kampf "fehlt" zeigen, wenn gelernt und nicht aktiv
+--   procs     Nummern, die GENAUSO heissen wie der Zauber, aber nur seine
+--             Wirkung sind (Treffer): starten die Uhr nie (1.1.38.0)
+--   echoes    Auren, deren Stapel am Symbol stehen (BT.DrawEcho)
 BT.CLASSES = {
     PALADIN = {
         { key = "seal", label = "Siegel", remind = true,
@@ -68,6 +71,33 @@ BT.CLASSES = {
             20166, 20356, 20357,                               -- der Weisheit 1-3
             20915, 20918, 20919, 20920,                        -- des Befehls 2-5
             20163,                                             -- des Furors (Forever)
+          },
+          -- 1.1.38.0 (Bild: am Symbol 29 s, in der Buffleiste 18 s): der
+          -- Treffer von "Siegel des Befehls" (20424) heisst wie das Siegel.
+          -- Ueber den Namen erkannt, stellte jeder Treffer die Uhr auf 30 s.
+          -- Nummern aus wowsims/forever (MIT, SealOf...Triggered,
+          -- sealOfRighteousnessProcIDs), Namen im Client gegengeprueft.
+          procs = {
+            20424,                                                      -- Befehl
+            25741, 25740, 25739, 25738, 25737, 25736, 25735, 25713, 25742,   -- Rechtschaffenheit
+            20231, 20415, 20416, 20417, 20418, 1311647, 1311654,        -- Furor
+            20167, 20333, 20334, 20340,                                 -- Licht
+            20168, 20350, 20351,                                        -- Weisheit
+          },
+          -- 1.1.38.0 (Wunsch: "bei 3 Stapeln soll er sein Siegel wechseln,
+          -- das muesste man auch links im Symbol sehen"): das Talent Unsealed
+          -- Wrath (1310735) sammelt je Nahkampftreffer eine Kopie des
+          -- aktiven Siegels, 15 s, bis 3; ein Treffer mit einem ANDEREN
+          -- Siegel loest sie aus. Auren und Zuordnung aus wowsims/forever
+          -- (MIT, sim/paladin/seals.go, echoOf...ID). Das Siegel des
+          -- Kreuzfahrers hat keins. Ohne Talent kommt die Aura nie.
+          echoes = {
+            { aura = 1311703, ids = { 20375, 20915, 20918, 20919, 20920 } },                          -- Befehl
+            { aura = 1311704, ids = { 21084, 20287, 20288, 20289, 20290, 20291, 20292, 20293 } },     -- Rechtschaffenheit
+            { aura = 1311701, ids = { 20163, 1311649, 1311656, 20419, 20421, 20422, 20423 } },        -- Furor
+            { aura = 1311705, ids = { 20164 } },                                                      -- Gerechtigkeit
+            { aura = 1328198, ids = { 20165, 20347, 20348, 20349 } },                                 -- Licht
+            { aura = 1328206, ids = { 20166, 20356, 20357 } },                                        -- Weisheit
           } },
         -- 6.103.1.0 (Beta-Test: Erinnerung "Zorn der Gerechtigkeit fehlt"
         -- kam beim Auslaufen nicht - im Kampf sind die Auren blind).
@@ -141,7 +171,9 @@ BT.CLASSES = {
     SHAMAN = {
         { key = "shield", label = "Blitzschlagschild", remind = true,
           duration = 10 * MIN,          -- 10 min (Ladungen unbekannt)
-          spells = { 324, 325, 905, 945, 8134, 10431, 10432 } },
+          spells = { 324, 325, 905, 945, 8134, 10431, 10432 },
+          -- 1.1.38.0: die Blitze des Schilds heissen wie der Schild (s. Siegel).
+          procs = { 26363, 26364, 26365, 26366, 26367, 26369, 26370, 26545 } },
         -- Haupthand; die Nebenhand bleibt den Erinnerungen (Waffe).
         { key = "imbue", label = "Waffe (Haupthand)", remind = true, weapon = true,
           duration = 5 * MIN,           -- Waffenverzauberungen: 5 min
@@ -150,7 +182,8 @@ BT.CLASSES = {
             8024, 8027, 8030, 16339, 16341, 16342,          -- Flammenzunge 1-6
             8033, 8038, 10456, 16355, 16356,                -- Frostbrand 1-5
             8232, 8235, 10486, 16362,                       -- Windzorn 1-4
-          } },
+          },
+          procs = { 8233, 8236, 10484, 16361 } },           -- Windzorn, die Wirkung (1.1.38.0)
     },
     WARRIOR = {
         -- Haltungen lehrt kein Lehrer (Kampfhaltung angeboren, Verteidigung
@@ -234,6 +267,8 @@ BT.stats = { casts = 0, tracked = 0, secret = 0, secretInCombat = 0, plainInComb
 BT.active = {}
 BT.class = nil
 BT.byId, BT.consumers = {}, {}
+BT.procs = {}           -- [Nummer] = true: Wirkung mit dem Namen des Zaubers
+local echoOf = {}       -- [Siegel] = Nummer der Echo-Aura oder false
 local nameGroup = {}    -- [Zaubername] = Gruppe (aus den Nummern der Listen)
 local function SpellName(id)
     local cs = _G.C_Spell
@@ -307,8 +342,10 @@ function BT.Groups(class) return BT.CLASSES[class or BT.class] or {} end
 function BT.SetClass(class)
     BT.class = class
     wipe(BT.byId) wipe(BT.consumers) wipe(BT.active) wipe(nameGroup)
+    wipe(BT.procs) wipe(echoOf)
     for _, g in ipairs(BT.Groups(class)) do
         for _, id in ipairs(g.spells) do BT.byId[id] = g end
+        for _, id in ipairs(g.procs or EMPTY) do BT.procs[id] = true end
         for _, id in ipairs(g.consumedBy or {}) do
             local list = BT.consumers[id] or {}
             list[#list + 1] = g
@@ -343,6 +380,7 @@ function BT.OnCast(spellID, now, fighting)
     end
     if fighting then st.plainInCombat = st.plainInCombat + 1 end
     if type(spellID) ~= "number" then return nil end
+    if BT.procs[spellID] then st.procs = (st.procs or 0) + 1 return "proc" end
     now = now or Now()
     local result
     local eaten = BT.consumers[spellID]
@@ -638,6 +676,100 @@ local function Icon(parent)
     return b
 end
 
+--------------------------------------------------
+-- Stapel des Echos am Siegel (1.1.38.0)
+--------------------------------------------------
+-- Die Zahl der Stapel ist im Kampf geheim. Darum liegt je Echo ein Behaelter
+-- des Spiels (ui/auras.lua, countOnly) ueber dem Symbol; das Spiel schreibt
+-- die Zahl und zeigt ab drei Stapeln Rand und Schein. WeintCodex waehlt nur,
+-- WELCHER sichtbar ist - der des laufenden Siegels, das es aus dem Wirken
+-- kennt. Nach dem Wechsel ist die Zahl also weg, bis neue Stapel kommen.
+-- Gebaut wird nie im Kampf, im Kampf nur Deckkraft und Lage unseres Rahmens.
+BT.ECHO_FULL = 3
+local marks = setmetatable({}, { __mode = "k" })   -- [Reihe] = Rahmen
+BT.echoMarks = marks
+
+function BT.EchoGroup()
+    for _, g in ipairs(BT.Groups()) do if g.echoes then return g end end
+    return nil
+end
+
+-- Echo-Aura zu einem Siegel (jeder Rang, sonst ueber den Namen) oder nil.
+function BT.EchoFor(g, id)
+    if not (g and g.echoes) or type(id) ~= "number" then return nil end
+    local known = echoOf[id]
+    if known ~= nil then return known or nil end
+    for _, e in ipairs(g.echoes) do
+        for _, x in ipairs(e.ids) do if x == id then echoOf[id] = e.aura return e.aura end end
+    end
+    local name = SpellName(id)
+    if not name then return nil end
+    for _, e in ipairs(g.echoes) do
+        if SpellName(e.ids[1]) == name then echoOf[id] = e.aura return e.aura end
+    end
+    echoOf[id] = false
+    return nil
+end
+
+-- Echo des laufenden Siegels oder nil.
+function BT.ActiveEcho()
+    local g = BT.EchoGroup()
+    local a = g and BT.active[g.key]
+    if not a or not BT.Remaining(g.key) then return nil end
+    return BT.EchoFor(g, a.spell)
+end
+
+local function EchoOpts(aura, size, level)
+    return { filter = "HELPFUL", max = 1, size = size, spacing = 0, spells = { [aura] = true },
+             countOnly = true, fullAt = BT.ECHO_FULL, glowLevel = level }
+end
+
+-- icon: das Symbol des laufenden Siegels in dieser Reihe, nil = keins.
+function BT.DrawEcho(row, icon, aura, size)
+    local m = marks[row]
+    if Opt("echoStacks") == false then icon = nil end
+    if not m then
+        local g = BT.EchoGroup()
+        local A = WeintCodex.UIAuras
+        if not (g and A) or Opt("echoStacks") == false or K.InCombat() then return end
+        m = CreateFrame("Frame", nil, row)
+        local level = row:GetFrameLevel() or 1
+        m:SetFrameLevel(level + 8)
+        m:SetSize(size, size)
+        m:SetPoint("CENTER", row, "CENTER", 0, 0)
+        m.size, m.level, m.fields = size, level, {}
+        for _, e in ipairs(g.echoes) do
+            local h = CreateFrame("Frame", nil, m)
+            h:SetAllPoints(m)
+            h:SetAlpha(0)
+            h.auras = A.Create(h, EchoOpts(e.aura, size, level))
+            h.auras:SetPoint("BOTTOMLEFT", h, "BOTTOMLEFT", 0, 0)
+            h.auras:SetUnit("player")
+            m.fields[e.aura] = h
+        end
+        marks[row] = m
+    end
+    if m.size ~= size and not K.InCombat() then
+        m.size = size
+        m:SetSize(size, size)
+        for id, h in pairs(m.fields) do h.auras:ApplyLayout(EchoOpts(id, size, m.level)) end
+    end
+    if icon and m.icon ~= icon then
+        if K.InCombat() and m.IsProtected and K.Bool(m:IsProtected()) then
+            icon = nil   -- nicht versetzbar: lieber keine Zahl als am falschen Symbol
+        else
+            m.icon = icon
+            m:ClearAllPoints()
+            m:SetPoint("CENTER", icon, "CENTER", 0, 0)
+        end
+    end
+    local want = icon and aura or nil
+    if m.want ~= want then
+        m.want = want
+        for id, h in pairs(m.fields) do h:SetAlpha(id == want and 1 or 0) end
+    end
+end
+
 local row2
 local function Draw(row, own)
     -- Der eigene Abklingzeitmanager zeigt dieselben Buffs in seiner Reihe
@@ -646,6 +778,7 @@ local function Draw(row, own)
     if not own and OC and OC.OwnsBuffs and OC.OwnsBuffs() and not row._unlock then
         for _, b in ipairs(row.icons) do b:Hide() end
         row:SetSize(28, 28)
+        if marks[row] then BT.DrawEcho(row, nil, nil, marks[row].size) end
         return
     end
     local on = Opt("castTimes") ~= false
@@ -658,6 +791,7 @@ local function Draw(row, own)
     row:SetSize(math.max(s, #list * s + math.max(0, #list - 1) * gap), s)
     local R = WeintCodex.UIReminders
     row:SetAlpha(R and R.Alpha and R.Alpha() or 1)
+    local echoIcon, echo
     for i, b in ipairs(row.icons) do
         local e = list[i]
         if e then
@@ -688,11 +822,14 @@ local function Draw(row, own)
             else
                 b.state:SetText(e.state == "on" and "an" or e.state == "runs" and "läuft" or "")
             end
+            if g.echoes and e.state == "time" then echo = BT.EchoFor(g, e.spell) echoIcon = echo and b end
             b:Show()
         else
             b:Hide()
         end
     end
+    if not own and on then BT.DrawEcho(row, echoIcon, echo, s)
+    elseif marks[row] then BT.DrawEcho(row, nil, nil, s) end
 end
 
 function BT.Update()
@@ -834,6 +971,14 @@ function BT.StatusLines()
     out[#out + 1] = "Zauber-ID im Kampf geheim: " .. secret
     out[#out + 1] = string.format("Abgleich mit Auren: %d, gefunden: %d, entfernt: %d",
         s.reconciled, s.found, s.removed)
+    if s.procs then out[#out + 1] = "Treffer mit dem Namen des Zaubers übergangen: " .. s.procs end
+    local g = BT.EchoGroup()
+    if g then
+        local n = 0
+        for _ in pairs(marks) do n = n + 1 end
+        out[#out + 1] = string.format("Stapel am Siegel: %s · Reihen: %d · laufendes Echo: %s",
+            Opt("echoStacks") ~= false and "an" or "aus", n, tostring(BT.ActiveEcho() or "–"))
+    end
     out[#out + 1] = string.format("Über den Namen erkannt: %d · zuletzt unbekannter Zauber: %s",
         s.byName or 0, tostring(s.unknownLast or "–"))
     return out
@@ -881,6 +1026,10 @@ function BT.BuildPage(B)
         else
             B:Row({ type = "toggle", label = g.label .. " zeigen", key = BT.GroupKey(g, "show"),
                     description = "Ohne feste Dauer – keine Warnung vor dem Ablauf." })
+        end
+        if g.echoes then
+            B:Row({ type = "toggle", label = "Stapel am Siegel zeigen", key = "echoStacks",
+                    description = "Mit dem Talent, das Kopien deines Siegels sammelt: die Zahl steht am Symbol, bei 3 leuchtet es – Zeit, das Siegel zu wechseln." })
         end
     end
 end

@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.38.0",
+        date    = "27.12.2026",
+        notes   = {
+            "|cff7C6CFFPaladin: Stapel am Siegel|r: Sammelt dein Talent Kopien des Siegels, steht ihre Zahl jetzt direkt am Siegel-Symbol, auch im Kampf. Bei 3 bekommt es einen leuchtenden Rand: Zeit, das Siegel zu wechseln. Abschaltbar bei den Buffzeiten.",
+            "|cff7C6CFFRestzeit am Siegel stimmt wieder|r: Treffer deines Siegels konnten die Uhr am Symbol zurück auf 30 Sekunden stellen, obwohl das Siegel weiter ablief. Dasselbe galt für Blitzschlagschild und Waffe des Windzorns beim Schamanen.",
+        },
+    },
+    {
         version = "1.1.37.0",
         date    = "25.12.2026",
         notes   = {

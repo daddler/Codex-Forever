@@ -9,6 +9,19 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.38.0] – 2026-12-27
+
+Wunsch eines Paladins mit Bild: „Immer bei 3 Stapeln soll er sein Siegel wechseln … das müsste man auch links im Symbol sehen.“ Die Stapel gehören nicht zum Siegel, sondern zum „Echo“ des Talents Unsealed Wrath (1310735) – ein eigener Buff mit demselben Bild.
+
+### Neu
+- Stapelzahl des Echos am Symbol des laufenden Siegels, in den Buffzeiten und im Abklingzeitmanager (Reihe Buffs und eigene Reihen). Ab 3 Stapeln Rand und pulsierender Schein. Zahl und Vergleich kommen vom Auren-Container des Spiels (`SetApplicationCount`, `SetApplicationBar` mit `minApplications`), darum auch im Kampf (`BT.DrawEcho`, `countOnly`/`fullAt` in `ui/auras.lua`). Schalter „Stapel am Siegel zeigen“ (`echoStacks`, ab Werk an).
+
+### Behoben
+- Restzeit am Siegel zu hoch (im Bild 29 s statt 18 s): der Treffer „Siegel des Befehls“ (20424) heißt wie das Siegel und stellte über den Namen die Uhr neu. Solche Nummern (`procs`) werden jetzt übergangen; ebenso bei Blitzschlagschild und Waffe des Windzorns.
+
+### Offen
+- Im Spiel nicht gemessen: Anzeige im Kampf und Nummern der Echo-Auren (aus wowsims/forever, Namen im Client gegengeprüft).
+
 ## [1.1.37.0] – 2026-12-25
 
 Fehlerbericht (1.1.32.2, Magier, Zul'Farrak, im Kampf): „Blockiert: SendChatMessage()“ beim Enter in der Chatzeile des Spiels. **Ursache nicht bewiesen**: Öffnet Addon-Code die Zeile, bleibt sie bis zum Neuladen verunreinigt, und im Kampf sperrt das Spiel dann das Senden. Welche Stelle es war, sagt der Bericht nicht; in Frage kommen Danke, Link-Rettung, Melden, Flugspiele, Pfeiltasten und das Übergeben an den Messenger (1.1.32.1).

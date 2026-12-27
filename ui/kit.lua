@@ -1909,6 +1909,13 @@ function K.NewBar(parent, noLight)
     return sb
 end
 
+-- Leiste, die nie etwas malt (1.1.38.0): das Spiel zeigt oder verbirgt sie,
+-- zu sehen sind nur ihre Kinder. Nicht in `bars` - eine neue Balkentextur
+-- wuerde sie sonst ueber das Symbol malen.
+function K.NewSwitchBar(parent)
+    return CreateFrame("StatusBar", nil, parent)
+end
+
 function K.RestyleBars()
     local tex = K.BarTexture()
     for sb in pairs(bars) do
