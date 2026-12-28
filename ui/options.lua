@@ -2489,6 +2489,11 @@ local function SlashUI(msg)
         end
         return
     end
+    if msg == "nummer" then
+        local TI = WeintCodex.UITipIds
+        if TI then K.ShowReport("Nummer", TI.LastLines()) end
+        return
+    end
     if msg == "bestand" or msg:match("^bestand%s") then
         local IV = WeintCodex.UIInventory
         local q = msg:match("^bestand%s+(.+)$")

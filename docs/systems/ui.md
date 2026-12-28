@@ -5708,3 +5708,33 @@ hat ihre 15 Einstellungen). Regeln „behalten“ je Charakter in
 aus OneForAll, dort aus „Skyborne Leyline & Convergence Marker“, MIT).
 Einstellung `mapSkyborne` ab Werk `"auto"`: an für Skyborne (Volk 95/96),
 sonst aus; der Kartenfilter legt es fest.
+
+## Weniger Klicks, Aufräumen, Helfer *(1.1.39.0, Archiv vom 28.12.2026)*
+
+Lücken gegenüber den gesichteten Addons; Verhalten nachgebaut, eigener Code.
+Alles ab Werk aus, jede Datei erklärt sich im Kopf selbst. Seite → Datei:
+
+| Seite (Schlüssel) | Datei | Merkpunkte |
+|---|---|---|
+| Weniger Klicks (`klicks`) | `ui/fewerclicks.lua` | nur Freunde/Gilde; „Fortschritt in den Gruppenchat“ ist eine **sichtbare Chatzeile**, die der Spieler selbst einschaltet – keine Addon-Nachricht |
+| Aufräumen (`aufraeumen`) | `ui/declutter.lua` | Klänge über Dateinummern stumm |
+| Chatfilter (`chatfilter`) | `ui/chatfilter.lua` | verbirgt, schreibt nie um |
+| Automatische Makros (`automakros`) | `ui/smartitems.lua` | Makros nur außerhalb des Kampfes geändert |
+| Leistenbelegung (`belegung`) | `ui/barsets.lua` | `SavedData.barSets[Realm\|Name]`, höchstens 8; vor jedem Laden wird der Stand davor gesichert; unbekannte Arten („?“) werden nie angefasst |
+| Wenig Leben (`wenigleben`) | `ui/lowhealth.lua` | geheime Werte über eine Kurve des Spiels |
+| Taschen-Helfer (`taschenhelfer`) | `ui/bagmarks.lua` | „behalten“ = Schutzliste von `ui/bagtriage.lua`, Schrott `SavedData.bagJunk`; der Schrottverkauf und die Postregeln achten darauf (`BM.SellRule`) |
+| Notizen zu Spielern (`notizen`) | `ui/playernotes.lua` | `SavedData.playerNotes`, nie gesendet |
+| Rezepthändler (`rezepthaendler`) | `ui/recipevendors.lua` | nur `PRO.Learned == false`; nie geöffnetes Berufsfenster = unbekannt, die Seite sagt es |
+| PvP | `ui/bgtimers.lua` | Zeiten aus den Meldungen des Schlachtfelds |
+| Questhilfe | `ui/questlead.lua` | Warnung vor Quests, die eine andere schließen; ausgeblendete Geber `SavedData.questHidden` |
+| Bequem | `ui/tipids.lua` | Nummern im Tooltip, erfüllte Wünsche |
+| Erinnerungen → Anzeige | `ui/reminderextra.lua` | nur Taschen und Plätze gelesen; Client schweigt → keine Erinnerung |
+
+**Inventar, Tabellenansichten** (`modules/bags.lua` `BG.View`/`BG.DrawTable`):
+eine Ansicht ist ein Eintrag in `CL.VIEWS` (`ui/charlog.lua`) mit `columns`
+(Anteile, zusammen höchstens 1), `rows()`, `inspector()`. `?chars` Vergleich,
+`?gold` Goldbuch (`SavedData.goldLog[Realm|Name][Tag][Quelle] = { plus, minus }`,
+gespeist aus `IV.OnMoney`), `?deals` Schnäppchen (`ui/deals.lua`). Erholung ist
+der gemessene Stand, keine Hochrechnung. Spielzeit: `TIME_PLAYED_MSG`; fragt
+WeintCodex selbst, hören die Chatfenster kurz nicht auf das Ereignis.
+Im Spiel noch nicht gemessen.

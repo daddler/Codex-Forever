@@ -881,7 +881,7 @@ function QH.ForMap(mapID)
     for _, id in ipairs(QH.MapIndex()[mapID] or NONE) do
         local q = QH.Parse(d.q[id])
         if wantA and QH.EventAllowed(QH.EventOf(id)) then
-            local offer = QH.Offer(id, q, me)
+            local offer = not QH.IsHidden(id) and QH.Offer(id, q, me)
             if offer == "avail" or (offer == "low" and wantL) then
                 for _, npc in ipairs(q[6]) do
                     if QH.FriendlyGiver(npc, me) then
@@ -935,7 +935,7 @@ function QH.ForMap(mapID)
             if e.kind == "avail" then for _, id in ipairs(e.quests) do have[id] = true end end
         end
         for _, g in ipairs(QH.GameOffers(mapID)) do
-            if not have[g.id] and not log[g.id] and (not g.hidden or wantL) then
+            if not have[g.id] and not log[g.id] and not QH.IsHidden(g.id) and (not g.hidden or wantL) then
                 have[g.id] = true
                 Add(out, seen, "avail", 0, false, g.id, g.x, g.y, g.hidden)
                 out[#out].game = true
@@ -965,6 +965,45 @@ function QH.ForMap(mapID)
     for _, e in ipairs(out) do st[e.kind] = st[e.kind] + 1 end
     forMap[mapID] = out
     return out
+end
+
+-- 1.1.39.0 (Update_28_12): Quests, die du nicht machen willst, von der Karte
+-- nehmen - je Charakter, zurueck ueber die Einstellungsseite.
+local function HiddenStore(create)
+    local sd, IV = WeintCodex.SavedData, WeintCodex.UIInventory
+    local me = IV and IV.Me and IV.Me()
+    if type(sd) ~= "table" or not me then return nil end
+    if type(sd.questHidden) ~= "table" then
+        if not create then return nil end
+        sd.questHidden = {}
+    end
+    if create then sd.questHidden[me] = sd.questHidden[me] or {} end
+    return sd.questHidden[me]
+end
+function QH.IsHidden(id)
+    local s = HiddenStore(false)
+    return s ~= nil and s[id] == true
+end
+function QH.HiddenCount()
+    local n = 0
+    for _ in pairs(HiddenStore(false) or NONE) do n = n + 1 end
+    return n
+end
+function QH.Hide(quests)
+    local s = HiddenStore(true)
+    if not s then return 0 end
+    for _, id in ipairs(quests) do s[id] = true end
+    print(WeintCodex.ColorText("accent", "[WeintCodex]") .. " " .. (#quests == 1 and "Eine Quest" or (#quests .. " Quests"))
+        .. " auf der Karte ausgeblendet. Zurückholen: Einstellungen → Questhilfe.")
+    QH.Forget()
+    QH.Place()
+    return #quests
+end
+function QH.ShowHidden()
+    local s = HiddenStore(false)
+    for id in pairs(s or NONE) do s[id] = nil end
+    QH.Forget()
+    QH.Place()
 end
 
 function QH.Forget()
@@ -1094,7 +1133,7 @@ local function Tooltip(self)
     end
     gt:AddLine(" ")
     if e.kind == "avail" then
-        gt:AddLine("Klick: Questpfeil zu diesem Questgeber", m[1], m[2], m[3], true)
+        gt:AddLine("Klick: Questpfeil zu diesem Questgeber · Umschalt+Rechtsklick: ausblenden", m[1], m[2], m[3], true)
     else
         gt:AddLine("Klick: diese Quest verfolgen · Rechtsklick: lösen", m[1], m[2], m[3], true)
     end
@@ -1154,6 +1193,12 @@ local function NewPin(holder)
         if not e then return end
         if e.kind == "book" then
             if button == "LeftButton" and WeintCodex.Library then WeintCodex.Library.Guide(e.book) end
+            return
+        end
+        -- 1.1.39.0: Umschalt+Rechtsklick blendet die Quests dieses Gebers aus.
+        if button == "RightButton" and e.kind == "avail" and _G.IsShiftKeyDown and K.Bool(_G.IsShiftKeyDown(), false) then
+            QH.Hide(e.quests)
+            if _G.GameTooltip then _G.GameTooltip:Hide() end
             return
         end
         if button == "RightButton" then QH.SetFocus(nil) return end
@@ -1873,6 +1918,12 @@ local function Build(B)
           -- 1.1.39.0: ui/questlead.lua.
           { type = "toggle", label = "Warnen, wenn eine Quest eine andere schließt", key = "questLead", feature = true,
             description = "Manche Quests führen nur zu einer anderen hin und verschwinden, wenn du die gleich annimmst. WeintCodex nennt sie dir vorher." })
+    local n = QH.HiddenCount()
+    if n > 0 then
+        B:Row({ type = "button", label = n == 1 and "Eine ausgeblendete Quest" or (n .. " ausgeblendete Quests"), text = "Wieder zeigen",
+                description = "Ausgeblendet mit Umschalt+Rechtsklick auf ein „!“ der Karte.",
+                onClick = function() QH.ShowHidden() if WeintCodex.UIOptions then WeintCodex.UIOptions.Rebuild() end end }, { type = "empty" })
+    end
 end
 
 --------------------------------------------------

@@ -22,6 +22,27 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.39.0",
+        date    = "28.12.2026",
+        notes   = {
+            "|cff7C6CFFAlles Neue ist erst einmal aus|r: Was hier steht, schaltest du in den Einstellungen selbst ein. Nur die neuen Ansichten im Inventar und im Gruppencheck sind gleich da.",
+            "|cff7C6CFFCharaktere im Vergleich|r: Im Inventar stehen alle Charaktere nebeneinander – Stufe, Erholung, Ausrüstung, Spielzeit und Gold. Dazu, wie lange deine letzten Stufen gedauert haben.",
+            "|cff7C6CFFGoldbuch|r: Woher dein Gold kommt und wohin es geht, für heute, 7, 30 oder 60 Tage. Auch im Inventar.",
+            "|cff7C6CFFSchnäppchen|r: Was im letzten Scan des Auktionshauses weniger kostete, als der Händler zahlt oder das Entzaubern bringt.",
+            "|cff7C6CFFGruppencheck sieht mehr|r: Talente und fehlende Verzauberungen jedes Spielers, dazu die durchschnittliche Gegenstandsstufe der Gruppe.",
+            "|cff7C6CFFLeistenbelegung sichern|r: Alles, was auf deinen Aktionsleisten liegt, unter einem Namen speichern und nach dem Umskillen zurückholen.",
+            "|cff7C6CFFWeniger Klicks|r: Beschwörungen, Wiederbelebungen und Einladungen von Freunden annehmen lassen, Seelenbindung beim Plündern bestätigen, im Schlachtfeld gleich freilassen.",
+            "|cff7C6CFFMakros, die sich selbst aktualisieren|r: Heiltrank, Verband, Essen, Gesundheits- und Manastein – das Makro nimmt immer das Beste aus deiner Tasche.",
+            "|cff7C6CFFTaschen-Helfer|r: Mit Alt+Klick behalten oder als Schrott markieren, nicht Benutzbares rot, Wert der Taschen am Gold.",
+            "|cff7C6CFFNotizen zu Spielern|r: Rechtsklick auf einen Namen: guter Tank, guter Heiler, meiden oder ein eigener Satz. Nur du siehst es.",
+            "|cff7C6CFFRezepthändler auf der Weltkarte|r: Wo es ein Rezept gibt, das dir fehlt, und auf Wunsch ein Hinweis, wenn du daran vorbeikommst.",
+            "|cff7C6CFFBildschirm und Chat aufräumen|r: Gebietsnamen, Banner und nervige Klänge ausblenden, Werbung im Handelskanal verbergen.",
+            "|cff7C6CFFMehr Hinweise|r: wenig Leben, fehlender Gesundheits- oder Manastein, Angel oder leere Hand im Kampf, Zeiten im Schlachtfeld, und eine Warnung, wenn eine Quest eine andere schließt.",
+            "|cff7C6CFFKarte und Beute|r: Umschalt+Rechtsklick blendet einen Questgeber aus. Erfüllte Wünsche verschwinden auf Wunsch von der Wunschliste.",
+            "|cff7C6CFFRaidbosse genauer|r: Beim Rat der Dornen gibt es Leisten für Rindenhaut und Insektenschwarm, sechs Raidbosse zeigen mehr Fähigkeiten. Dazu neue Quests, Beute und Rezepte.",
+        },
+    },
+    {
         version = "1.1.38.1",
         date    = "27.12.2026",
         notes   = {

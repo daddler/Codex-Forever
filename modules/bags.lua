@@ -466,7 +466,7 @@ local function SidebarItems(chars, myRealm)
     if CL then
         items[#items + 1] = { isGroup = true, label = "Übersicht" }
         for _, key in ipairs(CL.VIEW_ORDER) do
-            items[#items + 1] = { label = CL.VIEWS[key].label, status = "", onClick = function() BG.sel = key BG.Show() end }
+            items[#items + 1] = { label = CL.VIEWS[key].label, status = CL.VIEWS[key].status or "", onClick = function() BG.sel = key BG.Show() end }
             order[#order + 1] = key
         end
     end

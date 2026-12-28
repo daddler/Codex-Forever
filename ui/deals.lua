@@ -95,7 +95,7 @@ end
 function DE.Reset() last = nil end
 
 local view = {
-    label = "Schnäppchen", title = "Schnäppchen im Auktionshaus",
+    label = "Schnäppchen", status = "aus dem letzten Scan", title = "Schnäppchen im Auktionshaus",
     foot = "Günstigstes Angebot des letzten Scans – es kann inzwischen verkauft sein. Preis und Gewinn je Stück.",
     sub = "Was weniger kostet, als der Händler zahlt oder die Materialien beim Entzaubern bringen.",
     columns = { { "Gegenstand", 0.4 }, { "Angebot", 0.2 }, { "Gewinn", 0.2 }, { "Über", 0.2 } },

@@ -985,6 +985,8 @@ local function Build(B)
     B:Row({ type = "dropdown", label = "„Möglicherweise anstößig“ verbergen bei", key = "censorExclude", items = EV.CENSOR_ITEMS,
             description = "Das Spiel verbirgt Nachrichten, die es selbst als anstößig einstuft – „Die Nachricht von … ist möglicherweise anstößig“. Das ist nicht der Schimpfwortfilter, und im Menü des Spiels gibt es dafür in Forever keine Auswahl. Ab Werk verbirgt WeintCodex nichts von Freunden und Gilde. Gilt für neue Nachrichten." },
           { type = "empty" })
+    local TI = WeintCodex.UITipIds
+    if TI then TI.BuildRows(B) end
     B:Row({ type = "button", label = "Fenstergrößen", text = "Alle zurücksetzen", onClick = function() EV.ResetScales() end },
           { type = "empty" })
 end

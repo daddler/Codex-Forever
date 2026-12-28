@@ -286,9 +286,9 @@ CL.LevelLines = LevelLines
 
 CL.VIEWS = {
     ["?chars"] = {
-        label = "Vergleich", title = "Charaktere im Vergleich", foot = "Stand: letztes Einloggen jedes Charakters. „—“ heißt: noch nicht bekannt.",
+        label = "Vergleich", status = "Stufe · Spielzeit · Gold", title = "Charaktere im Vergleich", foot = "Stand: letztes Einloggen jedes Charakters. „—“ heißt: noch nicht bekannt.",
         sub = "Stufe, Erholung, Ausrüstung, Spielzeit und Gold aller Charaktere.",
-        columns = { { "Name", 0.17 }, { "Stufe", 0.13 }, { "Erholt", 0.1 }, { "Ø Stufe", 0.1 }, { "Gespielt", 0.17 }, { "Gold", 0.18 }, { "Zuletzt", 0.15 } },
+        columns = { { "Name", 0.16 }, { "Stufe", 0.13 }, { "Erholt", 0.1 }, { "Ausrüstung", 0.13 }, { "Gespielt", 0.15 }, { "Gold", 0.17 }, { "Zuletzt", 0.16 } },
         rows = CharRows,
         inspector = function()
             local on = K.Get(KEY, "playedAsk")
@@ -312,7 +312,7 @@ CL.VIEWS = {
         end,
     },
     ["?gold"] = {
-        label = "Goldbuch", title = "Goldbuch", foot = "Zugeordnet nach dem Fenster, das offen war. Gezählt wird ab dieser Version.",
+        label = "Goldbuch", status = "Einnahmen · Ausgaben", title = "Goldbuch", foot = "Zugeordnet nach dem Fenster, das offen war. Gezählt wird ab dieser Version.",
         sub = "Woher dein Gold kommt und wohin es geht – alle Charaktere zusammen.",
         columns = { { "Quelle", 0.4 }, { "Einnahmen", 0.2 }, { "Ausgaben", 0.2 }, { "Saldo", 0.2 } },
         rows = function()

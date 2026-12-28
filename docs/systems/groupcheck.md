@@ -73,3 +73,10 @@ Item-Link und in der Haltbarkeitsabfrage.
 Ein Klick auf eine Zeile bringt den Spieler in den Detailbereich rechts;
 die Spalte *Befund* ist gekürzt, die ganze Liste hängt am Tooltip und
 dort.
+
+## Talente und Verzauberungen (1.1.39.0)
+
+Dieselbe Inspektion beantwortet auch Talente und Plätze ohne Verzauberung
+(`WeintCodex.UIPlayerTip.Read`, wie im Tooltip). Fehlende Verzauberungen sind
+der Befund `verz`; nur gezählt, wenn jeder Platz bekannt ist. „Ø Stufe“ im Kopf
+mittelt nur die geprüften Spieler.

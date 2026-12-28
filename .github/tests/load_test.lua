@@ -39451,11 +39451,11 @@ do
         assert(not BTM.Cast(nil, false, "instant") and not BTM.Cast(nil, true, "channel"), "nur die Zauberleiste ist die Kugel")
         now = 20
         assert(BTM.Cast(nil, false, "cast") == orb and near(orb.lo, 40.7) and near(orb.hi, 43), "zweite Kugel 20,7-23 s spaeter")
-        assert(near(BTM.state["Z1296873"].lo, 26) and near(BTM.state["Z1297898"].lo, 44.8), "Tempest nach der ersten, Advance noch nicht")
+        assert(near(BTM.state["Z1296873"].lo, 26) and near(BTM.state["Z1297898"].lo, 42.2), "Tempest nach der ersten, Advance noch nicht")
         now = 42
         BTM.state["Z1296873"] = nil
         assert(BTM.Cast(nil, false, "cast") == orb and near(orb.lo, 79.4) and near(orb.hi, 88.1), "naechstes Paar 37,4-46,1 s spaeter")
-        assert(near(BTM.state["Z1297898"].lo, 48.1) and not BTM.state["Z1296873"], "Advance nach der zweiten, kein Tempest")
+        assert(near(BTM.state["Z1297898"].lo, 45.8) and not BTM.state["Z1296873"], "Advance nach der zweiten, kein Tempest")
         -- Verpasst: der Wechsel zaehlt weiter.
         BTM.Advance(orb)
         assert(near(orb.lo, 100.1) and near(orb.hi, 111.1), "verpasste Kugel haelt den Wechsel")
@@ -39939,6 +39939,40 @@ do
     RV.Forget() DE.Reset()
     for k in pairs(RV.told) do RV.told[k] = nil end
     Check(ok, "Vergleich, Goldbuch, Schnaeppchen, Rezepthaendler: Unbekanntes bleibt unbekannt" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.39.0, Teil 3: Nummern im Tooltip, erfuellte Wuensche, Quests ausblenden.
+do
+    local G, K, TI, LB, QH, IV = _G, WeintCodex.UIKit, WeintCodex.UITipIds, WeintCodex.LootBook, WeintCodex.UIQuestHelper, WeintCodex.UIInventory
+    local sv = { ci = G.C_Item, pr = G.print, act = K.IsActive, get = K.Get, me = IV.Me, loot = WeintCodex.SavedData.loot, hid = WeintCodex.SavedData.questHidden, place = QH.Place }
+    local opt, said = {}, 0
+    K.IsActive = function() return true end
+    K.Get = function(m, k) if opt[k] ~= nil then return opt[k] end return K.Module(m).defaults[k] end
+    local ok, err = pcall(function()
+        G.print = function() said = said + 1 end
+        IV.Me = function() return "Realm|Ich", "Ich", "Realm" end
+        local lines, tt = {}, nil
+        tt = { AddLine = function(_, t) lines[#lines + 1] = t end }
+        assert(not TI.Add(tt, "item", 5), "ab Werk an")
+        opt.tipIDs = true
+        assert(TI.Add(tt, "item", 5) and lines[1] == "Gegenstand 5" and TI.LastLines()[1] == "Gegenstand 5", "Nummer")
+        assert(TI.NpcOf("Creature-0-1-2-3-4949-0000") == 4949 and TI.NpcOf("Player-1-0ABC") == nil and not TI.Add(tt, "npc", nil), "NPC")
+        WeintCodex.SavedData.loot = nil
+        local have = { [111] = 0, [222] = 1 }
+        G.C_Item = { GetItemCount = function(id) return have[id] end, GetItemInfo = function() end }
+        LB.ToggleWish(111) LB.ToggleWish(222)
+        TI.CheckWishes(true)
+        assert(TI.CheckWishes() == 0, "Altes abgehakt")
+        have[111] = 1
+        assert(TI.CheckWishes() == 1 and not LB.IsWished(111) and LB.IsWished(222) and said == 1, "Wunsch")
+        QH.Place = function() end
+        assert(not QH.IsHidden(7)) QH.Hide({ 7, 8 })
+        assert(QH.IsHidden(7) and QH.HiddenCount() == 2, "ausblenden") QH.ShowHidden() assert(QH.HiddenCount() == 0, "zurueck")
+    end)
+    G.C_Item, G.print, K.IsActive, K.Get, IV.Me, QH.Place = sv.ci, sv.pr, sv.act, sv.get, sv.me, sv.place
+    WeintCodex.SavedData.loot, WeintCodex.SavedData.questHidden = sv.loot, sv.hid
+    for k in pairs(TI.owned) do TI.owned[k] = nil end
+    Check(ok, "Nummern im Tooltip, erfuellte Wuensche, Quests ausblenden" .. (ok and "" or (": " .. tostring(err))))
 end
 
 if failures == 0 then

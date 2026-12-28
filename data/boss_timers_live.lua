@@ -31,6 +31,13 @@
 -- Ende der Zeit (Berserker, 26662), wo beide Sammlungen dieselbe Zeit nennen
 -- oder nur eine misst. Brunnen des Kummers: dort steht es einmal nach 240 s,
 -- einmal nach 300 s - ein Widerspruch, also keine Leiste.
+-- Seit 1.1.39.0 (Update_28_12) BigWigs_Forever 12.1.20: Rat der Dornen
+-- (Hurrikan 0,3-0,4 s frueher, neu Rindenhaut und Insektenschwarm) und die
+-- untere Grenze des Inexorable Advance. Dort laufen Del'lynars Advance und
+-- Sonyas Avatar jetzt unter anderen Zaubernummern (1296945, 1295565) - gleicher
+-- Name, aber ohne richtiges Symbol; hier bleiben die bisherigen. Kathris,
+-- Nythus, Gharalis und Stillwind nennt es als "fruehestens": dort gelten die
+-- je rund 29 Kampfaufzeichnungen weiter, die genauer sind.
 -- Art `community` ("von Spielern gesammelt").
 --
 -- NICHT uebernommen:
@@ -158,8 +165,8 @@ WeintCodex.BossTimersLive = {
           gaps = { { 20.7, 23 }, { 37.4, 46.1 } } },                      -- Arcane Orb
         { 1296873, 25.7, 26.6, 0, 0, 100, sync = false,
           after = { 1295752, 6, 8.5, phase = 1 } },                       -- Runic Tempest
-        { 1297898, 44.8, 54.5, 0, 0, 100, sync = false,
-          after = { 1295752, 6.1, 12.2, phase = 2 } },                    -- Inexorable Advance
+        { 1297898, 42.2, 54.5, 0, 0, 100, sync = false,
+          after = { 1295752, 3.8, 12.2, phase = 2 } },                    -- Inexorable Advance
     },
     -- Sonya Darkhallow (1.1.35.0): DBM-Raids-Forever r846 (4 Pulls). Bei 75 %
     -- und 50 % Leben huellt sie alles in Schatten, danach beginnt ihre Uhr neu
@@ -182,7 +189,9 @@ WeintCodex.BossTimersLive = {
     -- Bruellen auf fester Uhr; Baerengestalt 30 s nach der Katzengestalt, die
     -- laut Aufzeichnungen nach 5,1-6,1 s und dann alle 70,3-70,7 s kommt.
     ["hyjal_summit/council_of_thorns"] = {
-        { 1289129, 30.3, 30.3, 48.6, 48.6, 100, sync = false },          -- Hurricane
+        { 1289129, 30, 30.3, 48.2, 48.6, 100, sync = false },            -- Hurricane
+        { 1289128, 10.9, 10.9, 20.65, 20.65, 100, sync = false },        -- Barkskin (1.1.39.0)
+        { 1289133, 46.25, 46.25, 46.16, 46.16, 100, sync = false },      -- Mass Insect Swarm (1.1.39.0)
         { 1289145, 61.8, 61.8, 0, 0, 100, sync = false },                -- Empowering Roar
         { 1289137, 35.1, 36.1, 70.3, 70.7, 100, sync = false },          -- Dire Bear Form
     },

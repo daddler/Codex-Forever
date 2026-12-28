@@ -9,6 +9,32 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.39.0] – 2026-12-28
+
+Wunsch: „Schau dir alle Addons an und aktualisiere Codex so gut wie möglich. Wichtig sind ALLE Sachen, die die anderen Addons auch haben.“ (Archiv vom 28.12.). Alle Datenbestände neu erzeugt, die fehlenden Funktionen mit eigenem Code gebaut. Neue Schalter sind ab Werk aus.
+
+### Neu
+- Inventar: Ansichten „Vergleich“ und „Goldbuch“ (`ui/charlog.lua`), „Schnäppchen“ (`ui/deals.lua`). Gold wird dem Fenster oder Ereignis davor zugeordnet, 60 Tage, Rest „Sonstiges“. Spielzeit nur aus `/played` (mitgehört oder auf Wunsch einmal je Einloggen gefragt).
+- Gruppencheck: Spalte „Talente“, fehlende Verzauberungen als Befund, „Ø Stufe“ der Gruppe.
+- Komfortseiten: „Weniger Klicks“ (`ui/fewerclicks.lua`), „Aufräumen“ (`ui/declutter.lua`), „Chatfilter“ (`ui/chatfilter.lua`), „Automatische Makros“ (`ui/smartitems.lua`), „Leistenbelegung“ (`ui/barsets.lua`), „Wenig Leben“ (`ui/lowhealth.lua`), „Taschen-Helfer“ (`ui/bagmarks.lua`), „Notizen zu Spielern“ (`ui/playernotes.lua`), „Rezepthändler“ (`ui/recipevendors.lua`).
+- PvP: Zeiten im Schlachtfeld (`ui/bgtimers.lua`). Questhilfe: Warnung vor Quests, die eine andere schließen (`ui/questlead.lua`); Questgeber mit Umschalt+Rechtsklick ausblenden.
+- Erinnerungen: kein Gesundheits-/Manastein, Angel oder leere Hand, Schmuckstück der Argentumdämmerung nicht angelegt (`ui/reminderextra.lua`).
+- „Bequem“: Nummern im Tooltip (`/wcui nummer`), erfüllte Wünsche abhaken (`ui/tipids.lua`).
+- Taschen: Kategorie „Ausrüstungssets“.
+
+### Geändert
+- Daten neu: Quests, Dungeonbeute, Bossfähigkeiten, Berufe und Rezeptquellen, Questgebiete, Raidkarten, Reals. Wochenquest 96919 ergänzt.
+- Rat der Dornen: Hurrikan 30,0/48,2 s, neu Rindenhaut (10,9/20,65 s) und Insektenschwarm (46,25/46,16 s). Del'lynar: Inexorable Advance frühestens nach 42,2 s. Fähigkeitenlisten von sechs Raidbossen ergänzt.
+
+### Geprüft, nichts zu tun
+- Rezeptmaterialien nach den Dezember-Änderungen: 2171 von 2175 vergleichbaren Rezepten stimmen überein, vier weichen in einem Nebenmaterial ab. Fahrpläne der Schiffe und Zeppeline: gleich.
+
+### Bewusst nicht übernommen
+- BiS-Listen (Wertung ohne eigene Grundlage); Kick-Reihenfolge, Raid-Abklingzeiten, Bitten um Seele der Macht/Anregen und Gruppen-Erfahrung (bräuchten neue Nachrichten an andere Spieler).
+
+### Offen
+- Nichts davon ist im Spiel gemessen; Belege sind die Tests gegen den nachgebauten Client.
+
 ## [1.1.38.1] – 2026-12-27
 
 ### Behoben
