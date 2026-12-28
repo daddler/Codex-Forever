@@ -14,6 +14,7 @@ nicht zusammen.
 ### Neu
 - Bebilderte Sim-Anleitung (`modules/simguide.lua`, Wunsch des Besitzers): acht Seiten, „Dein Stand“ mit fünf Zeilen (unbekannt ≠ fehlt), einmal je Account von selbst auf Stufe 60 (25 s nach dem Einloggen, 60 s nach dem Aufstieg; nie im Kampf, in einer Instanz, tot oder neben Einführung und Willkommen), „Später“ fragt beim nächsten Einloggen. Aufruf: `/wc sim hilfe`, Einstellungen → Zugriff & Daten, Suche, „Anleitung“ im Fenster „Neuer Sim empfohlen“, Aufgabe „Sim einrichten“ auf der Startseite. Vertrag und Gegenstück der Companion (ab 1.9.0): `../Companion-Forever/docs/sim-bridge.md`, Abschnitt *Die Anleitung*.
 - `.github/scripts/make_simguide.py` mit `simguide/shots.html`: neun eigene Zeichnungen, BLP für das Addon und PNG für die Companion.
+- `SG.SupportText`: welche Talentbäume der eigenen Klasse wowsims nicht oder nur vorläufig rechnet, aus `support` in `data/companion_sim.lua` (Companion ab 1.9.0). Fehlt die Angabe, sagt die Anleitung nichts dazu.
 
 ### Geändert
 - Die kurze Frage nach der Sim-Anfrage (`SE.Ask`) wartet, bis die Anleitung gesehen ist; das Hinweisfenster geht nicht auf, solange sie offen ist.

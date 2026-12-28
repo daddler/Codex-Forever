@@ -38219,7 +38219,7 @@ end
 do
     local G = _G
     local SG, SE, SP, SR = WeintCodex.SimGuide, WeintCodex.SimExport, WeintCodex.SimPrompt, WeintCodex.SimResults
-    local names = { "UnitLevel", "UnitName", "InCombatLockdown", "IsInInstance", "C_Timer", "print",
+    local names = { "UnitLevel", "UnitName", "UnitClass", "InCombatLockdown", "IsInInstance", "C_Timer", "print",
         "WeintCodex_CompanionSim", "StaticPopup_Show" }
     local saved = {}
     for i, n in ipairs(names) do saved[i] = G[n] end
@@ -38301,6 +38301,23 @@ do
         G.WeintCodex_CompanionSim = nil
         SG.Render()
         assert(SG.Checks()[2].state == false and SG.ActionButton(), "ohne Companion kein Weg zum Link")
+
+        -- 1.1.40.0: was der Sim fuer die eigene Klasse nicht kann, nur aus der
+        -- Datei der Companion; steht dort nichts, sagt sie nichts.
+        assert(SG.SupportText() == nil, "Unterstuetzung ohne Datei")
+        local class = "DRUID"
+        G.UnitClass = function() return "x", class, 1 end
+        G.WeintCodex_CompanionSim = { v = 1, results = {} }
+        assert(SG.SupportText() == nil, "alte Companion gilt als kein Sim")
+        G.WeintCodex_CompanionSim.support = { DRUID = { "early", "early", "none" }, PRIEST = { "test", "test", "early" },
+            MAGE = { "early", "full", "early" } }
+        assert(SG.SupportText() == "Für Wiederherstellung gibt es noch keinen Sim.", tostring(SG.SupportText()))
+        SG.Open("ziel")
+        assert(table.concat(SG.Lines(), " "):find("noch keinen Sim", 1, true), "Hinweis steht nicht auf der Seite")
+        class = "PRIEST"
+        assert(SG.SupportText():find("Disziplin und Heilig ist der Sim noch nicht ausgereift", 1, true), SG.SupportText())
+        class = "MAGE"
+        assert(SG.SupportText() == nil, "Hinweis ohne Grund")
 
         -- Wieder auffindbar: Befehl und Suche.
         SG.Hide()

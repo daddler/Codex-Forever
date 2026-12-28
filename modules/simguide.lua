@@ -66,7 +66,7 @@ SG.STEPS = {
         { 1, "Im Spiel legst du deinen Charakter bereit." },
         { 2, "Das Programm WeintCompanion rechnet." },
         { 3, "Zurück im Spiel steht an jedem Teil, ob es besser ist als dein angelegtes." },
-        { nil, "Tanks bekommen Bedrohung und Überleben, Heiler ihre Heilung. Für Wiederherstellung (Druide, Schamane) gibt es noch keinen Sim." },
+        { nil, "Tanks bekommen Bedrohung und Überleben, Heiler ihre Heilung.", extra = "support" },
       } },
     { key = "brauchst", nav = "Was du brauchst", shot = "brauchst",
       title = "Einmal einrichten",
@@ -88,7 +88,7 @@ SG.STEPS = {
       rows = {
         { nil, "Öffne in der Companion die Seite " .. A("Sim") .. ". Dein Charakter ist kurz nach dem Neuladen da." },
         { 1, "Vorlage: „Automatisch“ nimmt die, die deinen Talenten am nächsten kommt." },
-        { 2, "Kampf: Schlachtzug, allein oder ein eigener, zum Beispiel für Dungeons." },
+        { 2, "Kampf: Schlachtzug, ein bestimmter Boss, Dungeon oder allein. „Kampf anpassen“ zeigt Gruppe und Buffs." },
         { 3, "Durchläufe: 5.000 reichen meistens. Mehr ist genauer und dauert länger." },
         { 4, A("„Sim starten“.") .. " Beim ersten Mal lädt sie dafür das Rechenprogramm wowsims herunter." },
       } },
@@ -127,6 +127,37 @@ SG.STEPS = {
         { q = "Wo finde ich diese Anleitung wieder?", "Mit /wc sim hilfe, unter Einstellungen → Zugriff & Daten oder über die Suche mit „Sim“." },
       } },
 }
+
+-- Was der Sim fuer die eigene Klasse (noch) nicht kann - nur aus der Datei der
+-- Companion (`support`, ab 1.9.0, Baeume in der Reihenfolge von
+-- data/specs.lua). Steht dort nichts, sagt die Anleitung nichts: unbekannt ist
+-- nicht "geht nicht". Kann wowsims mehr, verschwindet der Satz von selbst.
+function SG.SupportText()
+    local cs = SR.File()
+    local all = cs and type(cs.support) == "table" and cs.support or nil
+    local class
+    if type(_G.UnitClass) == "function" then
+        local ok, _name, file = pcall(_G.UnitClass, "player")
+        class = ok and Plain(file) or nil
+    end
+    local levels = all and type(class) == "string" and all[class] or nil
+    if type(levels) ~= "table" or type(_G.WeintCodex_Specs) ~= "table" then return nil end
+    local none, rough, tree = {}, {}, 0
+    for _, s in ipairs(_G.WeintCodex_Specs) do
+        if s.class == class then
+            tree = tree + 1
+            local l = levels[tree]
+            if l == "none" then none[#none + 1] = s.name
+            elseif l == "test" or l == "near" then rough[#rough + 1] = s.name end
+        end
+    end
+    local out = {}
+    if #none > 0 then out[#out + 1] = "Für " .. table.concat(none, " und ") .. " gibt es noch keinen Sim." end
+    if #rough > 0 then
+        out[#out + 1] = "Für " .. table.concat(rough, " und ") .. " ist der Sim noch nicht ausgereift, nimm ihn als Anhalt."
+    end
+    return #out > 0 and table.concat(out, " ") or nil
+end
 
 local function Index(key)
     for i, s in ipairs(SG.STEPS) do if s.key == key then return i end end
@@ -392,7 +423,8 @@ function SG.Render()
             Line(nil, r.q, 14, "textBright")
             Line(nil, r[1], 3, "textMuted")
         else
-            Line(r[1], r[2], 7)
+            local more = r.extra == "support" and SG.SupportText() or nil
+            Line(r[1], more and (r[2] .. " " .. more) or r[2], 7)
         end
     end
     for i = count + 1, #rows do rows[i].t:Hide() rows[i].n:Hide() end

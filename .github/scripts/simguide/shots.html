@@ -95,7 +95,7 @@ S.bereitlegen=()=>box("",0,0,1024,512,"","background:radial-gradient(ellipse 60%
 S.starten=()=>box("app",44,34,936,444,appbar(936,"WeintCompanion · Sim")
  +T(32,54,30,"Dein Charakter","color:var(--tb)","serif")+T(32,96,18,"Neuer Sim empfohlen","color:var(--gold)")
  +box("card",28,140,880,176,box("sel",24,40,450,48,"Automatisch: Jäger · Treffsicherheit","font-size:19px")+box("sel",486,40,212,48,"Schlachtzug (Vorlage)","font-size:17px;padding:0 12px")+box("sel",710,40,146,48,"5.000 Durchläufe","font-size:15px;padding:0 10px")
-   +T(24,122,17,"3 min · 1 Ziel, Stufe 63 · mit Buffs","color:var(--tm)")+box("btn2",536,108,146,48,"Einstellungen","font-size:18px;border-radius:8px")+box("btn",694,108,162,48,"Sim starten","font-size:20px;border-radius:8px"))
+   +T(24,122,17,"3 min · 1 Ziel, Stufe 63 · 26 Buffs","color:var(--tm)")+box("btn2",366,108,160,48,"Kampf anpassen","font-size:18px;border-radius:8px")+box("btn2",536,108,146,48,"Einstellungen","font-size:18px;border-radius:8px")+box("btn",694,108,162,48,"Sim starten","font-size:20px;border-radius:8px"))
  +box("",28,346,880,10,box("",0,0,560,10,"","border-radius:5px;background:linear-gradient(90deg,#7C6CFF,#9F92FF)"),"border-radius:5px;background:#24242c")
  +T(28,370,18,"Rechne mit 5.000 Durchläufen …","color:var(--tm)"))
  +N(270,166,1)+N(642,166,2)+N(824,166,3)+N(926,322,4)+cursor(830,316);
@@ -104,7 +104,7 @@ S.starten=()=>box("app",44,34,936,444,appbar(936,"WeintCompanion · Sim")
 S.ergebnis=()=>box("app",44,34,936,444,appbar(936,"WeintCompanion · Sim")
  +box("card",28,54,880,112,box("",20,20,72,72,g("game",12,12,48,"#a9d271"),"border-radius:12px;background:#1f2a18;border:1px solid #42552f")+T(112,22,27,"Dein Charakter","color:var(--tb)","serif")+T(112,62,17,"Gerechnet heute 20:15 · steht im Spiel","color:var(--green)")
    +T(520,16,13,"Schaden pro Sekunde","","eb")+T(520,34,44,"627,6","color:var(--tb)","sans")+T(728,16,12,"Zum Lauf davor","","eb")+T(728,40,27,"+21,3","color:var(--green)","sans"),"background:linear-gradient(90deg,#232b1a,#17171d 60%);border-color:#42552f")
- +box("card",28,184,880,46,["Charakter","Fähigkeiten","Ablauf","Gewichte","Talente","Verlauf","Details"].map((t,i)=>T([24,162,322,432,570,690,802][i],11,18,t,i?"color:var(--tm)":"color:var(--acc)","sans")).join("")+box("",10,5,120,36,"","border:1px solid var(--acc);border-radius:8px"))
+ +box("card",28,184,880,46,["Charakter","Fähigkeiten","Ablauf","Gewichte","Verzauberungen","Talente","Verlauf","Details"].map((t,i)=>T([24,138,266,350,458,618,712,802][i],12,16,t,i?"color:var(--tm)":"color:var(--acc)","sans")).join("")+box("",12,5,106,36,"","border:1px solid var(--acc);border-radius:8px"))
  +[["helm","Kopf","Jagdhelm","25,8",.42,BLUE],["ring","Finger","Siegelring","14,2",.24,GREEN],["sword","Waffenhand","Langklinge","73,6",.92,BLUE],["boot","Füße","Reitstiefel","22,3",.36,BLUE]].map((r,i)=>box("card",28+(i%2)*446,248+(i>>1)*82,434,72,icon(r[0],12,10,50,r[5])+T(76,8,14,r[1],"color:var(--td)")+T(76,32,20,r[2],`color:${r[5]}`,"sans")+T(330,8,21,r[3],"color:var(--tb);width:86px;text-align:right","mono")+box("",330,46,88,8,box("",0,0,88*r[4],8,"",`border-radius:4px;background:${r[5]}`),"border-radius:4px;background:#08080a"))).join(""))
  +N(526,66,1)+N(26,222,2)+N(26,299,3);
 
