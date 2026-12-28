@@ -9,6 +9,14 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.39.2] – 2026-12-28
+
+### Behoben
+- Meldung eines Spielers: Die Hauptleiste rückt ab und zu nach oben und kurz darauf wieder runter. Die Knöpfe hingen an der Oberkante der Leiste, die Leiste selbst am unteren Bildschirmrand; bemisst das Spiel sie neu (`Layout`), nahm sie die Knöpfe mit, und im Kampf durfte WeintCodex sie erst danach zurechtschneiden. Neu `AB.Origin`: Knöpfe und Fläche hängen an dem Punkt, an dem die Leiste selbst hängt. Aus dem Quelltext des Spiels hergeleitet, beim Spieler nicht gemessen.
+
+### Neu
+- `AB.WatchBar` (nur Lesen, zweimal je Sekunde): Springt die erste Taste, steht in der Spur der Fehlerberichte und in `/wcui prüfen` („Leiste 1“), was sich geändert hat – Höhe, Unterkante, Größe, Mikromenü, Kampf.
+
 ## [1.1.39.1] – 2026-12-28
 
 ### Behoben

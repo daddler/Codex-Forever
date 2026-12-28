@@ -648,12 +648,37 @@ local function Clamp(v, lo, hi)
     return math.max(lo, math.min(hi, math.floor(v + 0.5)))
 end
 
+-- 1.1.39.2 (Spieler: "ab und zu rueckt die Hauptleiste nach oben und nach
+-- kurzer Zeit wieder runter"): die Knoepfe hingen an der OBERKANTE der
+-- Leiste, die Leiste selbst haengt aber am unteren Rand. Bemisst das Spiel
+-- sie neu (Layout: Behaelter der Knoepfe samt unserer Flaeche, also hoeher
+-- als bei uns), wuchs sie nach oben und nahm die Knoepfe mit; im Kampf durfte
+-- WeintCodex sie erst danach wieder zuschneiden. Jetzt haengen Knoepfe und
+-- Flaeche an DEM Punkt, an dem die Leiste selbst haengt - der bleibt stehen,
+-- egal wie gross das Spiel sie macht.
+-- Gibt den Punkt und die linke obere Ecke der Knoepfe von dort aus.
+local POINTS = { TOPLEFT = true, TOP = true, TOPRIGHT = true, LEFT = true, CENTER = true,
+    RIGHT = true, BOTTOMLEFT = true, BOTTOM = true, BOTTOMRIGHT = true }
+function AB.Origin(bar, w, h)
+    local okN, n = pcall(function() return bar:GetNumPoints() end)
+    n = okN and K.Plain(n) or nil
+    local ok, p = pcall(function() return (bar:GetPoint(1)) end)
+    p = ok and K.Plain(p) or nil
+    -- Zwei Anker spannen die Leiste auf - dann gibt es keinen festen Punkt.
+    if type(p) ~= "string" or not POINTS[p] or (type(n) == "number" and n > 1) then p = "TOPLEFT" end
+    local x = p:find("LEFT", 1, true) and 0 or p:find("RIGHT", 1, true) and -w or -w / 2
+    local y = p:find("TOP", 1, true) and 0 or p:find("BOTTOM", 1, true) and h or h / 2
+    return p, x, y
+end
+AB.box = {}   -- [Leiste] = { p, x, y, w, h }: wo unsere Knoepfe liegen
+
 local laying = false
 local function LayoutBar(i, entry)
     if K.InCombat() then return end
     local bar = BarFrame(entry)
     if not bar then return end
     if not WCLayout() then
+        AB.box[bar] = nil
         for k = 1, entry.n do
             local b = _G[entry.family .. k]
             if type(b) == "table" and cut[b] then
@@ -676,6 +701,11 @@ local function LayoutBar(i, entry)
     local perRow = Clamp(BO(i, "perRow"), 1, count)
     local rows = math.ceil(count / perRow)
     local start = BO(i, "start")
+    local w, h = perRow * (size + gap) - gap, rows * (size + gap) - gap
+    local p, ox, oy = AB.Origin(bar, w, h)
+    local box = AB.box[bar] or {}
+    AB.box[bar] = box
+    box.p, box.x, box.y, box.w, box.h = p, ox, oy, w, h
     for k = 1, entry.n do
         local b = _G[entry.family .. k]
         if type(b) == "table" and not (b.IsForbidden and b:IsForbidden()) then
@@ -688,7 +718,7 @@ local function LayoutBar(i, entry)
                 pcall(function()
                     b:SetSize(size, size)
                     b:ClearAllPoints()
-                    b:SetPoint("TOPLEFT", bar, "TOPLEFT", col * (size + gap), -row * (size + gap))
+                    b:SetPoint("TOPLEFT", bar, p, ox + col * (size + gap), oy - row * (size + gap))
                 end)
             else
                 cut[b] = true
@@ -697,7 +727,7 @@ local function LayoutBar(i, entry)
             end
         end
     end
-    pcall(bar.SetSize, bar, perRow * (size + gap) - gap, rows * (size + gap) - gap)
+    pcall(bar.SetSize, bar, w, h)
 end
 
 local function LayoutAll()
@@ -786,8 +816,14 @@ local function UpdateBackdrops()
                     local lvl = Num(bar, "GetFrameLevel") or 1
                     bd:SetFrameLevel(math.max(0, lvl))
                     bd:ClearAllPoints()
-                    bd:SetPoint("TOPLEFT", tl or bar, "TOPLEFT", -BACKDROP_PAD, BACKDROP_PAD)
-                    bd:SetPoint("BOTTOMRIGHT", br or bar, "BOTTOMRIGHT", BACKDROP_PAD, -BACKDROP_PAD)
+                    local box = not tl and AB.box[bar] or nil
+                    if box then
+                        bd:SetSize(box.w + 2 * BACKDROP_PAD, box.h + 2 * BACKDROP_PAD)
+                        bd:SetPoint("TOPLEFT", bar, box.p, box.x - BACKDROP_PAD, box.y + BACKDROP_PAD)
+                    else
+                        bd:SetPoint("TOPLEFT", tl or bar, "TOPLEFT", -BACKDROP_PAD, BACKDROP_PAD)
+                        bd:SetPoint("BOTTOMRIGHT", br or bar, "BOTTOMRIGHT", BACKDROP_PAD, -BACKDROP_PAD)
+                    end
                     bd._anchored = true
                 end
             end
@@ -1293,6 +1329,9 @@ local function Enable()
     end
     -- Leisten, die das Spiel spaeter anlegt oder umbaut (Bearbeitungsmodus,
     -- Haltungen), bekommen ihr Aussehen beim naechsten Aktualisieren.
+    if _G.C_Timer and _G.C_Timer.NewTicker then
+        _G.C_Timer.NewTicker(0.5, K.Measured("Aktionsleisten", function() AB.WatchBar() end))
+    end
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "UPDATE_BONUS_ACTIONBAR",
         "UPDATE_SHAPESHIFT_FORMS", "PET_BAR_UPDATE", "ACTIONBAR_SLOT_CHANGED",
@@ -1311,6 +1350,43 @@ local function Enable()
         -- Neue Haltung gelernt: die Haltungsleiste waechst mit.
         if event == "UPDATE_SHAPESHIFT_FORMS" then K.AfterCombat(Arrange) end
     end))
+end
+
+--------------------------------------------------
+-- Wandert Leiste 1? (1.1.39.2)
+--------------------------------------------------
+-- Zweimal je Sekunde nur LESEN: Oberkante der ersten Taste. Springt sie,
+-- merkt sich WeintCodex, was sich dabei geaendert hat (Hoehe und Unterkante
+-- der Leiste, Groesse, Mikromenue - in der Vorlage des Spiels haengt die
+-- Hauptleiste daran). Steht in der Spur der Fehlerberichte und in
+-- /wcui pruefen. Eine Messung, kein Eingriff.
+AB.moves = {}
+AB.MOVES_MAX = 8
+local seen = {}
+local function Diff(label, was, now)
+    if not (was and now) or math.abs(was - now) < 0.5 then return "" end
+    return string.format(" · %s %.0f>%.0f", label, was, now)
+end
+function AB.WatchBar()
+    local bar, b = BarFrame(BAR_BUTTONS[1]), _G.ActionButton1
+    if not (bar and type(b) == "table" and b.GetTop) then return false end
+    local top = Num(b, "GetTop")
+    local micro = _G.MicroMenuContainer
+    local h, low, sc = Num(bar, "GetHeight"), Num(bar, "GetBottom"), Num(bar, "GetEffectiveScale")
+    local mb = type(micro) == "table" and Num(micro, "GetBottom") or nil
+    local moved = false
+    if top and seen.top and math.abs(top - seen.top) >= 1 then
+        moved = true
+        local text = string.format("Leiste 1 wandert %+.0f", top - seen.top) .. (K.InCombat() and " (Kampf)" or "")
+            .. Diff("Höhe", seen.h, h) .. Diff("unten", seen.low, low)
+            .. Diff("Größe %", seen.sc and seen.sc * 100, sc and sc * 100) .. Diff("Mikromenü", seen.mb, mb)
+        AB.moves[#AB.moves + 1] = text
+        while #AB.moves > AB.MOVES_MAX do table.remove(AB.moves, 1) end
+        local ER = WeintCodex.UIErrors
+        if ER and ER.Trace then ER.Trace(text) end
+    end
+    if top then seen.top, seen.h, seen.low, seen.sc, seen.mb = top, h, low, sc, mb end
+    return moved
 end
 
 local soon = false

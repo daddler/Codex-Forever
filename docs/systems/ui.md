@@ -1512,6 +1512,15 @@ nach einem fremden Verschieben wurde genau dieser Aufruf blockiert
 (`ADDON_ACTION_BLOCKED`, Beta-Test 6.3.0.5). Verschieben: Bearbeitungsmodus
 des Spiels.
 
+**1.1.39.2: Knöpfe hängen am Ankerpunkt der Leiste** (`AB.Origin`), nie an
+ihrer Oberkante. Das Spiel bemisst eine Leiste neu, wann es will (`Layout`,
+auch im Kampf); WeintCodex darf ihre Größe erst danach wieder setzen. Hängt
+alles am selben Punkt wie die Leiste, ist ihre Größe für die Lage der Knöpfe
+egal. In der **Vorlage** des Spiels für Forever hängt die Hauptleiste
+außerdem am Mikromenü – wer nicht das Layout „WeintCodex“ aktiv hat, sieht
+sie mit ihm wandern. `AB.WatchBar` hält fest, was sich bei einem Sprung
+geändert hat (`/wcui prüfen`, Spur der Fehlerberichte).
+
 **6.3.0.7:** Schadensanzeige mit Aufschlüsselung per Klick (Kennzahlen,
 Zauber mit Balken, Messart-Reiter, Blättern; nur was `C_DamageMeter`
 offen herausgibt – Ziele und Treffer nennt es nicht). Chat: Reiter per

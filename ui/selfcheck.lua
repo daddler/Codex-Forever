@@ -341,6 +341,20 @@ Check("Mikromenü", function(add)
     if not found then add(SC.OPEN, "Kein Mikromenü unter MicroMenuContainer/MicroMenu gefunden.") end
 end)
 
+-- 1.1.39.2: Leiste 1 rueckte bei einem Spieler ab und zu nach oben.
+Check("Leiste 1", function(add)
+    local AB, ES = WeintCodex.UIActionBars, WeintCodex.UISetup
+    local bar = AB and AB.BarFrame and AB.BarFrame(AB.BARS[1])
+    if not bar then add(SC.OPEN, "Leiste 1 des Spiels nicht gefunden.") return end
+    local active = ES and ES.LayoutActive and ES.LayoutActive()
+    local box = AB.box[bar]
+    add(SC.OK, string.format("Layout „WeintCodex“ aktiv: %s · Knöpfe hängen an: %s",
+        active == nil and "unbekannt" or active and "ja" or "nein", box and box.p or "Anordnung des Spiels"))
+    if #AB.moves == 0 then add(SC.OK, "Seit dem Laden nicht gewandert.") return end
+    add(SC.OPEN, "Seit dem Laden gewandert (auch beim Verschieben oder Einstellen):")
+    for _, t in ipairs(AB.moves) do add("", "   " .. t) end
+end)
+
 -- Fenster, von denen der Client immer nur EINES hat (je nach Fassung des
 -- Spiels) - fehlen die anderen, ist das richtig so.
 SC.ALTERNATIVES = {

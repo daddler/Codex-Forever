@@ -14439,6 +14439,81 @@ do
     Check(ok, "Aktionsleisten: Trennstriche der Hauptleiste ausgeblendet" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.39.2: bemisst das Spiel eine Leiste neu, bleiben die Knoepfe stehen.
+do
+    local AB = WeintCodex.UIActionBars
+    local ok, err = pcall(function()
+        local bar = CreateFrame("Frame", "MultiBarBottomLeft", UIParent)
+        local pt, n = "BOTTOM", 1
+        bar.GetPoint = function() return pt, UIParent, pt, 0, 66 end
+        bar.GetNumPoints = function() return n end
+        local bw, bh = 0, 0
+        bar.SetSize = function(_, w, h) bw, bh = w, h end
+        local at = {}
+        for i = 1, 12 do
+            local b = CreateFrame("CheckButton", "MultiBarBottomLeftButton" .. i, bar)
+            b.SetPoint = function(_, p, rel, rp, x, y) at[i] = { p, rel, rp, x, y } end
+        end
+        -- Oberkante und linke Kante von Knopf i auf dem Bildschirm, wenn die
+        -- Leiste mit pt auf (0, 66) steht und w x h gross ist.
+        local function Spot(i, w, h)
+            local a = at[i]
+            local function Off(p)
+                return p:find("LEFT") and 0 or p:find("RIGHT") and w or w / 2,
+                       p:find("BOTTOM") and 0 or p:find("TOP") and h or h / 2
+            end
+            local ax, ay = Off(pt)
+            local bx, by = Off(a[3])
+            return bx - ax + a[4], 66 + by - ay + a[5]
+        end
+        K.Set("actionbars", "layout", "wc")
+        for _, p in ipairs({ "BOTTOM", "BOTTOMLEFT", "BOTTOMRIGHT", "TOP", "LEFT", "CENTER", "TOPRIGHT" }) do
+            pt = p
+            AB.LayoutAll()
+            for _, i in ipairs({ 1, 12 }) do
+                local x1, y1 = Spot(i, bw, bh)
+                local x2, y2 = Spot(i, bw + 40, bh + 9)
+                assert(x1 == x2 and y1 == y2, p .. ": Knopf " .. i .. " wandert mit der Groesse der Leiste")
+            end
+        end
+        pt = "BOTTOM"
+        AB.LayoutAll()
+        local _, top = Spot(1, bw, bh)
+        assert(top == 66 + bh, "erster Knopf nicht an der Oberkante der Leiste: " .. tostring(top))
+        AB.UpdateBackdrops()
+        local bd = AB.backdrops[bar]
+        assert(bd and bd:GetWidth() == bw + 8 and bd:GetHeight() == bh + 8, "Flaeche nicht so gross wie die Knoepfe")
+        n = 2
+        AB.LayoutAll()
+        assert(at[1][3] == "TOPLEFT", "aufgespannte Leiste ohne festen Punkt nicht erkannt")
+        K.Set("actionbars", "layout", nil)
+        AB.backdrops[bar], AB.box[bar] = nil, nil
+        _G.MultiBarBottomLeft = nil
+        for i = 1, 12 do _G["MultiBarBottomLeftButton" .. i] = nil end
+
+        -- Die Aufzeichnung nennt, was sich dabei geaendert hat.
+        local oldBar, oldB = _G.MainActionBar, _G.ActionButton1
+        local main = CreateFrame("Frame", "MainActionBar", UIParent)
+        local b1 = CreateFrame("CheckButton", "ActionButton1", main)
+        local h, t = 40, 58
+        main.GetHeight = function() return h end
+        main.GetBottom = function() return 18 end
+        main.GetEffectiveScale = function() return 1 end
+        b1.GetTop = function() return t end
+        AB.WatchBar()
+        for i = #AB.moves, 1, -1 do AB.moves[i] = nil end
+        assert(AB.WatchBar() == false and #AB.moves == 0, "ruhende Leiste als wandernd gemeldet")
+        h, t = 49, 67
+        assert(AB.WatchBar() == true, "Wandern nicht bemerkt")
+        assert(AB.moves[1]:find("+9", 1, true) and AB.moves[1]:find("Höhe 40>49", 1, true), "Ursache fehlt: " .. AB.moves[1])
+        b1.GetTop = function() error("Can't measure restricted regions") end
+        assert(AB.WatchBar() == false, "unmessbare Taste als Wandern gewertet")
+        AB.moves[1] = nil
+        _G.MainActionBar, _G.ActionButton1 = oldBar, oldB
+    end)
+    Check(ok, "Aktionsleisten: Knoepfe bleiben stehen, wenn das Spiel die Leiste neu bemisst" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 6.3.2.0: Haltungsleiste so breit wie die Haltungen der Klasse.
 do
     local AB = WeintCodex.UIActionBars

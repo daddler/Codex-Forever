@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.39.2",
+        date    = "28.12.2026",
+        notes   = {
+            "|cff7C6CFFAktionsleisten bleiben stehen|r: Bemisst das Spiel eine Leiste neu, rutschen ihre Tasten nicht mehr nach oben und kurz darauf wieder zurück.",
+            "|cff7C6CFFWandert die Hauptleiste trotzdem?|r Dann /wcui prüfen eingeben: Unter „Leiste 1“ steht, was sich dabei geändert hat.",
+        },
+    },
+    {
         version = "1.1.39.1",
         date    = "28.12.2026",
         notes   = {
