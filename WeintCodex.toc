@@ -515,6 +515,13 @@ ui/questlead.lua
 ui/smartitems.lua
 ui/lowhealth.lua
 ui/bgtimers.lua
+ui/bagmarks.lua
+ui/playernotes.lua
+ui/barsets.lua
+ui/reminderextra.lua
+ui/charlog.lua
+ui/deals.lua
+ui/recipevendors.lua
 # Glitzern: Questgegenstaende, Kraeuter und Erz (6.29.0.0, Komfort; Verhalten von ForeverLootSparkles, eigener Code).
 ui/sparkles.lua
 ui/selftext.lua

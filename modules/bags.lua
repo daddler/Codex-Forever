@@ -298,9 +298,94 @@ function BG.Columns(width)
     return math.max(1, math.floor(((width or 0) + BG.GAP) / step))
 end
 
+-- Ansichten als Tabelle (1.1.39.0, ui/charlog.lua: Vergleich, Goldbuch).
+function BG.View(key)
+    local CL = WeintCodex.UICharLog
+    return CL and CL.VIEWS[key or BG.sel] or nil
+end
+BG.ROW = 26
+local tableRows, headCells, tableHead = {}, {}, nil
+local function Cell2(parent, pool, i, x, w)
+    local fs = pool[i]
+    if not fs then
+        fs = WeintCodex.Label(parent, "", { size = 12 })
+        fs:SetJustifyH("LEFT")
+        if fs.SetWordWrap then fs:SetWordWrap(false) end
+        pool[i] = fs
+    end
+    fs:ClearAllPoints()
+    fs:SetPoint("LEFT", parent, "LEFT", x, 0)
+    fs:SetWidth(math.max(10, w - 8))
+    return fs
+end
+local function Tint(fs, c)
+    c = type(c) == "table" and c or C[c or "textNormal"] or C.textNormal
+    fs:SetTextColor(c[1], c[2], c[3])
+end
+function BG.DrawTable(view, width)
+    local rows = view.rows()
+    BG.shownRows = rows
+    if not tableHead then
+        tableHead = CreateFrame("Frame", nil, page.GridBody)
+        tableHead:SetPoint("TOPLEFT", page.GridBody, "TOPLEFT", 0, 0)
+    end
+    tableHead:SetSize(width, BG.ROW)
+    tableHead:Show()
+    local x = 0
+    for i, col in ipairs(view.columns) do
+        local fs = Cell2(tableHead, headCells, i, x, width * col[2])
+        fs:SetText(col[1])
+        fs:Show()
+        Tint(fs, "textMuted")
+        x = x + width * col[2]
+    end
+    for i = #view.columns + 1, #headCells do headCells[i]:Hide() end
+    for i, row in ipairs(rows) do
+        local r = tableRows[i]
+        if not r then
+            r = CreateFrame("Frame", nil, page.GridBody)
+            r.cells = {}
+            r.line = r:CreateTexture(nil, "BACKGROUND")
+            r.line:SetPoint("BOTTOMLEFT", r, "BOTTOMLEFT", 0, 0)
+            r.line:SetPoint("BOTTOMRIGHT", r, "BOTTOMRIGHT", 0, 0)
+            r.line:SetHeight(1)
+            local b = C.border
+            r.line:SetColorTexture(b[1], b[2], b[3], 0.5)
+            tableRows[i] = r
+        end
+        r:SetSize(width, BG.ROW)
+        r:ClearAllPoints()
+        r:SetPoint("TOPLEFT", page.GridBody, "TOPLEFT", 0, -i * BG.ROW)
+        r:Show()
+        local cx = 0
+        for j, col in ipairs(view.columns) do
+            local fs, cell = Cell2(r, r.cells, j, cx, width * col[2]), row[j]
+            fs:SetText(type(cell) == "table" and cell[1] or cell or "")
+            Tint(fs, type(cell) == "table" and cell[2])
+            fs:Show()
+            cx = cx + width * col[2]
+        end
+        for j = #view.columns + 1, #r.cells do r.cells[j]:Hide() end
+    end
+    for i = #rows + 1, #tableRows do tableRows[i]:Hide() end
+    page.GridBody:SetHeight(math.max(10, (#rows + 1) * BG.ROW))
+    page.Foot:SetText(#rows == 0 and (view.empty or "Noch kein Charakter erfasst – einmal einloggen.") or view.foot)
+end
+local function HideTable()
+    if tableHead then tableHead:Hide() end
+    for _, r in ipairs(tableRows) do r:Hide() end
+end
+
 -- Nur das Raster und der Fuss (Suche tippt, Liste bleibt).
 function BG.DrawGrid()
     if not page then return end
+    local view = BG.View()
+    if view then
+        for i = 1, #cells do cells[i]:Hide() end
+        BG.DrawTable(view, page.GridBody:GetWidth() or 400)
+        return
+    end
+    HideTable()
     local iv = IV()
     local st = iv and iv.Store(false)
     local items = BG.Items()
@@ -376,6 +461,15 @@ local function SidebarItems(chars, myRealm)
                               onClick = function() BG.sel = key BG.Show() end }
         order[#order + 1] = key
     end
+    -- 1.1.39.0: Tabellen statt Raster.
+    local CL = WeintCodex.UICharLog
+    if CL then
+        items[#items + 1] = { isGroup = true, label = "Übersicht" }
+        for _, key in ipairs(CL.VIEW_ORDER) do
+            items[#items + 1] = { label = CL.VIEWS[key].label, status = "", onClick = function() BG.sel = key BG.Show() end }
+            order[#order + 1] = key
+        end
+    end
     -- 1.0.8.23: Questgegenstaende dieses Charakters pruefen.
     if WeintCodex.UIQuestItems then
         items[#items + 1] = { isGroup = true, label = "Prüfen" }
@@ -433,6 +527,7 @@ end
 
 local function Inspector(chars)
     if BG.sel == BG.QUESTS and WeintCodex.UIQuestItems then return QuestInspector() end
+    if BG.View() then return BG.View().inspector() end
     local iv = IV()
     local st = iv.Store(false)
     local rows = {}
@@ -502,7 +597,8 @@ function BG.Show(sub)
     iv.ScanBags()
     local _, _, myRealm = iv.Me()
     local chars = BG.Chars()
-    local known = BG.sel == BG.ALL or (BG.sel == BG.QUESTS and WeintCodex.UIQuestItems ~= nil)
+    local view = BG.View()
+    local known = BG.sel == BG.ALL or view ~= nil or (BG.sel == BG.QUESTS and WeintCodex.UIQuestItems ~= nil)
     for _, ch in ipairs(chars) do if ch.key == BG.sel then known = true end end
     if not known then BG.sel = BG.ALL end
     local items, order = SidebarItems(chars, myRealm)
@@ -524,9 +620,9 @@ function BG.Show(sub)
     end
     nav.SetInspector(Inspector(chars))
     local quests = BG.sel == BG.QUESTS
-    f.Head.Title:SetText(quests and "Questgegenstände" or "Inventar")
+    f.Head.Title:SetText(quests and "Questgegenstände" or view and view.title or "Inventar")
     if f.Head.Sub then
-        f.Head.Sub:SetText(quests and "Was in deinen Taschen eine Quest braucht – und was weg kann, weil alle seine Quests erledigt sind."
+        f.Head.Sub:SetText(view and view.sub or quests and "Was in deinen Taschen eine Quest braucht – und was weg kann, weil alle seine Quests erledigt sind."
             or "Was deine Charaktere in Taschen, auf der Bank und am Leib tragen – Stand ihres letzten Besuchs.")
     end
 
@@ -534,7 +630,7 @@ function BG.Show(sub)
     local a = C.accent
     for _, fb in ipairs(filterBtns) do
         -- Questgegenstaende: nur die eigenen Taschen, Filter ohne Sinn.
-        fb:SetShown(BG.sel ~= BG.QUESTS)
+        fb:SetShown(BG.sel ~= BG.QUESTS and not view)
         local on = BG.filter[fb.key]
         if on then fb.bg:SetColorTexture(a[1], a[2], a[3], 0.25) else
             local s = C.surface2
@@ -552,6 +648,10 @@ function BG.Show(sub)
     f.GridScroll:SetSize(w, math.max(60, h))
     f.GridBody:SetWidth(w - 10)
     BG.cols = BG.Columns(w - 14)
+    f.Search:GetParent():SetShown(not view)
+    f.GridScroll:ClearAllPoints()
+    f.GridScroll:SetPoint("TOPLEFT", f.Card, "TOPLEFT", 20, view and -14 or -58)
+    if view then f.GridScroll:SetHeight(math.max(60, h + 44)) end
     if f.Search:GetText() ~= BG.query then f.Search:SetText(BG.query) end
     BG.DrawGrid()
     f.drawnWidth = Plain(f:GetWidth())

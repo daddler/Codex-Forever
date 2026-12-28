@@ -1067,6 +1067,10 @@ end
 function PO.RuleMatches(r, it)
     if it.bound then return false end
     if r.kind == "item" or (not r.kind and r.id) then return it.id == r.id end
+    -- 1.1.39.0: was der Spieler behalten will, verschickt keine Gruppenregel
+    -- (nur eine, die genau diesen Gegenstand nennt).
+    local BT = WeintCodex.UIBagTriage
+    if BT and BT.IsKept and BT.IsKept(it.id) then return false end
     if r.kind == "trade" then return it.classID == 7 end
     if r.kind == "consume" then return it.classID == 0 end
     if r.kind == "gray" then return it.quality == 0 end

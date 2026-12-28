@@ -207,6 +207,8 @@ function IV.OnMoney()
     if type(s.last) == "number" then
         local d = m - s.last
         if d > 0 then s.earned = s.earned + d elseif d < 0 then s.spent = s.spent - d end
+        local CL = WeintCodex.UICharLog
+        if CL then CL.OnDelta(d) end
     else
         s.start = m
     end
@@ -265,6 +267,8 @@ function IV.MoneyLines()
     if unknown > 0 then
         out[#out + 1] = { unknown .. (unknown == 1 and " Charakter" or " Charaktere") .. " noch ohne Stand – einmal einloggen", nil, "note" }
     end
+    local BM = WeintCodex.UIBagMarks
+    if BM then BM.MoneyLines(out) end
     return out
 end
 

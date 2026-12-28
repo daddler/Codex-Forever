@@ -70,6 +70,7 @@ local defaults = {
 BG.CATEGORIES = {
     { key = "new",        label = "Neu" },
     { key = "quest",      label = "Quest",         classes = { [12] = true } },
+    { key = "sets",       label = "Ausrüstungssets" },
     { key = "equipment",  label = "Ausrüstung",    classes = { [2] = true, [4] = true } },
     { key = "consumable", label = "Verbrauchbar",  classes = { [0] = true } },
     { key = "trade",      label = "Handwerk",      classes = { [7] = true, [5] = true, [3] = true } },
@@ -81,6 +82,9 @@ BG.CATEGORIES = {
     { key = "empty",      label = "Leer" },
 }
 for _, c in ipairs(BG.CATEGORIES) do defaults["cat_" .. c.key] = true end
+-- 1.1.39.0: was in einem Ausruestungsset steckt, als eigene Abteilung - erst
+-- auf Wunsch, damit sich keine Tasche von selbst umsortiert.
+defaults.cat_sets = false
 -- 6.124.0.0 (Wunsch: "eigene Kategorien einstellen"): Namen in
 -- Reihenfolge, und welcher Gegenstand wohin gehoert ([itemID] = Schluessel,
 -- eigene als "c:Name", sonst der einer eingebauten Kategorie). Zugeordnet
@@ -667,6 +671,8 @@ local function PaintSlot(s, bag, slot)
         local r, g, b = _G.C_Item.GetItemQualityColor(q)
         if type(r) == "number" then d.ilvl:SetTextColor(r, g, b, 1) end
     end
+    local BM = WeintCodex.UIBagMarks
+    if BM then BM.Paint(s, info) end
     s.holder:Show()
     btn:Show()
     return info ~= nil
@@ -741,6 +747,14 @@ local function QuestItem(bag, slot)
     return ok and type(q) == "table" and (K.Plain(q.isQuestItem) == true or type(K.Plain(q.questID)) == "number")
 end
 
+-- Steckt das Stueck in einem Ausruestungsset des Spiels?
+function BG.InSet(bag, slot)
+    local f = _G.C_Container and _G.C_Container.GetContainerItemEquipmentSetInfo
+    if type(f) ~= "function" then return false end
+    local ok, yes = pcall(f, bag, slot)
+    return ok and K.Bool(yes, false) or false
+end
+
 -- Kategorie eines Platzes (Schluessel aus BG.CATEGORIES).
 function BG.CategoryOf(bag, slot, info)
     local function On(k) return Opt("cat_" .. k) ~= false end
@@ -756,6 +770,9 @@ function BG.CategoryOf(bag, slot, info)
             return mine
         end
     end
+    local BM = WeintCodex.UIBagMarks
+    if On("junk") and BM and BM.IsJunk(id) then return "junk" end
+    if On("sets") and BG.InSet(bag, slot) then return "sets" end
     return BG.CategoryOfItem(id, K.Plain(info.quality), QuestItem(bag, slot), true)
 end
 

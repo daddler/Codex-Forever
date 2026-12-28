@@ -23540,10 +23540,10 @@ do
         end
         local order = table.concat(keys, ",")
         local pal = WeintCodex.UIPaladinBuffs.IsPaladin()
-        assert(order == "automatik,anzeigen,wuerfe,klicks,stufenaufstieg,verweise,inventar,fehler,aufraeumen,zeiger,bequem,rausda,wenigleben,automark,klickzauber,entfluchen,makros,automakros,helfer," .. (pal and "segen," or "") .. "ringe,pvp,boss,boss_bars,boss_sounds,boss_bosses,karte,questhilfe,sammeln,glitzern,selten,flugspiele,auktion,post,fluestern,chatfilter,danke,gespraeche",
+        assert(order == "automatik,anzeigen,wuerfe,klicks,notizen,stufenaufstieg,verweise,inventar,taschenhelfer,fehler,aufraeumen,zeiger,bequem,rausda,wenigleben,automark,klickzauber,entfluchen,makros,automakros,belegung,helfer," .. (pal and "segen," or "") .. "ringe,pvp,boss,boss_bars,boss_sounds,boss_bosses,karte,rezepthaendler,questhilfe,sammeln,glitzern,selten,flugspiele,auktion,post,fluestern,chatfilter,danke,gespraeche",
             "Reihenfolge: " .. order)
         local d = pal and 5 or 4
-        assert(O.PageIndex("comfort", "gespraeche") == 33 + d and O.PageIndex("comfort", "fluestern") == 30 + d, "Index nach Sortieren")
+        assert(O.PageIndex("comfort", "gespraeche") == 37 + d and O.PageIndex("comfort", "fluestern") == 34 + d, "Index nach Sortieren")
         for _, h in ipairs(WL.HELPERS) do
             local mod = K.Module(h.module)
             assert(mod and mod.group ~= "ui" or h.module == "groupframes", h.label .. ": haengt an einem Modul der Oberflaeche")
@@ -39721,6 +39721,224 @@ do
     K.IsActive, K.Get, QH.Offer, QH.Me, QH.ReadLog = isAct, get, offer, me, read
     if QL.win then QL.win:Hide() end
     Check(ok, "Questwarnung, automatische Makros, wenig Leben, Schlachtfeldzeiten: nichts geraten" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.39.0, Teil 2: Taschen-Helfer, Notizen, Leistenbelegung, Erinnerungen,
+-- Vergleich/Goldbuch, Schnaeppchen, Rezepthaendler, Gruppencheck.
+do
+    local G = _G
+    local K = WeintCodex.UIKit
+    local BM, PN, BS, RX = WeintCodex.UIBagMarks, WeintCodex.UIPlayerNotes, WeintCodex.UIBarSets, WeintCodex.UIReminderExtra
+    local BT, IV, R, PO, BGS = WeintCodex.UIBagTriage, WeintCodex.UIInventory, WeintCodex.UIReminders, WeintCodex.UIPostal, WeintCodex.UIBags
+    local names = { "C_Container", "C_Item", "C_PlayerInfo", "GetItemInfo", "GetItemInfoInstant", "IsAltKeyDown", "IsShiftKeyDown", "IsControlKeyDown",
+        "InCombatLockdown", "print", "UnitExists", "UnitName", "UnitClass", "IsInRaid", "GetActionInfo", "GetActionText", "PlaceAction", "PickupAction",
+        "ClearCursor", "GetCursorInfo", "C_Spell", "GetMacroIndexByName", "PickupMacro", "IsPlayerSpell", "GetInventoryItemID", "IsInInstance", "GetInstanceInfo" }
+    local sv = {}
+    for _, n in ipairs(names) do sv[n] = G[n] end
+    local isAct, get, me, learned, rf = K.IsActive, K.Get, IV.Me, R.LearnedAny, BGS and BGS.Refresh
+    local sd = WeintCodex.SavedData
+    local svJ, svT, svN, svB = sd.bagJunk, sd.triage, sd.playerNotes, sd.barSets
+    local opt, said = {}, {}
+    K.IsActive = function() return true end
+    K.Get = function(m, k) if opt[k] ~= nil then return opt[k] end return K.Module(m).defaults[k] end
+    local ok, err = pcall(function()
+        for _, d in ipairs({ BM.DEFAULTS, { a = PN.DEFAULTS.playerNotes }, { a = K.Get("reminders", "remindStones"), b = K.Get("reminders", "remindGear") } }) do
+            for k, v in pairs(d) do assert(v == false, "ab Werk an: " .. k) end
+        end
+        G.print = function(t) said[#said + 1] = t end
+        G.InCombatLockdown = function() return false end
+        IV.Me = function() return "Realm|Ich", "Ich", "Realm" end
+        if BGS then BGS.Refresh = function() end end
+        sd.bagJunk, sd.triage, sd.playerNotes, sd.barSets = nil, nil, nil, nil
+        -- Markieren: behalten -> Schrott -> nichts; nie beides.
+        local link = "|Hitem:2589::::|h[Leinenstoff]|h"
+        G.C_Item = { GetItemCount = function(id) return id == 2589 and 4 or 0 end, IsItemDataCachedByID = function() return true end }
+        G.IsAltKeyDown, G.IsShiftKeyDown, G.IsControlKeyDown = function() return true end, function() return false end, function() return false end
+        BM.OnModifiedClick(link) assert(not BM.Mark(2589), "aus, trotzdem markiert")
+        opt.bagMarks = true
+        BM.OnModifiedClick(link) assert(BM.Mark(2589) == "keep" and BT.IsKept(2589), "behalten")
+        assert(BM.SellRule(2589) == false, "Behaltenes verkaeuflich")
+        assert(PO.RuleMatches({ kind = "trade" }, { id = 2589, classID = 7 }) == false and PO.RuleMatches({ kind = "item", id = 2589 }, { id = 2589 }), "Postregel")
+        BM.OnModifiedClick(link) assert(BM.Mark(2589) == "junk" and not BT.IsKept(2589), "Schrott")
+        assert(BM.SellRule(2589) == nil, "ohne Schalter verkauft")
+        opt.bagMarksSell = true assert(BM.SellRule(2589) == true, "Schrott mitverkaufen")
+        BM.OnModifiedClick(link) assert(not BM.Mark(2589) and BM.SellRule(2589) == nil, "ohne Markierung")
+        BM.OnModifiedClick("|Hitem:99::|h[Fremd]|h") assert(not BM.Mark(99), "nicht in der Tasche")
+        -- Nicht benutzbar: nur Waffen/Ruestung, unbekannt bleibt unbekannt.
+        local class, can = 4, false
+        G.C_Item.GetItemInfoInstant = function() return 1, "", "", "", 1, class end
+        G.C_PlayerInfo = { CanUseItem = function() return can end }
+        assert(BM.Unusable(1) == true, "nicht tragbar")
+        can = true BM.Forget() assert(BM.Unusable(1) == false, "tragbar")
+        can = nil BM.Forget() assert(BM.Unusable(1) == nil, "unbekannt geraten")
+        can, class = false, 0 assert(BM.Unusable(2) == false, "Trank rot")
+        -- Wert: unbekannt wird gezaehlt, nicht addiert.
+        G.C_Container = { GetContainerNumSlots = function(b) return b == 0 and 3 or 0 end,
+            GetContainerItemInfo = function(_, s) return ({ { itemID = 10, stackCount = 2, quality = 1 }, { itemID = 11, stackCount = 1, quality = 1 }, { itemID = 12, stackCount = 1, quality = 1 } })[s] end }
+        G.GetItemInfo = function(id) if id == 12 then return nil end return "Ding" .. id, nil, 1, 1, 1, "", "", 20, "", 1, id == 10 and 50 or 300, 7, 0 end
+        local w = BM.Worth()
+        assert(w.sum == 400 and w.unknown == 1 and w.top[1].name == "Ding11", "Wert " .. w.sum .. "/" .. w.unknown)
+        -- Notizen: nur lokal, Warnung einmal je Beitritt.
+        opt.playerNotes = true
+        local key = PN.Key("Rüpel", "Ein Realm")
+        assert(key == "Rüpel-EinRealm" and PN.Key("Rüpel-EinRealm") == key, "Schluessel")
+        PN.Toggle(key, "avoid") PN.SetNote(key, "  geht |cffffffffimmer  ")
+        assert(PN.Text(PN.Get(key)) == "Meiden – geht cffffffffimmer", "Text: " .. tostring(PN.Text(PN.Get(key))))
+        G.IsInRaid = function() return false end
+        G.UnitExists = function(u) return u == "party1" end
+        G.UnitName = function(u) if u == "party1" then return "Rüpel", "Ein Realm" end return "Ich" end
+        for k in pairs(PN.present) do PN.present[k] = nil end
+        said = {}
+        assert(PN.CheckGroup() == key and not PN.CheckGroup() and #said == 1, "Warnung")
+        PN.SetNote(key, "") PN.Toggle(key, "avoid") assert(not PN.Get(key), "leere Notiz bleibt stehen")
+        -- Leistenbelegung.
+        local bar, cursor = { [1] = { "spell", 100 }, [2] = { "macro", 7 }, [3] = { "companion", 5 }, [4] = { "item", 55 } }, nil
+        G.GetActionInfo = function(s) local a = bar[s] if a then return a[1], a[2] end end
+        G.GetActionText = function(s) return bar[s] and bar[s][1] == "macro" and "Mein Makro" or nil end
+        G.PlaceAction = function(s) bar[s], cursor = cursor, nil end
+        G.PickupAction = function(s) cursor, bar[s] = bar[s], nil end
+        G.ClearCursor = function() cursor = nil end
+        G.GetCursorInfo = function() return cursor and cursor[1] or nil end
+        G.C_Spell = { PickupSpell = function(id) cursor = { "spell", id } end }
+        G.C_Item.PickupItem = function(id) cursor = { "item", id } end
+        G.GetMacroIndexByName = function(n) return n == "Mein Makro" and 9 or 0 end
+        G.PickupMacro = function(i) cursor = { "macro", i } end
+        G.IsPlayerSpell = function(id) return id ~= 200 end
+        assert(BS.Save("  Heilung ") and not BS.Save(""), "Sichern")
+        bar[1], bar[2], bar[3], bar[5] = { "spell", 101 }, nil, { "companion", 6 }, { "spell", 102 }
+        local r = BS.Load("Heilung")
+        assert(r.changed == 3 and r.missing == 0 and bar[1][2] == 100 and bar[2][1] == "macro" and bar[3][2] == 6 and not bar[5] and bar[4][2] == 55, "Laden " .. r.changed)
+        BS.Load(BS.UNDO) assert(bar[1][2] == 101 and bar[5][2] == 102 and not bar[2], "Zurueckholen")
+        BS.Store(true).Heilung.slots[1] = "s:200"
+        assert(BS.Load("Heilung").missing == 1 and bar[1][2] == 101, "Verlerntes geraten")
+        G.InCombatLockdown = function() return true end
+        assert(not BS.Load("Heilung"), "im Kampf geladen")
+        G.InCombatLockdown = function() return false end
+        -- Erinnerungen.
+        opt.remindStones, opt.remindGear = true, true
+        G.UnitClass = function() return "Hexenmeister", "WARLOCK" end
+        R.LearnedAny = function() return true end
+        G.C_Item.GetItemCount = function() return 0 end
+        assert(RX.StoneHit() and RX.StoneHit().text:find("Gesundheitsstein"), "Stein fehlt")
+        G.C_Item.GetItemCount = function(id) return id == 5512 and 1 or 0 end assert(not RX.StoneHit(), "Stein da")
+        G.C_Item.GetItemCount = function() return nil end assert(not RX.StoneHit(), "Client schweigt")
+        local main, inside, map = 6256, false, 0
+        G.GetInventoryItemID = function(_, s) if s == 16 then return main elseif s == 5 then return 1 end end
+        G.C_Item.GetItemInfoInstant = function() return 1, "", "", "", 1, 2, 20 end
+        G.IsInInstance = function() return inside, inside and "party" or "none" end
+        G.GetInstanceInfo = function() return "x", "party", 1, "", 5, 0, false, map end
+        assert(#RX.GearHits() == 0, "Angel in der Welt")
+        inside, map = true, 329
+        G.C_Item.GetItemCount = function(id) return id == 12846 and 1 or 0 end
+        assert(#RX.GearHits() == 2, "Angel und Schmuckstueck: " .. #RX.GearHits())
+        main = nil assert(RX.GearHits()[1].text == "Keine Waffe angelegt", "leere Hand")
+    end)
+    for _, n in ipairs(names) do G[n] = sv[n] end
+    K.IsActive, K.Get, IV.Me, R.LearnedAny = isAct, get, me, learned
+    if BGS then BGS.Refresh = rf end
+    sd.bagJunk, sd.triage, sd.playerNotes, sd.barSets = svJ, svT, svN, svB
+    BM.Forget()
+    Check(ok, "Taschen-Helfer, Notizen, Leistenbelegung, neue Erinnerungen: ab Werk aus, nichts geraten" .. (ok and "" or (": " .. tostring(err))))
+end
+
+do
+    local G = _G
+    local K = WeintCodex.UIKit
+    local CL, DE, RV, IV, AP, PRO = WeintCodex.UICharLog, WeintCodex.UIDeals, WeintCodex.UIRecipeVendors, WeintCodex.UIInventory, WeintCodex.UIAuctionPrices, WeintCodex.Professions
+    local names = { "GetTime", "time", "date", "UnitLevel", "UnitXP", "UnitXPMax", "GetXPExhaustion", "RequestTimePlayed", "C_Item", "C_Map", "print", "InCombatLockdown", "ChatFrame1", "C_Timer" }
+    local sv = {}
+    for _, n in ipairs(names) do sv[n] = G[n] end
+    local sd = WeintCodex.SavedData
+    local svI, svG = sd.inventory, sd.goldLog
+    local isAct, get, me, act = K.IsActive, K.Get, IV.Me, IV.Active
+    local apS, apF, apD, apU = AP.Store, AP.Faction, AP.Day, AP.Unpack
+    local pS, pA, pR, pL, pV, pN = PRO.Skills, PRO.ScannedAt, PRO.Recipes, PRO.Learned, PRO.Vendors, PRO.RecipeName
+    local opt, clock, t = {}, os.time({ year = 2026, month = 12, day = 28, hour = 12 }), 1000
+    K.IsActive = function() return true end
+    K.Get = function(m, k) if opt[k] ~= nil then return opt[k] end return K.Module(m).defaults[k] end
+    local ok, err = pcall(function()
+        sd.inventory, sd.goldLog = nil, nil
+        IV.Me = function() return "Realm|Ich", "Ich", "Realm" end
+        IV.Active = function() return true end
+        G.GetTime, G.time, G.date = function() return t end, function() return clock end, os.date
+        G.C_Timer = { After = function(_, fn) fn() end }
+        -- Goldbuch: Fenster, Ereignis, Rest.
+        CL.OnEvent("MERCHANT_SHOW") assert(CL.OnDelta(100) == "vendor" and CL.OnDelta(-30) == "vendor", "Haendler")
+        CL.Hint("repair") assert(CL.OnDelta(-20) == "repair" and CL.OnDelta(5) == "vendor", "Reparatur")
+        CL.OnEvent("MERCHANT_CLOSED") t = t + 1 assert(CL.OnDelta(7) == "vendor", "eben geschlossen")
+        t = t + 10 assert(CL.OnDelta(7) == "other", "laengst geschlossen")
+        CL.OnEvent("CHAT_MSG_MONEY") assert(CL.OnDelta(50) == "loot" and CL.OnDelta(-5) == "other", "Beute")
+        CL.OnEvent("QUEST_TURNED_IN", 1, 0, 0) t = t + 5
+        CL.OnEvent("QUEST_TURNED_IN", 1, 0, 90) assert(CL.OnDelta(90) == "quest", "Quest")
+        local _, plus, minus = CL.Sum(1)
+        assert(plus == 259 and minus == 55, plus .. "/" .. minus)
+        clock = clock + 3 * 86400 t = t + 10
+        local _, p1 = CL.Sum(1) local _, p7 = CL.Sum(7)
+        assert(p1 == 0 and p7 == 259, "Zeitraum " .. p1 .. "/" .. p7)
+        clock = clock + 70 * 86400 CL.Prune() assert(not next(sd.goldLog), "nicht aufgeraeumt")
+        -- Stand, Erholung, Spielzeit, Stufen.
+        G.UnitLevel, G.UnitXP, G.UnitXPMax, G.GetXPExhaustion = function() return 23 end, function() return 250 end, function() return 1000 end, function() return nil end
+        CL.Snapshot()
+        local c = IV.Char(false)
+        assert(c.level == 23 and c.xp == 0.25 and c.rested == 0, "Stand")
+        CL.OnLevel(24) assert(c.levels[24] and c.levels[24].took == nil, "Dauer geraten")
+        local reg, asked = true, 0
+        G.ChatFrame1 = { IsEventRegistered = function() return reg end, UnregisterEvent = function() reg = false end, RegisterEvent = function() reg = true end }
+        G.C_Timer = { After = function() end }
+        G.RequestTimePlayed = function() asked = asked + 1 assert(not reg, "Antwort stuende im Chat") end
+        CL.ResetAsk() CL.AskPlayed() CL.AskPlayed() assert(asked == 1, "mehrfach gefragt")
+        CL.OnEvent("TIME_PLAYED_MSG", 90000, 600) CL.Unmute() assert(reg, "Chat bleibt stumm")
+        t = t + 60 CL.OnLevel(25)
+        assert(c.levels[25].took == 660 and c.played == 90060 and CL.TimeText(90060) == "1 T 1 Std", "Spielzeit")
+        assert(#CL.LevelLines() == 2, "Stufenliste")
+        c.class, c.money = "MAGE", 12345
+        local rows = CL.VIEWS["?chars"].rows()
+        assert(#rows == 1 and rows[1][2] == "25 (25 %)" and rows[1][3] == "0 %" and type(rows[1][4]) == "string" or rows[1][4][1] == "—", "Zeile")
+        for _, key in ipairs(CL.VIEW_ORDER) do
+            local v, sum = CL.VIEWS[key], 0
+            for _, col in ipairs(v.columns) do sum = sum + col[2] end
+            assert(sum <= 1.0001, key .. ": Spalten breiter als die Seite")
+            assert(type(v.inspector()) == "table", key)
+        end
+        -- Schnaeppchen: Haendlerpreis ueber Angebot; Ungeladenes gezaehlt.
+        AP.Faction, AP.Day = function() return "Alliance" end, function(x) return x and 10 or 10 end
+        AP.Unpack = function(v) return v[1], v[2], v[3] end
+        AP.Store = function() return { items = { [1] = { 100, 3, 10 }, [2] = { 500, 1, 10 }, [3] = { 100, 1, 10 }, [4] = { 100, 1, 2 } } } end
+        G.C_Item = { IsItemDataCachedByID = function(id) return id ~= 3 end, RequestLoadItemDataByID = function() end,
+            GetItemInfo = function(id) return "Ding" .. id, nil, 0, 1, 1, "", "", 1, "", 1, 400, 7, 0 end }
+        DE.Reset()
+        local d = DE.Find()
+        assert(#d.list == 1 and d.list[1].id == 1 and d.list[1].gain == 300 and d.unloaded == 1, "Schnaeppchen")
+        DE.Reset()
+        -- Rezepthaendler: nur, was sicher fehlt.
+        local rec = { { spell = 1, learn = 50, trainer = false }, { spell = 2, learn = 200, trainer = false }, { spell = 3, learn = 10, trainer = true }, { spell = 4, learn = 10, trainer = false } }
+        PRO.Skills = function() return { cooking = { rank = 100 }, alchemy = { rank = 5 } } end
+        PRO.ScannedAt = function(k) return k == "cooking" and 1 or nil end
+        PRO.Recipes = function(k) return k == "cooking" and rec or {} end
+        PRO.Learned = function(r) return r.spell == 4 end
+        PRO.Vendors = function() return { { "Kendor", 1453, 40, 60, "Alliance", price = 100 } } end
+        PRO.RecipeName = function(r) return "Rezept " .. r.spell end
+        RV.Forget()
+        local v = RV.ForMap(1453)
+        assert(#v == 1 and #v[1].recipes == 2 and RV.Learnable(v[1]) == 1 and #RV.Unseen() == 1, "Rezepthaendler")
+        opt.recipeLearnable = true RV.Forget() assert(#RV.ForMap(1453)[1].recipes == 1, "nur lernbare")
+        opt.mapRecipes = true
+        G.InCombatLockdown = function() return false end
+        G.print = function() end
+        local pos = { x = 0.1, y = 0.1 }
+        G.C_Map = { GetBestMapForUnit = function() return 1453 end, GetPlayerMapPosition = function() return pos end }
+        assert(not RV.Near(), "weit weg")
+        pos.x, pos.y = 0.41, 0.59 assert(RV.Near() and not RV.Near(), "in der Naehe genau einmal")
+        opt.mapRecipes = nil
+    end)
+    for _, n in ipairs(names) do G[n] = sv[n] end
+    K.IsActive, K.Get, IV.Me, IV.Active = isAct, get, me, act
+    AP.Store, AP.Faction, AP.Day, AP.Unpack = apS, apF, apD, apU
+    PRO.Skills, PRO.ScannedAt, PRO.Recipes, PRO.Learned, PRO.Vendors, PRO.RecipeName = pS, pA, pR, pL, pV, pN
+    sd.inventory, sd.goldLog = svI, svG
+    RV.Forget() DE.Reset()
+    for k in pairs(RV.told) do RV.told[k] = nil end
+    Check(ok, "Vergleich, Goldbuch, Schnaeppchen, Rezepthaendler: Unbekanntes bleibt unbekannt" .. (ok and "" or (": " .. tostring(err))))
 end
 
 if failures == 0 then

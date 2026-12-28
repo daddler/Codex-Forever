@@ -85,6 +85,9 @@ local defaults = {
     -- 1.0.4.1 (Wunsch: "Buff-Erinnerungen erst, wenn man einen Gegner ins
     -- Visier nimmt"): Buffs und Essen nur mit angreifbarem Ziel.
     buffsOnTarget = false,
+    -- 1.1.39.0 (ui/reminderextra.lua), ab Werk aus:
+    remindStones  = false,    -- kein Gesundheits-/Manastein dabei
+    remindGear    = false,    -- Angel oder keine Waffe in der Hand, Argentumdaemmerung
 }
 R.DEFAULTS = defaults
 
@@ -2516,6 +2519,9 @@ end
 function R.Active()
     local out = R.ActiveGeneral()
     if R.FoodAllowed(R.Fighting()) then R.BagBuffs(out, "food") end
+    -- 1.1.39.0: die falsche Waffe zaehlt gerade im Kampf.
+    local RX = WeintCodex.UIReminderExtra
+    if RX and Opt("showReminders") then RX.GearHits(out) end
     -- 1.0.5.35 (Spieler: „Talentpunkt-Erinnerung funktioniert noch immer
     -- nicht“): nur ihr eigener Schalter und kein Kampf - vorher schwieg sie
     -- in Stadt und Gasthaus (dort levelt man ab) und unter „Wo“.
@@ -2524,6 +2530,10 @@ function R.Active()
         if t then out[#out + 1] = t end
         local ss = R.SoulstoneHit()
         if ss then out[#out + 1] = ss end
+        if RX and Opt("showReminders") and not R.Quiet() then
+            local st = RX.StoneHit()
+            if st then out[#out + 1] = st end
+        end
         -- 1.0.5.69: Suche aus und Gruppenbuffs - eigene Schalter, nicht an
         -- ruhigen Orten, nicht beim Angeln.
         if not R.Quiet() then
@@ -3285,6 +3295,10 @@ K.Register({
                     description = "Nach dem Stufenaufstieg, sobald du aus dem Kampf bist – überall, auch wenn die übrigen Erinnerungen aus sind. Klick blendet sie aus." },
                   { type = "toggle", label = "Buffs erst mit Gegner im Ziel", key = "buffsOnTarget",
                     description = "Fehlende Buffs erst, wenn du einen Gegner anvisierst. Essen stellst du auf seiner eigenen Seite ein. Waffe, Begleiter und Munition wie immer. Beim Angeln schweigen die Erinnerungen ohnehin." })
+            B:Row({ type = "toggle", label = "Kein Gesundheits- oder Manastein", key = "remindStones",
+                    description = "Für Hexenmeister und Magier, die ihn herstellen können. Nicht im Kampf." },
+                  { type = "toggle", label = "Falsche Waffe in der Hand", key = "remindGear",
+                    description = "Angel oder leere Hand im Kampf und in Instanzen. In Stratholme und Scholomance auch, wenn das Schmuckstück der Argentumdämmerung nur in der Tasche liegt." })
             B:Section("Aus der Tasche")
             B:Row({ type = "toggle", label = "Elixiere, Fläschchen, Rollen", key = "bagElixir",
                     description = "Liegt eins in der Tasche und keiner seiner Buffs ist auf dir: Erinnerung. Rollen nur, wenn ihr Wert deiner Klasse nützt und – falls sie auf eine Waffe gehören – diese Waffe getragen wird." },

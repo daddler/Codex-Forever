@@ -182,6 +182,18 @@ function WeintCodex.GroupCheck.ItemLevelOf(unit)
     return AverageItemLevel(scan)
 end
 
+-- 1.1.39.0: Talente und fehlende Verzauberungen dazu - gelesen von
+-- derselben Stelle wie der Tooltip (ui/playertip.lua), damit beide nie
+-- Verschiedenes sagen. Was der Client nicht beantwortet, bleibt nil.
+local function Enrich(scan, unit)
+    local PT = WeintCodex.UIPlayerTip
+    if not (scan and PT) then return scan end
+    local r = {}
+    if unit == "player" then Safe(PT.ReadOwn, r) else Safe(PT.Read, unit, r) end
+    scan.tree, scan.points, scan.missing = r.tree, r.points, r.missing
+    return scan
+end
+
 --------------------------------------------------
 -- Inspektionsschlange
 --------------------------------------------------
@@ -276,7 +288,7 @@ NextUnit = function()
     -- Der eigene Charakter braucht keine Inspektion - seine Ausruestung
     -- liest der Client ohnehin.
     if Safe(UnitIsUnit, unit, "player") then
-        CompleteCurrent("ok", ScanUnit("player"))
+        CompleteCurrent("ok", Enrich(ScanUnit("player"), "player"))
         return
     end
 
@@ -309,7 +321,7 @@ NextUnit = function()
 
         local scan = ScanUnit(unit)
         if scan and scan.slots > 0 then
-            CompleteCurrent("ok", scan)
+            CompleteCurrent("ok", Enrich(scan, unit))
         else
             CompleteCurrent("fern", nil)
         end
@@ -351,7 +363,7 @@ watcher:SetScript("OnEvent", WeintCodex.Measured("groupcheck", function(_, event
 
         local scan = ScanUnit(unit)
         if scan and scan.slots > 0 then
-            CompleteCurrent("ok", scan)
+            CompleteCurrent("ok", Enrich(scan, unit))
         else
             CompleteCurrent("fehlgeschlagen", nil)
         end
@@ -407,11 +419,12 @@ end
 -- Auswertung einer Zeile
 --------------------------------------------------
 
--- "ok" | "leer" | "defekt" | nil (nichts geprueft)
+-- "ok" | "leer" | "defekt" | "verz" (Platz ohne Verzauberung) | nil (nichts geprueft)
 local function Verdict(rec)
     if rec.state ~= "ok" or not rec.scan then return nil end
     if #rec.scan.empty  > 0 then return "leer" end
     if #rec.scan.broken > 0 then return "defekt" end
+    if (rec.scan.missing or 0) > 0 then return "verz" end
     return "ok"
 end
 
@@ -424,12 +437,15 @@ local STATE_TEXT = {
 
 local function Summary()
     local sum = { total = 0, checked = 0, clean = 0, issues = 0, unreachable = 0 }
+    local levels, count = 0, 0
 
     for _, key in ipairs(order) do
         local rec = results[key]
         if rec then
             sum.total = sum.total + 1
             local verdict = Verdict(rec)
+            local avg = AverageItemLevel(rec.scan)
+            if avg then levels, count = levels + avg, count + 1 end
             if verdict == "ok" then
                 sum.checked = sum.checked + 1
                 sum.clean   = sum.clean + 1
@@ -442,8 +458,12 @@ local function Summary()
         end
     end
 
+    -- Nur wer eine Stufe nannte, zaehlt; sonst bleibt sie nil.
+    if count > 0 then sum.average = levels / count end
     return sum
 end
+WeintCodex.GroupCheck.Summary = Summary
+WeintCodex.GroupCheck.Results = function() return results end
 
 --------------------------------------------------
 -- Darstellung
@@ -512,6 +532,15 @@ local function BuildInspector()
                 end
             end
 
+            if (scan.missing or 0) > 0 then
+                lines[#lines + 1] = "Ohne Verzauberung: " .. scan.missing
+                    .. (scan.missing == 1 and " Platz" or " Plätze")
+            end
+            if scan.tree or scan.points then
+                lines[#lines + 1] = "Talente: " .. (scan.tree or "")
+                    .. (scan.points and (" (" .. scan.points .. ")") or "")
+            end
+
             local avg = AverageItemLevel(scan)
             if avg then
                 if #lines > 0 then lines[#lines + 1] = "" end
@@ -545,6 +574,7 @@ local function BuildInspector()
         "Eine Wertung der Ausrüstung gibt es hier nicht;",
         "sie bräuchte Zahlen, die für Forever niemand kennt.",
         "",
+        "Verzauberungen zählen erst auf der Höchststufe.",
         "Nebenhand und Distanz dürfen leer sein und werden",
         "deshalb nicht angemahnt.",
         "",
@@ -620,10 +650,11 @@ local function DrawNotice(frame, y, message)
 end
 
 local COLUMNS = {
-    { title = "Spieler",   width = 160 },
-    { title = "Stufe",     width = 90  },
-    { title = "Plätze",    width = 120 },
-    { title = "Befund",    width = 300 },
+    { title = "Spieler",   width = 130 },
+    { title = "Talente",   width = 150 },
+    { title = "Stufe",     width = 50  },
+    { title = "Plätze",    width = 110 },
+    { title = "Befund",    width = 230 },
 }
 
 -- Die Zeilen, die gerade gezeigt werden - nach Befund sortiert, damit
@@ -637,7 +668,7 @@ local function VisibleRecords()
             local verdict = Verdict(rec)
             local show = true
             if onlyProblems then
-                show = (verdict == "leer" or verdict == "defekt")
+                show = (verdict ~= nil and verdict ~= "ok")
             end
             if show then
                 rows[#rows + 1] = { rec = rec, verdict = verdict }
@@ -645,10 +676,10 @@ local function VisibleRecords()
         end
     end
 
-    local RANK = { leer = 1, defekt = 2, [false] = 3, ok = 4 }
+    local RANK = { leer = 1, defekt = 2, verz = 3, [false] = 4, ok = 5 }
     table.sort(rows, function(a, b)
-        local ra = RANK[a.verdict or false] or 3
-        local rb = RANK[b.verdict or false] or 3
+        local ra = RANK[a.verdict or false] or 4
+        local rb = RANK[b.verdict or false] or 4
         if ra ~= rb then return ra < rb end
         return (a.rec.name or "") < (b.rec.name or "")
     end)
@@ -708,7 +739,7 @@ local function DrawTable(frame, y)
         local tone
         if verdict == "ok" then tone = "green"
         elseif verdict == "leer" then tone = "danger"
-        elseif verdict == "defekt" then tone = "gold" end
+        elseif verdict then tone = "gold" end
 
         local dot = WeintCodex.StatusDot(rf, tone, 7)
         dot:SetPoint("LEFT", rf, "LEFT", 6, 0)
@@ -744,6 +775,9 @@ local function DrawTable(frame, y)
             for _, slotName in ipairs(scan.broken) do
                 findings[#findings + 1] = slotName .. " defekt"
             end
+            if (scan.missing or 0) > 0 then
+                findings[#findings + 1] = scan.missing .. " ohne Verzauberung"
+            end
             if #findings == 0 and scan.unknownItems > 0 then
                 findings[#findings + 1] = scan.unknownItems
                     .. " Gegenstand/Gegenstände noch nicht geladen"
@@ -751,15 +785,18 @@ local function DrawTable(frame, y)
 
             cells = {
                 { ClassColorText(rec) },
+                { scan.tree or scan.points or "—",
+                  (scan.tree or scan.points) and "textNormal" or "textFaint" },
                 { ilvlText, ilvlTone },
                 { slotText, slotTone },
-                { #findings > 0 and JoinList(findings, 44) or "—",
+                { #findings > 0 and JoinList(findings, 34) or "—",
                   #findings > 0 and "textNormal" or "textFaint" },
             }
         else
             local note = STATE_TEXT[rec.state] or "noch nicht geprüft"
             cells = {
                 { ClassColorText(rec) },
+                { "—", "textFaint" },
                 { "—", "textFaint" },
                 { "—", "textFaint" },
                 { note, rec.state == "wartet" and "textDim" or "warning" },
@@ -866,6 +903,9 @@ Redraw = function(onlyIfVisible)
         sub     = "", subSize = 10,
         x = 16, y = 14, height = 78,
         stats = {
+            { key = "stufe", label = "Ø Stufe",
+              value = sum.average and string.format("%.1f", sum.average) or "—",
+              tone = sum.average and "textNormal" or "textFaint" },
             { key = "geprueft", label = "Geprüft", value = sum.checked,
               tone = "textNormal" },
             { key = "befund",   label = "Befund",  value = sum.issues,

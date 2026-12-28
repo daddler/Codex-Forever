@@ -93,7 +93,11 @@ local function SellJunk()
     for bag = 0, (_G.NUM_BAG_SLOTS or 4) do
         for slot = 1, (cc.GetContainerNumSlots(bag) or 0) do
             local info = cc.GetContainerItemInfo(bag, slot)
-            if info and info.quality == poor and not info.hasNoValue and not info.isLocked then
+            -- 1.1.39.0: Behaltenes nie, als Schrott Markiertes auf Wunsch mit.
+            local BM = WeintCodex.UIBagMarks
+            local rule = info and BM and BM.SellRule(K.Plain(info.itemID))
+            local sell = info and (rule == true or (rule == nil and info.quality == poor))
+            if sell and not info.hasNoValue and not info.isLocked then
                 local price = 0
                 if info.hyperlink and _G.GetItemInfo then
                     price = select(11, _G.GetItemInfo(info.hyperlink)) or 0
@@ -105,7 +109,7 @@ local function SellJunk()
         end
     end
     if count > 0 then
-        Say(count .. " graue Gegenstände verkauft"
+        Say(count .. (count == 1 and " Gegenstand verkauft" or " Gegenstände verkauft")
             .. (total > 0 and (" für " .. Money(total)) or "") .. ".")
     end
 end
@@ -757,9 +761,9 @@ end
 --   Welt und Karte    Karte, Sammeln, Seltene Gegner
 --   Handel, Gespraeche Auktionshaus, Fluestern, Gespraeche
 QoL.PAGE_ORDER = {
-    automatik = 1, anzeigen = 2, wuerfe = 2.1, klicks = 2.15, stufenaufstieg = 2.2, verweise = 2.3, inventar = 2.35, fehler = 2.4,
-    rausda = 10, wenigleben = 10.5, automark = 11, klickzauber = 12, entfluchen = 12.5, makros = 13, automakros = 13.1, helfer = 13.5,
-    karte = 20, questhilfe = 20.5, sammeln = 21, glitzern = 22, selten = 23,
+    automatik = 1, anzeigen = 2, wuerfe = 2.1, klicks = 2.15, notizen = 2.16, stufenaufstieg = 2.2, verweise = 2.3, inventar = 2.35, taschenhelfer = 2.36, fehler = 2.4,
+    rausda = 10, wenigleben = 10.5, automark = 11, klickzauber = 12, entfluchen = 12.5, makros = 13, automakros = 13.1, belegung = 13.2, helfer = 13.5,
+    karte = 20, rezepthaendler = 20.2, questhilfe = 20.5, sammeln = 21, glitzern = 22, selten = 23,
     auktion = 30, fluestern = 31, chatfilter = 31.2, gespraeche = 32, aufraeumen = 2.45,
 }
 K.Module(KEY).pageOrder = QoL.PAGE_ORDER
