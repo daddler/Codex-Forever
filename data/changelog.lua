@@ -39,7 +39,8 @@ WeintCodex_ChangelogData = {
             "|cff7C6CFFBildschirm und Chat aufräumen|r: Gebietsnamen, Banner und nervige Klänge ausblenden, Werbung im Handelskanal verbergen.",
             "|cff7C6CFFMehr Hinweise|r: wenig Leben, fehlender Gesundheits- oder Manastein, Angel oder leere Hand im Kampf, Zeiten im Schlachtfeld, und eine Warnung, wenn eine Quest eine andere schließt.",
             "|cff7C6CFFKarte und Beute|r: Umschalt+Rechtsklick blendet einen Questgeber aus. Erfüllte Wünsche verschwinden auf Wunsch von der Wunschliste.",
-            "|cff7C6CFFRaidbosse genauer|r: Beim Rat der Dornen gibt es Leisten für Rindenhaut und Insektenschwarm, sechs Raidbosse zeigen mehr Fähigkeiten. Dazu neue Quests, Beute und Rezepte.",
+            "|cff7C6CFFRaidbosse genauer|r: Beim Rat der Dornen gibt es Leisten für Rindenhaut und Insektenschwarm, sechs Raidbosse zeigen mehr Fähigkeiten. Dazu neue Quests und Beute.",
+            "|cff7C6CFFBerufe|r: Vier Rezepte nannten falsche Materialien, etwa die SAF-T-Geräte der Ingenieure. Bei vier Verzauberungen steht jetzt, welche Quest sie gibt.",
         },
     },
     {

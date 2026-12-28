@@ -26,8 +26,13 @@ Wunsch: „Schau dir alle Addons an und aktualisiere Codex so gut wie möglich. 
 - Daten neu: Quests, Dungeonbeute, Bossfähigkeiten, Berufe und Rezeptquellen, Questgebiete, Raidkarten, Reals. Wochenquest 96919 ergänzt.
 - Rat der Dornen: Hurrikan 30,0/48,2 s, neu Rindenhaut (10,9/20,65 s) und Insektenschwarm (46,25/46,16 s). Del'lynar: Inexorable Advance frühestens nach 42,2 s. Fähigkeitenlisten von sechs Raidbossen ergänzt.
 
+- Berufe: Herkunft für vier Verzauberungen (Quest „Dust to Dust“), Preise für zwei Klauen bei Aendel Windspear und drei Winterrezepte. Dieselbe Quest oder derselbe Händler aus zwei Sammlungen steht nur noch einmal da (`PRO.NFSources`).
+
+### Behoben
+- Vier Rezepte nannten falsche Materialien: bei SAF-T Nitro Boosts, SAF-T Teleport und EZ-Thro Magnetic Displacer fehlte das Grundgerät, Truesilver Conduit braucht zwei kleine strahlende Splitter statt einem.
+
 ### Geprüft, nichts zu tun
-- Rezeptmaterialien nach den Dezember-Änderungen: 2171 von 2175 vergleichbaren Rezepten stimmen überein, vier weichen in einem Nebenmaterial ab. Fahrpläne der Schiffe und Zeppeline: gleich.
+- Die übrigen 2171 vergleichbaren Rezepte stimmen in den Materialien mit dem Stand nach den Dezember-Änderungen überein. Fahrpläne der Schiffe und Zeppeline: gleich.
 
 ### Bewusst nicht übernommen
 - BiS-Listen (Wertung ohne eigene Grundlage); Kick-Reihenfolge, Raid-Abklingzeiten, Bitten um Seele der Macht/Anregen und Gruppen-Erfahrung (bräuchten neue Nachrichten an andere Spieler).

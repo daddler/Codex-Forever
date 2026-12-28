@@ -53,6 +53,16 @@ local function Num(s) return s ~= "-" and tonumber(s) or nil end
 -- Fertigkeitslinie eines Berufs (171 Alchemie …), fuer P.RANKS.
 function PRO.Line(key) return byKey[key] and byKey[key].line end
 
+-- 1.1.39.0 (Update_28_12): Materialien, bei denen die Korrektur aus
+-- professions_ofa.lua gegen zwei andere Sammlungen steht (Naowh, Profession
+-- Master); bei den drei Geraeten sagt auch die Clienttabelle in
+-- data/professions.lua dasselbe wie diese: das Grundgeraet gehoert dazu.
+PRO.REAG_FIX = {
+    [1266941] = "238787:1,260813:2",      -- SAF-T Nitro Boosts
+    [1266942] = "238788:1,260815:1",      -- EZ-Thro Magnetic Displacer
+    [1266943] = "238786:1,260813:2",      -- SAF-T Teleport
+    [1249069] = "11178:3,11177:2,11291:2,11175:2,11176:3,249409:1,249430:2",   -- Truesilver Conduit
+}
 function PRO.Recipes(key)
     if parsed[key] then return parsed[key] end
     local raw = P and P.RAW and P.RAW[key]
@@ -119,6 +129,7 @@ function PRO.Recipes(key)
             if ofav then r.favor = ofav; r.trainer = false end
             local oreag = r.spell and P.OFA_REAG and P.OFA_REAG[r.spell]
             if oreag then reag = oreag end
+            reag = PRO.REAG_FIX[r.spell] or reag
             for id, n in reag:gmatch("(%d+):(%d+)") do
                 r.reagents[#r.reagents + 1] = { tonumber(id), tonumber(n) }
             end
@@ -895,17 +906,29 @@ function PRO.NFSources(spell)
         local k = f[1]
         local FAC = { A = "Alliance", H = "Horde" }
         if k == "v" then
-            out.vendors[#out.vendors + 1] = { f[3], tonumber(f[5]), tonumber(f[6]), tonumber(f[7]), FAC[f[4]],
+            local v = { f[3], tonumber(f[5]), tonumber(f[6]), tonumber(f[7]), FAC[f[4]],
                 price = tonumber(f[8]), npc = tonumber(f[2]) }
+            local at = #out.vendors + 1
+            for i, old in ipairs(out.vendors) do if old.npc and old.npc == v.npc and old[2] == v[2] then at = i break end end
+            if not out.vendors[at] or not out.vendors[at].price then out.vendors[at] = v end
         elseif k == "s" then out.sellers[#out.sellers + 1] = { name = f[2], faction = FAC[f[3]], price = tonumber(f[4]) }
         elseif k == "d" then out.drops[#out.drops + 1] = { name = f[2], npc = tonumber(f[3]), min = tonumber(f[4]),
                 max = tonumber(f[5]), chance = tonumber(f[6]) }
-        elseif k == "b" then out.bosses[#out.bosses + 1] = f[2]
+        elseif k == "b" then
+            local known = false
+            for _, n in ipairs(out.bosses) do known = known or n == f[2] end
+            if not known then out.bosses[#out.bosses + 1] = f[2] end
         elseif k == "w" then out.world = tonumber(f[2]) or true
         elseif k == "m" then out.mobs = tonumber(f[2])
         elseif k == "c" then out.chests = true
-        elseif k == "q" then out.quests[#out.quests + 1] = { id = tonumber(f[2]), name = f[3], level = tonumber(f[4]),
+        elseif k == "q" then
+            local q = { id = tonumber(f[2]), name = f[3], level = tonumber(f[4]),
                 side = FAC[f[5]], giver = (f[7] and f[7] ~= "") and { f[7], tonumber(f[9]), tonumber(f[10]), tonumber(f[11]), FAC[f[8]] } or nil }
+            -- 1.1.39.0: dieselbe Quest aus beiden Sammlungen nur einmal - die
+            -- mit Geber gewinnt.
+            local at = #out.quests + 1
+            for i, old in ipairs(out.quests) do if old.id and old.id == q.id then at = i break end end
+            if not out.quests[at] or not out.quests[at].giver then out.quests[at] = q end
         elseif k == "r" then out.rep = f[2]
         elseif k == "k" then out.cost = tonumber(f[2]) end
     end

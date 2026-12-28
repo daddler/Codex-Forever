@@ -39941,6 +39941,31 @@ do
     Check(ok, "Vergleich, Goldbuch, Schnaeppchen, Rezepthaendler: Unbekanntes bleibt unbekannt" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.39.0: vier Rezepte mit berichtigten Materialien.
+do
+    local got = {}
+    for _, k in ipairs({ "engineering", "enchanting" }) do
+        for _, r in ipairs(WeintCodex.Professions.Recipes(k)) do got[r.spell] = r.reagents end
+    end
+    local function n(spell, item) for _, x in ipairs(got[spell] or {}) do if x[1] == item then return x[2] end end end
+    Check(n(1266941, 238787) == 1 and n(1266942, 238788) == 1 and n(1266943, 238786) == 1 and n(1249069, 11177) == 2,
+        "Materialien: Grundgeraet dabei, zwei kleine Splitter")
+    local dup
+    for spell in pairs(WeintCodex.ProfessionData.NF_SRC) do
+        local seen, src = {}, WeintCodex.Professions.NFSources(spell) or { quests = {}, vendors = {} }
+        for _, v in ipairs(src.vendors) do
+            local id = (v.npc or v[1]) .. ":" .. tostring(v[2])
+            if seen[id] then dup = spell end
+            seen[id] = true
+        end
+        for _, q in ipairs(src.quests) do
+            if q.id and seen[q.id] then dup = spell end
+            if q.id then seen[q.id] = true end
+        end
+    end
+    Check(dup == nil, "Rezeptquellen: keine Quest, kein Haendler doppelt" .. (dup and (": " .. dup) or ""))
+end
+
 -- 1.1.39.0, Teil 3: Nummern im Tooltip, erfuellte Wuensche, Quests ausblenden.
 do
     local G, K, TI, LB, QH, IV = _G, WeintCodex.UIKit, WeintCodex.UITipIds, WeintCodex.LootBook, WeintCodex.UIQuestHelper, WeintCodex.UIInventory
