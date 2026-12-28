@@ -382,17 +382,18 @@ function CC.OpenUnitMenu(f)
     unit = K.Plain(unit)
     if type(unit) ~= "string" then return nil end
     local ER = WeintCodex.UIErrors
-    if ER and ER.NoteMenu and _G.UnitName then
+    local who
+    if _G.UnitName then
         local n, r = _G.UnitName(unit)
         n, r = K.Plain(n), K.Plain(r)
-        if type(n) == "string" then ER.NoteMenu((type(r) == "string" and r ~= "") and (n .. "-" .. r) or n) end
+        if type(n) == "string" then who = (type(r) == "string" and r ~= "") and (n .. "-" .. r) or n end
     end
-    if f.OpenMenu and pcall(f.OpenMenu, f) then CC.menuVia = "OpenMenu" return CC.menuVia end
+    if f.OpenMenu and ER.OwnMenu(who, f.OpenMenu, f) then CC.menuVia = "OpenMenu" return CC.menuVia end
     local open = _G.UnitPopup_OpenMenu
     if type(open) == "function" then
         local which = CC.MenuWhich(unit)
         local name, server = _G.UnitName(unit)
-        if pcall(open, which, { unit = unit, name = K.Plain(name), server = K.Plain(server) }) then
+        if ER.OwnMenu(who, open, which, { unit = unit, name = K.Plain(name), server = K.Plain(server) }) then
             CC.menuVia = "UnitPopup_OpenMenu" return CC.menuVia
         end
     end

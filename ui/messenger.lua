@@ -426,10 +426,27 @@ end
 function MS.OpenMenu(c)
     local link = MS.PlayerLink(c)
     if not link or not _G.SetItemRef then return false end
-    local ER = WeintCodex.UIErrors
-    if ER and ER.NoteMenu then ER.NoteMenu(tostring(c.name)) end
-    local ok = pcall(_G.SetItemRef, link, "|H" .. link .. "|h" .. tostring(c.name) .. "|h", "RightButton")
-    return ok
+    return WeintCodex.UIErrors.OwnMenu(tostring(c.name), _G.SetItemRef, link,
+        "|H" .. link .. "|h" .. tostring(c.name) .. "|h", "RightButton")
+end
+
+-- Klick auf einen Link im Text. Namen (1.1.39.1): Rechtsklick wie in der
+-- Liste. Linksklick ging bis dahin an SetItemRef - das Spiel oeffnete seine
+-- Chatzeile aus WeintCodex heraus, genau das, was der Messenger nie darf
+-- (s. OpenGameReply). Jetzt die Schreibmarke ins eigene Feld. Mit
+-- Umschalttaste und bei allen anderen Links wie im Chat.
+function MS.ClickLink(link, text, button)
+    if not _G.SetItemRef then return end
+    if type(link) == "string" and (link:find("^player:") or link:find("^BNplayer:")) then
+        local c = conv[MS.current or ""]
+        if button == "RightButton" then
+            return WeintCodex.UIErrors.OwnMenu(tostring(c and c.name or link:match("^%a+:([^:]+)")), _G.SetItemRef, link, text, button)
+        end
+        if not (_G.IsModifiedClick and K.Bool(K.Plain(_G.IsModifiedClick()), false)) then
+            return MS.FocusOrReply(MS.current)
+        end
+    end
+    pcall(_G.SetItemRef, link, text, button)
 end
 
 -- prev: die Zeile davor. Schreibt dieselbe Person kurz danach weiter,
@@ -973,7 +990,7 @@ local function Build()
             if key then MS.HistorySelect(key) end
             return
         end
-        if _G.SetItemRef then pcall(_G.SetItemRef, link, text, button) end
+        MS.ClickLink(link, text, button)
     end)
     smf:EnableMouseWheel(true)
     smf:SetScript("OnMouseWheel", function(self, d)
@@ -2900,6 +2917,7 @@ function MS.FillMenu(root, data)
     if not MS.Active() or type(root) ~= "table" or type(root.CreateButton) ~= "function" then return false end
     local who = MS.MenuTarget(data)
     if not who then return false end
+    pcall(WeintCodex.UIErrors.FixMenu, root, data, function() MS.WhisperTo(who) end)
     MS.menu.built = MS.menu.built + 1
     if root.CreateDivider then root:CreateDivider() end
     root:CreateButton(MS.MENU_LABEL, function() MS.WhisperTo(who) end)

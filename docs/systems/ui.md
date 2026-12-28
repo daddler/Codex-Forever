@@ -1931,6 +1931,13 @@ wird nur an ganzen Stücken (nie in einem Link, `||` oder UTF-8-Zeichen), auf
 255 Bytes **einschließlich** „/w Name-Realm “. Der Rest bleibt im Feld des
 Messengers (`MS.Leftover`).
 
+**Menüs des Spiels, die WeintCodex öffnet (1.1.39.1, `ER.OwnMenu`).** Jeder
+Eintrag darin läuft als WeintCodex: „Charaktername kopieren“ ist verboten,
+„Flüstern“ öffnete die Chatzeile aus WeintCodex heraus. Solche Menüs nur über
+`ER.OwnMenu(name, fn, …)` öffnen; `ER.FixMenu` hängt beide Einträge auf den
+eigenen Weg um (Fenster zum Kopieren, Messenger). Ein Linksklick auf einen
+Spielerlink im Messenger geht nie an `SetItemRef` (`MS.ClickLink`).
+
 **Die Chatzeile dem Fenster übergeben (1.1.32.1, `MS.CloseGameEdit`).** Nach
 „/w Name“ oder Rechtsklick → Flüstern ist die Zeile des Spiels offen. Ihr den
 Fokus zu nehmen, verunreinigt sie (`MS.SafeFocus`). Darum schließt sie der

@@ -25505,6 +25505,72 @@ do
     Check(ok, "Messenger: Name als Spielerlink, Rechtsklick oeffnet das Menue" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.39.1 (Fehlerbericht "Verboten: CopyToClipboard()"): Klick auf den Namen
+-- im Text. Rechts: unser Menue, "Kopieren" und "Fluestern" auf eigenem Weg.
+-- Links: nie SetItemRef (oeffnete die Chatzeile des Spiels).
+do
+    local G = _G
+    local MS, ER, K = WeintCodex.UIMessenger, WeintCodex.UIErrors, WeintCodex.UIKit
+    local names = { "SetItemRef", "COPY_CHARACTER_NAME", "WHISPER", "IsModifiedClick", "NameUtil" }
+    local saved = {}
+    for i, n in ipairs(names) do saved[i] = G[n] end
+    local oFocus, oShow, oCur, oAct, oWho = MS.FocusOrReply, K.ShowReport, MS.current, MS.Active, MS.WhisperTo
+    local ok, err = pcall(function()
+        local focus, calls, whispered, shown = 0, 0, nil, nil
+        MS.FocusOrReply = function() focus = focus + 1 end
+        MS.Active = function() return true end
+        MS.WhisperTo = function(who) whispered = who.name end
+        K.ShowReport = function(_, l) shown = l[1] end
+        G.COPY_CHARACTER_NAME, G.WHISPER = "Charaktername kopieren", "Flüstern"
+        G.NameUtil = { GetFullNameWithoutRealm = function(a, b) return b and (a .. " " .. b) or a end }
+        local mod = false
+        G.IsModifiedClick = function() return mod end
+        local function Menu()
+            local r = { list = {} }
+            for _, t in ipairs({ "Einladen", "Flüstern", "Charaktername kopieren" }) do
+                r.list[#r.list + 1] = { text = t, fn = function() return "spiel" end, SetResponder = function(d, fn) d.fn = fn end }
+            end
+            function r:EnumerateElementDescriptions() return ipairs(self.list) end
+            function r:CreateButton() end
+            return r
+        end
+        local last
+        G.SetItemRef = function()
+            calls = calls + 1
+            last = Menu()
+            MS.FillMenu(last, { name = "Lara", surname = "Croft" })
+        end
+        local h = MS.smf:GetScript("OnHyperlinkClick")
+        h(MS.smf, "player:Lara", "Lara", "LeftButton")
+        assert(focus == 1 and calls == 0, "Linksklick ging ans Spiel")
+        h(MS.smf, "BNplayer:Lara:42:0:BN_WHISPER:Lara", "Lara", "LeftButton")
+        assert(focus == 2 and calls == 0, "Battle.net: Linksklick ging ans Spiel")
+        mod = true
+        h(MS.smf, "player:Lara", "Lara", "LeftButton")
+        assert(calls == 1 and last.list[3].fn() == "spiel", "Umschalttaste nicht wie im Chat")
+        mod = false
+        h(MS.smf, "item:19019", "x", "LeftButton")
+        assert(calls == 2 and focus == 2, "Gegenstand nicht ans Spiel")
+        h(MS.smf, "player:Lara", "Lara", "RightButton")
+        assert(calls == 3 and not ER.inOwnMenu, "Rechtsklick ohne Menue")
+        assert(last.list[1].fn() == "spiel", "fremder Eintrag veraendert")
+        last.list[3].fn()
+        assert(shown == "Lara Croft", "Kopieren: " .. tostring(shown))
+        last.list[2].fn()
+        assert(whispered == "Lara", "Fluestern nicht im Messenger")
+        -- Ein Menue, das das Spiel selbst oeffnet, bleibt unberuehrt.
+        local game = Menu()
+        MS.FillMenu(game, { name = "Lara" })
+        assert(game.list[2].fn() == "spiel" and game.list[3].fn() == "spiel", "Menue des Spiels veraendert")
+        -- Ein Fehler beim Oeffnen laesst den Schalter nicht stehen.
+        assert(ER.OwnMenu("x", function() error("x") end) == false and not ER.inOwnMenu, "Schalter haengt")
+    end)
+    MS.FocusOrReply, K.ShowReport, MS.current, MS.Active, MS.WhisperTo = oFocus, oShow, oCur, oAct, oWho
+    for i, n in ipairs(names) do G[n] = saved[i] end
+    ER.menuName, ER.menuAt = nil, nil
+    Check(ok, "Messenger: Klick auf den Namen im Text beruehrt weder Chatzeile noch Zwischenablage" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 6.29.8.0: Beute und Wuerfeln um Beute ziehbar, Platz bleibt.
 do
     local ok, err = pcall(function()

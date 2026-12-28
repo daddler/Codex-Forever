@@ -9,6 +9,12 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.39.1] – 2026-12-28
+
+### Behoben
+- Fehlerbericht „Verboten: CopyToClipboard()“ (1.1.38.1): Rechtsklick auf den Namen **im Text** des Flüsterfensters öffnete das Menü des Spiels ohne `ER.NoteMenu`, das Auffangnetz von 1.0.6.20 griff dort nicht. Neu `MS.ClickLink` und `ER.OwnMenu`: In jedem Menü, das WeintCodex selbst öffnet, bekommt „Charaktername kopieren“ den eigenen Weg (`ER.FixMenu`), statt auf die Sperre zu warten.
+- Linksklick auf denselben Namen und „Flüstern“ in diesem Menü öffneten die Chatzeile des Spiels aus WeintCodex heraus – genau das, was der Messenger seit 1.1.18.0 nicht mehr darf. Beides führt jetzt ins eigene Fenster.
+
 ## [1.1.39.0] – 2026-12-28
 
 Wunsch: „Schau dir alle Addons an und aktualisiere Codex so gut wie möglich. Wichtig sind ALLE Sachen, die die anderen Addons auch haben.“ (Archiv vom 28.12.). Alle Datenbestände neu erzeugt, die fehlenden Funktionen mit eigenem Code gebaut. Neue Schalter sind ab Werk aus.

@@ -549,6 +549,54 @@ function ER.NoteMenu(name)
     ER.Trace("Spielermenü von WeintCodex geöffnet")
     ER.menuName, ER.menuAt = name, Clock()
 end
+-- 1.1.39.1: fn oeffnet das Menue des Spiels aus WeintCodex heraus. Solange
+-- sie laeuft, baut das Spiel die Eintraege - ER.FixMenu (ueber
+-- Menu.ModifyMenu, s. MS.HookMenus) weiss so, dass es UNSER Menue ist.
+function ER.OwnMenu(name, fn, ...)
+    ER.NoteMenu(name)
+    ER.inOwnMenu = true
+    local ok = pcall(fn, ...)
+    ER.inOwnMenu = false
+    return ok
+end
+
+-- Der Name, den "Charaktername kopieren" meint - so, wie das Spiel ihn bildet.
+local function MenuName(data)
+    local K = WeintCodex.UIKit
+    local name = type(data) == "table" and K.Plain(data.name) or nil
+    if type(name) ~= "string" or name == "" then return ER.menuName end
+    local NU = _G.NameUtil
+    if type(NU) == "table" and type(NU.GetFullNameWithoutRealm) == "function" then
+        local ok, full = pcall(NU.GetFullNameWithoutRealm, name, K.Plain(data.surname))
+        if ok and type(full) == "string" and full ~= "" then return full end
+    end
+    return name
+end
+
+-- In einem Menue, das WeintCodex selbst geoeffnet hat, laeuft jeder Eintrag
+-- als WeintCodex: "Charaktername kopieren" ist verboten, und "Fluestern"
+-- oeffnete die Chatzeile des Spiels aus WeintCodex heraus (danach gesperrt
+-- bis zum Neuladen, s. OpenGameReply in ui/messenger.lua). Beide Eintraege
+-- bekommen dort unseren eigenen Weg. Menues, die das Spiel selbst oeffnet,
+-- fasst WeintCodex nicht an.
+function ER.FixMenu(root, data, whisper)
+    if not ER.inOwnMenu or type(root) ~= "table" or type(root.EnumerateElementDescriptions) ~= "function" then return 0 end
+    local name, n = MenuName(data), 0
+    for _, d in root:EnumerateElementDescriptions() do
+        local text = type(d) == "table" and d.text or nil
+        local fn
+        if type(text) == "string" and type(d.SetResponder) == "function" then
+            if text == _G.COPY_CHARACTER_NAME and name then
+                fn = function() ER.menuName, ER.menuAt = name, Clock() ER.CopyFallback() end
+            elseif text == _G.WHISPER and whisper then
+                fn = whisper
+            end
+        end
+        if fn then d:SetResponder(function() fn() end) n = n + 1 end
+    end
+    return n
+end
+
 function ER.CopyFallback()
     local name = ER.menuName
     if not name or Clock() - (ER.menuAt or -1e9) > ER.MENU_WINDOW then return false end

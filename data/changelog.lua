@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.39.1",
+        date    = "28.12.2026",
+        notes   = {
+            "|cff7C6CFFName kopieren im Flüsterfenster|r: Rechtsklick auf den Namen, dann „Charaktername kopieren“ zeigt jetzt ein kleines Fenster mit dem markierten Namen für Strg+C statt einer Fehlermeldung.",
+            "|cff7C6CFFKlick auf den Namen im Flüsterfenster|r: Ein Linksklick setzt die Schreibmarke ins Fenster, und „Flüstern“ im Menü bleibt auch dort. Bisher ging dabei die Chatzeile des Spiels auf, und das konnte den Chat bis zum Neuladen sperren.",
+        },
+    },
+    {
         version = "1.1.39.0",
         date    = "28.12.2026",
         notes   = {
