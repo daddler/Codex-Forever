@@ -576,6 +576,10 @@ end
 function SE.Ask()
     if SE.Enabled() ~= nil then return false end
     if not SE.CompanionCanSim() then return false end
+    -- 1.1.40.0: erst die Anleitung (modules/simguide.lua) - sie erklaert, worum
+    -- es geht, und schaltet auf Wunsch ein. Danach fragt das hier wie bisher.
+    local SG = WeintCodex.SimGuide
+    if SG and (SG.IsShown() or SG.Pending()) then return false end
     if Plain(Call(_G.InCombatLockdown)) == true then return false end
     if type(_G.StaticPopup_Show) ~= "function" or type(POPUPS) ~= "table" then return false end
     _G.StaticPopup_Show("WEINTCODEX_SIM_OPTIN")

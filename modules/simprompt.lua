@@ -206,6 +206,17 @@ local function Ensure()
     title = NewText(frame, 16, "sansBold", "textBright")
     title:SetPoint("TOPLEFT", frame, "TOPLEFT", 18, -16)
 
+    -- 1.1.40.0: die Anleitung (modules/simguide.lua) genau dort, wo die Frage entsteht.
+    local how = WeintCodex.CreateButton(frame, {
+        text = "Anleitung", width = 84, height = 24, kind = "ghost", size = 11,
+        onClick = function()
+            local SG = WeintCodex.SimGuide
+            if SG then frame:Hide() SG.Open("bereitlegen") end
+        end,
+    })
+    how:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -10, -12)
+    frame.how = how
+
     body = NewText(frame, 12, "sans", "textNormal")
     body:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
     body:SetWidth(SP.WIDTH - 36)
@@ -298,6 +309,8 @@ function SP.Offer()
     if not SP.Enabled() then return false end
     local reasons, why, s = SP.Reasons()
     if #reasons == 0 or not SR.MayTell(why, s.slots) then return false end
+    local SG = WeintCodex.SimGuide
+    if SG and SG.IsShown() then return false end   -- nicht vor die Anleitung
     local calm = SP.Calm()
     if calm ~= true then
         if not waiter and CreateFrame then

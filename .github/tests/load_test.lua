@@ -37590,6 +37590,8 @@ do
     local ok, err = pcall(function()
         assert(SE, "SimExport fehlt")
         WeintCodex.SavedData.sim = nil
+        -- Seit 1.1.40.0 kommt die Anleitung vor der Frage; hier ist sie gesehen.
+        WeintCodex.SavedData.simGuide = { edition = WeintCodex.SimGuide.EDITION }
         local lvl = 60
         G.UnitLevel = function() return lvl end
         G.UnitName = function() return "Testa" end
@@ -38208,6 +38210,111 @@ do
     WeintCodex.SavedData.sim = savedSim
     SP._reset()
     Check(ok, "Sim-Hinweis: nur echte Gruende, Tragezeit statt Teilezahl, einmal am Tag, nie im Kampf, Bereitlegen merkt asked, Jaegertier"
+        .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.40.0: Sim-Anleitung (modules/simguide.lua) - einmal je Account auf
+-- Stufe 60, nur in Ruhe, „Später“ fragt wieder, von Hand jederzeit; Bilder da;
+-- „Dein Stand“ unterscheidet unbekannt von fehlt; die Frage wartet auf sie.
+do
+    local G = _G
+    local SG, SE, SP, SR = WeintCodex.SimGuide, WeintCodex.SimExport, WeintCodex.SimPrompt, WeintCodex.SimResults
+    local names = { "UnitLevel", "UnitName", "InCombatLockdown", "IsInInstance", "C_Timer", "print",
+        "WeintCodex_CompanionSim", "StaticPopup_Show" }
+    local saved = {}
+    for i, n in ipairs(names) do saved[i] = G[n] end
+    local sd = WeintCodex.SavedData
+    local savedSim, savedGuide = sd.sim, sd.simGuide
+    local WL = WeintCodex.UIWelcome
+    local pending = WL and WL.Pending
+    local ok, err = pcall(function()
+        assert(SG, "SimGuide fehlt")
+        sd.sim, sd.simGuide = nil, nil
+        SG._reset()
+        SG.Hide()
+        if WL then WL.Pending = function() return false end end
+        local lvl, fight, inside = 60, false, false
+        G.UnitLevel = function() return lvl end
+        G.UnitName = function() return "Testa" end
+        G.InCombatLockdown = function() return fight end
+        G.IsInInstance = function() return inside, inside and "party" or "none" end
+        local timers = {}
+        G.C_Timer = { After = function(s, f) timers[#timers + 1] = { s, f } end }
+        G.print = function() end
+        local asked = 0
+        G.StaticPopup_Show = function() asked = asked + 1 end
+
+        -- Jede Seite: Bild liegt bei, Marken laufen 1, 2, 3, nichts bleibt leer.
+        for i, s in ipairs(SG.STEPS) do
+            if s.shot then
+                local f = io.open(ROOT .. "/media/simguide/" .. s.shot .. ".blp", "rb")
+                assert(f, "Bild fehlt: " .. s.shot)
+                f:close()
+            end
+            local want = 1
+            for _, r in ipairs(s.rows) do
+                if r[1] and not r.q then assert(r[1] == want, s.key .. ": Marke " .. tostring(r[1])) want = want + 1 end
+            end
+            SG.Open(s.key)
+            assert(SG.IsShown() and SG.Current() == s.key and #SG.Lines() >= #s.rows, s.key .. " nicht gezeichnet")
+        end
+        SG.Hide()
+
+        -- Unter 60 oder Stufe unbekannt: nichts von selbst; unbekannt ist nicht "fehlt".
+        sd.simGuide = nil
+        lvl = 59
+        assert(SG.Offer() == false and SG.Checks()[1].state == false, "Anleitung unter 60")
+        lvl = nil
+        assert(SG.Offer() == false and SG.Checks()[1].state == nil, "unbekannte Stufe als 60 oder als fehlend")
+        lvl = 60
+
+        -- Im Kampf und in der Instanz wartet sie, genau ein Timer.
+        fight = true
+        assert(SG.Offer() == false and SG.Offer() == false and #timers == 1, "wartet nicht mit einem Timer")
+        fight, inside = false, true
+        timers[1][2]()
+        assert(not SG.IsShown() and #timers == 2, "geht in einer Instanz auf")
+        inside = false
+
+        -- Solange sie aussteht, fragt der kleine Dialog nicht dazwischen.
+        G.WeintCodex_CompanionSim = { v = 1, results = {} }
+        assert(SE.Ask() == false and asked == 0, "Frage vor der Anleitung")
+        timers[2][2]()
+        assert(SG.IsShown() and SG.Pending() == false, "Anleitung kommt nicht")
+        assert(SP.Offer() == false, "Hinweisfenster vor der Anleitung")
+
+        -- "Später": diese Sitzung Ruhe, beim naechsten Einloggen wieder.
+        SG.Later()
+        assert(not SG.IsShown() and SG.Pending() and SG.Offer() == false, "Später fragt sofort wieder oder nie")
+        SG._reset()
+        assert(SG.Offer() == true, "nach Später nicht wieder")
+        SG.Hide()
+        SG._reset()
+        assert(SG.Offer() == false, "Anleitung zweimal")
+        assert(SE.Ask() == true and asked == 1, "Frage kommt nach der Anleitung nicht mehr")
+
+        -- Knopf auf "Was du brauchst": schaltet wirklich ein; ohne Companion der Link.
+        SG.Open("brauchst")
+        assert(SG.Checks()[3].state == false, "Sim-Anfrage gilt als an")
+        SG.ActionButton():GetScript("OnClick")(SG.ActionButton())
+        assert(SE.Enabled() == true and SG.ActionButton() == nil and SG.Checks()[3].state == true, "Einschalten tut nichts")
+        G.WeintCodex_CompanionSim = nil
+        SG.Render()
+        assert(SG.Checks()[2].state == false and SG.ActionButton(), "ohne Companion kein Weg zum Link")
+
+        -- Wieder auffindbar: Befehl und Suche.
+        SG.Hide()
+        SlashCmdList["WEINTCODEX"]("sim hilfe")
+        assert(SG.IsShown(), "/wc sim hilfe öffnet nichts")
+        SG.Hide()
+        SE.SetEnabled(false)
+    end)
+    for i, n in ipairs(names) do G[n] = saved[i] end
+    if WL then WL.Pending = pending end
+    sd.sim, sd.simGuide = savedSim, savedGuide
+    SG._reset()
+    SG.Hide()
+    Check(ok, "Sim-Anleitung: einmal auf Stufe 60, nur in Ruhe, Später fragt wieder, Bilder und Marken stimmen, jederzeit aufrufbar"
         .. (ok and "" or (": " .. tostring(err))))
 end
 

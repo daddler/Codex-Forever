@@ -1,0 +1,146 @@
+<!doctype html>
+<!--
+  Bilder der Sim-Anleitung - EIN Satz für WeintCodex (modules/simguide.lua)
+  und die Companion (gui/dialogs/sim_guide.py).
+
+  Eigene Zeichnungen, keine Bildschirmfotos: Spielwelt, Symbole und Gegenstände
+  des Spiels gehören Blizzard. Namen von Gegenständen und alle Zahlen sind
+  ausgedacht; Beschriftungen von Knöpfen und Zeilen sind die echten - ändert
+  sich eine davon, gehört das Bild neu gebaut.
+
+  Erzeugt mit .github/scripts/make_simguide.py (?s=<name>, 1024x512).
+-->
+<html lang="de"><head><meta charset="utf-8"><style>
+@font-face { font-family: "Sans"; src: url("../../../media/fonts/IBMPlexSans-Medium.ttf"); }
+@font-face { font-family: "SansB"; src: url("../../../media/fonts/IBMPlexSans-SemiBold.ttf"); }
+@font-face { font-family: "Mono"; src: url("../../../media/fonts/IBMPlexMono-Medium.ttf"); }
+@font-face { font-family: "Serif"; src: url("../../../media/fonts/Newsreader-SemiBold.ttf"); }
+:root { --bg:#0C0C0F; --s1:#08080A; --s2:#141419; --s3:#1C1C23; --line:#26262E; --strong:#33333C;
+  --tb:#F7F7FA; --tn:#EDEDF2; --tm:#A0A0AC; --td:#8A8A98; --acc:#8B7BFF; --deep:#7C6CFF; --ink:#14121C;
+  --green:#4CCB6E; --red:#E0645A; --blue:#4A95F0; --gold:#E3B95A; }
+* { box-sizing:border-box; margin:0; padding:0; }
+html,body { width:1024px; height:512px; overflow:hidden; background:#000; }
+#s { position:relative; width:1024px; height:512px; overflow:hidden; font-family:"Sans"; color:var(--tn);
+  background: radial-gradient(ellipse 55% 70% at 50% 45%, rgba(124,108,255,.20), transparent 75%), linear-gradient(160deg,#16161d,#0a0a0d); }
+#s div { position:absolute; }
+#s .f, #s .f div, #s .r { position:static; }
+.sans { font-family:"SansB"; } .mono { font-family:"Mono"; } .serif { font-family:"Serif"; }
+/* Fenster der Companion: runde Ecken, Titelzeile */
+.app { background:#101014; border:1px solid var(--strong); border-radius:14px; box-shadow:0 14px 34px rgba(0,0,0,.6); overflow:hidden; }
+/* Fenster im Spiel: eckig, helle Oberkante */
+.game { background:rgba(20,20,25,.97); border:1px solid var(--strong); box-shadow:0 14px 34px rgba(0,0,0,.6), inset 0 1px 0 rgba(139,123,255,.65); }
+.card { background:#17171d; border:1px solid var(--line); border-radius:12px; }
+.btn { background:linear-gradient(180deg,#9F92FF,#8B7BFF); color:var(--ink); font-family:"SansB"; display:flex; align-items:center; justify-content:center; white-space:nowrap; }
+.btn2 { background:#24242c; color:var(--tn); font-family:"SansB"; display:flex; align-items:center; justify-content:center; white-space:nowrap; }
+.sel { background:#08080A; border:1px solid var(--strong); border-radius:7px; display:flex; align-items:center; padding:0 14px; white-space:nowrap; }
+.eb { font-family:"Mono"; letter-spacing:.16em; text-transform:uppercase; color:var(--td); white-space:nowrap; }
+.n { width:38px; height:38px; border-radius:50%; background:var(--acc); color:var(--ink); font-family:"SansB"; font-size:22px;
+  display:flex; align-items:center; justify-content:center; box-shadow:0 0 0 5px rgba(139,123,255,.25), 0 4px 12px rgba(0,0,0,.6); z-index:9; }
+.t { white-space:nowrap; }
+svg { position:absolute; overflow:visible; }
+</style></head><body><div id="s"></div><script>
+const P=(x,y,w,h)=>`left:${x}px;top:${y}px;`+(w?`width:${w}px;`:"")+(h?`height:${h}px;`:"");
+const box=(c,x,y,w,h,inner="",ex="")=>`<div class="${c}" style="${P(x,y,w,h)}${ex}">${inner}</div>`;
+const T=(x,y,size,t,ex="",c="t")=>`<div class="${c}" style="${P(x,y)}font-size:${size}px;line-height:1.3;white-space:nowrap;${ex}">${t}</div>`;
+const N=(x,y,n)=>`<div class="n" style="${P(x,y)}">${n}</div>`;
+const col=(c,t)=>`<span style="color:${c}">${t}</span>`;
+const arrow=(x1,y1,x2,y2,cx,cy)=>{ const a=Math.atan2(y2-cy,x2-cx),s=13,p=(d)=>`${x2-s*Math.cos(a+d)},${y2-s*Math.sin(a+d)}`;
+  return `<svg style="left:0;top:0" width="1024" height="512"><path d="M${x1},${y1} Q${cx},${cy} ${x2},${y2}" fill="none" stroke="#8B7BFF" stroke-width="4" stroke-linecap="round"/><polyline points="${p(.55)} ${x2},${y2} ${p(-.55)}" fill="none" stroke="#8B7BFF" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`; };
+// Eigene Zeichen (24er Raster)
+const G={
+ helm:'<path d="M4 14a8 8 0 0 1 16 0v5h-5v-5H9v5H4z"/><path d="M12 6v8"/>',
+ chest:'<path d="M8 4 4 7l2 5v8h12v-8l2-5-4-3a4 4 0 0 1-8 0z"/>',
+ ring:'<circle cx="12" cy="14.5" r="5.5"/><path d="M9.5 6 12 3l2.5 3L12 9z"/>',
+ sword:'<path d="M19 4 9 14M7 12l5 5M5 19l4-4"/>',
+ boot:'<path d="M8 4h6v9l6 3v4H8z"/>', glove:'<path d="M7 20v-8L5 8l2-1 3 4V4h2v6V3h2v7V5h2v9l-2 6z"/>',
+ shoulder:'<path d="M3 17c0-6 4-10 9-10s9 4 9 10l-6-2-3-4-3 4z"/>', check:'<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+ game:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.500-1 8-4 8-9V6z"/><path d="M12 8v8M8.500 12h7"/>',
+ pc:'<rect x="3" y="4" width="18" height="12" rx="1.500"/><path d="M9 20h6M12 16v4"/>',
+ star:'<path d="m12 3 2.700 5.800 6.300.700-4.700 4.300 1.300 6.200-5.600-3.200L6.400 20l1.300-6.200L3 9.500l6.300-.700z"/>',
+ clock:'<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>', tal:'<path d="M12 20v-7M12 13 6 8M12 13l6-5"/><circle cx="6" cy="6" r="2.500"/><circle cx="18" cy="6" r="2.500"/><circle cx="12" cy="13" r="2.200"/>' };
+const g=(k,x,y,s,c="#8B7BFF",w=1.7)=>`<svg style="left:${x}px;top:${y}px" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${G[k]}</svg>`;
+const icon=(k,x,y,s,q)=>box("",x,y,s,s,g(k,s*.14,s*.14,s*.72,"#dfe3ee",1.5),`background:linear-gradient(140deg,#3a4152,#1b1e27);border:2px solid ${q};border-radius:5px;`);
+const BLUE="#4A95F0",GREEN="#4CCB6E",PURP="#B36BFF";
+const cursor=(x,y)=>`<svg style="left:${x}px;top:${y}px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.7))" width="34" height="42" viewBox="0 0 17 21"><path d="M1 1v16l4-4 3 7 3-1.300-3-6.700h6z" fill="#fff" stroke="#111" stroke-width="1.200"/></svg>`;
+const appbar=(w,t)=>box("",0,0,w,34,T(16,8,14,t,"color:var(--td)")+[0,1,2].map(i=>box("",w-24-i*20,12,10,10,"","border-radius:50%;background:#33333c")).join(""),"background:#0b0b0e;border-bottom:1px solid var(--line)");
+const S={};
+
+// 1 · Der Kreislauf
+S.kreislauf=()=>{ const st=(x,n,ic,head,sub,extra,cls)=>box(cls,x,132,270,282,
+   g(ic,24,26,46)+T(24,86,14,sub,"","eb")+T(24,110,25,head,"color:var(--tb)","sans")+extra)+N(x+232,112,n);
+ return T(0,34,33,"In drei Schritten zum besseren Gegenstand","width:1024px;text-align:center;color:var(--tb)","serif")
+ +st(48,1,"game","Bereitlegen","Im Spiel",box("btn",24,206,222,46,"Bereitlegen & neu laden","font-size:17px")+T(24,160,17,"Ausrüstung und Talente","color:var(--tm)"),"game")
+ +st(377,2,"pc","Rechnen","Companion",box("btn",24,206,222,46,"Sim starten","font-size:18px;border-radius:8px")+T(24,160,17,"Tausende Übungskämpfe","color:var(--tm)"),"app")
+ +st(706,3,"star","Vergleichen","Im Spiel",T(24,160,17,"Neu laden, Maus aufs Teil","color:var(--tm)")+box("",24,206,222,46,T(12,11,18,"Besser: Wert +11,2","color:var(--green)","sans"),"background:#0b0b0e;border:1px solid var(--strong)"),"game")
+ +arrow(324,270,368,270,346,270)+arrow(653,270,697,270,675,270)
+ +arrow(841,424,183,424,512,520)+T(0,440,17,"Neue Ausrüstung? Von vorn.","width:1024px;text-align:center;color:var(--tm)"); };
+
+// 2 · Was du brauchst
+S.brauchst=()=>{ const c=(x,inner,head,sub)=>box("card",x,96,284,320,inner+T(0,212,23,head,"width:284px;text-align:center;color:var(--tb)","sans")+T(0,248,17,sub,"width:284px;text-align:center;color:var(--tm);white-space:normal;padding:0 20px"))+box("n",x+236,82,38,38,g("check",7,7,24,"#0d2413",3),"background:#4CCB6E;box-shadow:0 0 0 5px rgba(76,203,110,.22)");
+ return T(0,28,31,"Drei Dinge, dann kann es losgehen","width:1024px;text-align:center;color:var(--tb)","serif")
+ +c(52,box("",82,46,120,120,T(0,24,56,"60","width:116px;text-align:center;color:var(--gold)","serif"),"border:3px solid var(--gold);border-radius:50%;background:#1a1710;box-shadow:0 0 34px rgba(227,185,90,.28)"),"Stufe 60","Darunter kann der Sim nicht rechnen.")
+ +c(370,box("app",42,46,200,132,appbar(200,"WeintCompanion")+box("",0,34,58,98,[0,1,2,3].map(i=>box("",12,14+i*19,34,7,"",`border-radius:4px;background:${i==2?"#8B7BFF":"#2a2a33"}`)).join(""),"background:#0c0c10")+box("",70,48,116,26,"","border-radius:6px;background:#26224a")+box("",70,82,76,8,"","border-radius:4px;background:#2a2a33")+box("btn",132,100,54,18,"","border-radius:5px")),"Die Companion","Das Programm auf deinem Rechner. Es rechnet.")
+ +c(688,box("game",32,56,220,112,T(16,16,16,"Sim-Anfrage","color:var(--tb)","sans")+T(16,40,14,"für diesen Charakter","color:var(--tm)")+box("",150,64,54,28,box("",28,3,22,22,"","border-radius:50%;background:#14121C"),"border-radius:14px;background:var(--acc)")+T(16,68,15,"An","color:var(--green)","sans")),"Sim-Anfrage an","Ein Schalter in WeintCodex, je Charakter."); };
+
+// 3 · Bereitlegen
+S.bereitlegen=()=>box("",0,0,1024,512,"","background:radial-gradient(ellipse 60% 45% at 62% 12%,rgba(120,150,190,.22),transparent 70%),linear-gradient(180deg,#1a2230,#131a20 45%,#0e130f)")
+ +box("game",212,64,600,250,T(26,20,26,"Neuer Sim empfohlen","color:var(--tb)","sans")
+   +T(26,68,19,"•&nbsp; Seit deinem letzten Sim hast du 3 Teile gewechselt.")
+   +T(26,106,16,"„Bereitlegen“ schreibt Ausrüstung, Talente und Taschen","color:var(--tm)")+T(26,130,16,"für die Companion und lädt die Oberfläche neu.","color:var(--tm)")
+   +box("btn",26,180,254,46,"Bereitlegen & neu laden","font-size:19px")+box("btn2",292,180,110,46,"Später","font-size:18px")+T(424,192,16,"Nicht mehr anzeigen","color:var(--td)"))
+ +N(188,248,1)+cursor(420,276)
+ +box("game",212,366,600,96,T(26,14,14,"Oder jederzeit selbst","","eb")+box("",26,42,548,38,T(14,6,19,"/wc sim bereit","color:var(--tb)","mono"),"background:#08080a;border:1px solid var(--strong)"))+N(188,408,2);
+
+// 4 · Rechnen
+S.starten=()=>box("app",44,34,936,444,appbar(936,"WeintCompanion · Sim")
+ +T(32,54,30,"Dein Charakter","color:var(--tb)","serif")+T(32,96,18,"Neuer Sim empfohlen","color:var(--gold)")
+ +box("card",28,140,880,176,box("sel",24,40,450,48,"Automatisch: Jäger · Treffsicherheit","font-size:19px")+box("sel",486,40,212,48,"Schlachtzug (Vorlage)","font-size:17px;padding:0 12px")+box("sel",710,40,146,48,"5.000 Durchläufe","font-size:15px;padding:0 10px")
+   +T(24,122,17,"3 min · 1 Ziel, Stufe 63 · mit Buffs","color:var(--tm)")+box("btn2",536,108,146,48,"Einstellungen","font-size:18px;border-radius:8px")+box("btn",694,108,162,48,"Sim starten","font-size:20px;border-radius:8px"))
+ +box("",28,346,880,10,box("",0,0,560,10,"","border-radius:5px;background:linear-gradient(90deg,#7C6CFF,#9F92FF)"),"border-radius:5px;background:#24242c")
+ +T(28,370,18,"Rechne mit 5.000 Durchläufen …","color:var(--tm)"))
+ +N(270,166,1)+N(642,166,2)+N(824,166,3)+N(926,322,4)+cursor(830,316);
+
+// 5 · Ergebnis
+S.ergebnis=()=>box("app",44,34,936,444,appbar(936,"WeintCompanion · Sim")
+ +box("card",28,54,880,112,box("",20,20,72,72,g("game",12,12,48,"#a9d271"),"border-radius:12px;background:#1f2a18;border:1px solid #42552f")+T(112,22,27,"Dein Charakter","color:var(--tb)","serif")+T(112,62,17,"Gerechnet heute 20:15 · steht im Spiel","color:var(--green)")
+   +T(520,16,13,"Schaden pro Sekunde","","eb")+T(520,34,44,"627,6","color:var(--tb)","sans")+T(728,16,12,"Zum Lauf davor","","eb")+T(728,40,27,"+21,3","color:var(--green)","sans"),"background:linear-gradient(90deg,#232b1a,#17171d 60%);border-color:#42552f")
+ +box("card",28,184,880,46,["Charakter","Fähigkeiten","Ablauf","Gewichte","Talente","Verlauf","Details"].map((t,i)=>T([24,162,322,432,570,690,802][i],11,18,t,i?"color:var(--tm)":"color:var(--acc)","sans")).join("")+box("",10,5,120,36,"","border:1px solid var(--acc);border-radius:8px"))
+ +[["helm","Kopf","Jagdhelm","25,8",.42,BLUE],["ring","Finger","Siegelring","14,2",.24,GREEN],["sword","Waffenhand","Langklinge","73,6",.92,BLUE],["boot","Füße","Reitstiefel","22,3",.36,BLUE]].map((r,i)=>box("card",28+(i%2)*446,248+(i>>1)*82,434,72,icon(r[0],12,10,50,r[5])+T(76,8,14,r[1],"color:var(--td)")+T(76,32,20,r[2],`color:${r[5]}`,"sans")+T(330,8,21,r[3],"color:var(--tb);width:86px;text-align:right","mono")+box("",330,46,88,8,box("",0,0,88*r[4],8,"",`border-radius:4px;background:${r[5]}`),"border-radius:4px;background:#08080a"))).join(""))
+ +N(526,66,1)+N(26,222,2)+N(26,299,3);
+
+// 6 · Gewichte
+S.gewichte=()=>box("app",44,34,936,444,appbar(936,"WeintCompanion · Sim · Gewichte")
+ +T(36,54,28,"Welcher Wert bringt dir wie viel?","color:var(--tb)","serif")
+ +[["Kritische Treffer (je 1 %)",9.2,"±0,2"],["Treffer (je 1 %)",8.3,"±0,6"],["Beweglichkeit",1,"Bezug = 1"],["Intelligenz",.45,"±0,0"],["Stärke",.12,"±0,0"],["Willenskraft",0,"±0,0"]].map((r,i)=>T(36,112+i*50,20,r[0],i==2?"color:var(--tb)":"",i==2?"sans":"t")
+   +box("",310,118+i*50,Math.max(4,r[1]*42),16,"",`border-radius:4px;background:${i==2?"#8B7BFF":"#5D4FE0"}`)+T(716,110+i*50,22,r[1].toFixed(i>2?2:1).replace(".",","),"color:var(--tb);width:70px;text-align:right","mono")+T(806,113+i*50,17,r[2],"color:var(--td)")).join(""))
+ +N(960,140,1)+N(960,240,2);
+
+// 7 · Tooltip
+S.tooltip=()=>{ const tt=(x,y,w,h,ic,name,q,lines)=>box("game",x,y,w,h,icon(ic,16,16,46,q)+T(76,14,22,name,`color:${q}`,"sans")+T(76,43,16,"Kopf","color:var(--td)")+lines.map((l,i)=>T(18,l[2],l[3]||17,l[0],`color:${l[1]}`,l[4]||"t")).join(""),"box-shadow:0 14px 34px rgba(0,0,0,.65)");
+ return tt(44,36,500,438,"helm","Neuer Helm",BLUE,[["+18 Beweglichkeit","var(--tn)",82],["+6 Ausdauer","var(--tn)",108],["Sim: Jäger · Treffsicherheit (Schlachtzug)","var(--td)",152,16],
+   ["Besser als Alter Helm (Kopf): Wert +11,2 (±0,9)","var(--green)",184,19,"sans"],["Dafür: Beweglichkeit +13 (Wert +13,0)","var(--tm)",226],["Dagegen: Intelligenz −4 (Wert −1,8)","var(--tm)",254],["Zählt nicht für deinen Schaden: Ausdauer +6","var(--tm)",282],
+   ["Wert +11,2 = so viel Schaden wie","var(--tm)",322],["11,2 Beweglichkeit mehr.","var(--tm)",348],["Im Sim gemessen: +1,20 % Schaden (±0,30)","var(--green)",388,18,"sans"]])
+ +N(524,216,1)+N(524,268,2)+N(524,416,3)
+ +tt(600,36,380,130,"helm","Lederkappe",GREEN,[["kein messbarer Unterschied (statt Kopf)","var(--tm)",86,17]])
+ +tt(600,190,380,130,"helm","Eisenhaube",GREEN,[["Schlechter als Alter Helm (Kopf): Wert −9,2 (±0,8)","var(--red)",88,15,"sans"]])
+ +box("card",600,344,380,130,["var(--green)","var(--tm)","var(--red)"].map((c,i)=>box("",22,24+i*33,16,16,"",`border-radius:50%;background:${c}`)+T(52,18+i*33,18,["Grün: anlegen lohnt sich","Grau: es ist egal","Rot: behalte das alte Teil"][i])).join("")); };
+
+// 8 · Auktionshaus
+S.auktion=()=>box("game",44,30,936,452,box("",0,0,934,44,T(20,9,19,"Auktionshaus","color:var(--gold)","sans"),"background:#0e0e12;border-bottom:1px solid var(--line)")
+ +T(20,56,18,"Ausrüstung – Sim: Jäger · Treffsicherheit (Schlachtzug)","color:var(--tb)","sans")
+ +box("",20,92,316,300,g("game",108,86,100,"#3b3b48",1)+[["helm",10,10,"3"],["shoulder",10,82,"1"],["chest",10,154,""],["glove",10,226,"2"],["ring",252,10,""],["ring",252,82,"4"],["boot",252,154,"1"],["sword",252,226,""]].map((s,i)=>icon(s[0],s[1],s[2],54,i==0?"#8B7BFF":"#33333c")+(s[3]?T(s[1]+36,s[2]+30,19,s[3],"color:var(--green);text-shadow:0 0 4px #000,0 0 4px #000","sans"):"")).join(""),"background:#0b0b0e;border:1px solid var(--line)")
+ +icon("helm",360,92,46,"#4A95F0")+T(420,90,20,"Kopf","color:var(--tb)","sans")+T(420,116,16,"Angelegt: Alter Helm","color:var(--tm)")
+ +T(360,156,18,"Höchstens")+box("",458,152,76,32,T(12,4,18,"50","color:var(--tb)","mono"),"background:#08080a;border:1px solid var(--strong)")+T(546,156,18,"Gold","color:var(--gold)")
+ +[["Neuer Helm","+1,20 % Schaden","42",BLUE],["Falkenhaube","Wert +7,1","28",GREEN],["Spähermaske","Wert +3,9","9",GREEN]].map((r,i)=>box("",360,204+i*62,552,54,icon("helm",8,7,38,r[3])+T(60,14,19,r[0],`color:${r[3]}`,"sans")+T(242,14,18,r[1],"color:var(--green);width:180px;text-align:right")+T(436,14,18,r[2]+col("var(--gold)"," Gold"),"width:100px;text-align:right"),`background:${i?"#15151a":"#1d1b2b"};border:1px solid ${i?"var(--line)":"#5D4FE0"}`)).join("")
+ +["Kaufen","Verkaufen","Auktionen","Ausrüstung"].map((t,i)=>box("",20+i*152,408,144,42,T(0,9,18,t,`width:142px;text-align:center;color:${i==3?"var(--tb)":"var(--td)"}`,"sans"),`background:${i==3?"#26224a":"#101014"};border:1px solid ${i==3?"#8B7BFF":"var(--line)"}`)).join(""))
+ +N(676,440,1)+N(30,142,2)+N(958,244,3);
+
+// 9 · Wann neu
+S.neu=()=>{ const c=(x,ic,head,a,b)=>box("card",x,116,284,268,box("",92,30,100,100,g(ic,22,22,56),"border-radius:50%;background:#1d1b2b;border:2px solid #5D4FE0")+T(0,150,22,head,"width:284px;text-align:center;color:var(--tb)","sans")+T(0,190,17,a+"<br>"+b,"width:284px;text-align:center;color:var(--tm)"));
+ return T(0,40,31,"Wann lohnt sich ein neuer Sim?","width:1024px;text-align:center;color:var(--tb)","serif")
+ +c(52,"chest","Drei neue Teile","WeintCodex meldet","sich sofort.")+c(370,"clock","Ein oder zwei Teile","Sobald du sie eine halbe","Stunde getragen hast.")+c(688,"tal","Neue Talente","Andere Skillung,","anderes Ergebnis.")
+ +box("",212,414,600,50,T(0,12,19,"Sonst nicht: Ein alter Sim wird nicht schlecht.","width:598px;text-align:center;color:var(--tn)"),"border:1px solid var(--line);border-radius:25px;background:#111116"); };
+
+const k=new URLSearchParams(location.search).get("s")||"kreislauf";
+document.getElementById("s").innerHTML=S[k]();
+</script></body></html>

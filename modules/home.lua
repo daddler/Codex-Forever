@@ -1697,6 +1697,12 @@ function HM.SimStep()
     local SP = WeintCodex.SimPrompt
     if not (SP and SP.Reasons) then return nil end
     local ok, reasons = pcall(SP.Reasons)
+    -- 1.1.40.0: Companion da, aber nie entschieden - der Weg zur Anleitung.
+    local SE, SG = WeintCodex.SimExport, WeintCodex.SimGuide
+    if ok and SG and SE.Enabled() == nil and SE.CompanionCanSim() then
+        return { key = "sim", title = "Sim einrichten", sub = "Zeigt dir an jedem Gegenstand, ob er besser ist",
+            action = "Anleitung öffnen", go = { fn = function() SG.Open() end } }
+    end
     if not ok or type(reasons) ~= "table" or #reasons == 0 then return nil end
     return { key = "sim", title = "Neuer Sim empfohlen", sub = reasons[1], action = "Sim bereitlegen",
         go = { fn = function() SP.Open() end } }

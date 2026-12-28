@@ -578,6 +578,14 @@ local function ViewAccess(y)
             "Legt Ausrüstung und Talente dieses Charakters in der Datei bereit,"
             .. " damit die Companion daraus einen Sim rechnen kann. Nur auf"
             .. " Stufe 60, nichts davon geht ins Netz. Gilt nur für diesen Charakter.")
+        -- 1.1.40.0: die bebilderte Anleitung, auch unter 60 (modules/simguide.lua)
+        if WeintCodex.SimGuide then
+            y = Buttons(y, { {
+                text = "Anleitung: So geht der Sim",
+                tooltip = "Schritt für Schritt mit Bildern, dazu Hilfe, wenn etwas nicht klappt. Auch: /wc sim hilfe",
+                onClick = function() WeintCodex.SimGuide.Open() end,
+            } })
+        end
         -- Erst ab Stufe 60 (wie die Seite in der Companion): darunter kein
         -- Schalter, nur der Hinweis aus SE.StatusLines.
         local lvl = SE.Level()

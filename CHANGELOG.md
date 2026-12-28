@@ -9,6 +9,15 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.40.0] – 2026-12-28
+
+### Neu
+- Bebilderte Sim-Anleitung (`modules/simguide.lua`, Wunsch des Besitzers): acht Seiten, „Dein Stand“ mit fünf Zeilen (unbekannt ≠ fehlt), einmal je Account von selbst auf Stufe 60 (25 s nach dem Einloggen, 60 s nach dem Aufstieg; nie im Kampf, in einer Instanz, tot oder neben Einführung und Willkommen), „Später“ fragt beim nächsten Einloggen. Aufruf: `/wc sim hilfe`, Einstellungen → Zugriff & Daten, Suche, „Anleitung“ im Fenster „Neuer Sim empfohlen“, Aufgabe „Sim einrichten“ auf der Startseite. Vertrag und Gegenstück der Companion (ab 1.9.0): `../Companion-Forever/docs/sim-bridge.md`, Abschnitt *Die Anleitung*.
+- `.github/scripts/make_simguide.py` mit `simguide/shots.html`: neun eigene Zeichnungen, BLP für das Addon und PNG für die Companion.
+
+### Geändert
+- Die kurze Frage nach der Sim-Anfrage (`SE.Ask`) wartet, bis die Anleitung gesehen ist; das Hinweisfenster geht nicht auf, solange sie offen ist.
+
 ## [1.1.39.3] – 2026-12-28
 
 ### Geändert

@@ -22,6 +22,16 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.40.0",
+        date    = "28.12.2026",
+        notes   = {
+            "|cff7C6CFFNeue Sim-Anleitung mit Bildern|r: Acht kurze Seiten zeigen, wie du auf Stufe 60 herausfindest, welcher Gegenstand dir mehr bringt. Vom Bereitlegen im Spiel über die Companion bis zum Vergleich im Tooltip.",
+            "|cff7C6CFFDein Stand auf einen Blick|r: Links siehst du, was schon erledigt ist und was noch fehlt. Ein Klick darauf führt zur passenden Seite.",
+            "|cff7C6CFFSie kommt einmal von selbst|r: Beim Einloggen auf Stufe 60 oder kurz nach dem Aufstieg. Mit „Später“ meldet sie sich beim nächsten Einloggen noch einmal.",
+            "|cff7C6CFFJederzeit wieder da|r: Mit /wc sim hilfe, unter Einstellungen → Zugriff & Daten oder über die Suche. Die letzte Seite hilft, wenn etwas nicht klappt.",
+        },
+    },
+    {
         version = "1.1.39.3",
         date    = "28.12.2026",
         notes   = {

@@ -12,7 +12,7 @@ WeintCodex = WeintCodex or {}
 -- "v" plus diese Zahl sein. Die CI prueft alle vier gegeneinander und
 -- bricht sonst ab - siehe .github/scripts/release_notes.py und
 -- docs/development/releases.md.
-WeintCodex.Version = "1.1.39.3"
+WeintCodex.Version = "1.1.40.0"
 
 -- /wcui speicher (1.0.5.43): Messhuelle fuer Teile, die vor ui/kit.lua
 -- laden (core, modules) oder bisher ohne Messung liefen. Kostet ohne
@@ -187,6 +187,11 @@ local function SlashCodex(msg)
         elseif rest == "bereit" or rest == "bereitlegen" then
             local SP = WeintCodex.SimPrompt
             if SP then SP.Open() end
+            return
+        -- 1.1.40.0: bebilderte Anleitung (modules/simguide.lua).
+        elseif rest == "hilfe" or rest == "anleitung" or rest == "help" or rest == "?" then
+            local SG = WeintCodex.SimGuide
+            if SG then SG.Open() end
             return
         elseif rest == "hinweis an" or rest == "hinweis aus" then
             local SP = WeintCodex.SimPrompt

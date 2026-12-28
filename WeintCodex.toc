@@ -3,7 +3,7 @@
 ## Notes: Raid Guide & Intelligence System — Forever Edition
 ## Author: Fabian
 ## IconTexture: Interface\AddOns\WeintCodex\media\ui\logo_64
-## Version: 1.1.39.3
+## Version: 1.1.40.0
 ## SavedVariables: WeintCodex_SavedData, WeintCompanionDB, WeintCompanionInboxDB, WeintCodex_WhispersAccount
 ## SavedVariablesPerCharacter: WeintCodex_Whispers, WeintCodex_Backup
 
@@ -289,6 +289,8 @@ modules/simexport.lua
 # Sim-Ergebnis im Spiel (1.1.18.0): Tooltip-Vergleich mit dem Angelegten, Hinweis "neuer Sim".
 modules/simresults.lua
 modules/simprompt.lua
+# Bebilderte Anleitung zum Sim (1.1.40.0): einmal auf Stufe 60, wieder auf mit /wc sim hilfe.
+modules/simguide.lua
 # Foto des Charakters fuer die Sim-Seite der Companion (1.1.33.0): zwei Bildschirmfotos, nur auf Klick.
 modules/charphoto.lua
 modules/proftools.lua

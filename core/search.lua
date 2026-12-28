@@ -131,6 +131,12 @@ local function BuildStatic()
         }
     end
 
+    -- 1.1.40.0: die Sim-Anleitung (modules/simguide.lua) ist ein Fenster.
+    Add(index, "page", "Sim-Anleitung", function()
+        local SG = WeintCodex.SimGuide
+        if SG then SG.Open() end
+    end)
+
     -- EIN TREFFER LANDET AUF DEM TREFFER, nicht auf der Seite, auf der
     -- er steht. Wer "Sonya Darkhallow" sucht, will bei Sonya
     -- Darkhallow herauskommen - nicht auf einer Schlachtzugseite, die
