@@ -836,7 +836,11 @@ do
         pcall(ev.RegisterEvent, ev, e)
     end
     ev:SetScript("OnEvent", WeintCodex.Measured("Bequem", function(_, event, a1, a2, ...)
-        if event == "QUEST_DETAIL" then EV.OnQuestDetail()
+        if event == "QUEST_DETAIL" then
+            -- 1.1.39.0: fuehrt noch eine Quest hierher, wird nicht
+            -- automatisch angenommen (ui/questlead.lua).
+            local QL = WeintCodex.UIQuestLead
+            if not (QL and QL.OnDetail(QuestID())) then EV.OnQuestDetail() end
         elseif event == "QUEST_PROGRESS" then EV.OnQuestProgress()
         elseif event == "QUEST_COMPLETE" then EV.OnQuestComplete()
         elseif event == "GOSSIP_SHOW" then EV.OnGossip()

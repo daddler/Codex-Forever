@@ -757,10 +757,10 @@ end
 --   Welt und Karte    Karte, Sammeln, Seltene Gegner
 --   Handel, Gespraeche Auktionshaus, Fluestern, Gespraeche
 QoL.PAGE_ORDER = {
-    automatik = 1, anzeigen = 2, wuerfe = 2.1, stufenaufstieg = 2.2, verweise = 2.3, inventar = 2.35, fehler = 2.4,
-    rausda = 10, automark = 11, klickzauber = 12, entfluchen = 12.5, makros = 13, helfer = 13.5,
+    automatik = 1, anzeigen = 2, wuerfe = 2.1, klicks = 2.15, stufenaufstieg = 2.2, verweise = 2.3, inventar = 2.35, fehler = 2.4,
+    rausda = 10, wenigleben = 10.5, automark = 11, klickzauber = 12, entfluchen = 12.5, makros = 13, automakros = 13.1, helfer = 13.5,
     karte = 20, questhilfe = 20.5, sammeln = 21, glitzern = 22, selten = 23,
-    auktion = 30, fluestern = 31, gespraeche = 32,
+    auktion = 30, fluestern = 31, chatfilter = 31.2, gespraeche = 32, aufraeumen = 2.45,
 }
 K.Module(KEY).pageOrder = QoL.PAGE_ORDER
 

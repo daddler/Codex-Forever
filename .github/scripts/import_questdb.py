@@ -288,6 +288,9 @@ def main():
         name = text(qde.get(i) or q.get(1))
         if not name or i in blocked:
             continue
+        # 1.1.39.0: Platzhalter des Clients ("Not Yet Implemented").
+        if "<NYI>" in name:
+            continue
         sb, fb, ob = q.get(2), q.get(3), q.get(10)
 
         def grp(lst, k):

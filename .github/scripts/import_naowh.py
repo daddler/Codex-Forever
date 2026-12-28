@@ -359,7 +359,10 @@ def build_quests(nf, cx):
             if r:
                 stats["db"] += 1
                 # Die Voelker des Bestands sagen die Seite genauer als "beide".
-                q["faction"] = {"77": "alliance", "178": "horde"}.get(r[3], q["faction"])
+                # Seit QuestieDB 1.1.17 stehen die Himmelsgeborenen (Bit 33/34)
+                # mit drin - die Seite sagen die unteren acht Bit.
+                low8 = str(int(r[3]) & 0xFF) if str(r[3]).isdigit() else ""
+                q["faction"] = {"77": "alliance", "178": "horde"}.get(low8, q["faction"])
             q["level"] = level if level >= low else low
             req = req if req > 0 else low
             q["requires"] = min(req, q["level"])

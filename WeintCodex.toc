@@ -507,6 +507,14 @@ ui/alertmove.lua
 ui/pvpframes.lua
 ui/combataids.lua
 ui/everyday.lua
+# 1.1.39.0: weniger Klicks, Aufraeumen, Chatfilter, hinfuehrende Quests, automatische Makros, wenig Leben, Schlachtfeldzeiten.
+ui/fewerclicks.lua
+ui/declutter.lua
+ui/chatfilter.lua
+ui/questlead.lua
+ui/smartitems.lua
+ui/lowhealth.lua
+ui/bgtimers.lua
 # Glitzern: Questgegenstaende, Kraeuter und Erz (6.29.0.0, Komfort; Verhalten von ForeverLootSparkles, eigener Code).
 ui/sparkles.lua
 ui/selftext.lua

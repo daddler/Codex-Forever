@@ -1125,11 +1125,11 @@ end))
 -- alles. Zeilen einmal gebaut und wiederverwendet.
 --------------------------------------------------
 E.CATEGORIES = {
-    { id = "units", label = "Einheiten", match = { "uf_", "gf_", "cotank", "arenaframes", "bgenemies", "focuscast", "raidtools" } },
+    { id = "units", label = "Einheiten", match = { "uf_", "gf_", "cotank", "arenaframes", "bgenemies", "bgtimers", "focuscast", "raidtools" } },
     { id = "boss", label = "Bosse & Gruppe", match = { "boss", "damagemeter", "healer", "dispel", "paladinbuffs", "threat",
         "combattimer" } },
     { id = "combat", label = "Eigener Kampf", match = { "gcd", "swing", "procs", "ocd_", "cooldowns", "combatalert", "selftext",
-        "spellhistory", "druidmana", "talenthint", "stealthwarn", "reminders", "summontimes", "bufftimes", "trinketbar",
+        "spellhistory", "druidmana", "lowhealth", "talenthint", "stealthwarn", "reminders", "summontimes", "bufftimes", "trinketbar",
         "consumables" } },
     { id = "info", label = "Unterwegs & Info", match = { "gbar_minimap", "questarrow", "compass", "flighttimer", "fps",
         "durability", "lootfeed", "rarealert", "attunements", "crafttimer", "messenger", "rollwatch" } },

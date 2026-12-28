@@ -103,6 +103,10 @@ K.LAYOUT = {
     stealthwarn     = { point = "CENTER",      relPoint = "CENTER", x = 0, y = 180 },
     attunements     = { point = "RIGHT",       relPoint = "RIGHT", x = -20, y = -120 },
     talenthint      = { point = "TOP",         relPoint = "TOP", x = 0, y = -140 },
+    -- 1.1.39.0: Warnung bei wenig Leben (ui/lowhealth.lua), Zeiten im
+    -- Schlachtfeld (ui/bgtimers.lua).
+    lowhealth       = { point = "CENTER",      relPoint = "CENTER", x = 0, y = -120 },
+    bgtimers        = { point = "TOP",         relPoint = "TOP", x = 0, y = -190 },
     combattimer     = { point = "TOP",         relPoint = "TOP", x = 0, y = -100 },
     healermana      = { point = "LEFT",        relPoint = "LEFT", x = 20, y = 120 },
     lootfeed        = { point = "LEFT",        relPoint = "LEFT", x = 20, y = -40 },

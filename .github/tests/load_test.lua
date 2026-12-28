@@ -15228,6 +15228,7 @@ do
         _G.C_Item = { GetItemCount = function() return reals end }
         _G.C_QuestLog = { IsQuestFlaggedCompleted = function(id) return flagged[id] == true end,
             GetLogIndexForQuestID = function(id) for i, q in ipairs(log) do if q.questID == id then return i end end end,
+            GetTitleForQuestID = function(id) for _, q in ipairs(log) do if q.questID == id then return q.title end end end,
             GetNumQuestLogEntries = function() return #log end, GetInfo = function(i) return log[i] end }
         local st = EG.WeekStore()
         for _, id in ipairs({ 83934, 96075, 96076, 96088 }) do st[id] = os.time() - 10 end
@@ -15283,7 +15284,8 @@ do
         -- Nachtrag in der Questdatenbank, beide Richtungen, nur einmal.
         local Q = WeintCodex.QuestDBData
         assert(WS.MergeFacts() == 0 and Q.q[96087] and Q.i[272025] == "10812,10813\t", "Nachtrag")
-        assert(Q.q[96075]:find("96076,96088,96087\t0", 1, true) and Q.q[96087]:find("96088,96075,96076\t0", 1, true), "schliesst nicht aus: " .. Q.q[96075])
+        assert(Q.q[96075]:match("\t[%d,]*96087[%d,]*\t0") and Q.q[96087]:match("\t[%d,]*96088[%d,]*\t0"), "schliesst nicht aus: " .. Q.q[96075])
+        assert(Q.q[96087]:match("^Gefragt: "), "englischer Name: " .. Q.q[96087])
         local _, a = Q.q[96087]:gsub("\t", "") local _, b = Q.q[96088]:gsub("\t", "")
         assert(a == b, "Felder verrutscht")
         local seen = false
@@ -23538,10 +23540,10 @@ do
         end
         local order = table.concat(keys, ",")
         local pal = WeintCodex.UIPaladinBuffs.IsPaladin()
-        assert(order == "automatik,anzeigen,wuerfe,stufenaufstieg,verweise,inventar,fehler,zeiger,bequem,rausda,automark,klickzauber,entfluchen,makros,helfer," .. (pal and "segen," or "") .. "ringe,pvp,boss,boss_bars,boss_sounds,boss_bosses,karte,questhilfe,sammeln,glitzern,selten,flugspiele,auktion,post,fluestern,danke,gespraeche",
+        assert(order == "automatik,anzeigen,wuerfe,klicks,stufenaufstieg,verweise,inventar,fehler,aufraeumen,zeiger,bequem,rausda,wenigleben,automark,klickzauber,entfluchen,makros,automakros,helfer," .. (pal and "segen," or "") .. "ringe,pvp,boss,boss_bars,boss_sounds,boss_bosses,karte,questhilfe,sammeln,glitzern,selten,flugspiele,auktion,post,fluestern,chatfilter,danke,gespraeche",
             "Reihenfolge: " .. order)
         local d = pal and 5 or 4
-        assert(O.PageIndex("comfort", "gespraeche") == 28 + d and O.PageIndex("comfort", "fluestern") == 26 + d, "Index nach Sortieren")
+        assert(O.PageIndex("comfort", "gespraeche") == 33 + d and O.PageIndex("comfort", "fluestern") == 30 + d, "Index nach Sortieren")
         for _, h in ipairs(WL.HELPERS) do
             local mod = K.Module(h.module)
             assert(mod and mod.group ~= "ui" or h.module == "groupframes", h.label .. ": haengt an einem Modul der Oberflaeche")
@@ -39476,6 +39478,249 @@ do
     for k in pairs(BTM.merged) do BTM.merged[k] = nil end
     BTM.Stop()
     Check(ok, "Bosszeiten: Abstaende im Wechsel, Folgezauber je Phase, Schwellen bei Sonya" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.39.0: weniger Klicks, Chatfilter, Aufraeumen, hinfuehrende Quests,
+-- automatische Makros, wenig Leben, Schlachtfeldzeiten.
+do
+    local G = _G
+    local K = WeintCodex.UIKit
+    local FC, CF, DC = WeintCodex.UIFewerClicks, WeintCodex.UIChatFilter, WeintCodex.UIDeclutter
+    local EV = WeintCodex.UIEveryday
+    local names = { "IsShiftKeyDown", "InCombatLockdown", "C_SummonInfo", "AcceptResurrect", "RepopMe", "IsInRaid", "IsInGroup",
+        "UnitExists", "UnitName", "UnitAffectingCombat", "UnitIsDeadOrGhost", "UnitIsDead", "UnitIsGhost", "C_DeathInfo", "IsInInstance",
+        "DeclineGroup", "AcceptGroup", "ConfirmLootSlot", "GetGameMessageInfo", "C_ChatInfo", "GetTime", "GetCorpseRecoveryDelay",
+        "MuteSoundFile", "UnmuteSoundFile", "print" }
+    local sv = {}
+    for _, n in ipairs(names) do sv[n] = G[n] end
+    local isAct, get = K.IsActive, K.Get
+    local fr, gi = EV.IsFriendName, EV.IsGuildName
+    local timer = G.C_Timer
+    local opt = {}
+    K.IsActive = function() return true end
+    K.Get = function(_, k) if opt[k] ~= nil then return opt[k] end return K.Module("comfort").defaults[k] end
+    local ok, err = pcall(function()
+        for _, d in ipairs({ FC, DC, CF }) do
+            for k, v in pairs(d.DEFAULTS) do
+                if k ~= "questSayDone" and k ~= "cfPortals" and k ~= "cfGuilds" and k ~= "cfBoosts" and v ~= "" then
+                    assert(v == false, "ab Werk an: " .. k)
+                end
+            end
+        end
+        G.print = function() end
+        local shift, combat, did = false, false, {}
+        G.IsShiftKeyDown = function() return shift end
+        G.InCombatLockdown = function() return combat end
+        G.C_Timer = { After = function(_, fn) fn() end }
+        G.C_SummonInfo = { ConfirmSummon = function() did.summon = (did.summon or 0) + 1 end, GetSummonConfirmTimeLeft = function() return 100 end }
+        assert(not FC.OnSummon() and not did.summon, "aus, trotzdem angenommen")
+        opt.autoSummon = true
+        combat = true assert(not FC.OnSummon(), "im Kampf angenommen") combat = false
+        shift = true assert(not FC.OnSummon(), "Umschalt haelt nicht an") shift = false
+        assert(FC.OnSummon() and did.summon == 1, "Beschwoerung")
+        -- Wiederbelebung nur aus der Gruppe und nicht aus dem Kampf heraus.
+        opt.autoRes = true
+        local fight = false
+        G.IsInRaid = function() return false end
+        G.IsInGroup = function() return true end
+        G.UnitExists = function(u) return u == "party1" end
+        G.UnitName = function(u) return u == "party1" and "Kalle" or (u == "player" and "Ich") or nil end
+        G.UnitAffectingCombat = function() return fight end
+        G.UnitIsDeadOrGhost = function() return true end
+        G.AcceptResurrect = function() did.res = (did.res or 0) + 1 end
+        G.GetCorpseRecoveryDelay = function() return 0 end
+        assert(not FC.OnResurrect("Fremder-Realm"), "Fremder darf wiederbeleben")
+        fight = true assert(not FC.OnResurrect("Kalle"), "aus dem Kampf heraus") fight = false
+        assert(FC.OnResurrect("Kalle") and did.res == 1, "Wiederbelebung")
+        -- Freilassen: nur im Schlachtfeld, nie mit Seelenstein.
+        opt.autoRelease = true
+        local kind, self = "party", {}
+        G.IsInInstance = function() return true, kind end
+        G.UnitIsDead, G.UnitIsGhost = function() return true end, function() return false end
+        G.C_DeathInfo = { GetSelfResurrectOptions = function() return self end }
+        G.RepopMe = function() did.pop = true end
+        assert(not FC.OnDead() and not did.pop, "im Dungeon freigelassen")
+        kind, self = "pvp", { {} }
+        assert(not FC.OnDead() and not did.pop, "trotz Seelenstein freigelassen")
+        self = {} assert(FC.OnDead() and did.pop, "Freilassen")
+        -- Einladungen.
+        EV.IsFriendName = function(n) return n == "Freund" end
+        EV.IsGuildName = function() return false end
+        G.DeclineGroup = function() did.no = true end
+        G.AcceptGroup = function() did.yes = true end
+        assert(FC.OnInvite("Fremd") == nil and not did.no, "aus, trotzdem abgelehnt")
+        opt.inviteDecline, opt.inviteAccept = true, true
+        assert(FC.OnInvite("Fremd") == "decline" and did.no and not did.yes, "Fremde")
+        assert(FC.OnInvite("Freund") == nil, "schon in einer Gruppe")
+        G.IsInGroup = function() return false end
+        assert(FC.OnInvite("Freund") == "accept" and did.yes, "Freund")
+        -- Seelenbindung nur allein.
+        opt.bopConfirm = true
+        G.ConfirmLootSlot = function(s) did.bop = s end
+        assert(FC.OnBindConfirm(3) and did.bop == 3, "allein")
+        G.IsInGroup = function() return true end did.bop = nil
+        assert(not FC.OnBindConfirm(3) and not did.bop, "in der Gruppe bestaetigt")
+        -- Questfortschritt.
+        local said, lock, t = {}, false, 100
+        G.GetTime = function() return t end
+        G.GetGameMessageInfo = function(i) return i == 1 and "ERR_QUEST_ADD_KILL_SII" or "ERR_INV_FULL" end
+        G.C_ChatInfo = { SendChatMessage = function(m, c) said[#said + 1] = c .. ":" .. m end, InChatMessagingLockdown = function() return lock end }
+        G.IsInGroup = function(cat) return cat == nil end
+        assert(not FC.OnInfo(1, "Wolf: 3/8"), "aus, trotzdem geschrieben")
+        opt.questSay = true
+        assert(not FC.OnInfo(1, "Wolf: 3/8"), "nur fertige")
+        assert(FC.OnInfo(1, "Wolf: 8/8") and said[1] == "PARTY:Wolf: 8/8", "fertig")
+        t = 110 opt.questSayDone = false
+        assert(FC.OnInfo(1, "Wolf: 4/8") and not FC.OnInfo(2, "Taschen voll"), "Zwischenstand")
+        t = 120 lock = true assert(not FC.OnInfo(1, "Wolf: 5/8"), "in der Sperre geschrieben") lock = false
+        G.IsInRaid = function() return true end
+        assert(not FC.OnInfo(1, "Wolf: 5/8") and #said == 2, "im Schlachtzug")
+        G.IsInRaid = function() return false end
+        -- Klaenge: stumm und wieder laut, jede Datei einmal.
+        local quiet = {}
+        G.MuteSoundFile = function(id) quiet[id] = (quiet[id] or 0) + 1 end
+        G.UnmuteSoundFile = function(id) quiet[id] = quiet[id] - 1 end
+        opt.muteBell = true DC.ApplySounds() DC.ApplySounds()
+        assert(quiet[567482] == 1, "Glocke")
+        opt.muteBell = false DC.ApplySounds()
+        assert(quiet[567482] == 0, "bleibt stumm")
+        assert(DC.OwnerWants("declutter_clip") == false and DC.OwnerWants("declutter_hideDrunk") == false, "Besitzer")
+        opt.hideDrunk = true assert(DC.OwnerWants("declutter_hideDrunk"), "Besitzer will")
+        -- Chatfilter.
+        local line = 0
+        local function F(msg, who, zone, guid)
+            line = line + 1
+            return CF.Filter(nil, "CHAT_MSG_CHANNEL", msg, who or "Haendler-X", "", "", "", "", zone or 2, 0, "Handel - Stadt", 0, line, guid or "")
+        end
+        assert(F("Biete Portal nach Sturmwind 5s"), "Portal")
+        assert(F("WTS portals to SW") and F("Gildenwerbung! Wir suchen noch Mitglieder"), "Portale/Gilde")
+        assert(not F("|cffffffff|Hitem:1:0|h[Portalrolle]|h|r 50s das Stück"), "Gegenstandslink zaehlt")
+        assert(not F("Wer kommt mit durchs Dunkle Portal?"), "Ausnahme")
+        assert(not F("Suche Schmied für Titanstahl") and not F("Verkaufe Exportware"), "Unschuldiges")
+        assert(not F("Biete Portal", "Freund") and not F("Biete Portal", "Kalle"), "Freund/Gruppe")
+        opt.cfWords = " Leder , Erz" assert(F("kaufe leder"), "eigene Woerter") opt.cfWords = ""
+        opt.cfRepeat = true
+        assert(not F("Kaufe Fisch") and F("Kaufe Fisch"), "Wiederholung")
+        t = t + 6 * 60 assert(not F("Kaufe Fisch"), "nach fuenf Minuten")
+        assert(#CF.hidden >= 5 and CF.hidden[1].why == "cfPortals", "nicht gemerkt")
+        local n = CF.total
+        assert(CF.Filter(nil, "", "Biete Portal", "Zwei-X", "", "", "", "", 2, 0, "Handel", 0, 999) and
+            CF.Filter(nil, "", "Biete Portal", "Zwei-X", "", "", "", "", 2, 0, "Handel", 0, 999) and CF.total == n + 1, "je Fenster gezaehlt")
+    end)
+    for _, n in ipairs(names) do G[n] = sv[n] end
+    G.C_Timer = timer
+    K.IsActive, K.Get, EV.IsFriendName, EV.IsGuildName = isAct, get, fr, gi
+    Check(ok, "Weniger Klicks, Chatfilter, Aufraeumen: ab Werk aus, nur Bekannte, nur ausblenden" .. (ok and "" or (": " .. tostring(err))))
+end
+
+do
+    local G = _G
+    local K = WeintCodex.UIKit
+    local QL, QH, SI, LH, BG = WeintCodex.UIQuestLead, WeintCodex.UIQuestHelper, WeintCodex.UISmartItems, WeintCodex.UILowHealth, WeintCodex.UIBGTimers
+    local names = { "C_Item", "GetItemInfo", "UnitLevel", "UnitClass", "GetProfessions", "GetProfessionInfo", "C_Container", "C_Spell",
+        "GetMacroIndexByName", "GetMacroBody", "EditMacro", "CreateMacro", "GetNumMacros", "MacroFrame", "GetTime", "C_UIWidgetManager",
+        "C_AreaPoiInfo", "GetInstanceInfo", "GetAreaSpiritHealerTime", "UnitHealthPercent", "UnitHealth", "UnitHealthMax", "UnitIsDeadOrGhost", "C_CurveUtil", "Enum" }
+    local sv = {}
+    for _, n in ipairs(names) do sv[n] = G[n] end
+    local isAct, get, offer, me, read = K.IsActive, K.Get, QH.Offer, QH.Me, QH.ReadLog
+    local opt = {}
+    K.IsActive = function() return true end
+    K.Get = function(_, k) if opt[k] ~= nil then return opt[k] end return K.Module("comfort").defaults[k] end
+    local ok, err = pcall(function()
+        -- Hinfuehrende Quest: aus dem echten Bestand, nur solange annehmbar.
+        local lead, into
+        for q, raw in pairs(WeintCodex.QuestDBData.q) do
+            local r = QH.Parse(raw)
+            if r[19][1] and (not lead or q < lead) then lead, into = q, r[19][1] end
+        end
+        assert(lead, "Bestand kennt keine hinfuehrende Quest")
+        QH.ReadLog = function() end
+        QH.Me = function() return {} end
+        QH.Offer = function(id) return id == lead and "avail" or nil end
+        assert(not QL.OnDetail(into), "aus, trotzdem gewarnt")
+        opt.questLead = true
+        assert(QL.OnDetail(into) and QL.win:IsShown() and QL.win.body:GetText():find(QH.Quest(lead)[1], 1, true), "nicht gewarnt")
+        QH.Offer = function() return nil end
+        assert(not QL.OnDetail(into) and not QL.win:IsShown(), "gewarnt, obwohl nichts verloren geht")
+        -- Automatische Makros.
+        local bags = { [5512] = 1, [118] = 5, [13446] = 2, [4540] = 7, [159] = 3, [1251] = 10, [2581] = 10 }
+        local need = { [5512] = 1, [118] = 1, [13446] = 45, [4540] = 1, [159] = 1, [1251] = 1, [2581] = 1 }
+        local spell = { [4540] = "Essen", [159] = "Trinken" }
+        local lvl = 20
+        G.C_Item = { GetItemCount = function(id) return bags[id] or 0 end, GetItemSpell = function(id) return spell[id] end }
+        G.GetItemInfo = function(id) if need[id] then return "x", nil, 1, 1, need[id] end end
+        G.UnitLevel = function() return lvl end
+        G.UnitClass = function() return "Magier", "MAGE" end
+        G.C_Spell = { GetSpellName = function(id) return id == 433 and "Essen" or (id == 430 and "Trinken") or nil end }
+        G.C_Container = { GetContainerNumSlots = function(b) return b == 0 and 2 or 0 end, GetContainerItemID = function(_, s) return s == 1 and 4540 or 159 end }
+        G.GetProfessions = function() return nil, nil, nil, nil, 5 end
+        G.GetProfessionInfo = function() return "Erste Hilfe", 1, 10, 75, 0, 0, 129, 0 end
+        assert(SI.BODY.smHeal() == "#showtooltip\n/castsequence reset=combat item:5512, item:118", "Heilung: " .. tostring(SI.BODY.smHeal()))
+        lvl = 60 assert(SI.BODY.smHeal():find("item:13446", 1, true), "besserer Trank ab Stufe 45")
+        assert(SI.BODY.smFood() == "#showtooltip\n/use item:4540" and SI.BODY.smDrink():find("item:159", 1, true), "Essen/Trinken")
+        assert(SI.BODY.smBandage() == "#showtooltip\n/use [@player] item:1251", "Verband ueber der Fertigkeit")
+        assert(SI.BODY.smMana() == nil, "Mana ohne Trank")
+        G.UnitClass = function() return "Krieger", "WARRIOR" end
+        assert(SI.BODY.smDrink() == nil, "Krieger trinkt")
+        local macros, writes = {}, 0
+        G.GetNumMacros = function() return #macros end
+        G.GetMacroIndexByName = function(n) for i, m in ipairs(macros) do if m.n == n then return i end end return 0 end
+        G.GetMacroBody = function(i) return macros[i].b end
+        G.CreateMacro = function(n, _, b) macros[#macros + 1] = { n = n, b = b } writes = writes + 1 return #macros end
+        G.EditMacro = function(i, _, _, b) macros[i].b = b writes = writes + 1 return i end
+        G.MacroFrame = nil
+        SI.Run() assert(writes == 0, "aus, trotzdem geschrieben")
+        opt.smHeal = true
+        SI.Run() SI.Run() assert(writes == 1 and macros[1].n == "WC Heilung", "Anlegen: " .. writes)
+        bags[5512] = nil SI.Run() assert(writes == 2 and macros[1].b == "#showtooltip\n/use item:13446", "Umschreiben")
+        bags[13446], bags[118] = nil, nil
+        SI.Run() assert(writes == 2 and SI.state.smHeal == "none", "leer geschrieben")
+        -- Wenig Leben: der Client rechnet, WeintCodex vergleicht nicht.
+        opt.lowHealth = true
+        G.C_CurveUtil = { CreateCurve = function() local c = { p = {} } c.SetType = function() end c.AddPoint = function(_, x, y) c.p[#c.p + 1] = { x, y } end return c end }
+        G.UnitIsDeadOrGhost = function() return false end
+        G.Enum = setmetatable({ LuaCurveType = { Step = 1 } }, { __index = sv.Enum })
+        local hp = 0.9
+        G.UnitHealthPercent = function(_, _, c) local v = 0 for _, p in ipairs(c.p) do if hp >= p[1] then v = p[2] end end return v end
+        LH.Apply() assert(LH.frame:GetAlpha() == 0, "volles Leben")
+        hp = 0.2 LH.Update() assert(LH.frame:GetAlpha() == 1, "wenig Leben")
+        G.UnitIsDeadOrGhost = function() return true end LH.Update() assert(LH.frame:GetAlpha() == 0, "tot")
+        G.UnitIsDeadOrGhost = function() return false end
+        G.UnitHealthPercent = nil
+        G.UnitHealth, G.UnitHealthMax = function() return 30 end, function() return 100 end
+        LH.Update() assert(LH.frame:GetAlpha() == 1, "offene Werte")
+        opt.lowHealth = false LH.Apply() assert(LH.frame:GetAlpha() == 0, "ausgeschaltet")
+        -- Schlachtfeld: Flaggen, Eroberung erst gemessen, dann als Leiste.
+        local now, flags, icon = 1000, "1/3", 16
+        G.GetTime = function() return now end
+        G.GetInstanceInfo = function() return "Arathibecken", "pvp", 0, "", 15, 0, false, 529 end
+        G.C_UIWidgetManager = { GetIconAndTextWidgetVisualizationInfo = function(id) return id == 1891 and { text = flags } or nil end,
+            GetDoubleStatusBarWidgetVisualizationInfo = function() return nil end }
+        G.C_AreaPoiInfo = { GetAreaPOIForMap = function() return { 1 } end, GetAreaPOIInfo = function() return { name = "Mine", textureIndex = icon } end }
+        opt.bgTimers = true
+        WeintCodex_SavedData.bgCapture = nil
+        BG.Apply()
+        assert(not next(BG.live), "Leisten ohne Anlass")
+        BG.OnWidget(1891) flags = "2/3" BG.OnWidget(1891)
+        assert(BG.live.flags and BG.live.flags.ends == 1023, "Flaggen")
+        BG.OnPois() icon = 17 BG.OnPois()
+        assert(not BG.live["node:Mine"], "geratene Eroberungszeit")
+        now = 1060 icon = 18 BG.OnPois()
+        assert(WeintCodex_SavedData.bgCapture[529].base == 60, "nicht gemessen")
+        BG.OnPois() icon = 19 BG.OnPois()
+        assert(BG.live["node:Mine"] and BG.live["node:Mine"].ends == 1120, "gemessene Zeit nicht gezeigt")
+        icon = 18 now = 1080 BG.OnPois()
+        assert(not BG.live["node:Mine"] and WeintCodex_SavedData.bgCapture[529].base == 60, "Verteidigung zaehlt als Eroberung")
+        G.GetAreaSpiritHealerTime = function() return 12 end
+        BG.OnSpirit() assert(BG.live.rez and BG.live.rez.ends == 1092 and BG.live.rez.total == 30, "Geistheiler")
+        opt.bgTimers = false BG.Apply()
+        assert(not next(BG.live) and not BG.frame:IsShown(), "ausgeschaltet")
+        WeintCodex_SavedData.bgCapture = nil
+    end)
+    for _, n in ipairs(names) do G[n] = sv[n] end
+    K.IsActive, K.Get, QH.Offer, QH.Me, QH.ReadLog = isAct, get, offer, me, read
+    if QL.win then QL.win:Hide() end
+    Check(ok, "Questwarnung, automatische Makros, wenig Leben, Schlachtfeldzeiten: nichts geraten" .. (ok and "" or (": " .. tostring(err))))
 end
 
 if failures == 0 then

@@ -286,6 +286,11 @@ function PF.OwnerWants(owner)
         local NP = WeintCodex.UINameplates
         return NP ~= nil and NP.WantHideGame ~= nil and NP.WantHideGame() == true
     end
+    -- „Aufräumen“ (ui/declutter.lua, 1.1.39.0): je Schalter ein Besitzer.
+    if type(owner) == "string" and owner:sub(1, 10) == "declutter_" then
+        local DC = WeintCodex.UIDeclutter
+        return DC ~= nil and DC.OwnerWants(owner)
+    end
     return K.WantsActive(owner)
 end
 

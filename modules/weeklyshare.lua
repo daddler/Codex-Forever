@@ -62,7 +62,8 @@ end
 -- Was die erzeugte Questdatenbank noch nicht kennt (1.1.34.0)
 --------------------------------------------------
 -- Traegt fehlende Wochenquests nach, damit auch Karte, Questhilfe und
--- Dungeonkarte sie zeigen. Kennt die Datenbank die Quest, bleibt sie, wie sie ist.
+-- Dungeonkarte sie zeigen. Kennt die Datenbank die Quest, bekommt sie nur, was
+-- ihr noch fehlt (deutscher Name, weitere Gegner).
 function WS.MergeFacts()
     local Q, BQ = WeintCodex.QuestDBData, WeintCodex.DungeonBossQuests
     if not (Q and Q.q) then return 0 end
@@ -102,6 +103,21 @@ function WS.MergeFacts()
             end
             if type(Q.rq) == "string" then Q.rq = Q.rq .. "," .. id end
             n = n + 1
+        elseif Q.q[id] then
+            -- 1.1.39.0: die Datenbank kennt die Quest inzwischen, aber nur mit
+            -- englischem Namen und je Gegenstand einem Gegner: beides ergaenzen.
+            local name, rest = Q.q[id]:match("^([^\t]*)(\t.*)$")
+            if name and name ~= f.name and f.name then Q.q[id] = f.name .. rest end
+            for _, it in ipairs(f.items) do
+                if Q.i then Q.i[it[1]] = table.concat(it, ",", 4) .. "\t" end
+                local list = BQ and BQ[it[2]]
+                local boss, there = list and list[it[3]], false
+                for _, e in ipairs(boss or {}) do if e[1] == id then there = true end end
+                if list and not there then
+                    list[it[3]] = boss or {}
+                    table.insert(list[it[3]], { id, "i", it[1], "", 0, tonumber(rest:match("^\t%d+\t(%d+)")) or 60 })
+                end
+            end
         end
     end
     return n

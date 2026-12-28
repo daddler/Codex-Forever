@@ -1870,7 +1870,9 @@ local function Build(B)
             disabled = function() return not K.Get(KEY, "qhOn") end })
     B:Row({ type = "toggle", label = "Questlinks: schon erledigt?", key = "qhLinkDone",
             description = "Klick auf eine Quest im Chat (Gilde, Gruppe …): darunter steht, ob du sie abgeschlossen hast, sie im Questlog hast oder noch nicht." },
-          { type = "empty" })
+          -- 1.1.39.0: ui/questlead.lua.
+          { type = "toggle", label = "Warnen, wenn eine Quest eine andere schließt", key = "questLead", feature = true,
+            description = "Manche Quests führen nur zu einer anderen hin und verschwinden, wenn du die gleich annimmst. WeintCodex nennt sie dir vorher." })
 end
 
 --------------------------------------------------
