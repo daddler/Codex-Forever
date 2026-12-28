@@ -220,8 +220,15 @@ function BT.Start()
     local t0 = f.start or Now()
     local watched = {}
     for _, w in ipairs(BM.watch or {}) do if w.spell then watched[w.spell] = true end end
+    -- 1.1.39.3: zwei Zaubernummern mit demselben Namen (Umbrinoth: Hoellischer
+    -- Schlitzer 1295903 und 1295687) sind fuer den Spieler EINE Faehigkeit und
+    -- eine Leiste. Die erste gilt - von Hand steht vor gemessen. Vorher
+    -- ueberschrieb die spaetere sie. Mehrere Lebensschwellen bleiben erlaubt.
+    local taken = {}
     for _, e in ipairs(list) do
         local name = SpellName(e[1])
+        if name and taken[name] and e[2] ~= "hp" then name = nil end
+        if name then taken[name] = true end
         local pref = name and BT.Prefs(name)
         local own = name and BM.timers["nx" .. name]
         if own and type(e[2]) == "number" and not watched[name] and not (pref and pref.mode == "off") then

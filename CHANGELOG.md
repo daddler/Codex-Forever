@@ -9,6 +9,15 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.39.3] – 2026-12-28
+
+### Geändert
+- `data/boss_timers_logs.lua` und `data/boss_ids_logs.lua` neu erzeugt (Stand 28.12.2026, 2995 Dungeonberichte, bis 30 Siege je Boss): 246 Bosse mit Zeiten (vorher 237, mit den von Hand gepflegten 241), 21 gemessen ohne feste Zeit, 706 Zauberfenster (vorher 642). Jarien und Sothos an der Encounter-Nummer erkannt (3760). Keine festen Zeiten mehr: Lady Sarevess, Whitemane, Obsidian Sentinel – die früheren hingen an wenigen Kämpfen.
+
+### Behoben
+- `import_wcl_timers.py`: Fähigkeiten zählten gegen **alle** Kämpfe, auch gegen die, die vor ihrem ersten Einsatz vorbei waren. Mit kürzeren Siegen fielen so sichere späte Zeiten weg. Jetzt zählen nur Kämpfe, die lang genug waren (`ENOUGH`), das gilt auch für die Wiederholung. Reicht die Gelegenheit nicht, bleibt die frühere Messung stehen (`carry`): nicht gemessen ist nicht „gibt es nicht“. Raids bis 8 statt 6 Zauber je Boss.
+- Zwei Zaubernummern mit demselben Namen (Umbrinoth, Del'lynar): die gemessene überschrieb die von Hand gepflegte Zeit. Jetzt gilt je Name der erste Eintrag, und das ist der von Hand.
+
 ## [1.1.39.2] – 2026-12-28
 
 ### Behoben

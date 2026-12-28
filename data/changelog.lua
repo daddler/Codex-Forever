@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.39.3",
+        date    = "28.12.2026",
+        notes   = {
+            "|cff7C6CFFBosszeiten neu gemessen|r: 246 Bosse haben jetzt vorhergesagte Zeiten, bisher waren es 241. Die Fenster beruhen auf bis zu 30 Siegen je Boss aus aktuellen Kampfaufzeichnungen.",
+            "|cff7C6CFFMehr Fähigkeiten bei Raidbossen|r: Zum Beispiel bei Sylvestris und Sturmgeist und beim Rat der Dornen. Auch späte Fähigkeiten zählen jetzt, die in schnellen Kämpfen oft gar nicht mehr kommen.",
+        },
+    },
+    {
         version = "1.1.39.2",
         date    = "28.12.2026",
         notes   = {

@@ -31243,7 +31243,8 @@ do
                 for i, e in ipairs(hand) do assert(list[i] == e, k .. ": von Hand zuerst") end
                 local ids = {}
                 for _, e in ipairs(list) do
-                    assert(not ids[e[1]], k .. ": kein Zauber doppelt")
+                    -- Mehrere Lebensschwellen desselben Zaubers sind gewollt (Sonya: 75 und 50 %).
+                    assert(not ids[e[1]] or e[2] == "hp", k .. ": kein Zauber doppelt")
                     ids[e[1]] = true
                 end
                 for _, e in ipairs(logs[k]) do assert(ids[e[1]], k .. ": gemessener Zauber ergaenzt") end
@@ -39578,6 +39579,8 @@ end
 do
     local BM, BTM, BID = WeintCodex.UIBossMod, WeintCodex.UIBossTimers, WeintCodex.BossID
     local sv = { _G.GetTime, _G.C_Spell, BM.fight, BM.Opt }
+    local logsKeep = WeintCodex.BossTimersLogs
+    WeintCodex.BossTimersLogs = nil          -- nur die von Hand gepflegten Zeiten
     for k in pairs(BTM.merged) do BTM.merged[k] = nil end
     local ok, err = pcall(function()
         local now = 0
@@ -39612,7 +39615,21 @@ do
         assert(at[75] and at[50] and at[75] == at[50], "Schatten bei 75 und 50 %")
         BTM.Advance(BTM.state["Z1292753"])
         assert(near(BTM.state["Z1292753"].lo, 15.6), "Kick rechnet nicht ueber die Phase hinweg")
+        -- 1.1.39.3: gleicher Name, zwei Nummern - die von Hand gepflegte gilt.
+        WeintCodex.BossTimersLogs = { ["barrow_deeps/umbrinoth"] = {
+            { 1295903, 10.4, 11.1, 18.2, 25.4, 100, sync = false },
+            { 1295687, 11.9, 12.6, 18.2, 25.4, 100, sync = false },
+            { 1295704, 15.4, 16, 40, 46.2, 100, sync = false } } }
+        for k in pairs(BTM.merged) do BTM.merged[k] = nil end
+        _G.C_Spell.GetSpellName = function(id) return id == 1295687 and "Z1295903" or "Z" .. id end
+        for k in pairs(BM.timers) do BM.timers[k] = nil end
+        for i = #BM.watch, 1, -1 do BM.watch[i] = nil end
+        BM.fight = { start = 0, codex = { dungeon = "barrow_deeps", boss = "umbrinoth" } }
+        assert(BTM.Start() == 5, "Umbrinoth: vier von Hand, eine gemessen, Doppelname nicht gezaehlt")
+        assert(BTM.state["Z1295903"].id == 1295903 and near(BTM.state["Z1295903"].lo, 10), "gemessener Zwilling ueberschreibt die Handzeit")
+        assert(BTM.state["Z1295704"], "gemessener Zauber mit eigenem Namen fehlt")
     end)
+    WeintCodex.BossTimersLogs = logsKeep
     _G.GetTime, _G.C_Spell, BM.fight, BM.Opt = sv[1], sv[2], sv[3], sv[4]
     for i = #BM.watch, 1, -1 do BM.watch[i] = nil end
     for k in pairs(BM.timers) do BM.timers[k] = nil end

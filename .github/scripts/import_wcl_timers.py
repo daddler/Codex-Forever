@@ -85,6 +85,8 @@ API_URL = "https://www.warcraftlogs.com/api/v2/client"
 EXPANSION = 3001          # "Forever" bei Warcraft Logs
 DUNGEON_ZONE = 3000
 MAX_SPELLS = 6
+MAX_RAID = 8              # Raidkaempfe dauern laenger und haben mehr feste Zeiten
+ENOUGH = 5                # so oft gesehen, dass kurze Kaempfe nicht mehr dagegen zaehlen
 FIRST_SPREAD = 20         # erster Einsatz streut mehr: keine Uhr, ausgelassen
 REPEAT_SPREAD = 15        # Wiederholung streut mehr: nur der erste Einsatz
 LOOSE_FIRST = 45          # weites Fenster: erster Einsatz
@@ -613,7 +615,13 @@ def analyse(fights, loose=False):
     cand = []
     for s, e in spells.items():
         total = sum(len(t) for t in e["times"])
+        # 1.1.39.3: gezaehlt gegen die Kaempfe, die lang genug waren. Vorher
+        # flog eine sichere Faehigkeit bei 90 s raus, sobald die meisten Siege
+        # kuerzer sind. Ab 5 Kaempfen mit dem Zauber, sonst wie bisher.
         pres = len(e["times"]) / n
+        if len(e["times"]) >= ENOUGH:
+            early = pct([t[0] for t in e["times"]], 0.1, 0.9)[0]
+            pres = min(1.0, len(e["times"]) / max(1, sum(1 for dur, _ in fights if dur >= early)))
         gaps = [b - a for t in e["times"] for a, b in zip(t, t[1:])]
         if pres < 0.5 or total < 3:
             continue
@@ -657,7 +665,12 @@ def analyse(fights, loose=False):
         # Viele Dungeonkaempfe sind vorbei, bevor ein Zauber zum zweiten Mal
         # kommt. Dauert einer laenger, gilt, was die laengeren gezeigt haben
         # (mindestens LOOSE_GAPS Abstaende) - als weites Fenster.
+        # Selten ist sie nur, wenn sie auch dort ausblieb, wo noch Zeit war.
         rare = multi < len(ts) / 2
+        if rare and len(gaps) >= ENOUGH:
+            mid = statistics.median(gaps)
+            room = sum(1 for i, t in spells[s]["by"].items() if fights[i][0] - t[0] >= mid)
+            rare = multi < room / 2
         if gaps and (not rare or (loose and len(gaps) >= LOOSE_GAPS)):
             wide = wide or rare
             rlo, rhi = pct(gaps, 0.1, 0.9)
@@ -671,11 +684,53 @@ def analyse(fights, loose=False):
                      len(ts), len(gaps), note, wide))
     # Zuerst, was eine feste Zeit hat (Reihenfolge wie bisher), dann die weiten Fenster.
     rows.sort(key=lambda r: r[9])
-    rows = rows[:MAX_SPELLS]
+    rows = rows[:MAX_SPELLS if loose else MAX_RAID]
     listed = {r[0] for r in rows}
     rows = [r + (sync_of(spells, listed, r[0]),) for r in rows]
     rows.sort(key=lambda r: r[1])
     return rows, dropped
+
+
+def old_rows():
+    """Die gemessenen Zeilen der bestehenden Datei: Boss -> {Zauber: Zeile}."""
+    out, key = {}, None
+    if not os.path.exists(OUT):
+        return out
+    for line in open(OUT, encoding="utf-8").read().splitlines():
+        m = re.match(r'    \["([^"]+)"\] = \{', line)
+        if m:
+            key = m.group(1)
+            continue
+        m = re.match(r"        \{ (\d+), ([\d.]+), ([\d.]+), ([\d.]+), ([\d.]+), (\d+), sync = (\S+?)(, loose = true)? \}", line)
+        if m and key:
+            v = [float(m.group(i)) for i in range(2, 6)]
+            out.setdefault(key, {})[int(m.group(1))] = (int(m.group(1)), *v, int(m.group(6)), m.group(7), bool(m.group(8)))
+    return out
+
+
+def carry(old, rows, fights):
+    """1.1.39.3: nicht gemessen ist nicht "gibt es nicht". Dauern die Kaempfe
+    dieses Laufs nicht lang genug, um einen Zauber oder seine Wiederholung zu
+    sehen (weniger als ENOUGH Gelegenheiten), bleibt die fruehere Messung
+    stehen. Was genug Gelegenheit hatte und anders kam, ersetzt sie."""
+    kept, out, have = 0, [], set()
+    for r in rows:
+        have.add(r[0])
+        o = old.get(r[0])
+        if o and not o[7] and o[3] > 0 and r[3] == 0 and not r[8]:
+            room = sum(1 for dur, per in fights if r[0] in per and dur - per[r[0]][0][0] >= o[3])
+            if room < ENOUGH:
+                r = r[:3] + (o[3], o[4]) + r[5:8] + ("Wiederholung aus frueherem Lauf",) + r[9:]
+                kept += 1
+        out.append(r)
+    for sid, o in old.items():
+        if sid in have or o[7]:
+            continue
+        if sum(1 for dur, _ in fights if dur >= o[1]) < ENOUGH:
+            out.append((sid, o[1], o[2], o[3], o[4], o[5], 0, 0, "aus frueherem Lauf", False, o[6]))
+            kept += 1
+    out.sort(key=lambda r: r[1])
+    return out, kept
 
 
 def old_raids(raid_ids):
@@ -803,7 +858,7 @@ def main():
         print(f"  ohne Sieg in den Berichten: {k}")
 
     raid_ids = {r[0] for r in rows}
-    result, report_lines = {}, []
+    result, report_lines, before, carried = {}, [], old_rows(), 0
     for k in sorted(segs):
         if a.offline and k.split("/")[0] in raid_ids:
             continue                     # ohne Ranglisten: der alte Stand bleibt (old_raids)
@@ -821,6 +876,8 @@ def main():
             report_lines.append(f"  {k}: nur {len(data)} lesbare Kaempfe - ausgelassen")
             continue
         rows_, dropped = analyse(data, loose=k.split("/")[0] not in raid_ids)
+        rows_, more = carry(before.get(k, {}), rows_, data)
+        carried += more
         if not rows_:
             report_lines.append(f"  {k}: {len(data)} Kaempfe, kein Zauber mit fester Zeit")
             result[k] = (len(data), [])
@@ -901,6 +958,7 @@ def main():
     ids += ["    },", "}"]
     open(OUT_IDS, "w", encoding="utf-8").write("\n".join(ids) + "\n")
     print("\n".join(report_lines))
+    print(f"{carried} Angaben aus dem frueheren Lauf behalten (Kaempfe zu kurz, um sie zu messen)")
     print(f"{sum(1 for v in result.values() if v[1])} Bosse mit Zeiten, "
           f"{sum(1 for v in result.values() if not v[1])} ohne feste Zeit nach {os.path.relpath(OUT, ROOT)}; "
           f"{len(learned)} Encounter nach {os.path.relpath(OUT_IDS, ROOT)}")
