@@ -1101,7 +1101,7 @@ function A.Inspect()
     -- 1.0.7.32: HoT-Felder (Zauberliste) an Mitspielern, mit Ziel oder ohne.
     local hotFields = 0
     for obj in pairs(objects) do if obj.opts.spells then hotFields = hotFields + 1 end end
-    if hotFields == 0 then out[#out + 1] = "HoT-Felder: keine eingerichtet (Gruppenrahmen → HoT-Felder)" end
+    if hotFields == 0 then out[#out + 1] = "HoT-Felder: keine eingerichtet (Gruppenrahmen → Symbole)" end
     -- 1.0.7.34: was die Gruppenrahmen selbst sagen (Quelle, HoT-Einstellung).
     local GF = WeintCodex.UIGroupFrames
     if GF and GF.DiagLine then

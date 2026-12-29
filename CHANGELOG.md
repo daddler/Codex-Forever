@@ -9,6 +9,15 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.43.0] – 2026-12-29
+### Hinzugefügt
+- Gruppenrahmen · Symbole (`ui/groupdesigner.lua`): ein vergrößerter echter Gruppenrahmen, in den man Zauber und Symbole zieht. Einrasten an Kanten, Mitte und Nachbarn (Umschalt: frei), neun feste Plätze, Größe je Symbol, Gruppe/Schlachtzug, Beispielgruppe, Rückgängig, Zurücksetzen. Erreichbar über die Klickzauber und `/wcui symbole`.
+- `ui/groupplace.lua`: Lage und Größe jedes Symbols an einer Stelle, als Anteil des freien Wegs gespeichert, damit sie in jeder Rahmengröße im Rahmen liegt. Rahmen, Beispielgruppe und Editor fragen dieselbe Funktion.
+- Acht statt vier Felder für eigene Zauber, je Klasse gemerkt; eigene Plätze für Buffs, Debuffs, Rolle, Krone, Zielmarkierung und fehlende Buffs.
+### Geändert
+- Die Seite „HoTs & Bannen“ heißt „Bannen“; Zauber und Plätze stehen auf „Symbole“. Bisherige Einstellungen gelten weiter, bis etwas verschoben wird.
+- Die Beispielgruppe zeigt alle belegten Felder, Buffs und Debuffs an ihrem Platz.
+
 ## [1.1.42.0] – 2026-12-29
 ### Hinzugefügt
 - Rezeptbücher von Blizzard: `data/companion_guild.lua` (leer ausgeliefert, geschrieben von der Companion ab 1.10.0) trägt die gelernten Rezepte der Gilde und nachgeschlagener Spieler, auch ohne WeintCodex. `modules/guildbooks.lua` führt sie mit den geteilten zusammen: je Beruf gilt der neuere Stand, nichts älter als 30 Tage. Zu sehen unter Berufe · Gilde, in der Suche, „Wer es kann“, „Herstellbar von“ und nach dem Klick auf einen Berufslink. Vertrag: `../Companion-Forever/docs/guild-recipes-bridge.md`.

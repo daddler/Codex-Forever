@@ -83,6 +83,16 @@ end
 -- Lage
 --------------------------------------------------
 local busy = {}
+-- Massstab samt Eltern: das Spiel rechnet Groesse, Versatz und Schrift eines
+-- Rahmens in seinen eigenen Einheiten.
+local function Eff(o)
+    local s = 1
+    while type(o) == "table" and o ~= UIParent do
+        s = s * (rawget(o, "_scale") or 1)
+        o = rawget(o, "_parent")
+    end
+    return s
+end
 function Rect(o)
     if type(o) ~= "table" then o = UIParent end
     if o == UIParent then return 0, 0, o._w, o._h end
@@ -94,15 +104,15 @@ function Rect(o)
         busy[o] = nil
         return nil
     end
+    local s = Eff(o)
     for _, p in ipairs(o._points) do
         local l, b, w, h = Rect(p[2])
         if l then
-            xs[Fx(p[1])] = l + w * Fx(p[3]) + p[4]
-            ys[Fy(p[1])] = b + h * Fy(p[3]) + p[5]
+            xs[Fx(p[1])] = l + w * Fx(p[3]) + p[4] * s
+            ys[Fy(p[1])] = b + h * Fy(p[3]) + p[5] * s
         end
     end
     if next(xs) == nil then busy[o] = nil return nil end
-    local s = o._scale or 1
     local function Axis(t, size)
         if t[0] and t[1] then return t[0], t[1] - t[0] end
         -- Kante + Mitte ("TOPLEFT" und "RIGHT"): die eigene Groesse gewinnt.
@@ -115,7 +125,7 @@ function Rect(o)
     end
     local ew, eh = o._w, o._h
     if o._type == "FontString" then
-        local fixed = (xs[0] and xs[1]) and (xs[1] - xs[0]) or ew
+        local fixed = (xs[0] and xs[1]) and (xs[1] - xs[0]) / s or ew
         local tw, th = TextBox(o, fixed)
         o._nat = not fixed or fixed <= 0   -- Breite aus dem Text: nie kuerzen
         ew = (ew and ew > 0) and ew or tw
@@ -150,16 +160,16 @@ function M:SetWidth(v) self._w = tonumber(v) Dirty() end
 function M:SetHeight(v) self._h = tonumber(v) Dirty() end
 function M:SetSize(w, h) self._w, self._h = tonumber(w), tonumber(h) or tonumber(w) Dirty() end
 function M:SetScale(s) self._scale = tonumber(s) or 1 Dirty() end
-function M:GetWidth() local _, _, w = Rect(self) return w or self._w or 0 end
-function M:GetHeight() local _, _, _, h = Rect(self) return h or self._h or 0 end
+function M:GetWidth() local _, _, w = Rect(self) return w and w / Eff(self) or self._w or 0 end
+function M:GetHeight() local _, _, _, h = Rect(self) return h and h / Eff(self) or self._h or 0 end
 function M:GetSize() return M.GetWidth(self), M.GetHeight(self) end
-function M:GetLeft() return (Rect(self)) end
+function M:GetLeft() local l = Rect(self) return l and l / Eff(self) end
 function M:GetRight() local l, _, w = Rect(self) return l and l + w end
 function M:GetBottom() local _, b = Rect(self) return b end
-function M:GetTop() local _, b, _, h = Rect(self) return b and b + h end
+function M:GetTop() local _, b, _, h = Rect(self) return b and (b + h) / Eff(self) end
 function M:GetRect() return Rect(self) end
 function M:GetCenter() local l, b, w, h = Rect(self) if l then return l + w / 2, b + h / 2 end end
-function M:GetEffectiveScale() return 1 end
+function M:GetEffectiveScale() return Eff(self) end
 function M:IsMouseOver() return false end
 function M:IsForbidden() return false end
 function M:GetEffectiveAlpha() return 1 end
@@ -234,6 +244,21 @@ function M:GetVerticalScrollRange()
 end
 function M:SetStatusBarTexture(t) self._bar = t end
 function M:SetStatusBarColor(r, g, b, a) self._barc = { r, g, b, a or 1 } end
+-- Die Fuellung eines Balkens: gezeichnet wird der Balken, sie traegt nur Farbe
+-- und Verlauf dorthin (K.PaintBar und "Plastisch" malen auf ihr).
+local newTexture = M.CreateTexture
+function M:GetStatusBarTexture()
+    local t = rawget(self, "_fillTex")
+    if t then return t end
+    t = newTexture(self)
+    t._mask = true
+    t:SetAllPoints(self)
+    local vc, gr = t.SetVertexColor, t.SetGradient
+    t.SetVertexColor = function(o, r, g, b, a) vc(o, r, g, b, a) self._barc, self._bargrad = { r, g, b, a or 1 }, nil end
+    t.SetGradient = function(o, dir, x, y) gr(o, dir, x, y) self._bargrad = o._grad end
+    self._fillTex = t
+    return t
+end
 
 local newTex, newFS = M.CreateTexture, M.CreateFontString
 function M:CreateTexture(n, layer, t, sub)
@@ -325,16 +350,16 @@ for _, o in ipairs(all) do
             put("clip", clip)
             if o._type == "FontString" then
                 if (o._text or "") ~= "" then
-                    put("text", tostring(o._text)) put("font", type(o._path) == "string" and o._path:match("([^\\/]+)$") or "") put("size", (o._fsize or 12))
+                    put("text", tostring(o._text)) put("font", type(o._path) == "string" and o._path:match("([^\\/]+)$") or "") put("size", (o._fsize or 12) * Eff(o))
                     put("color", o._tcol or { 1, 1, 1, 1 }) put("jh", o._jh or "CENTER") put("jv", o._jv or "MIDDLE")
-                    put("lh", LineH(o)) put("wrap", o._wrap ~= false) put("nat", o._nat or false)
+                    put("lh", LineH(o) * Eff(o)) put("wrap", o._wrap ~= false) put("nat", o._nat or false)
                     rows[#rows + 1] = row
                 end
             elseif bar then
                 local lo, hi = o._min or 0, o._max or 1
                 local v = hi > lo and math.max(0, math.min(1, ((o._value or 0) - lo) / (hi - lo))) or 0
                 row[4] = { l, b, w * v, h }
-                put("tex", tostring(o._bar)) put("vc", o._barc or { 1, 1, 1, 1 })
+                put("tex", tostring(o._bar)) put("vc", o._barc or { 1, 1, 1, 1 }) put("grad", rawget(o, "_bargrad"))
                 if v > 0 then rows[#rows + 1] = row end
             elseif o._color or o._tex or o._grad then
                 put("fill", o._color) put("tex", o._tex and tostring(o._tex)) put("vc", o._vc) put("tc", o._tc) put("blend", o._blend)

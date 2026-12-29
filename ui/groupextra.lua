@@ -101,6 +101,22 @@ local function Icon(o, i)
     return t
 end
 
+-- 1.1.43.0: am eigenen Rahmen an den Platz aus dem Editor
+-- (ui/groupplace.lua). An den Rahmen des Spiels bleibt er oben rechts.
+local function PlaceIcon(f, o, t, i)
+    local GP = WeintCodex.UIGroupPlace
+    if type(f._wcUnit) ~= "string" or not _G.rawget(f, "_wc") then return end
+    local left, top, bw, _, grow = GP.Rect("missing", f:GetWidth(), f:GetHeight())
+    local size = GP.Size("missing")
+    t:SetSize(size, size)
+    t:ClearAllPoints()
+    if grow == "LEFT" then
+        t:SetPoint("TOPRIGHT", o, "TOPLEFT", left + bw - (i - 1) * (size + 1), -top)
+    else
+        t:SetPoint("TOPLEFT", o, "TOPLEFT", left + (i - 1) * (size + 1), -top)
+    end
+end
+
 -- 1.1.10.3 (Spieler, Bild eines 10er-Schlachtzugs: "Das Ziel des Ziels
 -- ueberlappt im 10er und mehr"): der Balken stand immer RECHTS neben dem
 -- Rahmen - bei mehreren Spalten mitten auf dem Rahmen daneben. Jetzt rechts,
@@ -404,6 +420,7 @@ function GX.UpdateBuffs(f)
                     n = n + 1
                     missing = missing + 1
                     local t = Icon(o, n)
+                    PlaceIcon(f, o, t, n)
                     t:SetTexture(fam.icon)
                     t:SetVertexColor(1, 0.45, 0.45, 1)
                     t:Show()

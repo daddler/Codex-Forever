@@ -5672,7 +5672,19 @@ setzt die Klicks seiner Rahmen selbst.
 
 **Restzeit an Buffs (1.1.30.1, `auraTime`, `auraTips`).** Zwei Wege, weil jeder allein eine Lücke hat. (1) Zahl auf dem Symbol: das Spiel schreibt sie über `SetDurationText` in unsere Schrift (`A.EngineTime`, `opts.small`), auch im Kampf; kurz über `A.ShortTimeFormatter`, Rückwege: Vorgabe des Spiels, dann die Zahl seiner Uhr – nie zwei. (2) Zeilen im Tooltip des Spielers (`GF.TipBuffs`, `A.ReadTimed`), nur wo das Spiel die Auren offen nennt; der Rahmen setzt `UpdateTooltip` auf `GF.UnitTip`, sonst wischt das Spiel die Zeilen fünfmal je Sekunde weg. **Nicht wieder versuchen:** ein Tooltip je Symbol durch Suchen unter dem Zeiger (1.1.12.0) – Bild, Sichtbarkeit und Aura eines Containerknopfs sind für Addons immer geheim. `GF.BuffOpts`/`GF.HotOpts` beschreiben beide Reihen an einer Stelle.
 
-* **HoT-Felder:** vier Felder, je ein Zauber und ein Platz. Container des
+**Symbole anordnen (1.1.43.0, `ui/groupplace.lua`, `ui/groupdesigner.lua`).** Wunsch einer Heilerin: „die Symbole auf den Namen nach Wunsch platzieren, Drag & Drop mit Vorschaubild“.
+
+* **Eine Stelle für die Lage:** `GP.Rect(id, w, h)` liefert links, oben, Größe und Wuchsrichtung. Rahmen (`Btn:Layout`, `Btn:PlaceBadges`), Beispielgruppe (`GF.TestIcon`), fehlende Buffs (`ui/groupextra.lua`) und Editor fragen nur sie. Wer ein Symbol woanders von Hand ankert, zeigt im Editor etwas anderes als im Spiel.
+* **Kennungen:** `hot1`–`hot8`, `buffs`, `debuffs`, `role`, `leader`, `mark`, `missing`. Neues Symbol: Eintrag in `GP.FIXED`.
+* **Gespeichert** wird ein Anteil des freien Wegs (`…At = { x, y }`, 0 bis 1), keine Bildpunkte: in jeder Rahmengröße liegt das Symbol ganz im Rahmen. Ohne Eintrag gilt der alte Platz (`hotNPos`, Reihen unten).
+* **Je Klasse:** Felder tragen die Klasse im Schlüssel (`hot1_DRUID`, `hot1At_DRUID`); fehlt er, gilt der alte ohne. Buffs, Debuffs, Rolle usw. gelten für alle Klassen des Profils.
+* **Reihen** wachsen nach links, sobald sie rechts der Mitte liegen – Anker und Richtung des Behälters folgen (`GP.Grow`).
+* **Editor:** ein echter Rahmen (`GF.PreviewButton`), nur vergrößert; er steht nicht in `GF.buttons`. Ein Schatten (`w.ghost`) dient jedem Ziehen, `GD.Snap` rastet ein (Umschalt: frei), `GP.Batch` baut die Rahmen einmal je Schritt neu, `GP.Snapshot`/`Restore` tragen „Rückgängig“.
+* **Nur eigene Rahmen.** Bei `source = "game"` sagt die Seite, dass das Spiel die Plätze bestimmt.
+* Zauber aus dem Zauberbuch stehen neben den Vorschlägen, weil Forever eigene hat; ob einer eine Aura hinterlässt, sagt der Client nicht – der Tooltip sagt das dazu.
+* Vorschau ohne Spiel: Szene `groupdesigner`. Im Spiel noch nicht geprüft.
+
+* **HoT-Felder:** acht Felder (bis 1.1.42.0 vier), je ein Zauber und ein Platz. Container des
   Spiels mit Filter `HELPFUL|PLAYER` und `includeSpellIDs` – Lua liest keine
   Aura, deshalb auch im Kampf. Alle Ränge: Rangketten aus `data/trainer.lua`
   und Lehrer-Voraussetzungen mit gleichem Namen (`GF.RankSet`). `-1` =

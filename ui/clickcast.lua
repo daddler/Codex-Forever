@@ -1430,6 +1430,10 @@ function CC.BuildPage(B)
     B:Row({ type = "custom", height = LIST_ROWS * 26 + 22, create = function(parent, width)
                 return CC.BuildList(parent, width)
             end }, nil)
+    -- 1.1.43.0 (Heilerin: "die Symbole auf den Namen nach Wunsch platzieren").
+    B:Row({ type = "button", label = "HoTs und Symbole auf den Namen", text = "Symbole anordnen",
+            tooltip = "Zieh in einem Vorschaubild, welcher Zauber wo auf dem Rahmen steht.",
+            onClick = function() WeintCodex.UIGroupDesigner.Open() end }, { type = "empty" })
     B:Section("Neue Belegung", "Erst die Taste zuweisen – Maus auf das Feld, Taste drücken –, dann den Zauber anklicken.")
     B:Row({ type = "custom", height = 34, create = function(parent, width)
                 return CC.BuildCapture(parent, width)

@@ -1912,7 +1912,7 @@ do
         assert(set[139] and GF.RankSet(139) == set, "Rangmenge nicht gemerkt")
         local n = 0 for _ in pairs(set) do n = n + 1 end
         assert(n > 1, "Raenge von Erneuerung fehlen")
-        assert(#GF.HotItems(1) >= 3, "Auswahl der Felder leer")
+        assert(#GF.ClassHots() >= 3, "Auswahl der Felder leer")
         -- 1.1.30.2: die Gruppenfassung zaehlt im Feld mit und steht nicht
         -- noch einmal in der Buffreihe - bei jeder Klasse, die eine hat.
         for class, want in pairs({
@@ -1925,7 +1925,7 @@ do
             for base, ids in pairs(want) do
                 local s = GF.RankSet(base)
                 local pick = false
-                for _, it in ipairs(GF.HotItems(1)) do pick = pick or it.value == base end
+                for _, id in ipairs(GF.ClassHots()) do pick = pick or id == base end
                 assert(pick, class .. ": " .. base .. " nicht auswaehlbar")
                 for _, x in ipairs(ids) do assert(s[x], class .. ": " .. base .. " ohne " .. x) end
             end
@@ -1963,6 +1963,120 @@ do
         _G.UnitClass = oldClass
     end)
     Check(ok, "Gruppenrahmen 2.0: HoT-Felder mit Raengen, Sortierung, Vorschau" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.43.0 (Heilerin: "die Symbole auf den Namen nach Wunsch platzieren, Drag
+-- & Drop mit Vorschaubild"): Lage an einer Stelle, Editor, je Klasse.
+do
+    local GP, GD, GF, K = WeintCodex.UIGroupPlace, WeintCodex.UIGroupDesigner, WeintCodex.UIGroupFrames, WeintCodex.UIKit
+    local KEY = "groupframes"
+    local oldClass, oldName = _G.UnitClass, GF.SpellName
+    local before = K.Profile().modules[KEY]
+    K.Profile().modules[KEY] = { enabled = before and before.enabled }
+    local ok, err = pcall(function()
+        _G.UnitClass = function() return "Druide", "DRUID" end
+        local function at(id, w, h) local l, t = GP.Rect(id, w, h) return l .. "/" .. t end
+        -- Ohne eigenen Platz genau wie vor dem Editor (120 x 40, Kraftleiste 3).
+        assert(at("hot1", 120, 40) == "104/13" and at("hot2", 120, 40) == "2/13", "alter Platz der Felder: " .. at("hot1", 120, 40))
+        assert(at("hot4", 120, 40) == "104/2", "Feld 4: " .. at("hot4", 120, 40))
+        assert(at("buffs", 120, 40) == "2/20" and at("debuffs", 120, 40) == "68/18", "alter Platz der Reihen: " .. at("debuffs", 120, 40))
+        assert(at("role", 120, 40) == "3/3" and at("leader", 120, 40) == "19/3", "alter Platz von Rolle und Krone")
+        assert(select(5, GP.Rect("debuffs", 120, 40)) == "LEFT" and select(5, GP.Rect("buffs", 120, 40)) == "RIGHT", "Richtung der Reihen")
+        -- Ein frueher gewaehlter Platz gilt weiter.
+        K.Set(KEY, "hot3Pos", "BOTTOMLEFT")
+        assert(at("hot3", 120, 40) == "2/20", "alte Wahl vergessen: " .. at("hot3", 120, 40))
+
+        local box = CreateFrame("Frame", nil, UIParent)
+        local w = GD.Build(box, 710)
+        local cx, cy = 0, 0
+        w.Cursor = function() return cx, cy end
+        w.btn.GetWidth = function() return 120 end
+        w.btn.GetHeight = function() return 40 end
+        w.ghost.GetWidth = function() return (GP.Extent(w.drag.id or "hot1")) end
+        w.ghost.GetHeight = function() return (select(2, GP.Extent(w.drag.id or "hot1"))) end
+        local function drag(id, spell, handle, x0, y0, x1, y1)
+            cx, cy = x0, y0
+            w.Begin(id, spell, handle)
+            cx, cy = x1, y1
+            w.Move()
+            return w.Finish()
+        end
+        assert(w.handles.hot1 and w.handles.hot1:IsShown() and not w.handles.hot3, "Griffe passen nicht zu den Feldern")
+        -- Ein Klick ist kein Ziehen.
+        assert(drag("hot1", nil, w.handles.hot1, 110, 20, 110.5, 20) == false and not GP.At("hot1"), "Klick hat verschoben")
+        -- Ziehen: der Griffpunkt bleibt unter dem Zeiger, nahe der Kante rastet es ein.
+        assert(drag("hot1", nil, w.handles.hot1, 110, 20, 41, 9), "Ziehen nicht erkannt")
+        assert(at("hot1", 120, 40) == "35/2", "Feld liegt nicht, wo es losgelassen wurde: " .. at("hot1", 120, 40))
+        assert(w.state.sel == "hot1" and #w.state.undo == 1, "nicht gewaehlt oder kein Schritt gemerkt")
+        -- Der Rahmen selbst nimmt denselben Platz.
+        local b = CreateFrame("Button", nil, UIParent)
+        GF._Style(b)
+        local pts = {}
+        b:Layout(120, 40)
+        local o = _G.rawget(b._wc, "wcHots")[1]
+        pts = o.points[1]
+        assert(#o.points == 1 and pts[1] == "TOPLEFT" and pts[4] == 35 and pts[5] == -2, "Rahmen zeigt es woanders als das Bild")
+        -- In jeder Rahmengroesse ganz im Rahmen.
+        for _, id in ipairs(GP.IDS) do
+            for _, s in ipairs({ { 0, 0 }, { 1, 1 }, { 0.5, 0.33 } }) do
+                K.Set(KEY, GP.AtKey(id), { x = s[1], y = s[2] })
+                for _, f in ipairs({ { 120, 40 }, { 88, 40 }, { 60, 20 } }) do
+                    local l, t, bw, bh = GP.Rect(id, f[1], f[2])
+                    assert(l >= 0 and t >= 0 and l + bw <= math.max(bw, f[1]) and t + bh <= math.max(bh, f[2]), id .. " ragt aus " .. f[1] .. "x" .. f[2])
+                end
+            end
+            K.Set(KEY, GP.AtKey(id), nil)
+        end
+        -- Rechts abgelegt waechst eine Reihe nach links - Behaelter ebenso.
+        GP.Place("buffs", 1, 0)
+        assert(GF.BuffOpts().anchor == "BOTTOMRIGHT" and GF.BuffOpts().growth == "LEFT", "Buffreihe waechst aus dem Rahmen")
+        GP.Place("buffs", 0, 0)
+        assert(GF.BuffOpts().anchor == "BOTTOMLEFT", "Buffreihe links waechst falsch")
+        -- Zauber aus der Tafel: erstes freies Feld, nie zweimal.
+        assert(w.Put(nil, 29166, 50, 20) == "hot3" and GF.HotSpell(3) == 29166, "Zauber nicht im freien Feld")
+        assert(w.Put(nil, 29166, 60, 20) == "hot3" and GF.HotSpell(4) == nil, "Zauber doppelt")
+        for i, id in ipairs({ 1126, 467, 740, 2893, 18562 }) do assert(w.Put(nil, id) == "hot" .. (3 + i), "Feld " .. (3 + i)) end
+        assert(w.Put(nil, 5185) == nil and w.foot:GetText():find("Alle acht", 1, true), "neuntes Feld ohne Hinweis")
+        assert(GF.BuffExclude()[18562], "Feld 8 steht doppelt in der Buffreihe")
+        -- Aus dem Rahmen gezogen = weg; Rueckgaengig holt es zurueck.
+        assert(drag("hot3", nil, w.handles.hot3, 61, 21, 200, 80) and GF.HotSpell(3) == nil and not w.handles.hot3:IsShown(), "Herausziehen entfernt nicht")
+        w.Undo()
+        assert(GF.HotSpell(3) == 29166 and w.handles.hot3:IsShown(), "Rueckgaengig holt den Zauber nicht zurueck")
+        -- Neben dem Rahmen losgelassener Zauber aendert nichts.
+        local steps = #w.state.undo
+        drag(nil, 5185, nil, 200, 90, 220, 95)
+        assert(#w.state.undo == steps, "Zauber daneben losgelassen: Schritt gemerkt")
+        -- Symbole: ausschalten, Groesse, Rolle weg vom Namen.
+        w.Remove("debuffs")
+        assert(K.Get(KEY, "debuffs") == false and not w.handles.debuffs:IsShown(), "Debuffs nicht abgeschaltet")
+        w.state.sel = "role"
+        w.Resize(3)
+        assert(GP.Size("role") == 18 and K.Get(KEY, "hotSize") == 14, "Groesse gilt nicht fuer das eine Symbol")
+        w.MoveTo(9)
+        b:Layout(120, 40)
+        b._wc.role:Show()
+        b:PlaceName()
+        assert(b._wc._roleOwn and b._wc._nameR == nil, "Name macht Platz fuer eine Rolle, die woanders steht")
+        -- Je Klasse: der Priester sieht die Felder der Druidin nicht.
+        _G.UnitClass = function() return "Priester", "PRIEST" end
+        assert(GF.HotSpell(1) == 139 and GF.HotSpell(3) == nil and not GP.At("hot1"), "Felder der anderen Klasse")
+        _G.UnitClass = function() return "Druide", "DRUID" end
+        assert(GF.HotSpell(3) == 29166, "Felder der Druidin weg")
+        -- Zuruecksetzen, und auch das laesst sich zuruecknehmen.
+        w.Remember()
+        GP.Reset()
+        assert(GF.HotSpell(3) == nil and GF.HotSpell(1) == 774 and at("role", 120, 40) == "3/3" and K.Get(KEY, "debuffs") == true, "nicht wie ausgeliefert")
+        w.Undo()
+        assert(GF.HotSpell(8) == 18562 and K.Get(KEY, "debuffs") == false, "Zuruecksetzen nicht rueckgaengig")
+        -- Mit den Rahmen des Spiels wirkt nichts davon - das steht da.
+        K.Set(KEY, "source", "game")
+        assert(GD.Warning() and GD.Warning():find("Spiels", 1, true) or not K.IsActive(KEY), "kein Hinweis bei den Rahmen des Spiels")
+        assert(GD.HEIGHT <= 470, "Editor passt nicht ohne Scrollen: " .. GD.HEIGHT)
+    end)
+    _G.UnitClass, GF.SpellName = oldClass, oldName
+    K.Profile().modules[KEY] = before
+    GF.Changed()
+    Check(ok, "Gruppenrahmen: Symbole ziehen, einrasten, entfernen, zuruecknehmen, je Klasse" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.0.6.17: Rahmen des Spiels nehmen fuer Belegungen ab Maustaste 3 jede

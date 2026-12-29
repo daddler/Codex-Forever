@@ -3,7 +3,7 @@
 ## Notes: Raid Guide & Intelligence System — Forever Edition
 ## Author: Fabian
 ## IconTexture: Interface\AddOns\WeintCodex\media\ui\logo_64
-## Version: 1.1.42.0
+## Version: 1.1.43.0
 ## SavedVariables: WeintCodex_SavedData, WeintCompanionDB, WeintCompanionInboxDB, WeintCodex_WhispersAccount
 ## SavedVariablesPerCharacter: WeintCodex_Whispers, WeintCodex_Backup
 
@@ -388,7 +388,9 @@ ui/unitframes.lua
 ui/swingskin.lua
 # Totems am eigenen Spielerrahmen, Rechtsklick entfernt (6.27.0.6).
 ui/totems.lua
+ui/groupplace.lua
 ui/groupframes.lua
+ui/groupdesigner.lua
 ui/gamegroup.lua
 ui/groupextra.lua
 ui/clickcast.lua

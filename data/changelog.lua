@@ -22,6 +22,16 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.43.0",
+        date    = "29.12.2026",
+        notes   = {
+            "|cff7C6CFFHoTs und Symbole selbst platzieren|r: Unter „Gruppenrahmen · Symbole“ ziehst du jeden Zauber in ein großes Vorschaubild deines Rahmens, genau dorthin, wo du ihn sehen willst. Du kommst auch von den Klickzaubern dorthin.",
+            "|cff7C6CFFAlles lässt sich verschieben|r: eigene Zauber, Buffs, Debuffs, Rolle, Krone, Zielmarkierung und fehlende Buffs. Jedes Symbol hat seine eigene Größe. Aus dem Bild gezogen, ist es weg, und „Rückgängig“ holt es zurück.",
+            "|cff7C6CFFBis zu acht Zauber|r statt vier, auch aus deinem Zauberbuch. Jede Klasse merkt sich ihre eigenen.",
+            "|cff7C6CFFGilt für die eigenen Gruppenrahmen|r von WeintCodex. Nutzt du die Rahmen des Spiels, bestimmt weiter das Spiel die Plätze.",
+        },
+    },
+    {
         version = "1.1.42.0",
         date    = "29.12.2026",
         notes   = {

@@ -118,6 +118,9 @@ local defaults = {
     tankEnabled = false,
     tankWidth = 120, tankHeight = 40, tankSpacing = 4,
 }
+-- Platz der Symbole (ui/groupplace.lua): vier Felder mehr, Markierung.
+local GP = WeintCodex.UIGroupPlace
+for k, v in pairs(GP.DEFAULTS) do defaults[k] = v end
 
 --------------------------------------------------
 -- HoT-Felder (1.0.6.20)
@@ -149,7 +152,7 @@ local buffExclude, buffExcludeKey = GF.NOISE, ""
 function GF.BuffExclude()
     local ids = {}
     if K.Get(KEY, "hots") then
-        for i = 1, 4 do
+        for i = 1, GP.HOTS do
             local id = GF.HotSpell(i)
             if id then ids[#ids + 1] = id end
         end
@@ -172,9 +175,9 @@ function GF.BuffFilter() return GF.BUFF_FILTERS[K.Get(KEY, "buffFilter")] or GF.
 -- HoT-Felder belegt sind.
 function GF.DiagLine()
     local ids = {}
-    for i = 1, 4 do ids[i] = tostring(GF.HotSpell(i) or "-") end
+    for i = 1, GP.HOTS do ids[i] = tostring(GF.HotSpell(i) or "-") end
     local raw = {}
-    for i = 1, 4 do raw[i] = tostring(K.Get(KEY, "hot" .. i)) end
+    for i = 1, GP.HOTS do raw[i] = tostring(GP.HotValue(i)) end
     return string.format("Gruppenrahmen: Quelle %s, an %s, HoT-Felder %s (%s, eingestellt %s, Klasse %s), Buffs %s (%s)",
         tostring(K.Get(KEY, "source")), tostring(K.IsActive(KEY)), tostring(K.Get(KEY, "hots")),
         table.concat(ids, "/"), table.concat(raw, "/"), tostring(_G.UnitClass and K.Plain(select(2, _G.UnitClass("player")))),
@@ -194,7 +197,7 @@ end
 
 -- Zauber eines Feldes: Nummer oder nil. -1 = Vorschlag der Klasse.
 function GF.HotSpell(i)
-    local v = tonumber(K.Get(KEY, "hot" .. i)) or 0
+    local v = GP.HotValue(i)
     if v == -1 then
         local list = GF.CLASS_HOTS[PlayerClass() or ""] or {}
         return list[i]
@@ -280,36 +283,22 @@ function GF.SpellName(id)
     return nil
 end
 
--- Auswahl fuer ein Feld: leer, Vorschlag, die Zauber der Klasse.
-function GF.HotItems(i)
-    local items = { { value = 0, text = "Leer" } }
-    local list = GF.CLASS_HOTS[PlayerClass() or ""] or {}
-    if list[i] then
-        items[#items + 1] = { value = -1, text = "Vorschlag: " .. (GF.SpellName(list[i]) or ("Zauber " .. list[i])) }
-    end
-    for _, id in ipairs(list) do
-        items[#items + 1] = { value = id, text = GF.SpellName(id) or ("Zauber " .. id) }
-    end
-    return items
-end
-
-function GF.PosItems()
-    local items = {}
-    for _, p in ipairs(GF.HOT_POSITIONS) do items[#items + 1] = { value = p, text = GF.HOT_POS_TEXT[p] } end
-    return items
-end
+-- Zauber, die der Editor zuerst anbietet (ui/groupdesigner.lua).
+function GF.ClassHots() return GF.CLASS_HOTS[PlayerClass() or ""] or {} end
 
 local function Opt(k) return K.Get(KEY, k) end
 
 -- Aussehen der Buffreihe und eines HoT-Felds - an EINER Stelle, damit der
 -- Baustein nach dem Anlegen nicht gleich noch einmal baut.
 function GF.BuffOpts()
-    local max = Opt("buffMax") or 4
+    local max, grow = Opt("buffMax") or 4, GP.Grow("buffs")
     return { filter = GF.BuffFilter(), exclude = GF.BuffExclude(), max = max, size = Opt("buffSize") or 14, spacing = 1,
-        anchor = "BOTTOMLEFT", growth = "RIGHT", growthV = "UP", perRow = max, timer = Opt("auraTime"), small = true }
+        anchor = "BOTTOM" .. (grow == "LEFT" and "RIGHT" or "LEFT"), growth = grow, growthV = "UP", perRow = max,
+        timer = Opt("auraTime"), small = true }
 end
-function GF.HotOpts(id)
-    return { filter = GF.HotFilter(id), max = 1, size = Opt("hotSize") or 14, spacing = 0, anchor = "TOPLEFT",
+-- field: "hot3" - eigene Groesse des Felds; ohne die gemeinsame.
+function GF.HotOpts(id, field)
+    return { filter = GF.HotFilter(id), max = 1, size = field and GP.Size(field) or Opt("hotSize") or 14, spacing = 0, anchor = "TOPLEFT",
         growth = "RIGHT", growthV = "DOWN", perRow = 1, spells = GF.RankSet(id), timer = Opt("auraTime"), small = true }
 end
 
@@ -532,20 +521,23 @@ function Btn:Layout(w, h)
     c.heal:SetStatusBarColor(hc[1], hc[2], hc[3], hc[4])
     c.absorb:SetStatusBarColor(ac[1], ac[2], ac[3], ac[4])
 
-    local size = Opt("debuffSize")
+    -- Symbole: WO sie sitzen, steht an einer Stelle (ui/groupplace.lua).
+    local preview = _G.rawget(self, "_wcPreview")   -- Editor: er zeichnet sie selbst
+    local grow = GP.Grow("debuffs")
     c.debuffs:ApplyLayout({ filter = Opt("onlyDispellable") and "HARMFUL|RAID" or "HARMFUL",
-        max = Opt("debuffMax"), size = size, spacing = 1, anchor = "BOTTOMRIGHT",
-        growth = "LEFT", growthV = "UP", perRow = Opt("debuffMax") })
-    c.debuffs:ClearAllPoints()
-    c.debuffs:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -2, ph + 3)
-    c.debuffs:SetShown(Opt("debuffs"))
+        max = Opt("debuffMax"), size = Opt("debuffSize"), spacing = 1,
+        anchor = "BOTTOM" .. (grow == "LEFT" and "RIGHT" or "LEFT"),
+        growth = grow, growthV = "UP", perRow = Opt("debuffMax") })
+    GP.Anchor(c.debuffs, c, "debuffs", w, h)
+    c.debuffs:SetShown(Opt("debuffs") and not preview)
     -- HoT-Felder: angelegt beim ersten Bedarf, je Feld ein Container.
     c.wcHots = _G.rawget(c, "wcHots") or {}
-    for i = 1, 4 do
-        local id = Opt("hots") and GF.HotSpell(i) or nil
+    for i = 1, GP.HOTS do
+        local field = GP.IDS[i]
+        local id = Opt("hots") and not preview and GF.HotSpell(i) or nil
         local o = c.wcHots[i]
         if id then
-            local opts = GF.HotOpts(id)
+            local opts = GF.HotOpts(id, field)
             if not o then
                 o = WeintCodex.UIAuras.Create(c.hotHost, opts)
                 c.wcHots[i] = o
@@ -553,11 +545,7 @@ function Btn:Layout(w, h)
             else
                 o:ApplyLayout(opts)
             end
-            local pos = Opt("hot" .. i .. "Pos") or "CENTER"
-            local inset = pos:find("LEFT") and 2 or (pos:find("RIGHT") and -2 or 0)
-            local dy = pos:find("TOP") and -2 or (pos:find("BOTTOM") and (ph + 3) or 0)
-            o:ClearAllPoints()
-            o:SetPoint(pos, c, pos, inset, dy)
+            GP.Anchor(o, c, field, w, h)
             o:SetShown(true)
         elseif o then
             o:SetShown(false)
@@ -567,9 +555,50 @@ function Btn:Layout(w, h)
 
     if c.buffs then
         c.buffs:ApplyLayout(GF.BuffOpts())
-        c.buffs:ClearAllPoints()
-        c.buffs:SetPoint("BOTTOMLEFT", c, "BOTTOMLEFT", 2, ph + 3)
-        c.buffs:SetShown(Opt("buffs"))
+        GP.Anchor(c.buffs, c, "buffs", w, h)
+        c.buffs:SetShown(Opt("buffs") and not preview)
+    end
+    self:PlaceBadges(w, h)
+end
+
+-- Rolle, Krone und Markierung. _nameR/_nameL: wie weit der Name nach rechts
+-- rueckt, solange das Symbol gezeigt wird; nil = es steht woanders.
+local function NameShift(id, w, h)
+    local left, top, bw, bh, _, own = GP.Rect(id, w, h)
+    if not own then return true end
+    return top < 14 and top + bh > 4 and left < 20 and left + bw + 2 or nil
+end
+function Btn:PlaceBadges(w, h)
+    local c = self._wc
+    c.role:SetSquare(GP.Size("role"))
+    local x, y = GP.Rect("role", w, h)
+    c.role:ClearAllPoints()
+    c.role:SetPoint("TOPLEFT", c, "TOPLEFT", x, -y)
+    c.leader:SetSquare(GP.Size("leader"))
+    c._leadX, c._leadY = nil, nil
+    if GP.At("leader") then c._leadX, c._leadY = GP.Rect("leader", w, h) end
+    c._roleOwn = GP.At("role") and true or false
+    c._nameR, c._nameL = NameShift("role", w, h), NameShift("leader", w, h)
+    c._markOff = not Opt("raidMark")
+    c.raid._raidSize = GP.Size("mark")
+    x, y = GP.Rect("mark", w, h)
+    c.raid:ClearAllPoints()
+    if GP.At("mark") then c.raid:SetPoint("TOPLEFT", c, "TOPLEFT", x, -y) else c.raid:SetPoint("CENTER", c, "CENTER", 0, 0) end
+    if c._markOff then c.raid:Hide() end
+    self:PlaceLeader()
+    self:PlaceName()
+end
+
+-- Krone: eigener Platz, sonst hinter der Rolle, wenn die gerade da steht.
+function Btn:PlaceLeader()
+    local c = self._wc
+    c.leader:ClearAllPoints()
+    if _G.rawget(c, "_leadX") then
+        c.leader:SetPoint("TOPLEFT", c, "TOPLEFT", c._leadX, -c._leadY)
+    elseif c.role:IsShown() and not _G.rawget(c, "_roleOwn") then
+        c.leader:SetPoint("LEFT", c.role, "RIGHT", 1, 0)
+    else
+        c.leader:SetPoint("TOPLEFT", c, "TOPLEFT", 3, -3)
     end
 end
 
@@ -609,7 +638,7 @@ function Btn:Refresh()
     self:UpdateRole()
     self:UpdateReady()
 
-    K.ShowRaidIcon(c.raid, unit)
+    if not _G.rawget(c, "_markOff") then K.ShowRaidIcon(c.raid, unit) end
     self:UpdateThreat()
     self:UpdateTarget()
 end
@@ -618,8 +647,13 @@ end
 function Btn:PlaceName()
     local c = self._wc
     local x = 4
-    if c.role:IsShown() then x = x + 16 end
-    if c.leader:IsShown() then x = x + 16 end
+    for i = 1, 2 do
+        local f, by = c.role, _G.rawget(c, "_nameR")
+        if i == 2 then f, by = c.leader, _G.rawget(c, "_nameL") end
+        if by and f:IsShown() then
+            if by == true then x = x + f:GetSquare() + 1 else x = math.max(x, by) end
+        end
+    end
     c.name:ClearAllPoints()
     c.name:SetPoint("TOPLEFT", c, "TOPLEFT", x, -4)
     c.name:SetWidth(math.max(16, (self._wcW or 100) - x - (self._wcSW or 30) - 6))
@@ -667,12 +701,7 @@ function Btn:UpdateRole()
         c.role:Hide()
     end
     local lead = unit and Opt("leaderIcon") and K.Bool(_G.UnitIsGroupLeader and _G.UnitIsGroupLeader(unit), false)
-    c.leader:ClearAllPoints()
-    if r then
-        c.leader:SetPoint("LEFT", c.role, "RIGHT", 1, 0)
-    else
-        c.leader:SetPoint("TOPLEFT", c, "TOPLEFT", 3, -3)
-    end
+    self:PlaceLeader()
     c.leader:SetShown(lead and true or false)
     self:PlaceName()
 end
@@ -756,6 +785,16 @@ local function Badge(parent)
     f.icon = f:CreateTexture(nil, "ARTWORK")
     f.icon:SetSize(BADGE_ICON, BADGE_ICON)
     f.icon:SetPoint("CENTER", f, "CENTER", 0, 0)
+    -- Kantenlaenge aendern (Editor, 1.1.43.0).
+    f._sq = BADGE
+    function f:GetSquare() return self._sq end
+    function f:SetSquare(px)
+        if self._sq == px then return end
+        self._sq = px
+        self:SetSize(px, px)
+        self.icon:SetSize(px - BADGE + BADGE_ICON, px - BADGE + BADGE_ICON)
+        self.outline:SetSize(px - BADGE + BADGE_ICON + 3, px - BADGE + BADGE_ICON + 3)
+    end
     function f:SetTexture(t) self.icon:SetTexture(t) self.outline:SetTexture(t) self.outline:SetVertexColor(0, 0, 0, 0.95) end
     function f:SetVertexColor(r, g, b, a) self.icon:SetVertexColor(r, g, b, a) end
     f:Hide()
@@ -904,7 +943,8 @@ local function Style(b)
         GF.ForgetTip()
         if _G.UnitFrame_OnLeave then _G.UnitFrame_OnLeave(self) else GameTooltip:Hide() end
     end)
-    allButtons[#allButtons + 1] = b
+    -- Der Rahmen im Editor ist keiner der Gruppe (keine Klicks, kein Takt).
+    if not _G.rawget(b, "_wcPreview") then allButtons[#allButtons + 1] = b end
 end
 
 GF._Style = Style   -- fuer den Prueflauf: einen Knopf einrichten wie der Kopfrahmen
@@ -944,7 +984,7 @@ function GF.TipBuffs(self)
         tipCount, open = WeintCodex.UIAuras.ReadTimed(unit, GF.BuffFilter(), GF.NOISE, GF.TIP_MAX, tipNames, tipEnds)
         -- Was ein Feld von jedem zeigt, nennt auch der Tooltip von jedem.
         if open and GF.BuffFilter() ~= "HELPFUL" and Opt("hots") then
-            for i = 1, 4 do
+            for i = 1, GP.HOTS do
                 local id = GF.HotSpell(i)
                 if id and GF.FROM_ANYONE[id] then
                     tipCount = WeintCodex.UIAuras.ReadTimed(unit, "HELPFUL", GF.NOISE, GF.TIP_MAX,
@@ -1341,32 +1381,73 @@ local function TestButton(i)
     return b
 end
 
--- Ein Beispielbuff mit Restzeit an seinem Platz (HoT-Feld 1, sonst die
--- Buffreihe) - der Behaelter des Spiels zeigt ohne echte Aura nichts.
-GF.TEST_LEFT = { 1440, 3480, 240, 45, 900 }
+-- Beispiele an ihrem Platz - der Behaelter des Spiels zeigt ohne echte Aura
+-- nichts. i = nil: keine (tot).
+GF.TEST_AURAS = { "hot1", "hot2", "hot3", "hot4", "hot5", "hot6", "hot7", "hot8", "buffs", "debuffs" }
 function GF.TestIcon(b, i)
     local c = b._wc
-    local f = _G.rawget(c, "wcSample")
-    if f then f:Hide() end
-    local id = Opt("hots") and GF.HotSpell(1) or nil
-    if not i or not (id or Opt("buffs")) then return end
-    local size = (id and Opt("hotSize") or Opt("buffSize")) or 14
-    if not f or f._size ~= size then
-        f = CreateFrame("Frame", nil, c.hotHost)
-        f:SetSize(size, size)
-        f._size = size
-        f.icon, f.cd, f.count, f.dur = WeintCodex.UIAuras.StyleIcon(f, size, { timer = true, small = true })
-        c.wcSample = f
+    c.wcSample = _G.rawget(c, "wcSample") or {}
+    local w, h = b:GetWidth(), b:GetHeight()
+    for _, id in ipairs(GF.TEST_AURAS) do
+        local f = c.wcSample[id]
+        if i and GP.Active(id) then
+            if not f then
+                f = CreateFrame("Frame", nil, c.hotHost)
+                f:EnableMouse(false)
+                c.wcSample[id] = f
+            end
+            local left, top, _, _, grow = GP.Rect(id, w, h)
+            GP.Draw(f, id, nil, i - 1, grow)
+            f:ClearAllPoints()
+            f:SetPoint("TOPLEFT", c, "TOPLEFT", left, -top)
+            f:Show()
+        elseif f then
+            f:Hide()
+        end
     end
-    local tex = id and _G.C_Spell and _G.C_Spell.GetSpellTexture and K.Plain(_G.C_Spell.GetSpellTexture(id))
-    f.icon:SetTexture(tex or 135932)   -- Arkane Intelligenz
-    f.dur:SetText(WeintCodex.UIAuras.FormatRemaining(GF.TEST_LEFT[(i - 1) % #GF.TEST_LEFT + 1]))
-    f.dur:SetShown(Opt("auraTime") and true or false)
-    f:ClearAllPoints()
-    local pos = id and Opt("hot1Pos") or "BOTTOMLEFT"
-    f:SetPoint(pos, c, pos, pos:find("LEFT") and 2 or (pos:find("RIGHT") and -2 or 0),
-        pos:find("TOP") and -2 or (pos:find("BOTTOM") and 6 or 0))
-    f:Show()
+end
+
+-- Ein Rahmen fuer den Editor: gebaut wie jeder andere, ohne Einheit. Die
+-- Symbole zeichnet der Editor selbst (man fasst sie an).
+function GF.PreviewButton(parent)
+    local b = CreateFrame("Button", nil, parent)
+    b._wcTest, b._wcPreview = true, true
+    Style(b)
+    b:EnableMouse(false)
+    local c = b._wc
+    c.role:SetAlpha(0)
+    c.leader:SetAlpha(0)
+    return b
+end
+function GF.PreviewPaint(b, kind)
+    local w, h = Opt(kind .. "Width"), Opt(kind .. "Height")
+    local c = b._wc
+    b:SetSize(w, h)
+    b:Layout(w, h)
+    c.role:SetShown(Opt("roleIcon") and true or false)
+    c.leader:SetShown(Opt("leaderIcon") and true or false)
+    b:PlaceName()
+    c.health:SetMinMaxValues(0, 1)
+    c.health:SetValue(0.72)
+    local class = PlayerClass()
+    local cc = class and _G.RAID_CLASS_COLORS and _G.RAID_CLASS_COLORS[class]
+    if Opt("classColor") and cc then
+        GF.Paint(c, cc.r, cc.g, cc.b)
+    else
+        local hc = K.GetColor(KEY, "healthColor")
+        GF.Paint(c, hc.r, hc.g, hc.b)
+    end
+    c.power:SetMinMaxValues(0, 1)
+    c.power:SetValue(0.6)
+    local pc = _G.PowerBarColor and _G.PowerBarColor.MANA
+    if type(pc) == "table" and pc.r then K.PaintBar(c.power, pc.r, pc.g, pc.b) end
+    local name = _G.UnitName and K.Plain((_G.UnitName("player")))
+    c.name:SetText(type(name) == "string" and name or "Liora")
+    c.status:SetText(Opt("statusText") == "percent" and "72%" or "")
+    c.targetRing:SetShown(false)
+    c.aggro:SetShown(false)
+    b:Show()
+    return w, h
 end
 
 -- n (1.0.6.20, /wcui gruppentest 5|10|20|40): so viele Beispielspieler,
@@ -1435,8 +1516,7 @@ function GF.ShowTest(on, n)
             c.role:SetVertexColor(col[1], col[2], col[3], 1)
         end
         c.role:SetShown(r and true or false)
-        c.leader:ClearAllPoints()
-        if r then c.leader:SetPoint("LEFT", c.role, "RIGHT", 1, 0) else c.leader:SetPoint("TOPLEFT", c, "TOPLEFT", 3, -3) end
+        b:PlaceLeader()
         c.leader:SetShown((t.leader and Opt("leaderIcon")) and true or false)
         b:PlaceName()
         c.targetRing:SetShown(i == 2 and Opt("targetRing") and true or false)
@@ -1627,7 +1707,21 @@ function GF.ApplyGameOrientation(key)
     return ok
 end
 
+-- Nach mehreren Aenderungen auf einmal (GP.Batch): alle Rahmen neu, dazu
+-- die Beispielgruppe, falls sie gerade steht.
+function GF.Changed()
+    K.AfterCombat(function()
+        for kind in pairs(anchors) do Configure(kind) end
+    end)
+    if GF.TestShown() then GF.ShowTest(true) end
+end
+function GF.TestShown()
+    for _, b in pairs(testButtons) do if b:IsShown() then return true end end
+    return false
+end
+
 local function OnSetting(key)
+    if GF.hold then return end
     -- Krone an den Rahmen des Spiels (ui/gamegroup.lua) sofort.
     local GG = WeintCodex.UIGameGroup
     if (key == "leaderIcon" or key == "*") and GG and GG.UpdateLeaders then GG.UpdateLeaders() end
@@ -1743,16 +1837,8 @@ K.Register({
                   { type = "toggle", label = "Bereitschaftscheck", key = "readyCheck",
                     description = "Haken, Kreuz oder „?“ in der Mitte; das Ergebnis bleibt ein paar Sekunden stehen." })
         end },
-        { key = "hots", label = "HoTs & Bannen", build = function(B)
-            local off = function() return not K.Get(KEY, "hots") end
-            B:Section("HoT-Felder", "Bis zu vier eigene Zauber je Rahmen, jeder an seinem Platz – das Spiel zeigt sie, solange sie liegen, auch im Kampf. Alle Ränge und die Gruppenfassung zählen. Intelligenz, Seelenstärke, Willen, Schattenschutz und Mal der Wildnis von jedem, alles andere nur von dir.")
-            B:Row({ type = "toggle", label = "HoT-Felder anzeigen", key = "hots",
-                    description = "Die Restzeit darauf schaltest du bei den Buffs ein und aus („Restzeit auf Buffs“)." },
-                  { type = "slider", label = "Größe", key = "hotSize", min = 8, max = 28, step = 1, format = px, disabled = off })
-            for i = 1, 4 do
-                B:Row({ type = "dropdown", label = "Feld " .. i, key = "hot" .. i, items = GF.HotItems(i), disabled = off },
-                      { type = "dropdown", label = "Platz", key = "hot" .. i .. "Pos", items = GF.PosItems(), disabled = off })
-            end
+        { key = "symbole", label = "Symbole", build = function(B) WeintCodex.UIGroupDesigner.BuildPage(B) end },
+        { key = "hots", label = "Bannen", build = function(B)
             B:Section("Bannen")
             B:Row({ type = "toggle", label = "Farbiger Ring bei bannbaren Debuffs", key = "dispelRing", reload = true,
                     description = "Liegt auf jemandem, was du bannen kannst, bekommt sein Rahmen einen Ring in der Farbe der Art: Magie blau, Fluch lila, Krankheit braun, Gift grün. Auch im Kampf." },
@@ -1763,7 +1849,6 @@ K.Register({
                     description = "Färbt bei jedem Debuff mit Art – auch wenn deine Klasse ihn nicht entfernen kann." },
                   { type = "slider", label = "Deckkraft der Fläche", key = "dispelFillAlpha", min = 15, max = 80, step = 5, reload = true,
                     format = function(v) return string.format("%d %%", v) end, disabled = fillOff })
-            B:Note("Vorschläge je Klasse sind Zauber aus Classic; kennt das Spiel einen nicht, steht dort „Zauber“ mit Nummer. Mit Rechtsklick-Zaubern auf die Rahmen: Komfort → Klickzauber.")
         end },
         { key = "gruppe", label = "Gruppe", build = function(B)
             local off = function() return not K.Get(KEY, "partyEnabled") end
