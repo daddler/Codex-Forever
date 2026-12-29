@@ -475,23 +475,17 @@ Nach dem Verhalten von Profession Master („All Rights Reserved“, kein Code).
 Umschalter unter dem Kopf der Seite „Berufe“ (die Spalte links ist voll):
 Rezepte · Gilde · Planer · Merkliste · Abklingzeiten.
 
-- **Berufslink im Chat** (1.1.41.2, `PT.OnTradeLink`): dass ein Klick auf
-  `[Verzauberkunst]` nichts öffnet, ist ein Fehler des Spiels (Fehlerforum
-  von Forever: auch ohne Addons, zeitweise, an keinen Kanal gebunden; laut
-  Blizzard in Untersuchung – gelesen über die Suche, nicht auf der Seite
-  selbst). Nach dem Klick: 0,6 s auf das Spiel warten; Gildenmitglied
-  (`PT.GuildMember`, GUID gegen `C_Club`) → `PT.AskGame`
-  (`C_GuildInfo.QueryGuildMemberRecipes`, Abfrage des Spiels, keine
-  Addon-Nachricht; **ob Forever antwortet, ist nicht gemessen** –
-  `/wcui prüfen` sagt es nach einem Klick; beim ersten Versuch am
-  29.12.2026 kam nichts – nach einem Schweigen fragt es je Sitzung nicht
-  noch einmal); dann geteilte Rezepte; sonst `PT.DrawAll`: alle Rezepte des
-  Berufs zum Nachschlagen. **Die Fertigkeit der Gildenliste
-  (`profession1Rank`) ist unbrauchbar:** 1 bei jemandem mit 300 (gemessen,
-  1.1.41.2 baute darauf). Sie steht nur im Bericht.
-  **Wann der Link geht:** beobachtet mit WeintCodex im Handelschannel (Bild
-  vom 29.12.2026), also stört das Addon ihn nicht; laut Forum nur bei
-  gleicher Channelnummer, also wohl auf demselben Server – nicht bewiesen.
+- **Berufslink im Chat** (1.1.41.4, `PT.OnTradeLink`): ein Fehler des
+  Spiels. Berufslinks gehen nur zwischen Charakteren mit derselben internen
+  Serverkennung, der Zahl in der GUID (`Player-<Kennung>-…`) – im EU-Forum
+  von Forever mit fünf Spielern in einer Gruppe geprüft (gelesen über die
+  Suche), passend zu zwei Bildern vom 29.12.2026. Die Nummer im
+  Handelschannel folgt derselben Zuteilung; Stadt, Gruppe und Layer ändern
+  nichts. `PT.SameHome` vergleicht die Kennungen, die Meldung nennt den
+  Grund. Geöffnet wird nur, was bekannt ist (geteilt oder gemerkt). In
+  1.1.41.2/.3 versucht und wieder ausgebaut: Fertigkeit der Gildenliste
+  (`profession1Rank` nannte 1 statt 300), Abfrage
+  `C_GuildInfo.QueryGuildMemberRecipes` (keine Antwort), Liste aller Rezepte.
 - **Fremde Berufsbücher** (1.1.41.3): `PRO.Foreign` fragt das Spiel, ob das
   Fenster den eigenen Beruf zeigt; wenn nicht, liest `PRO.Scan` nichts in
   den eigenen Bestand. `PT.ReadForeign` merkt das Buch von

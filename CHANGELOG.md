@@ -9,6 +9,12 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.41.4] – 2026-12-29
+### Behoben
+- Zwei Spieler nebeneinander in einer Gruppe, der Berufslink geht trotzdem nicht: der Rat aus 1.1.41.3 (dieselbe Stadt) war falsch. Berufslinks gehen nur zwischen Charakteren mit derselben internen Serverkennung (Zahl in der GUID; im EU-Forum von Forever mit fünf Spielern geprüft). WeintCodex vergleicht sie (`PT.SameHome`) und nennt den Grund.
+### Entfernt
+- Die Liste aller Rezepte nach einem Berufslink: sie sagte nichts über die Person. Es öffnet sich nur noch ein Buch, dessen Rezepte bekannt sind. Ebenso die Abfrage der Gildenliste (keine Antwort des Spiels) und deren Fertigkeit im Bericht.
+
 ## [1.1.41.3] – 2026-12-29
 ### Hinzugefügt
 - Geht das Berufsbuch eines Gildenmitglieds einmal auf, merkt sich WeintCodex dessen Rezepte (`PT.ReadForeign`, Eintrag mit `link = true` in `guildProfs`, nichts wird gesendet). Danach hilft es auch, wenn der Link nicht aufgeht, und in „Wer es kann“, Suche und Tooltip.

@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.41.4",
+        date    = "29.12.2026",
+        notes   = {
+            "|cff7C6CFFWarum ein Berufslink nicht aufgeht|r: Das Spiel öffnet ihn nur, wenn ihr beide im Hintergrund zum selben Server gehört. Ist das nicht so, sagt WeintCodex es dir sofort. Ein Treffen in derselben Stadt hilft leider nicht.",
+            "|cff7C6CFFKeine Rezeptliste auf Verdacht|r: Nach einem Klick auf einen Berufslink öffnet sich nur noch ein Buch, dessen Rezepte wirklich bekannt sind.",
+        },
+    },
+    {
         version = "1.1.41.3",
         date    = "29.12.2026",
         notes   = {

@@ -36300,89 +36300,66 @@ do
         rec = PT.OnTradeLink("trade:Player-1-0DEF:7411:333", "[Verzauberkunst]")
         G.print, G.GetPlayerInfoByGUID, G.C_Timer = op, gp, ct
         assert(rec.found == false and PT.book == nil, "Unbekannter geoeffnet")
-        assert(printed:find("nicht geöffnet", 1, true) and printed:find("demselben Server", 1, true), "Meldung unbekannt: " .. tostring(printed))
+        assert(printed:find("diesen Berufslink nicht", 1, true) and printed:find("Fremdi", 1, true), "Meldung unbekannt: " .. tostring(printed))
         g.Laramos = keep
         PT.book, PRO.view = nil, nil
     end)
     Check(ok, "Berufslink: Besitzer mit Nachnamen gefunden, Rezeptbuch offen" .. (ok and "" or (": " .. tostring(err))))
 end
 
--- 1.1.41.2: Besitzer ohne WeintCodex, aber in der Gilde: erst das Spiel
--- fragen, dann das Rezeptbuch nach der Fertigkeit aus der Gildenliste.
+-- 1.1.41.4: Berufslinks gehen nur bei gleicher Serverkennung (GUID). Der
+-- Grund wird genannt, und es oeffnet sich nichts mit Annahmen.
 do
     local G, PT, PRO = _G, WeintCodex.ProfTools, WeintCodex.Professions
-    local gp, ct, cl, gi, op, sh, gt, gch = G.GetPlayerInfoByGUID, G.C_Timer, G.C_Club, G.C_GuildInfo, G.print, PT.GameTradeShown, G.GetTime, G.GetChannelList
+    local gp, ct, op, sh, gt, ug = G.GetPlayerInfoByGUID, G.C_Timer, G.print, PT.GameTradeShown, G.GetTime, G.UnitGUID
     local ok, err = pcall(function()
-        local key = PRO.KeyByName("Verzauberkunst")
-        local guid = "Player-1-0AAA"
         G.GetPlayerInfoByGUID = function() return "Magier", "MAGE", "Mensch", "Human", 2, "Ohnecodex Sturmfels", "" end
-        local printed, asked, timers
+        G.UnitGUID = function() return "Player-6855-0AAA" end
+        local printed, timers
         G.print = function(m) printed = m end
         local clock = 100
         G.GetTime = function() return clock end
         G.C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
-        local member = { guid = guid, name = "Ohnecodex", profession1ID = 197, profession1Rank = 40, profession1Name = "Schneiderei",
-                         profession2ID = 333, profession2Rank = 1, profession2Name = "Verzauberkunst", zone = "Orgrimmar" }
-        G.GetChannelList = function() return 1, "Allgemein - Orgrimmar", false, 2, "Handel - Deutsch 31", false end
-        G.C_Club = { GetGuildClubId = function() return "7" end, GetClubMembers = function() return { 1, 2 } end,
-                     GetMemberInfo = function(_, id) return id == 2 and member or { guid = "Player-1-0BBB" } end }
-        G.C_GuildInfo = { QueryGuildMemberRecipes = function(g, line) asked = { g, line } end }
         local open
         PT.GameTradeShown = function() return open end
         local function Run() while #timers > 0 do table.remove(timers, 1)() end end
-        local function Click()
-            printed, asked, timers, PT.book, PRO.view = nil, nil, {}, nil, nil
-            return PT.OnTradeLink("trade:" .. guid .. ":7411:333", "[Verzauberkunst]")
+        local function Click(guid)
+            printed, timers, PT.book, PRO.view = nil, {}, nil, nil
+            local rec = PT.OnTradeLink("trade:" .. guid .. ":7411:333", "[Verzauberkunst]")
+            Run()
+            return rec
         end
-        local rec = Click()
-        Run()
-        assert(asked and asked[1] == guid and asked[2] == 333, "Spiel nicht nach den Rezepten gefragt")
-        -- 1.1.41.3: die Gildenliste nannte 1 statt 300 - sie siebt nichts aus.
-        assert(rec.rank == 1 and PT.book and PT.book.all and not PT.book.rank and PT.book.name == "Ohnecodex", "Rezeptliste fehlt")
-        assert(printed:find("alle Rezepte", 1, true) and printed:find("Handel - Deutsch 31", 1, true) and printed:find("Orgrimmar", 1, true) and not printed:find("Verzauberkunst 1", 1, true), "Meldung: " .. tostring(printed))
-        local tr, re = PT.AllList(PT.book, "")
-        assert(#tr + #re == #PRO.Recipes(key) and #tr > 5 and #re > 5, "Rezepte fehlen: " .. #tr .. "/" .. #re)
-        local high
-        for _, l in ipairs({ tr, re }) do for _, x in ipairs(l) do if (x.lvl or 0) >= 290 then high = true end end end
-        assert(high, "hohe Verzauberungen fehlen")
-        PT.lastBook = nil
-        PT.Draw("gilde")
-        assert(PT.lastBook and PT.lastBook.all and PT.lastBook.rows == #tr + #re, "Rezeptliste nicht gezeichnet")
-        assert(PT.rankCount.one == 1 and PT.rankCount.more == 1 and PT.rankCount.top == 40, "Gildenliste falsch gezaehlt")
-        -- "Berufe" steht schon offen (Rezepte): der Klick zeigt trotzdem das Buch.
+        local rec = Click("Player-6949-0BBB")
+        assert(rec.same == false and printed:find("6949 statt 6855", 1, true), "Grund fehlt: " .. tostring(printed))
+        assert(PT.book == nil and PRO.view == nil, "Seite ohne Wissen geöffnet")
+        rec = Click("Player-6855-0CCC")
+        assert(rec.same == true and not printed:find("anderen Server", 1, true) and printed:find("nicht geöffnet", 1, true), "gleiche Kennung: " .. tostring(printed))
+        G.UnitGUID = function() return nil end
+        rec = Click("Player-6949-0BBB")
+        assert(rec.same == nil and not printed:find("anderen Server", 1, true), "Grund ohne eigene Kennung behauptet")
+        open = "ProfessionsFrame"
+        -- war schon vorher offen: keine Antwort
+        clock, PT.tradeShowAt = 200, 150
+        rec = Click("Player-6855-0CCC")
+        assert(rec.game == "nichts geöffnet", "offenes eigenes Fenster als Antwort gezaehlt")
+        PT.tradeShowAt = 200
+        rec = Click("Player-6855-0CCC")
+        assert(rec.game == "ProfessionsFrame" and printed == nil, "trotz Antwort gemeldet")
+        assert(#PT.LinkLines() >= 1, "Bericht leer")
+        -- "Berufe" steht schon offen (Rezepte): das Buch erscheint trotzdem.
+        local key = PRO.KeyByName("Verzauberkunst")
+        local g = PT.Guild()
+        g.Buchtest = { [key] = { rank = 300, known = { [PRO.Recipes(key)[1].spell] = true }, at = 1 } }
         WeintCodex.Navigation.GoToTab("berufe")
         PRO.view, PT.book, PT.lastBook = nil, nil, nil
         PRO.Show()
-        PT.OpenBookPage({ name = "Ohnecodex", key = key, all = true })
-        assert(PT.lastBook and PT.lastBook.all and PRO.view == "gilde", "Buch fehlt, wenn Berufe schon offen ist")
-        -- Einmal ohne Antwort: beim naechsten Klick wird nicht mehr gewartet.
-        assert(PT.askSilent, "Schweigen nicht gemerkt")
-        rec = Click()
-        Run()
-        assert(asked == nil and PT.book and PT.book.all, "noch einmal gefragt")
-        PT.askSilent = nil
-        -- Das Spiel antwortet auf die Abfrage: nichts gemeldet, kein Buch.
-        rec = Click()
-        table.remove(timers, 1)()
-        open = "ProfessionsFrame"
-        Run()
-        assert(printed == nil and PT.book == nil and rec.game:find("Gildenliste", 1, true), "trotz Antwort gemeldet")
-        -- Das eigene Berufsfenster war schon offen: das ist keine Antwort.
-        clock, PT.tradeShowAt = 200, 150
-        rec = Click()
-        Run()
-        assert(rec.game == "nichts geöffnet" and PT.book, "offenes eigenes Fenster als Antwort gezaehlt")
-        -- Kein Gildenmitglied: weder Abfrage noch erfundene Fertigkeit.
-        open, member.guid = nil, "Player-1-0CCC"
-        rec = Click()
-        Run()
-        assert(asked == nil and rec.member == false and PT.book == nil and printed:find("demselben Server", 1, true), "Fremder falsch behandelt")
-        assert(PT.MemberRank({ profession1ID = 333 }, key) == nil, "fehlende Fertigkeit erfunden")
-        assert(#PT.LinkLines() >= 1, "Bericht leer")
+        PT.OpenBookPage({ name = "Buchtest", key = key })
+        g.Buchtest = nil
+        assert(PT.lastBook and PT.lastBook.rows == 1 and PRO.view == "gilde", "Buch fehlt, wenn Berufe schon offen ist")
     end)
-    G.GetPlayerInfoByGUID, G.C_Timer, G.C_Club, G.C_GuildInfo, G.print, PT.GameTradeShown, G.GetTime, G.GetChannelList = gp, ct, cl, gi, op, sh, gt, gch
-    PT.book, PRO.view, PT.tradeShowAt, PT.askSilent, PT.rankCount = nil, nil, nil, nil, nil
-    Check(ok, "Berufslink: ohne WeintCodex das Spiel fragen, sonst alle Rezepte" .. (ok and "" or (": " .. tostring(err))))
+    G.GetPlayerInfoByGUID, G.C_Timer, G.print, PT.GameTradeShown, G.GetTime, G.UnitGUID = gp, ct, op, sh, gt, ug
+    PT.book, PRO.view, PT.tradeShowAt = nil, nil, nil
+    Check(ok, "Berufslink: anderer Server erkannt, nichts mit Annahmen" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.1.41.3: das Buch eines anderen ist nie das eigene - und das eines
