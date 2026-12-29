@@ -22,6 +22,17 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.42.0",
+        date    = "29.12.2026",
+        notes   = {
+            "|cff7C6CFFRezeptbücher der ganzen Gilde|r: Unter „Berufe · Gilde“ stehen jetzt auch Mitglieder ohne WeintCodex, mit Fertigkeit und allen gelernten Rezepten. Die Angaben kommen von Blizzard und zeigen den Stand vom letzten Ausloggen.",
+            "|cff7C6CFFBerufslinks öffnen das echte Buch|r: Kann das Spiel einen Link nicht öffnen, zeigt WeintCodex das Rezeptbuch des Spielers. Fremde Spieler schlägst du vorher in der Companion nach.",
+            "|cff7C6CFFDafür brauchst du die Companion|r ab Fassung 1.10.0. Sie holt die Bücher, im Spiel sind sie nach dem nächsten Einloggen oder /reload da.",
+            "|cff7C6CFFGleiche Vornamen|r in der Gilde werden nicht mehr verwechselt: Überall steht der volle Name, wenn er bekannt ist.",
+            "|cff7C6CFFErste Hilfe|r wird jetzt auch mit der Gilde geteilt, bisher kam sie bei anderen nie an.",
+        },
+    },
+    {
         version = "1.1.41.4",
         date    = "29.12.2026",
         notes   = {

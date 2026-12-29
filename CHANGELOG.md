@@ -9,6 +9,16 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.42.0] – 2026-12-29
+### Hinzugefügt
+- Rezeptbücher von Blizzard: `data/companion_guild.lua` (leer ausgeliefert, geschrieben von der Companion ab 1.10.0) trägt die gelernten Rezepte der Gilde und nachgeschlagener Spieler, auch ohne WeintCodex. `modules/guildbooks.lua` führt sie mit den geteilten zusammen: je Beruf gilt der neuere Stand, nichts älter als 30 Tage. Zu sehen unter Berufe · Gilde, in der Suche, „Wer es kann“, „Herstellbar von“ und nach dem Klick auf einen Berufslink. Vertrag: `../Companion-Forever/docs/guild-recipes-bridge.md`.
+- Berufe · Gilde: je Beruf acht Personen, dann „Alle anzeigen“; die Suche nennt je Rezept höchstens acht.
+### Geändert
+- Kennt WeintCodex ein Buch nicht, nennt die Meldung nach einem Berufslink den Weg über die Companion.
+- Gleiche Vornamen: ein Vorname zählt nur, wenn genau ein Mitglied damit den Beruf hat; sonst entscheidet der volle Name.
+### Behoben
+- Erste Hilfe kam beim Teilen mit der Gilde nie an: der Schlüssel `first-aid` fiel wegen des Bindestrichs durch die Prüfung (`PT.Decode`).
+
 ## [1.1.41.4] – 2026-12-29
 ### Behoben
 - Zwei Spieler nebeneinander in einer Gruppe, der Berufslink geht trotzdem nicht: der Rat aus 1.1.41.3 (dieselbe Stadt) war falsch. Berufslinks gehen nur zwischen Charakteren mit derselben internen Serverkennung (Zahl in der GUID; im EU-Forum von Forever mit fünf Spielern geprüft). WeintCodex vergleicht sie (`PT.SameHome`) und nennt den Grund.

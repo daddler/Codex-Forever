@@ -36424,6 +36424,95 @@ do
     Check(ok, "Fremdes Berufsbuch: nie das eigene, das der Gilde gemerkt" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.42.0: Rezeptbuecher von Blizzard (data/companion_guild.lua) neben den
+-- geteilten - neuerer Stand gewinnt, gleiche Vornamen bleiben getrennt.
+do
+    local G, PT, PRO, GB = _G, WeintCodex.ProfTools, WeintCodex.Professions, WeintCodex.GuildBooks
+    local sd = WeintCodex.SavedData
+    local keepG, keepP = sd.guildProfs, sd.professions
+    local gp, ct, op, ug = G.GetPlayerInfoByGUID, G.C_Timer, G.print, G.UnitGUID
+    local ok, err = pcall(function()
+        assert(G.WeintCodex_CompanionGuild == nil and not GB.Active(), "nicht leer ausgeliefert")
+        local ench, alch = PRO.Recipes("enchanting"), PRO.Recipes("alchemy")
+        local a, b, c = ench[1].spell, ench[2].spell, ench[3].spell
+        local now = G.time()
+        local function P(n, at, guild, profs, f) return { n = n, l = 60, c = "PRIEST", at = at, g = guild, f = f, p = profs } end
+        GB.Load({ v = 1, at = now, guild = "Test", people = {
+            P("Laramos Runenstein", now - 100, true, { { "enchanting", 300, 300, a .. " " .. b .. " 99999999" }, { "herbalism", 300, 300, "" } }),
+            P("Laramos Valerius", now - 100, true, { { "alchemy", 150, 150, tostring(alch[1].spell) } }),
+            P("Fremder Held", now - 100, false, { { "enchanting", nil, 300, tostring(c) } }, now),
+            P("Alter Fund", now - 100, false, { { "enchanting", 300, 300, tostring(c) } }, now - 31 * 86400),
+            "kaputt", { n = 5 },
+        } })
+        sd.professions, sd.guildProfs = {}, {}
+        local e, n = GB.Entry("Laramos", "enchanting")
+        assert(n == "Laramos Runenstein" and e.known[a] and #e.extra == 1 and e.extra[1] == 99999999, "Vorname + Beruf nicht eindeutig zugeordnet")
+        assert(select(2, GB.Entry("Laramos", "alchemy")) == "Laramos Valerius", "zweiter Laramos vertauscht")
+        assert(GB.ByName("Alter Fund") == nil, "aelter als 30 Tage gezeigt")
+        assert(GB.Entry("Fremder Held", "enchanting").rank == nil, "unbekannte Fertigkeit erfunden")
+
+        local function Names(spell) local t = {} for _, x in ipairs(PT.Crafters(spell)) do t[#t + 1] = x.name end return table.concat(t, ",") end
+        assert(Names(a) == "Laramos Runenstein", "Herstellbar von: " .. Names(a))
+        assert(Names(c) == "", "Fremder als Gilde gezeigt: " .. Names(c))
+
+        -- geteilt und neuer: gilt, unter dem vollen Namen, nur einmal
+        sd.guildProfs = { Laramos = { enchanting = { rank = 300, known = { [a] = true, [c] = true }, at = now } } }
+        assert(Names(c) == "Laramos Runenstein" and Names(a) == "Laramos Runenstein" and Names(b) == "", "neuerer Stand gewinnt nicht")
+        sd.guildProfs.Laramos.enchanting.at = now - 5000
+        assert(Names(c) == "" and Names(b) == "Laramos Runenstein", "aelterer Stand gewinnt")
+
+        -- Eigener Charakter: sein eigenes Buch, nicht doppelt.
+        sd.professions = { ["Laramos-Test"] = { known = { [a] = true }, scanned = { enchanting = 1 }, skills = {} } }
+        local list = PT.Crafters(a)
+        assert(#list == 1 and list[1].own, "eigener Charakter doppelt")
+        sd.professions = {}
+
+        -- Klick auf den Berufslink: das echte Buch, mit Stand und Quelle.
+        sd.guildProfs = {}
+        G.C_Timer = nil
+        G.UnitGUID = function() return "Player-6855-0AAA" end
+        local printed
+        local function Click(name)
+            printed, PT.book, PT.lastBook, PRO.view = nil, nil, nil, nil
+            G.GetPlayerInfoByGUID = function() return "Priester", "PRIEST", "Mensch", "Human", 2, name, "" end
+            G.print = function(m) printed = m end
+            local rec = PT.OnTradeLink("trade:Player-6949-0BBB:7411:333", "[Verzauberkunst]")
+            G.print = op
+            return rec
+        end
+        assert(Click("Laramos Runenstein").found == "Laramos Runenstein", "Buch nicht gefunden")
+        assert(PT.book and PT.lastBook.rows == 2 and printed:find("Quelle: Blizzard", 1, true), "Buch/Quelle fehlt: " .. tostring(printed))
+        assert(Click("Fremder Held").found == "Fremder Held" and PT.lastBook.rows == 1, "Nachgeschlagener nicht geoeffnet")
+        -- Der dritte Laramos ist keiner von beiden.
+        sd.guildProfs = { Laramos = { enchanting = { rank = 1, known = { [a] = true }, at = now } } }
+        assert(Click("Laramos Sturmfels").found == false and PT.book == nil, "Buch eines anderen gezeigt")
+        assert(printed:find("Laramos Sturmfels in der Companion", 1, true), "Weg fehlt: " .. tostring(printed))
+
+        -- Viele Mitglieder: acht je Beruf, dann „alle anzeigen“; Suche gekuerzt.
+        local many = {}
+        for i = 1, 40 do many[i] = P("Name" .. i .. " Test", now, true, { { "enchanting", 200 + i, 300, tostring(a) } }) end
+        GB.Load({ v = 1, at = now, people = many })
+        sd.guildProfs = {}
+        PT.book, PT.bookQuery, PT.openProf = nil, "", {}
+        PT.Draw("gilde")
+        local hits = PT.GuildSearch(PRO.RecipeName(ench[1]))
+        assert(#hits >= 1 and #hits[1].who == 40 and hits[1].who[1].name < hits[1].who[2].name, "Suche: " .. #hits)
+        PT.bookQuery = PRO.RecipeName(ench[1])
+        PT.Draw("gilde")
+        PT.bookQuery, PT.openProf = "", { enchanting = true }
+        PT.Draw("gilde")
+
+        -- Erste Hilfe hat einen Bindestrich im Schluessel (kam nie an).
+        local fa = PRO.Recipes("first-aid")[1]
+        if fa then assert(PT.Decode(PT.Encode("first-aid", 10, 75, { fa.spell })[1]) == "first-aid", "Erste Hilfe wird verworfen") end
+    end)
+    G.GetPlayerInfoByGUID, G.C_Timer, G.print, G.UnitGUID = gp, ct, op, ug
+    sd.guildProfs, sd.professions = keepG, keepP
+    PT.book, PT.bookQuery, PT.openProf, PRO.view = nil, "", {}, nil
+    GB.Load(nil)
+    Check(ok, "Rezeptbücher von Blizzard: neuerer Stand, gleiche Vornamen, Link öffnet das echte Buch" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.7.48: Flugpunkt-Hinweis gross (1.0.7.47 rief eine fehlende Funktion).
 do
     local ok, err = pcall(function()

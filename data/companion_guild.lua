@@ -1,0 +1,13 @@
+--------------------------------------------------
+-- WeintCodex :: Rezeptbücher von der Companion
+--
+-- DIESE DATEI SCHREIBT DIE COMPANION. Im Auslieferungsstand ist sie leer.
+-- Wie data/companion_live.lua: WoW führt sie bei jedem /reload neu aus
+-- und schreibt sie nie zurück.
+--
+-- Steht hier eine Tabelle WeintCodex_CompanionGuild, enthält sie die
+-- gelernten Rezepte der Gilde und nachgeschlagener Spieler, wie Blizzards
+-- Web-Schnittstelle sie nennt - auch von Spielern ohne WeintCodex. Gelesen
+-- in modules/guildbooks.lua. Vertrag:
+-- ../Companion-Forever/docs/guild-recipes-bridge.md.
+--------------------------------------------------

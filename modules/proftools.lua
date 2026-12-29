@@ -189,7 +189,7 @@ end
 -- Eine empfangene Zeile pruefen. Gibt prof, rank, max, part, parts, ids zurueck - oder nil.
 function PT.Decode(text)
     if type(text) ~= "string" or #text > 255 then return nil end
-    local prof, rank, max, part, parts, list = text:match("^D|(%a+)|(%d+)|(%d+)|(%d+)|(%d+)|([%w,]*)$")
+    local prof, rank, max, part, parts, list = text:match("^D|([%a%-]+)|(%d+)|(%d+)|(%d+)|(%d+)|([%w,]*)$")
     if not (prof and PRO.byKey[prof]) then return nil end
     rank, max, part, parts = tonumber(rank), tonumber(max), tonumber(part), tonumber(parts)
     if rank > 1000 or max > 1000 or part < 1 or parts < 1 or part > parts or parts > 40 then return nil end
@@ -305,6 +305,16 @@ function PT.Prune()
     end
 end
 
+-- Eigene Charaktere, deren Buch WeintCodex selbst gelesen hat: { Name = true }.
+function PT.OwnScanned(key)
+    local out = {}
+    local sd = SD()
+    for char, m in pairs(sd and sd.professions or {}) do
+        if type(m) == "table" and m.scanned and m.scanned[key] then out[char:match("^([^-]+)") or char] = true end
+    end
+    return out
+end
+
 -- Wer ein Rezept kann: eigene Charaktere (aus dem Berufsfenster gemerkt) und
 -- die Gilde. Liste von { name, own }.
 function PT.Crafters(spell)
@@ -316,10 +326,11 @@ function PT.Crafters(spell)
             out[#out + 1] = { name = (char:match("^([^-]+)") or char), own = true, me = char == me }
         end
     end
-    for name, profs in pairs(PT.Guild() or {}) do
-        for _, e in pairs(profs) do
-            if e.known and e.known[spell] then out[#out + 1] = { name = name } break end
-        end
+    local r = PT.RecipeBySpell(spell)
+    if r then
+        WeintCodex.GuildBooks.Each(r.key, function(name, e)
+            if e.known and e.known[spell] then out[#out + 1] = { name = name } end
+        end, PT.OwnScanned(r.key))
     end
     table.sort(out, function(a, b)
         if (a.own or false) ~= (b.own or false) then return a.own and true or false end
@@ -1562,9 +1573,8 @@ function PT.BookKnown(b)
         local m = sd and sd.professions and sd.professions[b.char]
         return m and m.known
     end
-    local e = (PT.Guild() or {})[b.name]
-    e = e and e[b.key]
-    return e and e.known
+    local e = WeintCodex.GuildBooks.Entry(b.name, b.key)
+    return e and e.known, e
 end
 
 -- Rezepte der Person, nach Fertigkeit, gefiltert nach der Suche.
@@ -1638,7 +1648,7 @@ function PT.DrawBook(body, w)
     SearchBox(f):Show()
     local list = PT.BookList(b, PT.bookQuery)
     local y = 0
-    local known = PT.BookKnown(b)
+    local known, entry = PT.BookKnown(b)
     if not known then
         return Note(body, y, w, "Von " .. b.name .. " ist für diesen Beruf nichts mehr bekannt.")
     end
@@ -1647,7 +1657,18 @@ function PT.DrawBook(body, w)
     y = Note(body, y, w, (PT.bookQuery ~= "" and (#list .. " Treffer für „" .. PT.bookQuery .. "“") or (#list .. " Rezepte"))
         .. (b.rank and ("  ·  Fertigkeit " .. b.rank .. (b.max and (" / " .. b.max) or "")) or "")
         .. ((b.at and _G.date) and ("  ·  Stand " .. _G.date("%d.%m. %H:%M", b.at)) or "")
-        .. (PT.FromLink(b) and "  ·  aus dem Berufslink gemerkt" or ""))
+        .. (PT.FromLink(b) and "  ·  aus dem Berufslink gemerkt" or "")
+        .. (entry and entry.api and " (letztes Ausloggen)  ·  Quelle: Blizzard" or ""))
+    -- Rezepte, zu denen der Bestand nichts sagt: wenigstens der Name.
+    local extra = {}
+    for _, id in ipairs(entry and entry.extra or {}) do
+        local n = PRO.RecipeName({ spell = id })
+        if n and n ~= PRO.ProfName(b.key) then extra[#extra + 1] = n end
+    end
+    if #extra > 0 and PT.bookQuery == "" then
+        table.sort(extra)
+        y = Note(body, y, w, "Kann außerdem (ohne Einzelheiten): " .. table.concat(extra, ", "))
+    end
     for _, x in ipairs(list) do
         local lvl = x.r.learn or x.r.yellow
         y = Row(body, y, w, x.name, lvl and ("Stufe " .. lvl) or "", { recipe = x.r, onClick = function()
@@ -1663,12 +1684,14 @@ end
 
 -- 1.0.5.40: Suche über alle (eigene Charaktere und Gilde): Rezept -> wer.
 PT.SEARCH_MAX = 60
+PT.WHO_MAX = 8        -- Namen je Rezept in der Suche
+PT.PEOPLE_MAX = 8     -- Personen je Beruf, bevor „alle anzeigen“ kommt
+PT.openProf = {}
 function PT.GuildSearch(query)
     local q = (query or ""):lower()
     local out = {}
     if q == "" then return out end
     local sd = SD()
-    local g = PT.Guild() or {}
     for _, p in ipairs(P and P.PROFS or {}) do
         local who = {}
         for char, m in pairs(sd and sd.professions or {}) do
@@ -1676,10 +1699,13 @@ function PT.GuildSearch(query)
                 who[#who + 1] = { name = char:match("^([^-]+)") or char, known = m.known, char = char, own = true }
             end
         end
-        for name, profs in pairs(g) do
-            local e = profs[p.key]
-            if e and e.known then who[#who + 1] = { name = name, known = e.known, rank = e.rank, max = e.max, at = e.at } end
-        end
+        WeintCodex.GuildBooks.Each(p.key, function(name, e)
+            if e.known then who[#who + 1] = { name = name, known = e.known, rank = e.rank, max = e.max, at = e.at } end
+        end, PT.OwnScanned(p.key))
+        table.sort(who, function(a, b)
+            if (a.own or false) ~= (b.own or false) then return a.own and true or false end
+            return a.name < b.name
+        end)
         if #who > 0 then
             for _, r in ipairs(PRO.Recipes(p.key)) do
                 local name = PRO.RecipeName(r) or r.name or ""
@@ -1708,8 +1734,13 @@ function PT.DrawGuildSearch(body, w, query)
             PT.bookSel = (PT.bookSel ~= x.r) and x.r or nil
             PT.Draw("gilde")
         end })
-        for _, who in ipairs(x.who) do
+        for n, who in ipairs(x.who) do
             local key = x.key
+            -- Ein haeufiges Rezept koennen Dutzende: die ersten, dann die Zahl.
+            if n > PT.WHO_MAX and #x.who > PT.WHO_MAX + 1 then
+                y = Row(body, y, w, "und " .. (#x.who - PT.WHO_MAX) .. " weitere", "", { indent = 24, tone = "textDim" })
+                break
+            end
             y = Row(body, y, w, who.name .. (who.own and "  (dein Charakter)" or ""), "›",
                 { indent = 24, tone = "textMuted", onClick = function()
                     PT.OpenBook({ name = who.name, key = key, char = who.char, rank = who.rank, max = who.max, at = who.at })
@@ -1723,7 +1754,7 @@ end
 function PT.DrawGuild(body, w)
     local classes = PT.ClassMap()
     local y = 0
-    local g = PT.Guild() or {}
+    local GB = WeintCodex.GuildBooks
     local f = page
     if PT.book then return PT.DrawBook(body, w) end
     SearchBox(f):Show()
@@ -1752,32 +1783,68 @@ function PT.DrawGuild(body, w)
                 people[#people + 1] = { name = char:match("^([^-]+)") or char, own = true, n = n, char = char }
             end
         end
-        for name, profs in pairs(g) do
-            local e = profs[p.key]
-            if e then
-                local n = 0
-                for _ in pairs(e.known or {}) do n = n + 1 end
-                people[#people + 1] = { name = name, rank = e.rank, max = e.max, n = n, at = e.at }
+        GB.Each(p.key, function(name, e, class)
+            local n = 0
+            for _ in pairs(e.known or {}) do n = n + 1 end
+            -- Sammelberufe ohne Rezepte: dafuer gibt es kein Buch.
+            if n > 0 or not e.api then
+                people[#people + 1] = { name = name, rank = e.rank, max = e.max, n = n, at = e.at, class = class }
             end
-        end
+        end, PT.OwnScanned(p.key))
         if #people > 0 then
             any = true
-            table.sort(people, function(a, b) return (a.rank or 0) > (b.rank or 0) end)
+            table.sort(people, function(a, b)
+                if (a.own or false) ~= (b.own or false) then return a.own and true or false end
+                if (a.rank or 0) ~= (b.rank or 0) then return (a.rank or 0) > (b.rank or 0) end
+                if a.n ~= b.n then return a.n > b.n end
+                return a.name < b.name
+            end)
             y = Head(body, y, w, PRO.ProfName(p.key), #people == 1 and "1 Person" or (#people .. " Personen"))
-            for _, x in ipairs(people) do
+            local all = PT.openProf[p.key] or #people <= PT.PEOPLE_MAX + 1
+            for i, x in ipairs(people) do
+                if i > PT.PEOPLE_MAX and not all then break end
                 local right = (x.rank and (x.rank .. (x.max and (" / " .. x.max) or "")) or "") .. "   " .. x.n .. " Rezepte"
                 local key = p.key
                 y = Row(body, y, w, x.name .. (x.own and "  (dein Charakter)" or ""), right .. "   ›",
-                    { tone = x.own and "textBright" or "textNormal", rgb = PT.ClassRGB(classes[x.name]),
+                    { tone = x.own and "textBright" or "textNormal", rgb = PT.ClassRGB(x.class or classes[x.name]),
                       hint = "Klick: Rezepte ansehen und durchsuchen",
                       onClick = function() PT.OpenBook({ name = x.name, key = key, char = x.char,
                           rank = x.rank, max = x.max, at = x.at }) end })
             end
+            if #people > PT.PEOPLE_MAX + 1 then
+                local key = p.key
+                y = Row(body, y, w, all and "Weniger anzeigen" or ("Alle " .. #people .. " anzeigen"), "", { tone = "accent", onClick = function()
+                    PT.openProf[key] = not PT.openProf[key] or nil
+                    PT.Draw("gilde")
+                end })
+            end
             y = y - 8
         end
     end
+    local strangers = GB.Strangers()
+    if #strangers > 0 then
+        any = true
+        y = Head(body, y, w, "Nachgeschlagen", "nicht in der Gilde")
+        for _, x in ipairs(strangers) do
+            for _, p in ipairs(P and P.PROFS or {}) do
+                local e = GB.Open(x.profs[p.key])
+                if e and _G.next(e.known) then
+                    local n = 0
+                    for _ in pairs(e.known) do n = n + 1 end
+                    y = Row(body, y, w, x.name .. " · " .. PRO.ProfName(p.key),
+                        (e.rank and (e.rank .. (e.max and (" / " .. e.max) or "")) or "") .. "   " .. n .. " Rezepte   ›",
+                        { rgb = PT.ClassRGB(x.class), hint = "Klick: Rezepte ansehen und durchsuchen",
+                          onClick = function() PT.OpenBook({ name = x.name, key = p.key, rank = e.rank, max = e.max, at = e.at }) end })
+                end
+            end
+        end
+        y = y - 8
+    end
     if not any then
-        y = Note(body, y, w, "Noch niemand bekannt. Öffne einmal dein Berufsfenster – dann kennt WeintCodex deine Rezepte. Was die Gilde kann, kommt von Mitgliedern, die WeintCodex nutzen, nach und nach herein.")
+        y = Note(body, y, w, "Noch niemand bekannt. Öffne einmal dein Berufsfenster – dann kennt WeintCodex deine Rezepte. Was die Gilde kann, kommt von Mitgliedern, die WeintCodex nutzen, nach und nach herein – oder auf einmal über die Companion, auch von allen ohne WeintCodex.")
+    end
+    if GB.Active() then
+        y = Note(body, y - 6, w, "Auch dabei: Mitglieder ohne WeintCodex. Ihre Rezepte nennt Blizzard, mit dem Stand vom letzten Ausloggen; Neues kommt über die Companion nach dem nächsten Einloggen oder /reload.")
     end
     y = Note(body, y - 6, w, "Wer ein bestimmtes Rezept kann, steht im Tooltip des Gegenstands („Herstellbar von …“) und in den Details eines Rezepts. Geteilt werden nur Beruf, Fertigkeit, gelernte Rezepte und gesehene Händler für Handwerkswaren (Name, Ort, Preis).")
     return y
@@ -3426,8 +3493,8 @@ end
 -- wie geteilte. Danach hilft es auch, wenn der Link nicht aufgeht. Teilt die
 -- Person spaeter selbst, ersetzt das den Eintrag. Nichts wird gesendet.
 function PT.FromLink(b)
-    local e = b and not b.char and (PT.Guild() or {})[b.name]
-    return e and e[b.key] and e[b.key].link or false
+    local e = b and not b.char and WeintCodex.GuildBooks.Entry(b.name, b.key)
+    return e and e.link or false
 end
 function PT.GuildMemberByName(name)
     local first = PT.FirstName(name)
@@ -3519,9 +3586,19 @@ function PT.FindOwner(name, key)
     local first = PT.FirstName(name)
     if not (first and key) then return nil end
     local want = first:lower()
+    -- 1.1.42.0: der volle Name ist eindeutig, der Vorname nicht.
+    local GB = WeintCodex.GuildBooks
+    local full = GB.ByName(name) or GB.Match(name, key)
+    if full then
+        local e, n = GB.Entry(full.name, key)
+        if e then return { name = n, key = key, rank = e.rank, max = e.max, at = e.at }, e.known, e end
+    end
+    local surname = name:find("%S%s+%S") ~= nil
     for n, profs in pairs(PT.Guild() or {}) do
         local nf = PT.FirstName(n)
-        if nf and nf:lower() == want and type(profs) == "table" and profs[key] then
+        -- Geteilt hat das nachweislich jemand anderes mit diesem Vornamen.
+        local other = surname and GB.Match(n, key)
+        if nf and nf:lower() == want and type(profs) == "table" and profs[key] and not other then
             return { name = n, key = key, rank = profs[key].rank, max = profs[key].max, at = profs[key].at }, profs[key].known
         end
     end
@@ -3595,7 +3672,7 @@ function PT.OnTradeLink(link, text)
         local ER = WeintCodex.UIErrors
         for _, e in ipairs(ER and ER.foreign or {}) do if PT.Flow then PT.Flow("Fehler: " .. e) end end
         if shown then return end
-        local b, known = PT.FindOwner(name, key)
+        local b, known, entry = PT.FindOwner(name, key)
         local who = PT.FirstName(name) or "dem Spieler"
         rec.found = b and b.name or false
         local msg
@@ -3606,8 +3683,11 @@ function PT.OnTradeLink(link, text)
             msg = string.format("%s von %s: %s%d Rezepte bekannt%s.",
                 profName or "Beruf", b.name, b.rank and ("Fertigkeit " .. b.rank .. (b.max and ("/" .. b.max) or "") .. ", ") or "",
                 n, opened and " – das Rezeptbuch ist geöffnet" or "")
+            if entry and entry.api and entry.at and _G.date then
+                msg = msg .. " Stand " .. _G.date("%d.%m. %H:%M", entry.at) .. " (letztes Ausloggen), Quelle: Blizzard."
+            end
         else
-            local how = string.format("Nutzt %s WeintCodex und öffnet einmal das eigene Berufsfenster, siehst du die Rezepte unter Berufe · Gilde. Einzelne Rezepte lassen sich mit Umschalt-Klick verlinken.", who)
+            local how = string.format("Das Rezeptbuch bekommst du trotzdem: Schlag %s in der Companion unter Berufe · Rezeptbücher nach und lade hier neu (/reload), dann öffnet der Klick das Buch. Einzelne Rezepte lassen sich mit Umschalt-Klick verlinken.", name or who)
             if same == false then
                 msg = string.format("Das Spiel kann diesen Berufslink nicht öffnen: %s gehört im Hintergrund zu einem anderen Server als du (%d statt %d). Das ist ein Fehler im Spiel, dieselbe Stadt oder Gruppe ändert daran nichts. %s",
                     who, theirs, mine, how)

@@ -491,6 +491,16 @@ Rezepte · Gilde · Planer · Merkliste · Abklingzeiten.
   den eigenen Bestand. `PT.ReadForeign` merkt das Buch von
   **Gildenmitgliedern** (GUID des Klicks gegen `C_Club`, sonst Name) in
   `guildProfs` mit `link = true`; von Fremden wird nichts gemerkt.
+- **Rezeptbücher von Blizzard** (1.1.42.0, `modules/guildbooks.lua`): die
+  Companion legt `data/companion_guild.lua` hin (Vertrag
+  `../Companion-Forever/docs/guild-recipes-bridge.md`). Alles, was Bücher
+  liest, geht über `GB.Entry`/`GB.Each`, nie direkt über `PT.Guild()`: je
+  Beruf gilt der neuere Stand (geteilt gegen Blizzard), der volle Name ist
+  eindeutig, ein Vorname nur, wenn genau ein Mitglied damit den Beruf hat.
+  Jede Anzeige nennt Stand und „Quelle: Blizzard“. Nachgeschlagene Spieler
+  (`g=false`) stehen unter „Nachgeschlagen“, nie bei „Herstellbar von“.
+  Rezepte ohne Eintrag im Bestand zählen nicht mit, das Buch nennt sie als
+  Zeile. Nichts davon geht an andere Spieler.
 - **Gilde:** eigene gelernte Rezepte gehen still an die Gilde (`WCPR`,
   `D|Beruf|Rang|Max|Teil|Teile|ids36`, `Q` fragt nach); geteilt wird nur,
   was im Berufsfenster gelesen wurde. Empfang in `SavedData.guildProfs`,
