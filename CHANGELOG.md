@@ -9,6 +9,14 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.41.2] – 2026-12-29
+### Behoben
+- Meldung mit Bild: ein Gildenmitglied verlinkt sein Verzauberungsbuch, der Klick öffnet nichts. Das ist ein Fehler des Spiels: im Fehlerforum von Forever mehrfach gemeldet, auch ohne Addons; laut Blizzard zeitweise und nicht an einen Kanal gebunden, in Untersuchung. WeintCodex kann den Link nicht reparieren, geht aber jetzt drei Wege: Gildenmitglied → das Spiel selbst nach dessen Rezepten fragen (`C_GuildInfo.QueryGuildMemberRecipes`, keine Addon-Nachricht; ob Forever antwortet, ist nicht gemessen), dann geteilte Rezepte wie bisher, sonst ein Rezeptbuch nach der Fertigkeit aus der Gildenliste (`PT.DrawMaybe`), getrennt nach Lehrer und Rezept und als „wahrscheinlich“ gekennzeichnet.
+- Die Meldung im Chat behauptete, es liege am fehlenden WeintCodex des anderen. Sie nennt jetzt den Fehler des Spiels und den sicheren Weg: einzelne Rezepte verlinken.
+- War das eigene Berufsfenster beim Klick schon offen, galt der Link als geöffnet. Umschalt-Klick auf einen Berufslink löste die Hilfe ebenfalls aus.
+### Geändert
+- `/wcui prüfen` nennt je Berufslink, ob der Besitzer in der Gilde ist, ob das Spiel gefragt wurde und welche Fertigkeit die Gildenliste nennt.
+
 ## [1.1.41.1] – 2026-12-29
 ### Behoben
 - Derselbe Spieler mit 1.1.41.0: Leiste 2 bleibt jetzt unten (bestätigt: sie war am ausgeblendeten Erfahrungsbalken eingerastet), aber Leiste 3 war unsichtbar. Laut Bericht hatte sie gar keinen Anker mehr. Eine sichtbare Leiste ohne Anker kommt jetzt ebenso an ihren gemerkten Platz zurück; geht der Anker an Leiste 1 nicht, an dieselbe Stelle am Bildschirm. Warum das Spiel den Anker nicht setzen konnte, ist noch offen.

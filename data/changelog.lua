@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.41.2",
+        date    = "29.12.2026",
+        notes   = {
+            "|cff7C6CFFBerufslinks im Chat laufen nicht mehr ins Leere|r: Öffnet das Spiel den verlinkten Beruf eines Gildenmitglieds nicht, zeigt WeintCodex ein Rezeptbuch mit allem, was mit dessen Fertigkeit möglich ist – auch wenn der andere kein WeintCodex nutzt. Was wirklich gelernt ist, musst du dann noch erfragen.",
+        },
+    },
+    {
         version = "1.1.41.1",
         date    = "29.12.2026",
         notes   = {

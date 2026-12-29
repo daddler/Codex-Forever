@@ -475,6 +475,17 @@ Nach dem Verhalten von Profession Master („All Rights Reserved“, kein Code).
 Umschalter unter dem Kopf der Seite „Berufe“ (die Spalte links ist voll):
 Rezepte · Gilde · Planer · Merkliste · Abklingzeiten.
 
+- **Berufslink im Chat** (1.1.41.2, `PT.OnTradeLink`): dass ein Klick auf
+  `[Verzauberkunst]` nichts öffnet, ist ein Fehler des Spiels (Fehlerforum
+  von Forever: auch ohne Addons, zeitweise, an keinen Kanal gebunden; laut
+  Blizzard in Untersuchung – gelesen über die Suche, nicht auf der Seite
+  selbst). Nach dem Klick: 0,6 s auf das Spiel warten; Gildenmitglied
+  (`PT.GuildMember`, GUID gegen `C_Club`) → `PT.AskGame`
+  (`C_GuildInfo.QueryGuildMemberRecipes`, Abfrage des Spiels, keine
+  Addon-Nachricht; **ob Forever antwortet, ist nicht gemessen** –
+  `/wcui prüfen` sagt es nach einem Klick); dann geteilte Rezepte; sonst
+  `PT.DrawMaybe`: was die Fertigkeit aus der Gildenliste erlaubt, getrennt
+  nach Lehrer und Rezept, nie als „kann“. Ohne Fertigkeit kein Rezeptbuch.
 - **Gilde:** eigene gelernte Rezepte gehen still an die Gilde (`WCPR`,
   `D|Beruf|Rang|Max|Teil|Teile|ids36`, `Q` fragt nach); geteilt wird nur,
   was im Berufsfenster gelesen wurde. Empfang in `SavedData.guildProfs`,

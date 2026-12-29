@@ -36300,11 +36300,72 @@ do
         rec = PT.OnTradeLink("trade:Player-1-0DEF:7411:333", "[Verzauberkunst]")
         G.print, G.GetPlayerInfoByGUID, G.C_Timer = op, gp, ct
         assert(rec.found == false and PT.book == nil, "Unbekannter geoeffnet")
-        assert(printed:find("Von Fremdi kennt", 1, true), "Meldung unbekannt: " .. tostring(printed))
+        assert(printed:find("bekannter Fehler im Spiel", 1, true) and printed:find("Fremdi soll", 1, true), "Meldung unbekannt: " .. tostring(printed))
         g.Laramos = keep
         PT.book, PRO.view = nil, nil
     end)
     Check(ok, "Berufslink: Besitzer mit Nachnamen gefunden, Rezeptbuch offen" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.41.2: Besitzer ohne WeintCodex, aber in der Gilde: erst das Spiel
+-- fragen, dann das Rezeptbuch nach der Fertigkeit aus der Gildenliste.
+do
+    local G, PT, PRO = _G, WeintCodex.ProfTools, WeintCodex.Professions
+    local gp, ct, cl, gi, op, sh, gt = G.GetPlayerInfoByGUID, G.C_Timer, G.C_Club, G.C_GuildInfo, G.print, PT.GameTradeShown, G.GetTime
+    local ok, err = pcall(function()
+        local key = PRO.KeyByName("Verzauberkunst")
+        local guid = "Player-1-0AAA"
+        G.GetPlayerInfoByGUID = function() return "Magier", "MAGE", "Mensch", "Human", 2, "Ohnecodex Sturmfels", "" end
+        local printed, asked, timers
+        G.print = function(m) printed = m end
+        local clock = 100
+        G.GetTime = function() return clock end
+        G.C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
+        local member = { guid = guid, name = "Ohnecodex", profession1ID = 197, profession1Rank = 40, profession1Name = "Schneiderei",
+                         profession2ID = 333, profession2Rank = 150, profession2Name = "Verzauberkunst" }
+        G.C_Club = { GetGuildClubId = function() return "7" end, GetClubMembers = function() return { 1, 2 } end,
+                     GetMemberInfo = function(_, id) return id == 2 and member or { guid = "Player-1-0BBB" } end }
+        G.C_GuildInfo = { QueryGuildMemberRecipes = function(g, line) asked = { g, line } end }
+        local open
+        PT.GameTradeShown = function() return open end
+        local function Run() while #timers > 0 do table.remove(timers, 1)() end end
+        local function Click()
+            printed, asked, timers, PT.book, PRO.view = nil, nil, {}, nil, nil
+            return PT.OnTradeLink("trade:" .. guid .. ":7411:333", "[Verzauberkunst]")
+        end
+        local rec = Click()
+        Run()
+        assert(asked and asked[1] == guid and asked[2] == 333, "Spiel nicht nach den Rezepten gefragt")
+        assert(rec.rank == 150 and PT.book and PT.book.maybe and PT.book.rank == 150 and PT.book.name == "Ohnecodex", "Rezeptbuch nach Fertigkeit fehlt")
+        assert(printed:find("was damit möglich ist", 1, true) and printed:find("150", 1, true), "Meldung: " .. tostring(printed))
+        local tr, re = PT.MaybeList(PT.book, "")
+        assert(#tr > 5 and #re > 5, "Listen leer: " .. #tr .. "/" .. #re)
+        for _, l in ipairs({ tr, re }) do for _, x in ipairs(l) do assert(x.r.learn <= 150, "ueber der Fertigkeit") end end
+        PT.lastBook = nil
+        PT.Draw("gilde")
+        assert(PT.lastBook and PT.lastBook.maybe and PT.lastBook.rows == #tr + #re, "Rezeptbuch nicht gezeichnet")
+        -- Das Spiel antwortet auf die Abfrage: nichts gemeldet, kein Buch.
+        rec = Click()
+        table.remove(timers, 1)()
+        open = "ProfessionsFrame"
+        Run()
+        assert(printed == nil and PT.book == nil and rec.game:find("Gildenliste", 1, true), "trotz Antwort gemeldet")
+        -- Das eigene Berufsfenster war schon offen: das ist keine Antwort.
+        clock, PT.tradeShowAt = 200, 150
+        rec = Click()
+        Run()
+        assert(rec.game == "nichts geöffnet" and PT.book, "offenes eigenes Fenster als Antwort gezaehlt")
+        -- Kein Gildenmitglied: weder Abfrage noch erfundene Fertigkeit.
+        open, member.guid = nil, "Player-1-0CCC"
+        rec = Click()
+        Run()
+        assert(asked == nil and rec.member == false and PT.book == nil and printed:find("bekannter Fehler", 1, true), "Fremder falsch behandelt")
+        assert(PT.MemberRank({ profession1ID = 333 }, key) == nil, "fehlende Fertigkeit erfunden")
+        assert(#PT.LinkLines() >= 1, "Bericht leer")
+    end)
+    G.GetPlayerInfoByGUID, G.C_Timer, G.C_Club, G.C_GuildInfo, G.print, PT.GameTradeShown, G.GetTime = gp, ct, cl, gi, op, sh, gt
+    PT.book, PRO.view, PT.tradeShowAt = nil, nil, nil
+    Check(ok, "Berufslink: ohne WeintCodex das Spiel fragen, sonst nach Fertigkeit" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.0.7.48: Flugpunkt-Hinweis gross (1.0.7.47 rief eine fehlende Funktion).
