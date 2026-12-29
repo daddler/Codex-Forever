@@ -22,6 +22,16 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.41.3",
+        date    = "29.12.2026",
+        notes   = {
+            "|cff7C6CFFBerufsbücher der Gilde werden gemerkt|r: Geht der Berufslink eines Gildenmitglieds einmal auf, kennt WeintCodex dessen Rezepte ab dann – auch wenn der andere kein WeintCodex nutzt und der Link später nicht aufgeht.",
+            "|cff7C6CFFHilfe, wenn ein Berufslink nicht aufgeht|r: WeintCodex sagt, wo der andere gerade ist, und öffnet alle Rezepte des Berufs zum Nachschlagen. Am ehesten klappt der Link in derselben Stadt mit gleicher Nummer im Handelschannel.",
+            "|cff7C6CFFFremde Rezepte landen nicht mehr bei dir|r: Ein geöffnetes Berufsbuch eines anderen zählte bisher als dein eigenes. Hast du so eines im selben Beruf angesehen, öffne einmal dein eigenes Berufsfenster, dann stimmt wieder alles.",
+            "|cff7C6CFFSuchfeld bei den Berufen der Gilde|r: Es wird nicht mehr vom Knopf „Aufträge“ verdeckt.",
+        },
+    },
+    {
         version = "1.1.41.2",
         date    = "29.12.2026",
         notes   = {

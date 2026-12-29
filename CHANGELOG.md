@@ -9,6 +9,20 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.41.3] – 2026-12-29
+### Hinzugefügt
+- Geht das Berufsbuch eines Gildenmitglieds einmal auf, merkt sich WeintCodex dessen Rezepte (`PT.ReadForeign`, Eintrag mit `link = true` in `guildProfs`, nichts wird gesendet). Danach hilft es auch, wenn der Link nicht aufgeht, und in „Wer es kann“, Suche und Tooltip.
+### Behoben
+- Ein fremdes Berufsbuch (Berufslink, Gildenliste, Handwerker-NPC) wurde als eigenes gelesen: seine Rezepte standen beim eigenen Charakter und gingen bei gleichem Beruf so an die Gilde. `PRO.Foreign` erkennt es jetzt. Schon eingelesene Hauptberufe, die der Charakter gar nicht hat, verschwinden nach dem Einloggen (`PRO.DropForeign`); beim selben Beruf berichtigt der nächste Blick ins eigene Berufsfenster.
+- Neben einem fremden Buch erschien der Skill-Weg.
+- Bild eines Spielers: der Link eines Verzauberers aus dem Handelschannel öffnete sich, der eines Gildenmitglieds nicht. Links gehen offenbar nur auf demselben Server (passt zu Meldungen im Fehlerforum, nicht bewiesen). Die Meldung sagt das jetzt, nennt den Ort des anderen und die eigene Nummer im Handelschannel.
+- Meldung mit Bild: das Rezeptbuch aus einem Berufslink nannte Fertigkeit 1, der Spieler hat 300 – darum standen dort nur fünf Rezepte. Die Fertigkeit stammte aus der Gildenliste des Spiels und stimmt nicht. Sie wird nicht mehr verwendet; geöffnet werden alle Rezepte des Berufs zum Nachschlagen (`PT.DrawAll`), ohne Aussage, was der andere kann.
+- Stand die Seite „Berufe“ schon offen, öffnete ein Klick auf einen Berufslink das Rezeptbuch nicht.
+- Der Knopf „Aufträge“ lag auf der Seite „Berufe · Gilde“ über dem Suchfeld.
+- Verzauberungen ohne Symbol zeigen jetzt das Symbol ihres Zaubers.
+### Geändert
+- Antwortet das Spiel auf die Abfrage der Gildenrezepte nicht, wird in dieser Sitzung nicht noch einmal gewartet. `/wcui prüfen` zählt, welche Fertigkeiten die Gildenliste nennt (nur Zahlen).
+
 ## [1.1.41.2] – 2026-12-29
 ### Behoben
 - Meldung mit Bild: ein Gildenmitglied verlinkt sein Verzauberungsbuch, der Klick öffnet nichts. Das ist ein Fehler des Spiels: im Fehlerforum von Forever mehrfach gemeldet, auch ohne Addons; laut Blizzard zeitweise und nicht an einen Kanal gebunden, in Untersuchung. WeintCodex kann den Link nicht reparieren, geht aber jetzt drei Wege: Gildenmitglied → das Spiel selbst nach dessen Rezepten fragen (`C_GuildInfo.QueryGuildMemberRecipes`, keine Addon-Nachricht; ob Forever antwortet, ist nicht gemessen), dann geteilte Rezepte wie bisher, sonst ein Rezeptbuch nach der Fertigkeit aus der Gildenliste (`PT.DrawMaybe`), getrennt nach Lehrer und Rezept und als „wahrscheinlich“ gekennzeichnet.

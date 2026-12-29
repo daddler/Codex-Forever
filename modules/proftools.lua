@@ -1335,6 +1335,12 @@ local function Row(body, y, w, left, right, opts)
             local ok, t = pcall(ci.GetItemIconByID, r.item)
             tex = ok and Plain(t) or nil
         end
+        -- Verzauberungen stellen keinen Gegenstand her: Symbol des Zaubers.
+        local cs = _G.C_Spell
+        if not tex and cs and cs.GetSpellTexture then
+            local ok, t = pcall(cs.GetSpellTexture, r.spell)
+            tex = ok and Plain(t) or nil
+        end
     end
     if tex then row.icon:SetTexture(tex) row.icon:Show()
     elseif opts.item or opts.recipe then row.icon:SetColorTexture(C.surface3[1], C.surface3[2], C.surface3[3], 1) row.icon:Show()
@@ -1602,7 +1608,8 @@ local function SearchBox(f)
     local eb = CreateFrame("EditBox", nil, f.Card, "InputBoxTemplate")
     eb:SetSize(180, 20)
     eb:SetAutoFocus(false)
-    eb:SetPoint("RIGHT", f.Action, "LEFT", -12, 0)
+    -- links vom Knopf "Auftraege" (1.1.41.3: er lag darueber)
+    eb:SetPoint("RIGHT", f.Orders, "LEFT", -12, 0)
     eb:SetScript("OnTextChanged", function(self, user)
         if not user then return end
         PT.bookQuery = self:GetText() or ""
@@ -1618,23 +1625,25 @@ local function SearchBox(f)
     return eb
 end
 
--- 1.1.41.2: Rezeptbuch von jemandem ohne WeintCodex. Bekannt ist nur die
--- Fertigkeit (Gildenliste des Spiels) - gezeigt wird, was sie erlaubt:
--- beim Lehrer lernbar und nur mit Rezept, getrennt. Nie als "kann".
-function PT.MaybeList(b, query)
+-- 1.1.41.2: Rezeptbuch von jemandem ohne WeintCodex.
+-- 1.1.41.3 (Meldung mit Bild: "Laramos hat aber Stufe 300" - die Gildenliste
+-- des Spiels nannte 1): ueber die Person ist nur der Beruf bekannt (aus dem
+-- Link), die Fertigkeit der Gildenliste stimmt nicht. Darum alle Rezepte
+-- des Berufs zum Nachschlagen, nichts nach Fertigkeit ausgesiebt und nichts
+-- als "gelernt" bezeichnet.
+function PT.AllList(b, query)
     local q = (query or ""):lower()
     local trainer, recipe = {}, {}
     for _, r in ipairs(PRO.Recipes(b.key)) do
-        if r.learn and b.rank and r.learn <= b.rank then
-            local name = PRO.RecipeName(r) or r.name or ""
-            if q == "" or name:lower():find(q, 1, true) or (r.name or ""):lower():find(q, 1, true) then
-                local t = r.trainer and trainer or recipe
-                t[#t + 1] = { r = r, name = name }
-            end
+        local name = PRO.RecipeName(r) or r.name or ""
+        if q == "" or name:lower():find(q, 1, true) or (r.name or ""):lower():find(q, 1, true) then
+            local t = r.trainer and trainer or recipe
+            t[#t + 1] = { r = r, name = name, lvl = r.learn or r.yellow }
         end
     end
     local function order(a, c)
-        if a.r.learn ~= c.r.learn then return a.r.learn > c.r.learn end
+        local la, lc = a.lvl or 0, c.lvl or 0
+        if la ~= lc then return la > lc end
         return a.name < c.name
     end
     table.sort(trainer, order)
@@ -1642,33 +1651,33 @@ function PT.MaybeList(b, query)
     return trainer, recipe
 end
 
-function PT.DrawMaybe(body, w)
+function PT.DrawAll(body, w)
     local b = PT.book
-    local trainer, recipe = PT.MaybeList(b, PT.bookQuery)
-    local y = Note(body, 0, w, b.name .. " hat Fertigkeit " .. b.rank .. " (laut Gildenliste). Welche Rezepte gelernt sind, ist nicht bekannt – die Liste zeigt, was mit dieser Fertigkeit möglich ist. Frag vorher nach.")
+    local trainer, recipe = PT.AllList(b, PT.bookQuery)
+    local y = Note(body, 0, w, "Welche davon " .. b.name .. " kann, verrät das Spiel nicht. Hier stehen alle Rezepte für " .. PRO.ProfName(b.key) .. " zum Nachschlagen – such dir etwas aus und frag nach.")
     local function Part(title, list)
         if #list == 0 then return end
         y = Head(body, y, w, title, tostring(#list))
         for _, x in ipairs(list) do
-            y = Row(body, y, w, x.name, "Stufe " .. x.r.learn, { recipe = x.r, onClick = function()
+            y = Row(body, y, w, x.name, x.lvl and ("Stufe " .. x.lvl) or "", { recipe = x.r, onClick = function()
                 PT.bookSel = (PT.bookSel ~= x.r) and x.r or nil
                 PT.Draw("gilde")
             end })
         end
         y = y - 8
     end
-    Part("Vom Lehrer – wahrscheinlich gelernt", trainer)
+    Part("Beim Lehrer lernbar", trainer)
     Part("Nur mit gefundenem oder gekauftem Rezept", recipe)
     if #trainer + #recipe == 0 then
-        y = Note(body, y, w, PT.bookQuery ~= "" and "Kein Rezept passt zur Suche." or "Für diese Fertigkeit ist kein Rezept bekannt.")
+        y = Note(body, y, w, PT.bookQuery ~= "" and "Kein Rezept passt zur Suche." or "Für diesen Beruf ist kein Rezept bekannt.")
     end
-    PT.lastBook = { name = b.name, key = b.key, maybe = true, rows = #trainer + #recipe, trainer = #trainer, recipe = #recipe }
+    PT.lastBook = { name = b.name, key = b.key, all = true, rows = #trainer + #recipe }
     return y
 end
 
 function PT.DrawBook(body, w)
     local f, b = page, PT.book
-    f.Title:SetText(b.name .. " · " .. PRO.ProfName(b.key))
+    f.Title:SetText(b.all and (PRO.ProfName(b.key) .. " · alle Rezepte") or (b.name .. " · " .. PRO.ProfName(b.key)))
     f.Action:SetText("‹ Zurück")
     f.Action.run = function()
         PT.book, PT.bookSel, PT.bookQuery = nil, nil, ""
@@ -1677,7 +1686,7 @@ function PT.DrawBook(body, w)
     end
     f.Action:Show()
     SearchBox(f):Show()
-    if b.maybe then return PT.DrawMaybe(body, w) end
+    if b.all then return PT.DrawAll(body, w) end
     local list = PT.BookList(b, PT.bookQuery)
     local y = 0
     local known = PT.BookKnown(b)
@@ -1688,7 +1697,8 @@ function PT.DrawBook(body, w)
     for _ in pairs(known) do total = total + 1 end
     y = Note(body, y, w, (PT.bookQuery ~= "" and (#list .. " Treffer für „" .. PT.bookQuery .. "“") or (#list .. " Rezepte"))
         .. (b.rank and ("  ·  Fertigkeit " .. b.rank .. (b.max and (" / " .. b.max) or "")) or "")
-        .. ((b.at and _G.date) and ("  ·  Stand " .. _G.date("%d.%m. %H:%M", b.at)) or ""))
+        .. ((b.at and _G.date) and ("  ·  Stand " .. _G.date("%d.%m. %H:%M", b.at)) or "")
+        .. (PT.FromLink(b) and "  ·  aus dem Berufslink gemerkt" or ""))
     for _, x in ipairs(list) do
         local lvl = x.r.learn or x.r.yellow
         y = Row(body, y, w, x.name, lvl and ("Stufe " .. lvl) or "", { recipe = x.r, onClick = function()
@@ -3127,6 +3137,8 @@ function PT.RefreshSide()
     -- ueber dem Fenster lag er oft unter anderen Rahmen.
     f.open:ClearAllPoints()
     f.open:SetPoint("TOPLEFT", host, "TOPRIGHT", PT.sideOffset or 6, 0)
+    -- Das Buch eines anderen hat keinen Skill-Weg fuer dich (1.1.41.3).
+    if PRO.Foreign() then f.open:Hide() f:Hide() return end
     local hidden = SideHidden()
     f.open:SetShown(hidden and host:IsShown())
     if hidden or not host:IsShown() then f:Hide() return end
@@ -3428,8 +3440,9 @@ end
 --      (C_GuildInfo.QueryGuildMemberRecipes, die Abfrage der Gildenliste -
 --      keine Addon-Nachricht; ob Forever antwortet, ist nicht gemessen);
 --   3. was die Person ueber WeintCodex geteilt hat;
---   4. sonst ihre Fertigkeit aus der Gildenliste: das Rezeptbuch zeigt, was
---      damit moeglich ist - als "wahrscheinlich", nie als bekannt.
+--   4. sonst bei Gildenmitgliedern alle Rezepte des Berufs zum
+--      Nachschlagen. Die Fertigkeit der Gildenliste zaehlt nicht: sie nannte
+--      1 bei jemandem mit 300 (1.1.41.3). Sie steht nur im Bericht.
 PT.linkLog = {}
 PT.LINK_WAIT = 0.6     -- so lange darf das Spiel selbst brauchen
 PT.LINK_QUERY = 1.8    -- so lange danach die Abfrage der Gildenliste
@@ -3445,13 +3458,28 @@ function PT.GuildMember(guid)
     if type(club) == "nil" then return nil end
     local ok2, ids = pcall(cl.GetClubMembers, club)
     if not ok2 or type(ids) ~= "table" then return nil end
+    -- Nebenbei fuer den Bericht gezaehlt (nur Zahlen, keine Namen): taugt
+    -- die Fertigkeit der Gildenliste ueberhaupt?
+    local found
+    local c = { members = #ids, one = 0, more = 0, top = 0 }
     for _, id in ipairs(ids) do
         local ok3, info = pcall(cl.GetMemberInfo, club, id)
-        if ok3 and type(info) == "table" and Plain(info.guid) == guid then return info end
+        if ok3 and type(info) == "table" then
+            if Plain(info.guid) == guid then found = info end
+            for i = 1, 2 do
+                local rank = Plain(info["profession" .. i .. "Rank"])
+                if type(rank) == "number" and rank > 0 then
+                    if rank == 1 then c.one = c.one + 1 else c.more = c.more + 1 end
+                    if rank > c.top then c.top = rank end
+                end
+            end
+        end
     end
-    return nil
+    PT.rankCount = c
+    return found
 end
--- Fertigkeit eines Mitglieds in diesem Beruf laut Gildenliste, oder nil.
+-- Fertigkeit eines Mitglieds laut Gildenliste, oder nil. Nur fuer den
+-- Bericht - sie stimmt nicht (1 statt 300, gemessen am 29.12.2026).
 function PT.MemberRank(info, key)
     if type(info) ~= "table" or not key then return nil end
     local line
@@ -3465,10 +3493,117 @@ function PT.MemberRank(info, key)
     end
     return nil
 end
+-- 1.1.41.3: geht das Buch eines anderen auf (Link, Gildenliste), merkt sich
+-- WeintCodex die Rezepte - nur von Gildenmitgliedern, unter demselben Namen
+-- wie geteilte. Danach hilft es auch, wenn der Link nicht aufgeht. Teilt die
+-- Person spaeter selbst, ersetzt das den Eintrag. Nichts wird gesendet.
+function PT.FromLink(b)
+    local e = b and not b.char and (PT.Guild() or {})[b.name]
+    return e and e[b.key] and e[b.key].link or false
+end
+function PT.GuildMemberByName(name)
+    local first = PT.FirstName(name)
+    local n = _G.GetNumGuildMembers and Plain(_G.GetNumGuildMembers())
+    if not (first and _G.GetGuildRosterInfo) then return nil end
+    for i = 1, (type(n) == "number" and n or 0) do
+        local ok, full = pcall(_G.GetGuildRosterInfo, i)
+        full = ok and PT.FirstName(Plain(full)) or nil
+        if full and full:lower() == first:lower() then return full end
+    end
+    return nil
+end
+function PT.ReadForeign(kind, owner)
+    local ts = _G.C_TradeSkillUI
+    local rec = { kind = kind, owner = owner, ids = 0, learned = 0 }
+    PT.lastForeign = rec
+    if type(ts) ~= "table" or not ts.GetAllRecipeIDs or not ts.GetRecipeInfo then return rec end
+    local ok, list = pcall(ts.GetAllRecipeIDs)
+    if not ok or type(list) ~= "table" then return rec end
+    local index, by, count = PRO.SpellIndex(), {}, {}
+    for _, id in ipairs(list) do
+        id = Plain(id)
+        rec.ids = rec.ids + 1
+        local k = type(id) == "number" and index[id] or nil
+        local ok2, info = pcall(ts.GetRecipeInfo, id)
+        if k and ok2 and type(info) == "table" and Plain(info.learned) == true then
+            by[k] = by[k] or {}
+            by[k][id] = true
+            count[k] = (count[k] or 0) + 1
+        end
+    end
+    local key
+    for k, n in pairs(count) do if not key or n > count[key] then key = k end end
+    rec.key, rec.learned = key, key and count[key] or 0
+    if not key then return rec end
+    if kind == "member" then owner = PT.askedOwner end
+    if kind ~= "linked" and kind ~= "member" or not owner then return rec end
+    -- In der Gilde? Erst die GUID des Links (eindeutig), sonst der Name.
+    local first = PT.FirstName(owner)
+    local click = PT.linkClick
+    local member
+    if click and click.first and first and click.first:lower() == first:lower() then
+        member = PT.GuildMember(click.guid) and first or nil
+    else
+        member = PT.GuildMemberByName(owner)
+    end
+    rec.guild = member ~= nil
+    local g = PT.Guild()
+    if not (member and g) then return rec end
+    local rank, max
+    if ts.GetBaseProfessionInfo then
+        local ok3, info = pcall(ts.GetBaseProfessionInfo)
+        if ok3 and type(info) == "table" then rank, max = Plain(info.skillLevel), Plain(info.maxSkillLevel) end
+    end
+    rank = type(rank) == "number" and rank > 0 and rank or nil
+    max = type(max) == "number" and max > 0 and max or nil
+    g[member] = g[member] or {}
+    local old, had = g[member][key], 0
+    for _ in pairs(old and old.known or {}) do had = had + 1 end
+    g[member][key] = { rank = rank, max = max, known = by[key], at = Now(), link = true }
+    rec.saved = member
+    if had ~= rec.learned then
+        print(string.format("%s[WeintCodex]|r %s von %s gemerkt: %d Rezepte. Du findest sie unter Berufe · Gilde, auch wenn der Link nicht aufgeht.",
+            WeintCodex.AC, PRO.ProfName(key), member, rec.learned))
+    end
+    return rec
+end
+-- Warum ein Berufslink nicht aufgeht, sagt das Spiel nicht. Beobachtet: im
+-- Handelschannel derselben Nummer geht er, quer ueber die Welt oft nicht -
+-- die Nummer nennt offenbar den Server, auf dem man steht.
+function PT.TradeChannel()
+    if type(_G.GetChannelList) ~= "function" then return nil end
+    local r = { pcall(_G.GetChannelList) }
+    if not r[1] then return nil end
+    for i = 3, #r, 3 do
+        local name = Plain(r[i])
+        if type(name) == "string" and (name:find("^Handel") or name:find("^Trade")) then return name end
+    end
+    return nil
+end
+function PT.WhereText(member, who)
+    local out = {}
+    local PR = _G.Enum and _G.Enum.ClubMemberPresence
+    local pres = type(member) == "table" and Plain(member.presence)
+    if PR and pres ~= nil and pres == PR.Offline then return who .. " ist gerade nicht online." end
+    local zone = type(member) == "table" and Plain(member.zone)
+    if type(zone) == "string" and zone ~= "" then out[#out + 1] = who .. " ist gerade hier: " .. zone .. "." end
+    local ch = PT.TradeChannel()
+    if ch then out[#out + 1] = "Du bist im Channel „" .. ch .. "“." end
+    return table.concat(out, " ")
+end
 -- Das Spiel nach den Rezepten des Mitglieds fragen. true: gefragt.
 function PT.AskGame(guid, key)
     local gi = _G.C_GuildInfo
     if not (guid and key and gi and type(gi.QueryGuildMemberRecipes) == "function") then return false end
+    -- Hat das Spiel die Gildenberufe abgeschaltet oder schon einmal nicht
+    -- geantwortet, wartet niemand noch einmal darauf.
+    local ts = _G.C_TradeSkillUI
+    if ts and type(ts.IsGuildTradeSkillsEnabled) == "function" then
+        local ok, on = pcall(ts.IsGuildTradeSkillsEnabled)
+        PT.guildProfsOn = ok and Plain(on) or nil
+        if PT.guildProfsOn == false then return false end
+    end
+    if PT.askSilent then return false end
     for _, p in ipairs(P and P.PROFS or {}) do
         if p.key == key and p.line then
             local ok, err = pcall(gi.QueryGuildMemberRecipes, guid, p.line)
@@ -3526,7 +3661,10 @@ function PT.OpenBookPage(b)
     local main, nav = WeintCodex.MainFrame, WeintCodex.Navigation
     if not (main and nav and nav.GoToTab) then return false end
     main:Show()
+    PT.lastBook = nil
     nav.GoToTab("berufe")
+    -- 1.1.41.3: Stand "Berufe" schon offen, zeichnet GoToTab nichts neu.
+    if not PT.lastBook then PT.Draw("gilde") end
     return true
 end
 function PT.GameTradeShown()
@@ -3542,6 +3680,7 @@ function PT.OnTradeLink(link, text)
     local name, realm = PT.TradeOwner(link)
     local rec = { link = tostring(link):sub(1, 60), prof = profName, owner = name }
     local guid = PT.LinkGUID(link)
+    PT.linkClick = { guid = guid, first = PT.FirstName(name) }
     PT.lastLinkAt = _G.GetTime and Plain(_G.GetTime()) or 0
     local clickAt = PT.lastLinkAt
     -- Stand das Berufsfenster schon vorher offen (das eigene), zaehlt es nur
@@ -3586,14 +3725,16 @@ function PT.OnTradeLink(link, text)
                 profName or "Beruf", b.name, b.rank and ("Fertigkeit " .. b.rank .. (b.max and ("/" .. b.max) or "") .. ", ") or "",
                 n, opened and " – das Rezeptbuch ist geöffnet" or "")
         else
-            local rank = PT.MemberRank(member, key)
-            rec.rank = rank or false
-            local tip = string.format("Einzelne Rezepte gehen: %s soll sie mit Umschalt-Klick auf das Rezept verlinken.", who)
-            if rank and PT.OpenBookPage({ name = who, key = key, rank = rank, maybe = true }) then
-                msg = string.format("Das Spiel hat diesen Berufslink nicht geöffnet (bekannter Fehler im Spiel, er kommt und geht). %s hat %s %d – das Rezeptbuch zeigt, was damit möglich ist. %s",
-                    who, profName or "den Beruf", rank, tip)
+            rec.rank = PT.MemberRank(member, key) or false
+            if rec.asked then PT.askSilent = true end
+            local where = PT.WhereText(member, who)
+            local tip = string.format("Berufslinks gehen offenbar nur, wenn ihr auf demselben Server steht: Trefft euch in derselben Stadt mit gleicher Nummer im Handelschannel und klick dann noch einmal.%s",
+                where ~= "" and (" " .. where) or "")
+            if member and key and PT.OpenBookPage({ name = who, key = key, all = true }) then
+                msg = string.format("Das Spiel hat diesen Berufslink nicht geöffnet. %s Geht er einmal auf, merkt sich WeintCodex die Rezepte von %s. Bis dahin sind alle Rezepte für %s zum Nachschlagen geöffnet.",
+                    tip, who, PRO.ProfName(key))
             else
-                msg = "Das Spiel hat diesen Berufslink nicht geöffnet – ein bekannter Fehler im Spiel, er kommt und geht. Später noch einmal klicken. " .. tip
+                msg = "Das Spiel hat diesen Berufslink nicht geöffnet. " .. tip
             end
         end
         print(WeintCodex.AC .. "[WeintCodex]|r " .. msg)
@@ -3604,6 +3745,7 @@ function PT.OnTradeLink(link, text)
         member = PT.GuildMember(guid)
         rec.member = member and true or false
         rec.asked = member and PT.AskGame(guid, key) or false
+        PT.askedOwner = rec.asked and name or nil
         if rec.asked and _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(PT.LINK_QUERY, Finish) else Finish() end
     end
     if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(PT.LINK_WAIT, Ask) else Ask() end
@@ -3730,6 +3872,17 @@ function PT.LinkLines()
             tostring(r.prof), r.link, tostring(r.owner), tostring(r.game or "…"),
             r.member == nil and "–" or (r.member and "ja" or "nein"), r.asked and "ja" or "nein",
             r.rank and tostring(r.rank) or "–")
+    end
+    local lf = PT.lastForeign
+    if lf then
+        out[#out + 1] = string.format("Fremdes Berufsbuch gelesen: %s · Besitzer %s · Beruf %s · %d Rezepte, davon %d gelernt · in der Gilde %s · gemerkt %s",
+            tostring(lf.kind), lf.owner and "genannt" or "nicht genannt", tostring(lf.key), lf.ids, lf.learned,
+            lf.guild == nil and "–" or (lf.guild and "ja" or "nein"), lf.saved and "ja" or "nein")
+    end
+    local c = PT.rankCount
+    if c then
+        out[#out + 1] = string.format("Gildenliste: %d Mitglieder, Fertigkeit 1 bei %d Berufen, höher bei %d (höchste %d) · Gildenberufe im Spiel %s · Abfrage ohne Antwort %s",
+            c.members, c.one, c.more, c.top, tostring(PT.guildProfsOn), PT.askSilent and "ja" or "nein")
     end
     for _, l in ipairs(PT.TaintLines()) do out[#out + 1] = l end
     if #PT.flow > 0 then out[#out + 1] = "Ablauf nach dem letzten Klick:" end

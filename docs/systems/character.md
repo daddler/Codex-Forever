@@ -483,9 +483,20 @@ Rezepte · Gilde · Planer · Merkliste · Abklingzeiten.
   (`PT.GuildMember`, GUID gegen `C_Club`) → `PT.AskGame`
   (`C_GuildInfo.QueryGuildMemberRecipes`, Abfrage des Spiels, keine
   Addon-Nachricht; **ob Forever antwortet, ist nicht gemessen** –
-  `/wcui prüfen` sagt es nach einem Klick); dann geteilte Rezepte; sonst
-  `PT.DrawMaybe`: was die Fertigkeit aus der Gildenliste erlaubt, getrennt
-  nach Lehrer und Rezept, nie als „kann“. Ohne Fertigkeit kein Rezeptbuch.
+  `/wcui prüfen` sagt es nach einem Klick; beim ersten Versuch am
+  29.12.2026 kam nichts – nach einem Schweigen fragt es je Sitzung nicht
+  noch einmal); dann geteilte Rezepte; sonst `PT.DrawAll`: alle Rezepte des
+  Berufs zum Nachschlagen. **Die Fertigkeit der Gildenliste
+  (`profession1Rank`) ist unbrauchbar:** 1 bei jemandem mit 300 (gemessen,
+  1.1.41.2 baute darauf). Sie steht nur im Bericht.
+  **Wann der Link geht:** beobachtet mit WeintCodex im Handelschannel (Bild
+  vom 29.12.2026), also stört das Addon ihn nicht; laut Forum nur bei
+  gleicher Channelnummer, also wohl auf demselben Server – nicht bewiesen.
+- **Fremde Berufsbücher** (1.1.41.3): `PRO.Foreign` fragt das Spiel, ob das
+  Fenster den eigenen Beruf zeigt; wenn nicht, liest `PRO.Scan` nichts in
+  den eigenen Bestand. `PT.ReadForeign` merkt das Buch von
+  **Gildenmitgliedern** (GUID des Klicks gegen `C_Club`, sonst Name) in
+  `guildProfs` mit `link = true`; von Fremden wird nichts gemerkt.
 - **Gilde:** eigene gelernte Rezepte gehen still an die Gilde (`WCPR`,
   `D|Beruf|Rang|Max|Teil|Teile|ids36`, `Q` fragt nach); geteilt wird nur,
   was im Berufsfenster gelesen wurde. Empfang in `SavedData.guildProfs`,

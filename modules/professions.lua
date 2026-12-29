@@ -368,9 +368,60 @@ local function Now() return (_G.time and _G.time()) or 0 end
 
 -- Liest das offene Berufsfenster aus. Liefert, wie viele Rezepte erkannt
 -- wurden (fuer die Selbstpruefung und den Prueflauf).
+-- 1.1.41.3 (Bild eines Spielers: das Berufsbuch eines anderen, ueber den Link
+-- im Handelschannel geoeffnet): zeigt das Fenster nicht den eigenen Beruf,
+-- sagt das Spiel es. Bisher las PRO.Scan solche Fenster als eigene Rezepte
+-- ein - und bei gleichem Beruf wurden sie so mit der Gilde geteilt.
+-- Rueckgabe: "linked" (und Name), "member", "guild", "npc" oder nil.
+function PRO.Foreign()
+    local ts = _G.C_TradeSkillUI
+    if type(ts) ~= "table" then return nil end
+    if type(ts.IsTradeSkillLinked) == "function" then
+        local ok, linked, name = pcall(ts.IsTradeSkillLinked)
+        if ok and Plain(linked) == true then
+            name = Plain(name)
+            return "linked", type(name) == "string" and name ~= "" and name or nil
+        end
+    end
+    for _, c in ipairs({ { "IsTradeSkillGuildMember", "member" }, { "IsTradeSkillGuild", "guild" }, { "IsNPCCrafting", "npc" } }) do
+        if type(ts[c[1]]) == "function" then
+            local ok, v = pcall(ts[c[1]])
+            if ok and Plain(v) == true then return c[2] end
+        end
+    end
+    return nil
+end
+
+-- Schon eingelesene fremde Rezepte wieder heraus: ein Hauptberuf, den der
+-- Charakter laut Client nicht hat, kann nicht aus dem eigenen Fenster sein.
+-- (Beim eigenen Beruf berichtigt der naechste Blick ins eigene Fenster.)
+function PRO.DropForeign()
+    local m = PRO.Memory()
+    local skills, answered = PRO.Skills()
+    if not (m and answered) or next(skills) == nil then return 0 end
+    local n = 0
+    for _, p in ipairs(P and P.PROFS or {}) do
+        if (p.cat == 1 or p.cat == 2) and not skills[p.key] and m.scanned[p.key] then
+            m.scanned[p.key] = nil
+            for _, r in ipairs(PRO.Recipes(p.key)) do m.known[r.spell] = nil end
+            n = n + 1
+        end
+    end
+    return n
+end
+
 function PRO.Scan()
     local m = PRO.Memory()
     if not m then return 0 end
+    local foreign, owner = PRO.Foreign()
+    if foreign then
+        PRO.openForeign = foreign
+        local PT = WeintCodex.ProfTools
+        if PT and PT.ReadForeign then pcall(PT.ReadForeign, foreign, owner) end
+        return 0
+    end
+    -- Das fremde Fenster ist zu, der Client nennt seine Liste aber noch.
+    if PRO.openForeign then return 0 end
     local index = SpellIndex()
     local seen, count, ids, matched, via = {}, 0, 0, 0, {}
     local function mark(id, learned, name)
@@ -2094,10 +2145,14 @@ ev:SetScript("OnEvent", WeintCodex.Measured("Berufe", function(_, event, id)
     if event == "PLAYER_LOGIN" or event == "SKILL_LINES_CHANGED" then pcall(PRO.RememberSkills) end
     if event == "PLAYER_LOGIN" then
         -- 1.0.1.6: noch einmal, wenn der Client die Berufe sicher kennt.
-        if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(10, function() pcall(PRO.RememberSkills) pcall(PRO.FillNames) end) end
+        if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(10, function() pcall(PRO.RememberSkills) pcall(PRO.DropForeign) pcall(PRO.FillNames) end) end
         return
     end
-    if event == "TRADE_SKILL_SHOW" or event == "CRAFT_SHOW" then QueueScan(0.3) return end
+    if event == "TRADE_SKILL_SHOW" or event == "CRAFT_SHOW" then
+        PRO.openForeign = PRO.Foreign()
+        QueueScan(0.3)
+        return
+    end
     if event == "NEW_RECIPE_LEARNED" then
         local m = PRO.Memory()
         id = Plain(id)

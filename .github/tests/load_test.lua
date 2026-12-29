@@ -36300,7 +36300,7 @@ do
         rec = PT.OnTradeLink("trade:Player-1-0DEF:7411:333", "[Verzauberkunst]")
         G.print, G.GetPlayerInfoByGUID, G.C_Timer = op, gp, ct
         assert(rec.found == false and PT.book == nil, "Unbekannter geoeffnet")
-        assert(printed:find("bekannter Fehler im Spiel", 1, true) and printed:find("Fremdi soll", 1, true), "Meldung unbekannt: " .. tostring(printed))
+        assert(printed:find("nicht geöffnet", 1, true) and printed:find("demselben Server", 1, true), "Meldung unbekannt: " .. tostring(printed))
         g.Laramos = keep
         PT.book, PRO.view = nil, nil
     end)
@@ -36311,7 +36311,7 @@ end
 -- fragen, dann das Rezeptbuch nach der Fertigkeit aus der Gildenliste.
 do
     local G, PT, PRO = _G, WeintCodex.ProfTools, WeintCodex.Professions
-    local gp, ct, cl, gi, op, sh, gt = G.GetPlayerInfoByGUID, G.C_Timer, G.C_Club, G.C_GuildInfo, G.print, PT.GameTradeShown, G.GetTime
+    local gp, ct, cl, gi, op, sh, gt, gch = G.GetPlayerInfoByGUID, G.C_Timer, G.C_Club, G.C_GuildInfo, G.print, PT.GameTradeShown, G.GetTime, G.GetChannelList
     local ok, err = pcall(function()
         local key = PRO.KeyByName("Verzauberkunst")
         local guid = "Player-1-0AAA"
@@ -36322,7 +36322,8 @@ do
         G.GetTime = function() return clock end
         G.C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
         local member = { guid = guid, name = "Ohnecodex", profession1ID = 197, profession1Rank = 40, profession1Name = "Schneiderei",
-                         profession2ID = 333, profession2Rank = 150, profession2Name = "Verzauberkunst" }
+                         profession2ID = 333, profession2Rank = 1, profession2Name = "Verzauberkunst", zone = "Orgrimmar" }
+        G.GetChannelList = function() return 1, "Allgemein - Orgrimmar", false, 2, "Handel - Deutsch 31", false end
         G.C_Club = { GetGuildClubId = function() return "7" end, GetClubMembers = function() return { 1, 2 } end,
                      GetMemberInfo = function(_, id) return id == 2 and member or { guid = "Player-1-0BBB" } end }
         G.C_GuildInfo = { QueryGuildMemberRecipes = function(g, line) asked = { g, line } end }
@@ -36336,14 +36337,30 @@ do
         local rec = Click()
         Run()
         assert(asked and asked[1] == guid and asked[2] == 333, "Spiel nicht nach den Rezepten gefragt")
-        assert(rec.rank == 150 and PT.book and PT.book.maybe and PT.book.rank == 150 and PT.book.name == "Ohnecodex", "Rezeptbuch nach Fertigkeit fehlt")
-        assert(printed:find("was damit möglich ist", 1, true) and printed:find("150", 1, true), "Meldung: " .. tostring(printed))
-        local tr, re = PT.MaybeList(PT.book, "")
-        assert(#tr > 5 and #re > 5, "Listen leer: " .. #tr .. "/" .. #re)
-        for _, l in ipairs({ tr, re }) do for _, x in ipairs(l) do assert(x.r.learn <= 150, "ueber der Fertigkeit") end end
+        -- 1.1.41.3: die Gildenliste nannte 1 statt 300 - sie siebt nichts aus.
+        assert(rec.rank == 1 and PT.book and PT.book.all and not PT.book.rank and PT.book.name == "Ohnecodex", "Rezeptliste fehlt")
+        assert(printed:find("alle Rezepte", 1, true) and printed:find("Handel - Deutsch 31", 1, true) and printed:find("Orgrimmar", 1, true) and not printed:find("Verzauberkunst 1", 1, true), "Meldung: " .. tostring(printed))
+        local tr, re = PT.AllList(PT.book, "")
+        assert(#tr + #re == #PRO.Recipes(key) and #tr > 5 and #re > 5, "Rezepte fehlen: " .. #tr .. "/" .. #re)
+        local high
+        for _, l in ipairs({ tr, re }) do for _, x in ipairs(l) do if (x.lvl or 0) >= 290 then high = true end end end
+        assert(high, "hohe Verzauberungen fehlen")
         PT.lastBook = nil
         PT.Draw("gilde")
-        assert(PT.lastBook and PT.lastBook.maybe and PT.lastBook.rows == #tr + #re, "Rezeptbuch nicht gezeichnet")
+        assert(PT.lastBook and PT.lastBook.all and PT.lastBook.rows == #tr + #re, "Rezeptliste nicht gezeichnet")
+        assert(PT.rankCount.one == 1 and PT.rankCount.more == 1 and PT.rankCount.top == 40, "Gildenliste falsch gezaehlt")
+        -- "Berufe" steht schon offen (Rezepte): der Klick zeigt trotzdem das Buch.
+        WeintCodex.Navigation.GoToTab("berufe")
+        PRO.view, PT.book, PT.lastBook = nil, nil, nil
+        PRO.Show()
+        PT.OpenBookPage({ name = "Ohnecodex", key = key, all = true })
+        assert(PT.lastBook and PT.lastBook.all and PRO.view == "gilde", "Buch fehlt, wenn Berufe schon offen ist")
+        -- Einmal ohne Antwort: beim naechsten Klick wird nicht mehr gewartet.
+        assert(PT.askSilent, "Schweigen nicht gemerkt")
+        rec = Click()
+        Run()
+        assert(asked == nil and PT.book and PT.book.all, "noch einmal gefragt")
+        PT.askSilent = nil
         -- Das Spiel antwortet auf die Abfrage: nichts gemeldet, kein Buch.
         rec = Click()
         table.remove(timers, 1)()
@@ -36359,13 +36376,75 @@ do
         open, member.guid = nil, "Player-1-0CCC"
         rec = Click()
         Run()
-        assert(asked == nil and rec.member == false and PT.book == nil and printed:find("bekannter Fehler", 1, true), "Fremder falsch behandelt")
+        assert(asked == nil and rec.member == false and PT.book == nil and printed:find("demselben Server", 1, true), "Fremder falsch behandelt")
         assert(PT.MemberRank({ profession1ID = 333 }, key) == nil, "fehlende Fertigkeit erfunden")
         assert(#PT.LinkLines() >= 1, "Bericht leer")
     end)
-    G.GetPlayerInfoByGUID, G.C_Timer, G.C_Club, G.C_GuildInfo, G.print, PT.GameTradeShown, G.GetTime = gp, ct, cl, gi, op, sh, gt
-    PT.book, PRO.view, PT.tradeShowAt = nil, nil, nil
-    Check(ok, "Berufslink: ohne WeintCodex das Spiel fragen, sonst nach Fertigkeit" .. (ok and "" or (": " .. tostring(err))))
+    G.GetPlayerInfoByGUID, G.C_Timer, G.C_Club, G.C_GuildInfo, G.print, PT.GameTradeShown, G.GetTime, G.GetChannelList = gp, ct, cl, gi, op, sh, gt, gch
+    PT.book, PRO.view, PT.tradeShowAt, PT.askSilent, PT.rankCount = nil, nil, nil, nil, nil
+    Check(ok, "Berufslink: ohne WeintCodex das Spiel fragen, sonst alle Rezepte" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.41.3: das Buch eines anderen ist nie das eigene - und das eines
+-- Gildenmitglieds wird gemerkt.
+do
+    local G, PT, PRO = _G, WeintCodex.ProfTools, WeintCodex.Professions
+    local ts, cl, op, sk, gp = G.C_TradeSkillUI, G.C_Club, G.print, PRO.Skills, G.GetPlayerInfoByGUID
+    local m = PRO.Memory()
+    local g = PT.Guild()
+    local keepKnown, keepScan, keepG = m.known, m.scanned, g.Laramos
+    local ok, err = pcall(function()
+        local key = PRO.KeyByName("Verzauberkunst")
+        local rs = PRO.Recipes(key)
+        local a, b, c = rs[1].spell, rs[2].spell, rs[3].spell
+        m.known, m.scanned = { [c] = true }, {}
+        g.Laramos = nil
+        local linked = true
+        local printed
+        G.print = function(t) printed = t end
+        G.C_TradeSkillUI = { GetAllRecipeIDs = function() return { a, b, c } end,
+            GetRecipeInfo = function(id) return { learned = id ~= c } end,
+            GetBaseProfessionInfo = function() return { skillLevel = 300, maxSkillLevel = 300 } end,
+            IsTradeSkillLinked = function() if linked then return true, "Laramos Runenstein" end return false end }
+        G.C_Club = { GetGuildClubId = function() return "7" end, GetClubMembers = function() return { 1 } end,
+                     GetMemberInfo = function() return { guid = "Player-1-0DEF" } end }
+        PT.linkClick = { guid = "Player-1-0DEF", first = "Laramos" }
+        assert(PRO.Scan() == 0, "fremdes Buch als eigenes gelesen")
+        assert(not m.known[a] and m.known[c] and not m.scanned[key], "eigener Bestand veraendert")
+        local e = g.Laramos and g.Laramos[key]
+        assert(e and e.known[a] and e.known[b] and not e.known[c] and e.rank == 300 and e.link, "Buch des Gildenmitglieds nicht gemerkt")
+        assert(printed and printed:find("2 Rezepte", 1, true), "nicht gemeldet")
+        printed = nil
+        PRO.Scan()
+        assert(printed == nil, "zweimal gemeldet")
+        -- Fenster zu, der Client nennt die Liste noch: weiter nicht die eigene.
+        linked = false
+        PRO.Scan()
+        assert(not m.known[a], "Rest des fremden Buchs als eigenes gelesen")
+        -- Der Link hilft danach auch, wenn das Spiel ihn nicht oeffnet.
+        local found, known = PT.FindOwner("Laramos Runenstein", key)
+        assert(found and found.name == "Laramos" and known[a], "gemerktes Buch nicht gefunden")
+        PT.OpenBook(found)
+        assert(PT.FromLink(found) == true and PT.lastBook.rows == 2, "gemerktes Buch nicht gezeigt")
+        -- Fremder (nicht in der Gilde): nichts gemerkt.
+        linked, g.Laramos = true, nil
+        G.C_Club.GetMemberInfo = function() return { guid = "Player-1-0EEE" } end
+        PRO.Scan()
+        assert(g.Laramos == nil and PT.lastForeign.guild == false, "Fremden gemerkt")
+        -- Eigenes Fenster: wie immer.
+        linked, PRO.openForeign = false, nil
+        assert(PRO.Scan() == 2 and m.known[a] and m.scanned[key], "eigenes Fenster nicht mehr gelesen")
+        -- Alte Fremdeintraege: der Charakter hat den Beruf gar nicht.
+        PRO.Skills = function() return { engineering = { rank = 300, max = 300 } }, true end
+        assert(PRO.DropForeign() == 1 and not m.known[a] and not m.scanned[key], "fremder Beruf bleibt stehen")
+        PRO.Skills = function() return {}, false end
+        m.scanned[key] = 1
+        assert(PRO.DropForeign() == 0 and m.scanned[key], "ohne Antwort des Clients geloescht")
+    end)
+    G.C_TradeSkillUI, G.C_Club, G.print, PRO.Skills, G.GetPlayerInfoByGUID = ts, cl, op, sk, gp
+    m.known, m.scanned, g.Laramos = keepKnown, keepScan, keepG
+    PT.linkClick, PT.lastForeign, PT.book, PRO.view, PRO.openForeign = nil, nil, nil, nil, nil
+    Check(ok, "Fremdes Berufsbuch: nie das eigene, das der Gilde gemerkt" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.0.7.48: Flugpunkt-Hinweis gross (1.0.7.47 rief eine fehlende Funktion).
