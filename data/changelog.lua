@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.41.0",
+        date    = "29.12.2026",
+        notes   = {
+            "|cff7C6CFFAktionsleisten bleiben nicht mehr oben links hängen|r: Lag eine Leiste nach dem Einloggen in der Ecke, bis du den Bearbeitungsmodus geöffnet hast, holt WeintCodex sie jetzt zurück. Dafür musst du den Bearbeitungsmodus einmal öffnen und schließen, dann ist der Platz gemerkt.",
+        },
+    },
+    {
         version = "1.1.40.1",
         date    = "29.12.2026",
         notes   = {

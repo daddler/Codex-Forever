@@ -355,6 +355,16 @@ Check("Leiste 1", function(add)
     for _, t in ipairs(AB.moves) do add("", "   " .. t) end
 end)
 
+-- 1.1.41.0: Leisten 2 und 3 lagen nach dem Einloggen oben links.
+Check("Weitere Leisten", function(add)
+    local AB = WeintCodex.UIActionBars
+    if not (AB and AB.DescribeBars) then return end
+    local lines = AB.DescribeBars()
+    if #lines == 0 then add(SC.OK, "Keine weitere Leiste sichtbar.") return end
+    add(SC.OK, "Woran sie hängen:")
+    for _, t in ipairs(lines) do add("", "   " .. t) end
+end)
+
 -- Fenster, von denen der Client immer nur EINES hat (je nach Fassung des
 -- Spiels) - fehlen die anderen, ist das richtig so.
 SC.ALTERNATIVES = {

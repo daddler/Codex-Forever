@@ -9,6 +9,12 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.41.0] – 2026-12-29
+### Behoben
+- Bilder eines Spielers (Hexenmeister, Stufe 60, eigenes Layout): nach dem Einloggen lagen Leiste 2 und 3 oben links, erst der Bearbeitungsmodus schob sie zurück. Das Spiel stellt beim Laden alle Rahmen nach oben links und ordnet Balken und Leisten am Standardplatz danach nur, wenn sie sichtbar sind; eine Leiste, die an einem ausgeblendeten Rahmen eingerastet ist (Erfahrungsbalken auf 60, Begleiterleiste), bleibt dort hängen. WeintCodex merkt sich den richtigen Platz nach dem Bearbeitungsmodus (`AB.LearnSpots`) und holt sie zurück (`AB.RescueBars`) – nie im Kampf, nie ohne gemerkten Platz, nie eine Leiste am Standardplatz. Die Ursache ist im Quelltext der Spieloberfläche nachgelesen, am Rechner des Spielers noch nicht bestätigt.
+### Hinzugefügt
+- `/wcui prüfen` nennt je sichtbarer Leiste, woran sie hängt und ob der Rahmen ausgeblendet ist.
+
 ## [1.1.40.1] – 2026-12-29
 ### Behoben
 - Meldung eines Spielers (Jäger, Stufe 60): nach dem Einloggen kam nur „Neuer Sim empfohlen“, aber keine Erklärung dazu. Der Hinweis kam vor der Anleitung und auch in Instanzen, wo die Anleitung wartet. Steht die Anleitung noch aus, kommt sie jetzt zuerst und der Hinweis nach dem Schließen (`SG.Waiting`, `SP.Offer`).

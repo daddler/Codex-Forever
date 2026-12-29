@@ -14514,6 +14514,133 @@ do
     Check(ok, "Aktionsleisten: Knoepfe bleiben stehen, wenn das Spiel die Leiste neu bemisst" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.41.0 (Bilder eines Spielers): Leiste 2 am ausgeblendeten Erfahrungs-
+-- balken eingerastet - das Spiel laesst sie nach dem Einloggen oben links.
+do
+    local AB, PF = WeintCodex.UIActionBars, WeintCodex.UIProfile
+    local G, saved = _G, {}
+    local names = { "MainActionBar", "MultiBarBottomLeft", "MultiBarBottomRight", "MainStatusTrackingBarContainer",
+        "EditModeManagerFrame", "InCombatLockdown", "print" }
+    for i, n in ipairs(names) do saved[i] = G[n] end
+    local layouts = PF.Layouts
+    local prof = K.Profile()
+    local savedSpots = prof.barSpots
+    local ok, err = pcall(function()
+        prof.barSpots = nil
+        AB._rescueReset()
+        for k in pairs(AB.stranded) do AB.stranded[k] = nil end
+        for k in pairs(AB.rescued) do AB.rescued[k] = nil end
+        -- Rahmen mit echter Verankerung: Lage aus der Kette gerechnet.
+        local function F(name, w, h)
+            local f = CreateFrame("Frame", name, UIParent)
+            G[name] = f
+            f.shown, f.sets = true, 0
+            f.IsShown = function() return f.shown end
+            f.GetNumPoints = function() return 1 end
+            f.GetPoint = function() return unpack(f.a, 1, 5) end
+            f.ClearAllPoints = function() error("Buchfuehrung des Spiels angefasst") end
+            f.SetPoint = f.ClearAllPoints
+            f.ClearAllPointsBase = function() end
+            f.SetPointBase = function(_, ...) f.a = { ... } f.sets = f.sets + 1 end
+            f.GetEffectiveScale = function() return 1 end
+            local function Pos()
+                local p, rel, rp, x, y = unpack(f.a, 1, 5)
+                local rl, rb, rw, rh = 0, 0, 1920, 1080
+                if rel ~= UIParent then rl, rb, rw, rh = rel:GetLeft(), rel:GetBottom(), rel.w, rel.h end
+                local ax = rl + (rp:find("RIGHT") and rw or rp:find("LEFT") and 0 or rw / 2) + x
+                local ay = rb + (rp:find("TOP") and rh or rp:find("BOTTOM") and 0 or rh / 2) + y
+                return ax - (p:find("RIGHT") and w or p:find("LEFT") and 0 or w / 2),
+                       ay - (p:find("TOP") and h or p:find("BOTTOM") and 0 or h / 2)
+            end
+            f.w, f.h = w, h
+            f.GetLeft = function() return (Pos()) end
+            f.GetBottom = function() return (select(2, Pos())) end
+            return f
+        end
+        local main, two, three = F("MainActionBar", 480, 40), F("MultiBarBottomLeft", 480, 40), F("MultiBarBottomRight", 480, 40)
+        local xp = F("MainStatusTrackingBarContainer", 1192, 17)
+        local emf = F("EditModeManagerFrame", 10, 10)
+        emf.shown = false
+        main.a = { "BOTTOM", UIParent, "BOTTOM", -200, 20 }
+        two.system, two.systemIndex, three.system, three.systemIndex = 0, 2, 0, 3
+        local said, asked, fight = 0, 0, false
+        G.print = function() said = said + 1 end
+        G.InCombatLockdown = function() return fight end
+        local a2 = { point = "BOTTOMLEFT", relativeTo = "MainStatusTrackingBarContainer", relativePoint = "TOPLEFT", offsetX = 0, offsetY = 0 }
+        local a3 = { point = "LEFT", relativeTo = "MultiBarBottomLeft", relativePoint = "RIGHT", offsetX = 0, offsetY = 0 }
+        local info = { activeLayout = PF.PresetCount() + 1, layouts = { { layoutName = "Eigenes", systems = {
+            { system = 0, systemIndex = 2, anchorInfo = a2 }, { system = 0, systemIndex = 3, anchorInfo = a3 } } } } }
+        PF.Layouts = function() asked = asked + 1 return info end
+
+        -- So stellt das Spiel die Leisten hin; der Balken steht nur, wenn sichtbar.
+        local function Login(xpShown)
+            xp.shown = xpShown
+            xp.a = xpShown and { "BOTTOMLEFT", main, "BOTTOMLEFT", 0, 44 } or { "TOPLEFT", UIParent, "TOPLEFT", 0, 0 }
+            two.a = { "BOTTOMLEFT", xp, "TOPLEFT", 0, 0 }
+            three.a = { "LEFT", two, "RIGHT", 0, 0 }
+        end
+
+        -- Ohne gemerkten Platz: nichts verschieben, einmal sagen.
+        Login(false)
+        assert(AB.Stranded(two) and not AB.Stranded(three), "gestrandete Leiste nicht erkannt")
+        assert(AB.RescueBars() == false and two.sets == 0, "ohne gemerkten Platz verschoben")
+        AB.RescueBars()
+        assert(asked == 1, "fragt das Layout staendig ab")
+        assert(AB.LearnSpots(false) and prof.barSpots.MultiBarBottomLeft == nil, "falschen Platz gemerkt")
+        assert(AB.TellStranded() and not AB.TellStranded() and said == 1, "Hinweis fehlt oder kommt mehrmals")
+
+        -- Bearbeitungsmodus: alles sichtbar, danach merkt sich WeintCodex den Platz.
+        Login(true)
+        emf.shown = true
+        assert(AB.LearnSpots(true) == false, "merkt sich waehrend des Bearbeitens")
+        emf.shown = false
+        AB.LearnSpots(true)
+        local s = prof.barSpots.MultiBarBottomLeft
+        assert(s and s.x == 0 and s.y == 61 and prof.barSpots.MultiBarBottomRight == nil, "Platz falsch gemerkt")
+        local wantL, wantB, want3 = two:GetLeft(), two:GetBottom(), three:GetLeft()
+        AB._rescueReset()
+        assert(AB.RescueBars() == false and two.sets == 0, "richtige Leiste angefasst")
+
+        -- Naechstes Einloggen: im Kampf und im Bearbeitungsmodus nichts, sonst zurueck; Leiste 3 folgt.
+        Login(false)
+        AB._rescueReset()
+        fight = true
+        assert(AB.RescueBars() == false, "im Kampf verschoben")
+        fight, emf.shown = false, true
+        assert(AB.RescueBars() == false, "im Bearbeitungsmodus verschoben")
+        emf.shown = false
+        assert(AB.RescueBars() == true and two:GetLeft() == wantL and two:GetBottom() == wantB, "nicht am alten Platz")
+        assert(three.sets == 0 and three:GetLeft() == want3, "Leiste 3 folgt nicht")
+        assert(AB.RescueBars() == false and AB.rescued.MultiBarBottomLeft == 1, "schiebt immer weiter")
+        assert(table.concat(AB.DescribeBars(), "|"):find("1× zurückgeholt, war eingerastet an MainStatusTrackingBarContainer", 1, true),
+            table.concat(AB.DescribeBars(), "|"))
+
+        -- Das Spiel loest sie vom ausgeblendeten Rahmen: haengt selbst in der Ecke.
+        two.a = { "TOPLEFT", UIParent, "TOPLEFT", 0, 0 }
+        assert(AB.RescueBars() == true and two:GetLeft() == wantL, "geloeste Leiste nicht zurueckgeholt")
+
+        -- Im Layout inzwischen woanders: der alte Platz gilt nicht mehr.
+        a2.offsetX = 30
+        Login(false)
+        assert(AB.RescueBars() == false and two.a[2] == xp, "veralteten Platz benutzt")
+        -- Am Bildschirm oder am Standardplatz: nie anfassen, Gemerktes weg.
+        a2.relativeTo = "UIParent"
+        two.a = { "TOPLEFT", UIParent, "TOPLEFT", 5, -5 }
+        AB._rescueReset()
+        assert(AB.RescueBars() == false, "gewollte Leiste oben links verschoben")
+        AB.LearnSpots(true)
+        assert(prof.barSpots.MultiBarBottomLeft == nil, "alter Platz bleibt liegen")
+    end)
+    PF.Layouts = layouts
+    prof.barSpots = savedSpots
+    for i, n in ipairs(names) do G[n] = saved[i] end
+    AB._rescueReset()
+    for k in pairs(AB.stranded) do AB.stranded[k] = nil end
+    for k in pairs(AB.rescued) do AB.rescued[k] = nil end
+    Check(ok, "Aktionsleisten: oben links gestrandete Leiste kommt an den gemerkten Platz zurueck, nie im Kampf, nie geraten"
+        .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 6.3.2.0: Haltungsleiste so breit wie die Haltungen der Klasse.
 do
     local AB = WeintCodex.UIActionBars

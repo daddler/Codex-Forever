@@ -1521,6 +1521,20 @@ außerdem am Mikromenü – wer nicht das Layout „WeintCodex“ aktiv hat, sie
 sie mit ihm wandern. `AB.WatchBar` hält fest, was sich bei einem Sprung
 geändert hat (`/wcui prüfen`, Spur der Fehlerberichte).
 
+**1.1.41.0: Leiste oben links gestrandet** (`AB.RescueBars`). Beim Laden eines
+Layouts stellt das Spiel alle Rahmen nach oben links (`InitSystemAnchors`);
+`UpdateBottomActionBarPositions` ordnet danach nur **sichtbare** Rahmen am
+Standardplatz. Rastet eine Leiste im Bearbeitungsmodus an einem Rahmen ein,
+der später ausgeblendet ist (`MainStatusTrackingBarContainer` auf Stufe 60,
+Begleiter, Haltungen), hängt sie oben links; blendet das Spiel eine Leiste
+aus, löst es das Eingerastete sogar dort ab (`BreakSnappedFrames`). WeintCodex
+merkt sich den Platz relativ zu Leiste 1 im Profil (`barSpots`, zusammen mit
+dem gespeicherten Anker des Layouts als Kennung) und setzt ihn über
+`SetPointBase` – die einzige Ausnahme von „Leisten verschiebt WeintCodex
+nicht“: nur außerhalb des Kampfes, nur eine Leiste, die **nicht** am
+Standardplatz steht (die stapelt das Spiel nie selbst), nur bei gleichem
+Anker. Ohne gemerkten Platz nur ein Hinweis.
+
 **6.3.0.7:** Schadensanzeige mit Aufschlüsselung per Klick (Kennzahlen,
 Zauber mit Balken, Messart-Reiter, Blättern; nur was `C_DamageMeter`
 offen herausgibt – Ziele und Treffer nennt es nicht). Chat: Reiter per

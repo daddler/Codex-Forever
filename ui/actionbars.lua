@@ -1265,6 +1265,8 @@ local function Named(list)
     end
 end
 
+local given = {}          -- [Leiste] = true: in dieser Lage nichts zu machen (AB.RescueBars)
+
 local function Enable()
     SkinAll()
     K.AfterCombat(Place)
@@ -1317,7 +1319,12 @@ local function Enable()
         end
         local emf = _G.EditModeManagerFrame
         if type(emf) == "table" and type(emf.ExitEditMode) == "function" then
-            _G.hooksecurefunc(emf, "ExitEditMode", function() K.AfterCombat(Place) K.AfterCombat(Arrange) end)
+            _G.hooksecurefunc(emf, "ExitEditMode", function()
+                K.AfterCombat(Place) K.AfterCombat(Arrange)
+                -- Jetzt steht alles, wo der Spieler es haben will (1.1.41.0).
+                wipe(given)
+                if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(2, function() AB.LearnSpots(true) end) end
+            end)
         end
     end
     -- Aeltere Clients setzen die Tastenkuerzel ueber eine globale Funktion.
@@ -1330,7 +1337,7 @@ local function Enable()
     -- Leisten, die das Spiel spaeter anlegt oder umbaut (Bearbeitungsmodus,
     -- Haltungen), bekommen ihr Aussehen beim naechsten Aktualisieren.
     if _G.C_Timer and _G.C_Timer.NewTicker then
-        _G.C_Timer.NewTicker(0.5, K.Measured("Aktionsleisten", function() AB.WatchBar() end))
+        _G.C_Timer.NewTicker(0.5, K.Measured("Aktionsleisten", function() AB.WatchBar() AB.RescueBars() end))
     end
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "UPDATE_BONUS_ACTIONBAR",
@@ -1346,7 +1353,11 @@ local function Enable()
         if event == "ACTIONBAR_SLOT_CHANGED" then AB.RefreshSoon() return end
         SkinAll()
         UpdateBackdrops()
-        if event == "PLAYER_ENTERING_WORLD" then K.AfterCombat(Place) K.AfterCombat(Arrange) end
+        if event == "PLAYER_ENTERING_WORLD" then
+            K.AfterCombat(Place) K.AfterCombat(Arrange)
+            wipe(given)
+            if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(8, function() AB.LearnSpots(false) AB.TellStranded() end) end
+        end
         -- Neue Haltung gelernt: die Haltungsleiste waechst mit.
         if event == "UPDATE_SHAPESHIFT_FORMS" then K.AfterCombat(Arrange) end
     end))
@@ -1387,6 +1398,210 @@ function AB.WatchBar()
     end
     if top then seen.top, seen.h, seen.low, seen.sc, seen.mb = top, h, low, sc, mb end
     return moved
+end
+
+--------------------------------------------------
+-- Leiste oben links haengen geblieben (1.1.41.0)
+--------------------------------------------------
+-- Spieler mit Bildern: nach dem Einloggen liegen Leiste 2 und 3 oben links
+-- in der Ecke; erst der Bearbeitungsmodus schiebt sie zurueck. Im Quelltext
+-- der Oberflaeche des Spiels nachgelesen: beim Laden eines Layouts stellt es
+-- ALLE Rahmen nach oben links und ordnet Leisten und Balken am Standardplatz
+-- danach nur, wenn sie SICHTBAR sind. Wer eine Leiste im Bearbeitungsmodus an
+-- einem Rahmen einrasten laesst, der spaeter ausgeblendet ist (Erfahrung auf
+-- Stufe 60, Begleiter, Haltungen), dessen Leiste haengt dort oben fest. Im
+-- Bearbeitungsmodus ist alles sichtbar, darum stimmt es danach wieder.
+--
+-- WeintCodex merkt sich den richtigen Platz, wenn er stimmt (nach dem
+-- Bearbeitungsmodus, sonst einmal nach dem Einloggen), relativ zu Leiste 1
+-- und nur zusammen mit dem gespeicherten Anker des Layouts. Haengt die
+-- Leiste fest UND ist der Anker noch derselbe, kommt sie dorthin zurueck.
+-- Kein gemerkter Platz -> nichts verschieben, nur ein Hinweis. Nie im Kampf,
+-- nie im Bearbeitungsmodus, nie eine Leiste am Standardplatz (die stapelt das
+-- Spiel auch im Kampf selbst). Gesetzt wird ueber die Grundfunktionen
+-- (SetPointBase), damit WeintCodex nicht in die Buchfuehrung des Spiels
+-- schreibt, wer woran haengt.
+AB.CORNER = 60            -- so nah an der Ecke gilt eine geloeste Leiste als gestrandet
+AB.rescued, AB.stranded = {}, {}
+local told = false
+
+local function Anchor(f)
+    if type(f) ~= "table" or type(f.GetPoint) ~= "function" then return nil end
+    local ok, p, rel, rp, x, y = pcall(f.GetPoint, f, 1)
+    if not ok then return nil end
+    p, rp, x, y = K.Plain(p), K.Plain(rp), K.Plain(x), K.Plain(y)
+    if type(p) ~= "string" then return nil end
+    if type(rel) ~= "table" then rel = UIParent end
+    return p, rel, rp, type(x) == "number" and x or 0, type(y) == "number" and y or 0
+end
+local function Shown(f)
+    if type(f) ~= "table" or not f.IsShown then return false end
+    local ok, v = pcall(f.IsShown, f)
+    return ok and K.Bool(v, false) or false
+end
+local isOther = {}
+for _, n in ipairs(OTHER_BARS) do isOther[n] = true end
+
+-- Haengt `f` (auch ueber andere Rahmen) an `target`?
+local function DependsOn(f, target)
+    for _ = 1, 10 do
+        local p, rel = Anchor(f)
+        if not p or rel == UIParent then return false end
+        if rel == target then return true end
+        f = rel
+    end
+    return true    -- zu tief: lieber nicht anfassen
+end
+
+-- Der Rahmen, an dem die Kette am Bildschirm haengt, und ob dazwischen eine
+-- andere Leiste liegt (dann richtet sich diese mit ihr).
+local function Root(bar)
+    local f, via = bar, false
+    for _ = 1, 10 do
+        local p, rel, rp, x, y = Anchor(f)
+        if not p then return nil end
+        if rel == UIParent then return f, via, p, rp, x, y end
+        f = rel
+        for n in pairs(isOther) do if _G[n] == f then via = true end end
+    end
+    return nil
+end
+
+function AB.Stranded(bar)
+    if not Shown(bar) then return false end
+    local f, via, p, rp, x, y = Root(bar)
+    if not f or via or p ~= "TOPLEFT" or (rp ~= nil and rp ~= "TOPLEFT") then return false end
+    if f == bar then return math.abs(x) <= AB.CORNER and math.abs(y) <= AB.CORNER, f end
+    return math.abs(x) < 1 and math.abs(y) < 1 and not Shown(f), f
+end
+
+local function EditOpen()
+    return Shown(_G.EditModeManagerFrame)
+end
+
+-- Der gespeicherte Anker der Leiste im aktiven Layout als Text - nur, wenn
+-- sie an einem anderen Rahmen haengt; sonst nil.
+local function SavedAnchor(bar, info)
+    local PF = WeintCodex.UIProfile
+    if not (PF and info and type(bar.system) == "number") then return nil end
+    local l = info.layouts[(tonumber(info.activeLayout) or 0) - PF.PresetCount()]
+    if type(l) ~= "table" or type(l.systems) ~= "table" then return nil end
+    for _, s in ipairs(l.systems) do
+        if s.system == bar.system and s.systemIndex == bar.systemIndex then
+            local a = s.anchorInfo
+            if s.isInDefaultPosition or type(a) ~= "table" or type(a.relativeTo) ~= "string"
+                or a.relativeTo == "UIParent" then return nil end
+            return string.format("%s>%s>%s %.1f %.1f", tostring(a.point), a.relativeTo, tostring(a.relativePoint),
+                tonumber(a.offsetX) or 0, tonumber(a.offsetY) or 0)
+        end
+    end
+    return nil
+end
+
+local function MainBar() return BarFrame(BAR_BUTTONS[1]) end
+local function Spots()
+    local p = K.Profile()
+    if not p then return nil end
+    p.barSpots = p.barSpots or {}
+    return p.barSpots
+end
+
+-- Den jetzigen Platz merken. fresh = der Bearbeitungsmodus ging gerade zu:
+-- was jetzt steht, gilt; sonst nur, was noch nicht gemerkt ist.
+function AB.LearnSpots(fresh)
+    if EditOpen() then return false end
+    local PF = WeintCodex.UIProfile
+    local info = PF and PF.Layouts and PF.Layouts()
+    local spots, main = Spots(), MainBar()
+    if not (info and spots and Shown(main)) then return false end
+    local ml, mb, ms = Num(main, "GetLeft"), Num(main, "GetBottom"), Num(main, "GetEffectiveScale")
+    for _, n in ipairs(OTHER_BARS) do
+        local bar = _G[n]
+        if type(bar) == "table" and Shown(bar) then
+            local sig = SavedAnchor(bar, info)
+            if not sig then
+                spots[n] = nil
+            elseif not AB.Stranded(bar) and (fresh or not (spots[n] and spots[n].sig == sig)) then
+                local _, via = Root(bar)
+                local l, b, s = Num(bar, "GetLeft"), Num(bar, "GetBottom"), Num(bar, "GetEffectiveScale")
+                if not via and ml and mb and ms and l and b and s and s > 0 then
+                    spots[n] = { sig = sig, x = (l * s - ml * ms) / s, y = (b * s - mb * ms) / s }
+                end
+            end
+        end
+    end
+    return true
+end
+
+function AB.RescueBars()
+    if K.InCombat() or K.dragging or EditOpen() then return false end
+    local done, info, spots, main = false, nil, nil, nil
+    for _, n in ipairs(OTHER_BARS) do
+        local bar = _G[n]
+        if type(bar) == "table" and not given[bar] then
+            local stuck, at = AB.Stranded(bar)
+            if stuck then
+                if not info then
+                    local PF = WeintCodex.UIProfile
+                    info = PF and PF.Layouts and PF.Layouts()
+                    spots, main = Spots(), MainBar()
+                    if not (info and spots and Shown(main)) then return false end   -- noch nicht so weit
+                end
+                given[bar] = true
+                local sig = info and SavedAnchor(bar, info)
+                local spot = sig and spots and spots[n]
+                if sig then AB.stranded[n] = sig:match(">(.-)>") or "?" end
+                if spot and spot.sig == sig and not DependsOn(main, bar) then
+                    local ok = pcall(function()
+                        (bar.ClearAllPointsBase or bar.ClearAllPoints)(bar);
+                        (bar.SetPointBase or bar.SetPoint)(bar, "BOTTOMLEFT", main, "BOTTOMLEFT", spot.x, spot.y)
+                    end)
+                    if ok and not AB.Stranded(bar) then
+                        given[bar] = nil
+                        done = true
+                        AB.rescued[n] = (AB.rescued[n] or 0) + 1
+                        local ER = WeintCodex.UIErrors
+                        if ER and ER.Trace then ER.Trace(n .. " von oben links zurückgeholt") end
+                    end
+                end
+            end
+        end
+    end
+    if done then K.AfterCombat(Arrange) end
+    return done
+end
+-- Acht Sekunden nach dem Laden haengt sie immer noch fest: es gibt keinen
+-- gemerkten Platz. Einmal je Sitzung sagen, was hilft.
+function AB.TellStranded()
+    if told or EditOpen() then return false end
+    for _, n in ipairs(OTHER_BARS) do
+        local bar = _G[n]
+        if AB.stranded[n] and type(bar) == "table" and AB.Stranded(bar) then
+            told = true
+            print(WeintCodex.AC .. "[WeintCodex]|r Eine Aktionsleiste hängt oben links fest: Sie ist an einem Teil des Spiels eingerastet, der gerade ausgeblendet ist. Öffne einmal den Bearbeitungsmodus (Esc → Bearbeitungsmodus) und schließe ihn wieder. WeintCodex merkt sich dann den Platz.")
+            return true
+        end
+    end
+    return false
+end
+
+AB._rescueReset = function() wipe(given) told = false end
+
+-- Fuer /wcui pruefen: woran jede sichtbare Leiste haengt.
+function AB.DescribeBars()
+    local out, spots = {}, Spots() or {}
+    for i, n in ipairs(OTHER_BARS) do
+        local bar = _G[n]
+        if type(bar) == "table" and Shown(bar) then
+            local p, rel, rp, x, y = Anchor(bar)
+            local name = type(rel) == "table" and (rel == UIParent and "Bildschirm" or (rel.GetName and rel:GetName())) or "?"
+            out[#out + 1] = string.format("%s: %s an %s %s %.0f/%.0f%s%s%s%s", n, p or "?", tostring(name or "namenlos"), rp or "?",
+                x or 0, y or 0, (rel ~= UIParent and not Shown(rel)) and " (ausgeblendet!)" or "",
+                AB.Stranded(bar) and " · HÄNGT OBEN LINKS" or "", spots[n] and " · Platz gemerkt" or "",
+                AB.rescued[n] and (" · " .. AB.rescued[n] .. "× zurückgeholt, war eingerastet an " .. tostring(AB.stranded[n])) or "")
+        end
+    end
+    return out
 end
 
 local soon = false
