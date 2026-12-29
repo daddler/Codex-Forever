@@ -26,6 +26,14 @@ local C = WeintCodex.Colors
 BP.repSel = nil         -- gewaehlte Fraktion (aufgeklappt)
 BP.REP_HIDE_BELOW = 2   -- Rufstufe 1 (Hasserfuellt): andere Seite
 
+-- Name vom Client; nennt er (noch) keinen, der gelistete deutsche Name aus
+-- data/raidrep.lua, erst dann der aus dem erzeugten Bestand (englisch).
+function BP.FactionLabel(fj, fid, fallback)
+    local n = fj and fj.FactionName and fj.FactionName(fid) or fallback
+    local de = WeintCodex.RaidRepData and WeintCodex.RaidRepData.factionNames[fid]
+    return (de and n == fallback) and de or n
+end
+
 local function Plain(v)
     local K = WeintCodex.UIKit
     if K and K.Plain then return K.Plain(v) end
@@ -72,7 +80,7 @@ function BP.RepFactions()
             end
             local fj = FJ()
             list[#list + 1] = { fid = fid, f = f, standing = st, total = total, reach = reach,
-                                name = fj and fj.FactionName and fj.FactionName(fid) or f.name }
+                                name = BP.FactionLabel(fj, fid, f.name) }
         end
     end
     table.sort(list, function(a, b)
@@ -172,6 +180,9 @@ local function Inspector(e)
     else
         blocks[#blocks + 1] = { type = "text", text = "Wo der Rüstmeister steht, ist nicht gesammelt." }
     end
+    -- 1.1.45.0: wo der Ruf herkommt, soweit gesammelt (data/raidrep.lua).
+    local RR = WeintCodex.RaidRep
+    for _, b in ipairs(RR and RR.FarmBlocks(e.fid) or {}) do blocks[#blocks + 1] = b end
     blocks[#blocks + 1] = { type = "divider" }
     blocks[#blocks + 1] = { type = "text", text = "Von Spielern gesammelt." }
     return blocks

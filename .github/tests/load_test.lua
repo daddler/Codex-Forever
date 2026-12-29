@@ -33625,6 +33625,99 @@ do
     Check(ok, "Einstimmungen: Ketten, Stand, Geber" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.45.0: Ruf und Zugang der Schlachtzuege.
+do
+    local G = _G
+    local AT, RR, RD = WeintCodex.UIAttunements, WeintCodex.RaidRep, WeintCodex.RaidRepData
+    local QH = WeintCodex.UIQuestHelper
+    local oDone, oItem, oRep, oQL, oLevel, oSV = QH.Done, G.C_Item, G.C_Reputation, G.C_QuestLog, G.UnitLevel, G.WeintCodex_SavedData
+    local ok, err = pcall(function()
+        local bag, done, rep = {}, {}, nil
+        G.UnitLevel = function() return 60 end
+        G.C_QuestLog = { GetLogIndexForQuestID = function() return nil end }
+        G.C_Item = { GetItemCount = function(id) return bag[id] or 0 end }
+        G.C_Reputation = { GetFactionDataByID = function(id) return id == 2819 and rep or nil end }
+        QH.Done = function(id) return done[id] and true or false end
+        local raid = WeintCodex.RaidData.Get("barrow_deeps")
+        local d = RR.Get("barrow_deeps")
+        -- Jeder genannte Boss steht in der Bossliste; gesperrt und Splitter teilen sie auf.
+        local ids, seen = {}, 0
+        for _, b in ipairs(raid.bosses) do ids[b.id] = true end
+        for id in pairs(d.locked) do assert(ids[id] and not d.shards[id], "gesperrt: " .. id) seen = seen + 1 end
+        for id in pairs(d.shards) do assert(ids[id], "Splitter: " .. id) seen = seen + 1 end
+        assert(seen == #raid.bosses, "nicht jeder Boss ist zugeordnet: " .. seen)
+        for id in pairs(RD.raids) do assert(WeintCodex.RaidData.Get(id), id) end
+        for _, r in ipairs(WeintCodex.RaidData.All()) do assert(RD.raids[r.id], r.id .. ": weder Ruf noch „kein Ruf“") end
+
+        -- Unbekannt ist nicht null.
+        local s = RR.State("barrow_deeps")
+        assert(s.rep == nil and s.has == nil and s.missing == nil and s.key == false, "unbekannter Ruf gezählt")
+        assert(RR.StandingText(s.rep) == "noch unbekannt" and RR.MissingText(s) == nil, "unbekannter Ruf beziffert")
+        local card = RR.Card(UIParent, raid, 552)
+        assert(card and not G.rawget(card, "fill") and card.head:GetText():find("Wohlwollend", 1, true), "Karte ohne Ruf falsch")
+        -- Nur die Stufe bekannt: kein erfundener Rest.
+        rep = { reaction = 5 }
+        assert(RR.State("barrow_deeps").missing == nil and RR.StandingText(RR.Rep(2819)) == "Freundlich", "Rest ohne Zahl")
+        rep = { reaction = 5, currentStanding = 4200, currentReactionThreshold = 3000, nextReactionThreshold = 9000 }
+        s = RR.State("barrow_deeps")
+        assert(s.has == false and s.missing == 4800, "fehlender Ruf: " .. tostring(s.missing))
+        assert(RR.StandingText(s.rep) == "Freundlich, 1.200 von 6.000", RR.StandingText(s.rep))
+        assert(RR.MissingText(s) == "Noch 4.800 Ruf: 7 Bosssiege oder 4 Eulenstatuetten", RR.MissingText(s))
+        card = RR.Card(UIParent, raid, 552)
+        assert(card and G.rawget(card, "fill"), "kein Balken bei bekanntem Ruf")
+        rep = { reaction = 6, currentStanding = 9000, currentReactionThreshold = 9000, nextReactionThreshold = 21000 }
+        s = RR.State("barrow_deeps")
+        assert(s.has == true and s.missing == nil, "Wohlwollend nicht erkannt")
+
+        -- Der Weg: Splitter, Edelstein, Zutaten nach dem Ruf, Brosche.
+        local m, a = RR.Model(d)
+        assert(m and a and #m.groups == 4 and #m.groups[1].steps == 5, "Ablauf falsch")
+        assert(m.next.item == 277172 and AT.Lead(a, AT.State(AT.ChainOf(a))) == "Frostheuler: Verderbter Frostheulersplitter", "erster Schritt")
+        local order = {}
+        for i, st in ipairs(m.groups[3].steps) do order[st.item or st.kind] = i end
+        assert(order.rep and order.rep < order[277153] and order[277153] < order.turnin, "Ruf steht nicht vor der Filigranarbeit")
+        bag[12360] = 1
+        local function Step(item) for _, st in ipairs(RR.Model(d).flat) do if st.item == item and st.kind == "item" then return st end end end
+        assert(Step(12360).done == false, "ein Barren gilt als zwei")
+        bag[12360] = 2
+        assert(Step(12360).done == true, "zwei Barren nicht erkannt")
+        assert(Step(277153).who == "Nelanna Keeneye", "Händlerin fehlt")
+        for _, id in pairs(d.shards) do bag[id] = 1 end
+        assert(RR.Model(d).next.kind == "use" and AT.Lead(a, AT.State(AT.ChainOf(a))) == nil, "Edelstein nicht der nächste Schritt")
+        -- Verbraucht ist nicht verloren.
+        for _, id in pairs(d.shards) do bag[id] = nil end
+        done[96265] = true
+        assert(RR.Model(d).groups[1].steps[1].done == true and RR.Model(d).next.quest == 96266, "verbrauchte Splitter wieder offen")
+        assert(select(2, RR.Locked("barrow_deeps", "sonya_darkhallow")) == false and RR.Locked("barrow_deeps", "amethrax") == false, "Tür falsch")
+        bag[277136] = 1
+        assert(RR.Model(d).state == "done" and RR.State("barrow_deeps").key == true, "Brosche nicht erkannt")
+        assert(RR.Card(UIParent, raid, 552).head:GetText():find("Du hast die", 1, true), "Karte mit Brosche falsch")
+        G.C_Item = nil
+        local lk, have = RR.Locked("barrow_deeps", "umbrinoth")
+        assert(lk and have == nil, "Tasche unbekannt als leer gezählt")
+        G.C_Item = { GetItemCount = function(id) return bag[id] or 0 end }
+
+        -- Questpfeil und Ruestmeisterin auf der Ruf-Seite.
+        local QA = WeintCodex.UIQuestArrow
+        local oSet, got = QA.SetCustom, nil
+        QA.SetCustom = function(t) got = t end
+        assert(RR.GuideVendor("barrow_deeps") and got and got.map == 1452, "kein Pfeil nach Winterquell")
+        QA.SetCustom = oSet
+        assert(WeintCodex.RepRewardsData.factions[2819].qm[1] == "Nelanna Keeneye", "Rüstmeisterin fehlt")
+        -- Die anderen Schlachtzuege sagen, dass sie keinen Ruf brauchen.
+        for _, id in ipairs({ "hyjal_summit", "onyxias_hort" }) do
+            assert(RR.State(id) == nil and RR.AccessLine(id).value:find("kein Ruf nötig", 1, true), id)
+            assert(#RR.InstanceBlocks(WeintCodex.RaidData.Get(id)) > 0, id .. ": keine Auskunft")
+        end
+        for _, r in ipairs(WeintCodex.RaidData.All()) do
+            assert(WeintCodex.RaidPages.Standing(r)[1].value == "keine gespeicherte ID", "ID dieser Woche fehlt")
+        end
+        assert(WeintCodex.RaidPages.Standing(raid, { reset = 200000, difficulty = "10" })[1].value:find("2 Tagen", 1, true), "Ablauf der ID fehlt")
+    end)
+    QH.Done, G.C_Item, G.C_Reputation, G.C_QuestLog, G.UnitLevel, G.WeintCodex_SavedData = oDone, oItem, oRep, oQL, oLevel, oSV
+    Check(ok, "Schlachtzüge: Ruf, Brosche und Zugang" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.1.11.0: Einstimmungen wie Attune - feine Schritte, Ablauf, je Charakter.
 do
     local G = _G

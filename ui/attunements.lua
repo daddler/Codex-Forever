@@ -62,6 +62,22 @@ function AT.Chain(final)
     return out
 end
 
+-- Kette eines Zugangs: die eigene Reihenfolge (`chain`), wo die Quest-
+-- datenbank die Vorgaenger nicht kennt, sonst rueckwaerts von der letzten.
+function AT.ChainOf(a, side)
+    if type(a.chain) == "table" then
+        local out = {}
+        for _, id in ipairs(a.chain) do
+            local r = Rec(id)
+            out[#out + 1] = { id = id, name = r and r[1] or ("Quest " .. id), level = r and r[3] or 0,
+                giver = r and r[6] and r[6][1] or nil }
+        end
+        return out
+    end
+    local final = AT.FinalQuest(a, side)
+    return final and AT.Chain(final) or {}
+end
+
 local function InLog(id)
     local ql = _G.C_QuestLog
     if not (ql and ql.GetLogIndexForQuestID) then return false end
@@ -129,7 +145,7 @@ function AT.Active(level)
     for _, a in ipairs(WeintCodex.AttunementData.list) do
         local final = AT.FinalQuest(a)
         if final then
-            local chain = AT.Chain(final)
+            local chain = AT.ChainOf(a)
             local st = AT.State(chain)
             local first = chain[1]
             if st.state ~= "done" and first and (first.level or 0) <= level + AT.LEVEL_AHEAD then
@@ -211,14 +227,19 @@ function AT.ItemSource(id)
     if o then return o, true end
     return nil
 end
-function AT.Owned(id)
+-- Name fuer die Anzeige: Client, sonst der gelistete deutsche Name, sonst Nummer.
+function AT.ItemLabel(id)
+    local d = WeintCodex.AttunementData
+    return AT.ItemName(id) or (d and d.itemNames and d.itemNames[id]) or ("Gegenstand " .. id)
+end
+function AT.Owned(id, need)
     local ci = _G.C_Item
     local f = (ci and ci.GetItemCount) or _G.GetItemCount
     if type(f) ~= "function" then return nil end
     local ok, n = pcall(f, id, true)
     n = ok and K.Plain(n) or nil
     if type(n) ~= "number" then return nil end
-    return n > 0
+    return n >= (need or 1)
 end
 -- Quest im Log und fertig (alle Ziele): true/false/nil.
 function AT.QuestComplete(id)
@@ -245,6 +266,8 @@ function AT.FactionName(fid)
         local n = ok and type(d) == "table" and K.Plain(d.name) or nil
         if type(n) == "string" and n ~= "" then return n end
     end
+    local rn = WeintCodex.RaidRepData and WeintCodex.RaidRepData.factionNames
+    if rn and rn[fid] then return rn[fid] end
     local rd = WeintCodex.RepRewardsData
     local e = rd and rd.factions and rd.factions[fid]
     return e and e.name or ("Fraktion " .. fid)
@@ -282,11 +305,33 @@ function AT.Steps(a, side, level)
         out.flat[#out.flat + 1] = st
     end
     local final = AT.FinalQuest(a, side)
-    local chain = final and AT.Chain(final) or {}
+    local chain = AT.ChainOf(a, side)
     local top = 0
+    -- 1.1.45.0: was vor der ersten Quest zu sammeln ist. Verbraucht (der
+    -- Gegenstand daraus, die Quest danach oder der Zugang ist da) = erledigt.
+    if a.before then
+        local bf = a.before
+        local q = QState(bf.gone)
+        local later = q == true or InLog(bf.gone) or AT.Owned(bf.made) == true or AT.Owned(a.key) == true
+        local g = { name = bf.name, steps = {} }
+        out.groups[#out.groups + 1] = g
+        for _, st in ipairs(bf) do
+            local have = AT.Owned(st.item)
+            Add(g, { kind = "item", text = AT.ItemLabel(st.item), boss = st.where, item = st.item,
+                done = Tri(later or have == true, have == nil or q == nil) })
+        end
+    end
+    -- Tragen mehrere Quests der Kette denselben Namen, bekommen sie Nummern.
+    local same, nth = {}, {}
+    for _, c in ipairs(chain) do same[c.name] = (same[c.name] or 0) + 1 end
     for _, c in ipairs(chain) do
         local r = Rec(c.id)
-        local g = { quest = c.id, name = c.name, level = r and r[3] or 0, steps = {} }
+        local title = c.name
+        if same[c.name] > 1 then
+            nth[c.name] = (nth[c.name] or 0) + 1
+            title = title .. " (" .. nth[c.name] .. ")"
+        end
+        local g = { quest = c.id, name = title, level = r and r[3] or 0, steps = {} }
         out.groups[#out.groups + 1] = g
         local qd = QState(c.id)
         local inlog = (qd ~= true) and InLog(c.id) or false
@@ -301,9 +346,21 @@ function AT.Steps(a, side, level)
         local giver, gobj = r and r[6] and r[6][1], nil
         if not giver then gobj = r and r[7] and r[7][1] end
         local gname = giver and AT.NpcName(giver) or (gobj and AT.NpcName(gobj, true))
-        Add(g, { kind = "pickup", text = c.name, who = gname, where = Where(giver or gobj, gobj ~= nil),
+        local starter = a.starts and a.starts[c.id]
+        if starter then
+            Add(g, { kind = "use", text = AT.ItemLabel(starter), done = Tri(qd == true or inlog, qd == nil), quest = c.id, item = starter })
+        else Add(g, { kind = "pickup", text = c.name, who = gname, where = Where(giver or gobj, gobj ~= nil),
             done = Tri(qd == true or inlog, qd == nil),
-            quest = c.id, npc = giver, obj = gobj })
+            quest = c.id, npc = giver, obj = gobj }) end
+        local function RepStep()
+            local cur = AT.RepStanding(a.rep.faction)
+            local rd
+            if qd == true or (cur and cur >= a.rep.standing) then rd = true elseif cur then rd = false end
+            Add(g, { kind = "rep", text = (AT.STANDING[a.rep.standing] or ("Stufe " .. a.rep.standing)) .. " bei " .. AT.FactionName(a.rep.faction),
+                done = rd })
+        end
+        -- Ruf, der die Zutaten erst kaeuflich macht, steht vor ihnen.
+        if a.rep and a.rep.quest == c.id then RepStep() end
         local part = Tri(qd == true or comp == true, qd == nil)
         for i, npc in ipairs(r and r[10] or {}) do
             if i > AT.MAX_TARGETS then break end
@@ -318,19 +375,15 @@ function AT.Steps(a, side, level)
         for i, item in ipairs(r and r[12] or {}) do
             if i > AT.MAX_TARGETS then break end
             local src, sobj = AT.ItemSource(item)
-            local have = AT.Owned(item)
-            Add(g, { kind = "item", text = AT.ItemName(item) or ("Gegenstand " .. item),
+            if a.from and a.from[item] then src, sobj = a.from[item], false end
+            local cnt = a.count and a.count[item]
+            local have = AT.Owned(item, cnt)
+            Add(g, { kind = "item", text = (cnt and (cnt .. "× ") or "") .. AT.ItemLabel(item),
                 who = src and AT.NpcName(src, sobj) or nil, where = src and Where(src, sobj) or nil,
                 done = (part == true or have == true) and true or part, quest = c.id, item = item,
                 npc = (src and not sobj) and src or nil, obj = sobj and src or nil })
         end
-        if a.rep and c.id == final then
-            local cur = AT.RepStanding(a.rep.faction)
-            local rd
-            if qd == true or (cur and cur >= a.rep.standing) then rd = true elseif cur then rd = false end
-            Add(g, { kind = "rep", text = (AT.STANDING[a.rep.standing] or ("Stufe " .. a.rep.standing)) .. " bei " .. AT.FactionName(a.rep.faction),
-                done = rd })
-        end
+        if a.rep and not a.rep.quest and c.id == final then RepStep() end
         local tnpc, tobj = r and r[8] and r[8][1], nil
         if not tnpc then tobj = r and r[9] and r[9][1] end
         Add(g, { kind = "turnin", text = c.name, who = (tnpc and AT.NpcName(tnpc)) or (tobj and AT.NpcName(tobj, true)),
@@ -354,7 +407,7 @@ function AT.Steps(a, side, level)
     if a.key then
         local have = AT.Owned(a.key)
         local fq = final and QState(final)
-        fin = { kind = "access", text = AT.ItemName(a.key) or a.name, item = a.key,
+        fin = { kind = "access", text = AT.ItemName(a.key) or (WeintCodex.AttunementData.itemNames or {})[a.key] or a.name, item = a.key,
             done = Tri(have == true or fq == true, have == nil and fq == nil) }
     else
         fin = { kind = "access", text = "Eingestimmt: " .. a.name, done = final and QState(final) }
@@ -472,6 +525,7 @@ end
 
 -- Zeile: "Annehmen: Name – Wer, Wo"
 function AT.StepLine(st)
+    if st.boss then return st.boss .. ": " .. st.text end
     local kind = AT.STEP_KIND[st.kind] or ""
     local extra = st.who and (" – " .. st.who) or ""
     if st.where and st.kind ~= "level" then extra = extra .. (extra ~= "" and ", " or " – ") .. st.where end
@@ -479,6 +533,15 @@ function AT.StepLine(st)
         return kind .. (st.who and (" bei " .. st.who) or "") .. (st.where and (", " .. st.where) or "")
     end
     return kind .. ": " .. st.text .. extra
+end
+
+-- Vor der ersten Quest steht noch etwas zu sammeln (`before`): dann ist nicht
+-- die Quest das Naechste, sondern der erste fehlende Gegenstand. Sonst nil.
+function AT.Lead(a, st)
+    if not (a.before and st and st.done == 0 and st.state == "open") then return nil end
+    local n = AT.Steps(a).next
+    if n and n.boss then return AT.StepLine(n) end
+    return nil
 end
 
 function AT.FlowWidget(parent, width, model)
@@ -692,12 +755,16 @@ function AT.Update()
     local show = On() or box._unlock
     local list = show and AT.Active() or {}
     if not box._unlock and #list == 0 then box:Hide() return end
+    AT.watchBags = false
     for i, e in ipairs(list) do
         local b = lines[i] or Line(i)
         local s = e.st.next
         b.step = s
+        local lead = AT.Lead(e.att, e.st)
+        if lead then AT.watchBags = true end
         local mark = e.st.state == "log" and " (im Log)" or ""
-        b.text:SetText(e.att.name .. " " .. (e.st.done + 1) .. "/" .. e.st.total .. ": " .. (s and s.name or "") .. mark)
+        b.text:SetText(lead and (e.att.name .. ": " .. lead)
+            or (e.att.name .. " " .. (e.st.done + 1) .. "/" .. e.st.total .. ": " .. (s and s.name or "") .. mark))
         b:Show()
     end
     for i = #list + 1, #lines do lines[i]:Hide() end
@@ -731,10 +798,12 @@ function AT.Enable()
     box.WCShowForUnlock = function(self, on) self._unlock = on and true or nil AT.Update() end
     K.RegisterMover(box, "attunements", "Einstimmungen", K.Layout("attunements"))
     local ev = CreateFrame("Frame")
-    for _, e in ipairs({ "QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_REMOVED", "PLAYER_LEVEL_UP", "PLAYER_ENTERING_WORLD" }) do
+    for _, e in ipairs({ "QUEST_TURNED_IN", "QUEST_ACCEPTED", "QUEST_REMOVED", "PLAYER_LEVEL_UP", "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED" }) do
         pcall(ev.RegisterEvent, ev, e)
     end
-    ev:SetScript("OnEvent", K.Measured("Einstimmungen", function()
+    ev:SetScript("OnEvent", K.Measured("Einstimmungen", function(_, event)
+        -- Taschen nur, solange eine Zeile auf Gegenstaende wartet.
+        if event == "BAG_UPDATE_DELAYED" and not AT.watchBags then return end
         if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(1, AT.Update) else AT.Update() end
     end))
 end

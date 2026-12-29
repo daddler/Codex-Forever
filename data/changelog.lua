@@ -22,6 +22,17 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.45.0",
+        date    = "29.12.2026",
+        notes   = {
+            "|cff7C6CFFRuf für die letzten Bosse der Tiefengrabhügel|r: Qual der Sayaad, Del'lynar Sangholz, Sonya Darkhallow und Umbrinoth stehen hinter einer Tür. Die Schlachtzugseite zeigt jetzt, welchen Ruf du dafür brauchst, wo du stehst und wie viel noch fehlt.",
+            "|cff7C6CFFWo du den Ruf bekommst|r: Gegner, Bosse und Eulenstatuetten mit ihren Mengen stehen daneben, dazu ein Questpfeil zur Rüstmeisterin in Winterquell.",
+            "|cff7C6CFFDer Weg zur Brosche Schritt für Schritt|r: von den fünf Splittern bis zur letzten Quest, mit deinem Stand. Du findest ihn auch unter „Endgame · Einstimmungen“ und im Tracker.",
+            "|cff7C6CFFJeder Boss sagt, was er damit zu tun hat|r: Die ersten fünf nennen ihren Splitter, die übrigen tragen „Brosche“ in der Liste, bis du sie hast.",
+            "|cff7C6CFFHyjalgipfel und Onyxias Hort|r brauchen keinen Ruf. Das steht jetzt ebenfalls dort, bei Onyxia mit dem Amulett, das jeder selbst braucht.",
+        },
+    },
+    {
         version = "1.1.44.0",
         date    = "29.12.2026",
         notes   = {

@@ -152,15 +152,19 @@ local function InstanceInspector(raid, lock)
         }},
     }
 
+    -- 1.1.45.0: Ruf und Zugang - was die Bosse verlangen und wo es ihn gibt.
+    for _, b in ipairs(WeintCodex.RaidRep and WeintCodex.RaidRep.InstanceBlocks(raid) or {}) do
+        blocks[#blocks + 1] = b
+    end
+
     if source then
         blocks[#blocks + 1] = { type = "card",
             title    = "Woher die Bossliste stammt",
             subtitle = source,
             lines    = {
-                "Namen seit dem Start am 09.12.2026",
-                "von Spielern im Spiel gesammelt. Die",
-                "Reihenfolge stammt noch aus der Beta",
-                "und ist nicht gemessen.",
+                "Namen und Reihenfolge stehen so in den",
+                "Daten des Spiels, alles andere haben",
+                "Spieler seit dem Start gesammelt.",
             },
         }
     end
@@ -194,8 +198,24 @@ end
 
 -- Dein Stand (1.1.29.0) - dieselbe Bauart wie auf der Dungeonseite: Siege
 -- dieses Charakters, dieser Lauf, Wunschliste. Unbekanntes fehlt.
-function WeintCodex.RaidPages.Standing(raid)
+-- Die ID dieser Woche als Zeile. "Keine" ist eine echte Aussage: der Server
+-- hat geantwortet und nichts gemeldet.
+local function LockText(lock)
+    if not lock then return "keine gespeicherte ID" end
+    local t = "gespeicherte ID"
+    if lock.difficulty and lock.difficulty ~= "" then t = t .. "  ·  " .. lock.difficulty end
+    if lock.reset and lock.reset > 0 then
+        local hours = math.floor(lock.reset / 3600)
+        t = t .. "  ·  läuft in " .. (hours >= 24 and (math.floor(hours / 24) .. " Tagen") or (hours .. " Stunden")) .. " ab"
+    end
+    return t
+end
+
+function WeintCodex.RaidPages.Standing(raid, lock)
     local out = {}
+    out[1] = { label = "Diese Woche", value = LockText(lock), tone = lock and "accentBright" or nil }
+    local access = WeintCodex.RaidRep and WeintCodex.RaidRep.AccessLine(raid.id)
+    if access then out[2] = access end
     local bosses = raid.bosses or {}
     local BM, LB, DM, DR = WeintCodex.UIBossMod, WeintCodex.LootBook, WeintCodex.UIDungeonMap, WeintCodex.UIDungeonRun
     local run = DR and raid.instance and DR.Count(raid.instance) or 0
@@ -229,6 +249,10 @@ function WeintCodex.RaidPages.Standing(raid)
         if n > 0 then
             out[#out + 1] = { label = "Wunschliste", value = n .. (n == 1 and " Gegenstand" or " Gegenstände") .. " bei " .. table.concat(names, ", "), tone = "gold" }
         end
+    end
+    local tips = WeintCodex.RolePanel.TipsSummary(raid)
+    if tips and WeintCodex.Roles.TipsAllowed() and WeintCodex.Roles.TippedBossCount(raid) > 0 then
+        out[#out + 1] = { label = "Vom Bot", value = tips }
     end
     out[#out + 1] = { label = "Gruppe", value = raid.size .. " Spieler  ·  Verteilung der Rollen nicht bekannt" }
     return out
@@ -286,52 +310,23 @@ local function DrawInstance(f, raid)
     local y = -(PAD_Y + 92)
 
     --------------------------------------------------
-    -- Die ID dieser Woche
+    -- Was die letzten Bosse verlangen (1.1.45.0)
     --------------------------------------------------
+    -- Nur wo ein Schlachtzug Ruf braucht (data/raidrep.lua). Damit die Karte
+    -- der Instanz darunter Platz behaelt, steht die ID dieser Woche seitdem
+    -- als Zeile in "Dein Stand" und nicht mehr in einer eigenen Flaeche.
 
-    local lockCard = WeintCodex.CreateSurface(f, {
-        height = 74, tone = lock and "accent" or "plain",
-        radius = 14, backdrop = "bgDark",
-    })
-    lockCard:SetPoint("TOPLEFT",  f, "TOPLEFT",   PAD_X, y)
-    lockCard:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD_X, y)
-    rows[#rows + 1] = lockCard
-
-    local lockEyebrow = WeintCodex.Eyebrow(lockCard, "Diese Woche",
-        { color = lock and "accentBright" or "textFaint", size = 10 })
-    lockEyebrow:SetPoint("TOPLEFT", lockCard, "TOPLEFT", 20, -14)
-
-    local lockText
-    if lock then
-        lockText = "Gespeicherte ID"
-        if lock.difficulty and lock.difficulty ~= "" then
-            lockText = lockText .. " · " .. lock.difficulty
+    local fw = tonumber(f:GetWidth()) or 600
+    local RR = WeintCodex.RaidRep
+    if RR then
+        local repCard, repH = RR.Card(f, raid, fw - 2 * PAD_X)
+        if repCard then
+            repCard:SetPoint("TOPLEFT",  f, "TOPLEFT",   PAD_X, y)
+            repCard:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD_X, y)
+            rows[#rows + 1] = repCard
+            y = y - repH - GAP
         end
-        if lock.reset and lock.reset > 0 then
-            local hours = math.floor(lock.reset / 3600)
-            lockText = lockText .. " · läuft in "
-                .. (hours >= 24 and (math.floor(hours / 24) .. " Tagen")
-                                or (hours .. " Stunden")) .. " ab"
-        end
-    else
-        -- "Keine ID" ist hier eine echte Aussage: der Server hat
-        -- geantwortet und nichts gemeldet. Was er nicht beantwortet
-        -- hat, führt SavedLockouts gar nicht erst auf.
-        lockText = "Keine gespeicherte ID"
     end
-
-    local lockLbl = WeintCodex.Label(lockCard, lockText,
-        { color = "textNormal", size = 14 })
-    lockLbl:SetPoint("TOPLEFT", lockEyebrow, "BOTTOMLEFT", 0, -8)
-
-    local tipsSummary = WeintCodex.RolePanel.TipsSummary(raid)
-    if tipsSummary then
-        local tipsLbl = WeintCodex.Eyebrow(lockCard, tipsSummary,
-            { color = "textFaint", size = 10, justify = "RIGHT" })
-        tipsLbl:SetPoint("BOTTOMRIGHT", lockCard, "BOTTOMRIGHT", -20, 16)
-    end
-
-    y = y - 74 - GAP
 
     --------------------------------------------------
     -- Aufstellung
@@ -344,16 +339,17 @@ local function DrawInstance(f, raid)
     if WeintCodex.Roles.Frame(raid.size) then
         roleCard, roleH = WeintCodex.RolePanel.Card(f, raid)
     else
-        local list = WeintCodex.RaidPages.Standing(raid)
-        roleH = 48 + #list * 22
-        roleCard = WeintCodex.CreateSurface(f, { tone = "plain", radius = 14, backdrop = "bgDark", height = roleH })
+        local list = WeintCodex.RaidPages.Standing(raid, lock)
+        local inner = math.max(120, (tonumber(f:GetWidth()) or 600) - 2 * PAD_X - 40)
+        roleCard = WeintCodex.CreateSurface(f, { tone = lock and "accent" or "plain", radius = 14, backdrop = "bgDark", height = 60 })
         local eb = WeintCodex.Eyebrow(roleCard, "Dein Stand", { color = "textFaint", size = 10 })
         eb:SetPoint("TOPLEFT", roleCard, "TOPLEFT", 20, -14)
         local box = CreateFrame("Frame", nil, roleCard)
         box:SetPoint("TOPLEFT", roleCard, "TOPLEFT", 20, -36)
         box:SetPoint("BOTTOMRIGHT", roleCard, "BOTTOMRIGHT", -20, 4)
-        local w = tonumber(f:GetWidth())
-        WeintCodex.DungeonPages.DrawStanding(box, 0, list, math.max(320, (w or 600) - 2 * PAD_X - 40))
+        -- Hoehe aus den gezeichneten Zeilen: eine umgebrochene braucht mehr.
+        roleH = 40 - WeintCodex.DungeonPages.DrawStanding(box, 0, list, inner)
+        roleCard:SetHeight(roleH)
     end
     roleCard:SetPoint("TOPLEFT",  f, "TOPLEFT",   PAD_X, y)
     roleCard:SetPoint("TOPRIGHT", f, "TOPRIGHT", -PAD_X, y)
@@ -391,8 +387,9 @@ local function DrawInstance(f, raid)
 
     local hintText, hintNote
     if known then
-        hintText = #raid.bosses .. " Bosse stehen links in der Spalte. Ein Klick "
-            .. "auf einen davon zeigt hier, was für Tank, Heiler und "
+        hintText = (#raid.bosses == 1 and "Der Boss steht links in der Spalte. Ein Klick darauf "
+            or (#raid.bosses .. " Bosse stehen links in der Spalte. Ein Klick auf einen davon "))
+            .. "zeigt hier, was für Tank, Heiler und "
             .. "Schadensausteiler zu beachten ist."
         hintNote = source
     else
@@ -448,14 +445,26 @@ local function DrawBoss(f, raid, boss, index)
 
     local source = WeintCodex.RaidData.BossSourceLabel(raid)
 
+    local sub = source or ((status and status.cleared) and "Diese Woche gelegt" or "Noch offen")
+    local subColor = source and "warningBright"
+        or ((status and status.cleared) and "successBright" or "textFaint")
+    -- 1.1.45.0: hinter der Tuer - das geht der Herkunft vor (sie steht rechts).
+    local RR = WeintCodex.RaidRep
+    if RR then
+        local locked, have = RR.Locked(raid.id, boss.id)
+        if locked then
+            sub = have == true and "Hinter der Tür – deine Brosche öffnet sie"
+                or ("Hinter der Tür – nur mit der " .. RR.ItemName(RR.Get(raid.id).key))
+            subColor = have == true and "successBright" or "warningBright"
+        end
+    end
+
     local head = WeintCodex.PageHead(f, {
         eyebrow   = raid.name,
         title     = boss.name or "?",
         titleSize = 26,
-        sub       = source or ((status and status.cleared)
-                        and "Diese Woche gelegt" or "Noch offen"),
-        subColor  = source and "warningBright"
-                        or ((status and status.cleared) and "successBright" or "textFaint"),
+        sub       = sub,
+        subColor  = subColor,
         height    = 86,
         stats     = {
             { key = "pull", label = "Pull",
@@ -474,8 +483,14 @@ local function DrawBoss(f, raid, boss, index)
     local cards = WeintCodex.RolePanel.BossCards(f, y, raid, boss)
     for _, card in ipairs(cards) do rows[#rows + 1] = card end
 
-    WeintCodex.Navigation.SetInspector(
-        WeintCodex.RolePanel.BossBlocks(raid, boss))
+    -- Der Zugang gehoert gleich hinter die Kopfzeilen des Bosses.
+    local blocks = WeintCodex.RolePanel.BossBlocks(raid, boss)
+    local at = 3
+    for _, b in ipairs(RR and RR.BossBlocks(raid, boss) or {}) do
+        table.insert(blocks, math.min(at, #blocks + 1), b)
+        at = at + 1
+    end
+    WeintCodex.Navigation.SetInspector(blocks)
 end
 
 --------------------------------------------------
@@ -524,6 +539,8 @@ local function BuildTree(f)
                 local st = WeintCodex.EncounterTracking
                     and WeintCodex.EncounterTracking.GetStatus
                     and WeintCodex.EncounterTracking.GetStatus(raid.id, boss.id)
+                local locked, have = false, nil
+                if WeintCodex.RaidRep then locked, have = WeintCodex.RaidRep.Locked(raid.id, boss.id) end
 
                 items[#items + 1] = {
                     label  = boss.name,
@@ -531,7 +548,9 @@ local function BuildTree(f)
                     -- Leerer Punkt heisst "offen", nicht "unbekannt
                     -- ob offen" - der Lockout beantwortet das.
                     dot    = (st and st.cleared) and "success" or nil,
-                    mark   = WeintCodex.Roles.HasTips(boss.name) and "Tipps" or nil,
+                    -- 1.1.45.0: "Brosche", solange du sie nicht (sicher) hast.
+                    mark   = (locked and have ~= true and "Brosche")
+                        or (WeintCodex.Roles.HasTips(boss.name) and "Tipps") or nil,
                     markColor = "textMuted",
                     onClick = function()
                         selectedBoss = boss.id

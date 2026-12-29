@@ -9,6 +9,17 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.45.0] – 2026-12-29
+### Hinzugefügt
+- Ruf und Zugang der Schlachtzüge (`data/raidrep.lua`, `modules/raidrep.lua`): Karte „Ruf für die letzten Bosse“ in den Tiefengrabhügeln (Wohlwollend bei „Die Behüter“ für die Aufwendige Filigranarbeit, daraus die Brosche der Wächterinnen), dein Stand vom Client, was fehlt, Rufquellen mit Mengen, Questpfeil zur Rüstmeisterin.
+- Einstimmung „Tiefengrabhügel: letzte Bosse“ (`data/attunements.lua`): fünf Splitter, Edelstein, drei Quests; auch unter Endgame, je Charakter und im Tracker. Neue Felder für Zugänge, deren Kette die Questdatenbank nicht verbindet (`chain`, `before`, `starts`, `count`, `from`, `rep.quest`).
+- Bossseiten: Splitter und Ruf je Boss, bei den Bossen hinter der Tür der Hinweis auf die Brosche; Marke „Brosche“ in der Bossliste.
+- Hyjalgipfel und Onyxias Hort: ausdrücklich „kein Ruf nötig“, mit Drachenfeueramulett bzw. den Rufquellen für die Belohnungen.
+- Ruf-Seite: Rüstmeisterin der Behüter, Rufquellen für beide Fraktionen.
+### Geändert
+- Schlachtzugseite: die ID dieser Woche steht als Zeile in „Dein Stand“ statt in einer eigenen Fläche.
+- Herkunft der Bosslisten: der Hinweis „Reihenfolge aus der Beta“ stimmte seit 1.1.35.0 nicht mehr.
+
 ## [1.1.44.0] – 2026-12-29
 ### Hinzugefügt
 - Symbole auf den Gruppenrahmen: „In eine Reihe“ legt alle eigenen Zauber nebeneinander, die Reihenfolge ändert man durch Ziehen. Griff für die ganze Reihe (Platz, gemeinsame Größe), Umbruch im schmaleren Schlachtzugrahmen, je Klasse gemerkt, auflösbar.

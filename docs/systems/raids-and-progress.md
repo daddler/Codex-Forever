@@ -160,6 +160,37 @@ Fortschritt greifen den Bestand von selbst auf.
 Forever vergibt, ist unbekannt, und eine geratene Kennung liest sich im
 Code wie eine belegte.
 
+## Ruf und Zugang (1.1.45.0)
+
+Wunsch: „dass man bei einem Raid einen gewissen Ruf für alle Bosse braucht
+… im Kompendium einsehen, was man braucht und wo man das farmen kann“.
+Bestand `data/raidrep.lua` (von Hand, im Kopf steht, was in den
+Client-Tabellen steht und was gesammelt ist), Darstellung
+`modules/raidrep.lua` (`WeintCodex.RaidRep`).
+
+- **Nur die Tiefengrabhügel verlangen Ruf**, und nur für die Bosse hinter
+  der Tür (`locked`): Brosche der Wächterinnen (277136) ← Quests 96265,
+  96266, 97252 ← Aufwendige Filigranarbeit (277153), die es erst ab
+  Wohlwollend (6) bei Fraktion 2819 gibt. Hyjalgipfel und Onyxias Hort
+  tragen `none = true` und sagen das auch.
+- **Der Weg ist ein Zugang** (`barrow_brooch` in `data/attunements.lua`),
+  keine zweite Liste: Schlachtzugseite, Endgame, Tracker und „je
+  Charakter“ lesen `AT.Steps`. Die Questdatenbank verbindet die drei
+  Quests nicht, daher `chain`; die Splitter stehen in `before` und gelten
+  als erledigt, sobald der Edelstein, die Quest danach oder die Brosche da
+  ist – sie sind dann verbraucht.
+- **Unbekannt ist nicht null:** Kennt der Client die Fraktion nicht, steht
+  „noch unbekannt“ da – kein Balken, kein „noch 9.000“ (`RR.Rep`,
+  `RR.State().missing` bleiben `nil`).
+- **700 je Boss**, nicht 770: der Zauber im Client heißt „Watchers
+  Reputation + 700“; Berichte mit 770 und 275 liegen genau zehn Prozent
+  darüber (vermutlich der Rufbonus der Menschen).
+- **Offen und so beschriftet:** ob eine Brosche für die ganze Gruppe reicht
+  und was die letzten Bosse an Ruf bringen.
+- Die ID dieser Woche steht seitdem als erste Zeile in „Dein Stand“
+  (`RaidPages.Standing(raid, lock)`), sonst bliebe unter der Rufkarte kein
+  Platz für die kleine Karte.
+
 ## Die vier Bestände der Seite
 
 `modules/raidpages.lua` hält vier **unabhängige** Quellen

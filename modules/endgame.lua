@@ -95,8 +95,7 @@ function EG.Attunements()
     for _, a in ipairs(d.list) do
         -- 1.0.10.1: Zugaenge beim Leveln (Maraudon, 46-55) gehoeren nicht hierher.
         if not a.leveling then
-            local final = AT.FinalQuest(a)
-            local chain = final and AT.Chain(final) or {}
+            local chain = AT.ChainOf(a)
             out[#out + 1] = { att = a, chain = chain, st = AT.State(chain) }
         end
     end
@@ -433,8 +432,9 @@ function EG.Next()
             local inLog = st.state == "log"
             local fits = st.state == "open" and nx and (nx.level or 0) <= lvl + 2
             if nx and ((pass == 1 and inLog) or (pass == 2 and fits)) then
+                local lead = AT.Lead(e.att, st)   -- 1.1.45.0: erst sammeln, dann die Quest
                 Add({ kind = "att", name = (st.done > 0 and "Weiter: " or "Beginnen: ") .. e.att.name,
-                    sub = "Schritt " .. (st.done + 1) .. " von " .. st.total .. ": " .. nx.name .. (inLog and " – im Questlog" or ""),
+                    sub = lead or ("Schritt " .. (st.done + 1) .. " von " .. st.total .. ": " .. nx.name .. (inLog and " – im Questlog" or "")),
                     color = "accent", entry = e, why = "Die Einstimmung öffnet " .. e.att.name .. ". Rechts die ganze Kette.",
                     go = (AT and AT.CanGuide(nx)) and { text = AT.GuideText(nx), fn = function() AT.Guide(nx) end } or nil })
             end

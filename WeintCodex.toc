@@ -3,7 +3,7 @@
 ## Notes: Raid Guide & Intelligence System — Forever Edition
 ## Author: Fabian
 ## IconTexture: Interface\AddOns\WeintCodex\media\ui\logo_64
-## Version: 1.1.44.0
+## Version: 1.1.45.0
 ## SavedVariables: WeintCodex_SavedData, WeintCompanionDB, WeintCompanionInboxDB, WeintCodex_WhispersAccount
 ## SavedVariablesPerCharacter: WeintCodex_Whispers, WeintCodex_Backup
 
@@ -251,6 +251,8 @@ data/tier05.lua
 data/reals.lua
 data/fieldjournal.lua
 data/reprewards.lua
+# Ruf und Zugang je Schlachtzug (1.1.45.0, community, von Hand); nach reprewards (ergaenzt Ruestmeister), gelesen von modules/raidrep.lua.
+data/raidrep.lua
 data/talenttrees.lua
 data/towns.lua
 data/maps_ofa.lua
@@ -304,6 +306,7 @@ modules/fishlog.lua
 modules/bags.lua
 modules/encounter_tracking.lua
 modules/rolepanel.lua
+modules/raidrep.lua
 modules/raidpages.lua
 # Questgeber auf der Weltkarte (6.5.1.0); das Kompendium ruft es beim Klick.
 modules/questmap.lua
