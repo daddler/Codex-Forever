@@ -32,6 +32,10 @@ local function q(s) return s and string.format("%q", s) or "nil" end
 -- Staedte: je Karte { x, y, Art, Fraktion } - Namen der NPCs nicht (Englisch).
 local KEEP = { vendor = 1, repair = 1, profession = 1, class = 1, trade = 1, food = 1, flight = 1,
     stable = 1, inn = 1, bank = 1, auction = 1, reagents = 1, ammo = 1 }
+-- Von Spielern im Spiel widerlegt: dort steht niemand (NPC-Nummer).
+-- 275240/275243/275251/275253: zweite Bank von Dalaran, "Die Abendruh"
+-- (Spieler mit Bild, 1.1.48.0) - Naowh und die Questdatenbank fuehren sie.
+local ABSENT = { [275240] = 1, [275243] = 1, [275251] = 1, [275253] = 1 }
 -- Beruf aus dem Titel (ohne Journeyman/Expert/Artisan/Master davor);
 -- pet/riding/portal/weapon sind keine Berufe, stehen bei Naowh aber dort.
 local PROF_TITLE = {
@@ -69,7 +73,7 @@ for _, m in ipairs(maps) do
         -- 1.0.9.1). Auktionshaus nur, wenn Name oder Titel "Auctioneer" sagt.
         local fake = e[3] == "auction" and not (tostring(e[4] or ""):find("Auctioneer", 1, true)
             or tostring(e[5] or ""):find("Auctioneer", 1, true))
-        if KEEP[e[3]] and not fake then
+        if KEEP[e[3]] and not fake and not ABSENT[e[8]] then
             n = n + 1
             local extra = ""
             if e[3] == "profession" then

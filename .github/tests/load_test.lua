@@ -34167,6 +34167,12 @@ do
         assert(one[1].profs[1][2] == "C", "Name des Lehrers fehlt")
         -- Jeder Berufslehrer in den Stadtdaten hat Beruf, Nummer und Namen.
         local n = 0
+        -- 1.1.48.0: in der Abendruh (Dalaran) steht keine Bank, die im Osten bleibt.
+        local banks = 0
+        for _, e in ipairs(WeintCodex.TownData.maps[1416]) do
+            if e[3] == "bank" then assert(e[1] > 20, "Bank in der Abendruh") banks = banks + 1 end
+        end
+        assert(banks == 3, "Bank von Dalaran: " .. banks)
         for _, list in pairs(WeintCodex.TownData.maps) do
             for _, e in ipairs(list) do
                 if e[3] == "profession" then n = n + 1 assert(e.p and e.npc and e.n, "Lehrer ohne Beruf/Nummer/Name") end

@@ -14,6 +14,7 @@ nicht zusammen.
 - Schlachtzüge · Tiefengrabhügel: „Als Nächstes“ aus `AT.Steps`, Pfeil nur zu Zielen, an denen jetzt etwas zu tun ist; zur Händlerin erst ab ausreichendem Ruf, zu Thera Duskwhisper mit einer Eulenstatuette in der Tasche (`RR.NextBlocks`)
 
 ### Behoben
+- Dalaran: Banksymbol in der Abendruh entfernt – dort steht im Spiel kein Bankier (`ABSENT` in `import_naowh_qol.lua`)
 - Fehlender Ruf bei den Behütern: die Unbefleckte Eulenstatuette zählt einmal je Charakter, nicht beliebig oft (`RR.MissingText`, `RR.ItemUsed`)
 - Rufbalken und Texthöhen der Schlachtzugseite rechneten beim ersten Öffnen ohne den Detailbereich (`RaidPages.PageWidth`)
 
