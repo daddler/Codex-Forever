@@ -98,13 +98,27 @@ function RR.StandingText(rep)
     return t
 end
 
--- "Noch 5.400 Ruf: 8 Bosssiege oder 4 Eulenstatuetten"
+-- Die Statuette zaehlt nur einmal je Charakter: abgegeben true/false/nil.
+function RR.ItemUsed(d)
+    local q = WeintCodex.UIQuestHelper
+    if not (d and d.itemQuest and q and q.Done) then return nil end
+    return q.Done(d.itemQuest)
+end
+
+-- "Noch 5.400 Ruf: 8 Bosssiege (5 je Woche), mit der Eulenstatuette 6".
+-- Unter Freundlich "hoechstens": bis dahin zaehlen auch die Gegner.
 function RR.MissingText(s)
     if not (s and s.missing) then return nil end
     local d = s.need
-    local b, i = math.ceil(s.missing / d.perBoss), math.ceil(s.missing / d.perItem)
-    return "Noch " .. Thousands(s.missing) .. " Ruf: " .. b .. (b == 1 and " Bosssieg oder " or " Bosssiege oder ")
-        .. i .. (i == 1 and " Eulenstatuette" or " Eulenstatuetten")
+    local b, week = math.ceil(s.missing / d.perBoss), 0
+    for _ in pairs(d.shards) do week = week + 1 end
+    local t = "Noch " .. Thousands(s.missing) .. " Ruf: " .. (s.rep.reaction < 5 and "höchstens " or "")
+        .. b .. (b == 1 and " Bosssieg" or " Bosssiege") .. (b > week and (" (" .. week .. " je Woche)") or "")
+    if RR.ItemUsed(d) ~= true then
+        local i = math.ceil((s.missing - d.perItem) / d.perBoss)
+        t = t .. (i > 0 and (", mit der Eulenstatuette " .. i) or " oder die Eulenstatuette")
+    end
+    return t
 end
 
 local function ItemName(id)
@@ -145,8 +159,61 @@ function RR.GuideVendor(raidId)
     if not (d and d.vendor and a and QA and QA.SetCustom) then return false end
     local map, x, y = a.Place(d.vendor)
     if not map then return false end
-    QA.SetCustom({ map = map, x = x, y = y, title = (a.NpcName(d.vendor) or "Rüstmeisterin") .. ": " .. ItemName(d.part) })
+    QA.SetCustom({ map = map, x = x, y = y, title = "Kaufen bei " .. (a.NpcName(d.vendor) or "der Rüstmeisterin") .. ": " .. ItemName(d.part) })
     return true
+end
+
+function RR.GuideStatuette(raidId)
+    local d, a, QA = RR.Get(raidId), AT(), WeintCodex.UIQuestArrow
+    if not (d and d.giver and a and QA and QA.SetCustom) then return false end
+    local map, x, y = a.Place(d.giver)
+    if not map then return false end
+    QA.SetCustom({ map = map, x = x, y = y, title = "Abgeben bei " .. (a.NpcName(d.giver) or "?") .. ": Unbefleckte Eulenstatuette" })
+    return true
+end
+
+-- 1.1.48.0 (Spieler: "bin zum Questgeber hingelaufen, aber sie hat keine
+-- Quests fuer mich, ist nur der Ruestmeister"): was JETZT dran ist, und
+-- Pfeile nur dorthin, wo du jetzt etwas tun kannst. Zur Haendlerin erst,
+-- wenn dein Ruf zum Kaufen reicht; bei unbekanntem Ruf nicht.
+function RR.NextBlocks(raidId, s, m)
+    local d, a = RR.Get(raidId), AT()
+    local blocks = {}
+    if not (d and a and s) or s.key == true or (m and m.state == "done") then return blocks end
+    local nxt = m and m.next
+    if nxt then
+        blocks[#blocks + 1] = { type = "text", size = 12,
+            text = WeintCodex.ColorText("accent", "Als Nächstes: ") .. a.StepLine(nxt) }
+        if a.CanGuideStep(nxt) then
+            blocks[#blocks + 1] = { type = "button", label = "Questpfeil zum nächsten Schritt", style = "primary",
+                onClick = function() a.GuideStep(nxt) end }
+        end
+    end
+    local vendor = a.NpcName(d.vendor) or "die Rüstmeisterin"
+    if s.has == true then
+        if not (nxt and nxt.item == d.part) and a.Owned(d.part) == false and a.Place(d.vendor) then
+            blocks[#blocks + 1] = { type = "button", label = "Pfeil zur Händlerin " .. vendor,
+                onClick = function() RR.GuideVendor(raidId) end }
+        end
+    else
+        local q = WeintCodex.QuestDBData and WeintCodex.QuestDBData.q[d.vendorQuest]
+        q = type(q) == "string" and q:match("^([^\t]+)") or nil
+        blocks[#blocks + 1] = { type = "text", size = 11, color = "textMuted",
+            text = vendor .. " ist nur die Rüstmeisterin: Mit der Reihe zur Brosche hat sie nichts zu tun, außer dass sie ab "
+                .. RR.StandingName(d.standing) .. " die " .. ItemName(d.part) .. " verkauft."
+                .. (q and (" Ab Freundlich hat sie die Quest „" .. q .. "“.") or "")
+                .. (nxt and nxt.boss and (" Die Reihe selbst beginnt mit dem " .. ItemName(277154)
+                    .. " aus den fünf Splittern, abgegeben wird bei " .. (a.NpcName(d.giver) or "?") .. " neben ihr.") or "") }
+    end
+    if a.Owned(d.repItem) == true and RR.ItemUsed(d) ~= true and a.Place(d.giver) then
+        if s.rep and s.rep.reaction < 5 then
+            blocks[#blocks + 1] = { type = "text", size = 11, color = "textMuted",
+                text = "Eulenstatuette in der Tasche: Heb sie dir bis Freundlich auf. Bis dahin bringen auch die Gegner Ruf, danach nicht mehr." }
+        end
+        blocks[#blocks + 1] = { type = "button", label = "Eulenstatuette abgeben: Pfeil",
+            onClick = function() RR.GuideStatuette(raidId) end }
+    end
+    return blocks
 end
 
 --------------------------------------------------
@@ -177,7 +244,11 @@ function RR.Card(parent, raid, width)
     if not done and s.missing and s.goal then
         local track = card:CreateTexture(nil, "ARTWORK")
         track:SetPoint("TOPLEFT", card, "TOPLEFT", 20, y - 3)
-        track:SetSize(inner, 4)
+        -- 1.1.48.0: rechts an der Karte verankert - eine zu breit gerechnete
+        -- Leiste lief sonst quer ueber den Detailbereich.
+        track:SetPoint("TOPRIGHT", card, "TOPRIGHT", -20, y - 3)
+        track:SetHeight(4)
+        card.track = track
         track:SetColorTexture(C.surface3[1], C.surface3[2], C.surface3[3], 1)
         local pct = math.max(0, math.min(1, s.rep.cur / s.goal))
         if pct > 0 then
@@ -245,6 +316,8 @@ function RR.FarmBlocks(fid)
         blocks[#blocks + 1] = { type = "text", size = 11, color = "textMuted",
             text = WeintCodex.ColorText("textNormal", e[1]) .. (e[2] and (" – " .. e[2]) or "") .. (e[3] and (", " .. e[3]) or "") .. "." }
     end
+    local note = d.farmNote and d.farmNote[fid]
+    if note then blocks[#blocks + 1] = { type = "text", size = 11, color = "textMuted", text = note } end
     return blocks
 end
 
@@ -295,13 +368,9 @@ function RR.InstanceBlocks(raid)
     if not s.rep then
         blocks[#blocks + 1] = { type = "text", size = 11, color = "textMuted", text = RR.UNSEEN }
     end
-    local a = AT()
-    if a and a.Place(d.vendor) then
-        blocks[#blocks + 1] = { type = "button", label = "Questpfeil zu Nelanna Keeneye", style = "primary",
-            onClick = function() RR.GuideVendor(raid.id) end }
-    end
+    local a, m = AT(), RR.Model(d)
+    Append(blocks, RR.NextBlocks(raid.id, s, m))
     Append(blocks, RR.FarmBlocks(d.faction))
-    local m = RR.Model(d)
     if m then
         blocks[#blocks + 1] = { type = "header", text = "Der Weg zur Brosche" }
         blocks[#blocks + 1] = { type = "custom", create = function(parent, width) return a.FlowWidget(parent, width, m) end }

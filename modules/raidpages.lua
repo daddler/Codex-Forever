@@ -258,6 +258,19 @@ function WeintCodex.RaidPages.Standing(raid, lock)
     return out
 end
 
+-- 1.1.48.0: die Breite, die der Inhalt nach dem Zeichnen hat. Beim ersten
+-- Oeffnen ist der Detailbereich noch zu (er kommt erst mit SetInspector),
+-- und die Seite rechnete mit seinen 372 px zu viel.
+local function PageWidth(f)
+    local w = tonumber(f:GetWidth()) or 600
+    if WeintCodex.IsCompact and WeintCodex.IsCompact() then return w end
+    local M, host = WeintCodex.Metrics, WeintCodex.ContentHost
+    local hw = host and tonumber(host:GetWidth())
+    if hw and hw - w < M.DETAIL_W then w = w - (M.DETAIL_W + M.DETAIL_GAP + M.PAD_X) end
+    return math.max(300, w)
+end
+WeintCodex.RaidPages.PageWidth = PageWidth
+
 local function DrawInstance(f, raid)
     ClearRows()
 
@@ -316,7 +329,7 @@ local function DrawInstance(f, raid)
     -- der Instanz darunter Platz behaelt, steht die ID dieser Woche seitdem
     -- als Zeile in "Dein Stand" und nicht mehr in einer eigenen Flaeche.
 
-    local fw = tonumber(f:GetWidth()) or 600
+    local fw = PageWidth(f)
     local RR = WeintCodex.RaidRep
     if RR then
         local repCard, repH = RR.Card(f, raid, fw - 2 * PAD_X)
@@ -340,7 +353,7 @@ local function DrawInstance(f, raid)
         roleCard, roleH = WeintCodex.RolePanel.Card(f, raid)
     else
         local list = WeintCodex.RaidPages.Standing(raid, lock)
-        local inner = math.max(120, (tonumber(f:GetWidth()) or 600) - 2 * PAD_X - 40)
+        local inner = math.max(120, fw - 2 * PAD_X - 40)
         roleCard = WeintCodex.CreateSurface(f, { tone = lock and "accent" or "plain", radius = 14, backdrop = "bgDark", height = 60 })
         local eb = WeintCodex.Eyebrow(roleCard, "Dein Stand", { color = "textFaint", size = 10 })
         eb:SetPoint("TOPLEFT", roleCard, "TOPLEFT", 20, -14)
@@ -416,7 +429,7 @@ local function DrawInstance(f, raid)
     -- 1.1.29.0: die Karte mit den Bossen gleich hier; hoechstens so gross, wie
     -- die Flaeche es hergibt (die Seite rollt nicht). Zu wenig Platz: keine.
     if DM and DM.Preview and raid.instance then
-        local w, h = tonumber(f:GetWidth()), tonumber(f:GetHeight())
+        local w, h = fw, tonumber(f:GetHeight())
         if w and h then
             local top = 122
             local map = DM.Preview(hint, raid.instance, w - 2 * PAD_X - 40, h + y - PAD_Y - top - 12, function(_, bossId)

@@ -33667,7 +33667,13 @@ do
         s = RR.State("barrow_deeps")
         assert(s.has == false and s.missing == 4800, "fehlender Ruf: " .. tostring(s.missing))
         assert(RR.StandingText(s.rep) == "Freundlich, 1.200 von 6.000", RR.StandingText(s.rep))
-        assert(RR.MissingText(s) == "Noch 4.800 Ruf: 7 Bosssiege oder 4 Eulenstatuetten", RR.MissingText(s))
+        assert(RR.MissingText(s) == "Noch 4.800 Ruf: 7 Bosssiege (5 je Woche), mit der Eulenstatuette 5", RR.MissingText(s))
+        -- 1.1.48.0: die Statuette zaehlt nur einmal je Charakter.
+        done[97267] = true
+        assert(RR.MissingText(s) == "Noch 4.800 Ruf: 7 Bosssiege (5 je Woche)", RR.MissingText(s))
+        done[97267] = nil
+        assert(RR.MissingText({ need = d, missing = 1400, rep = { reaction = 5 } }) == "Noch 1.400 Ruf: 2 Bosssiege oder die Eulenstatuette", "Rest mit Statuette")
+        assert(RR.MissingText({ need = d, missing = 9000, rep = { reaction = 4 } }) == "Noch 9.000 Ruf: höchstens 13 Bosssiege (5 je Woche), mit der Eulenstatuette 11", "Rest ab Neutral")
         card = RR.Card(UIParent, raid, 552)
         assert(card and G.rawget(card, "fill"), "kein Balken bei bekanntem Ruf")
         rep = { reaction = 6, currentStanding = 9000, currentReactionThreshold = 9000, nextReactionThreshold = 21000 }
@@ -33701,6 +33707,43 @@ do
         local lk, have = RR.Locked("barrow_deeps", "umbrinoth")
         assert(lk and have == nil, "Tasche unbekannt als leer gezählt")
         G.C_Item = { GetItemCount = function(id) return bag[id] or 0 end }
+
+        -- 1.1.48.0: der Pfeil fuehrt nur dorthin, wo jetzt etwas zu tun ist.
+        do
+            local function Labels()
+                local out, text = {}, ""
+                for _, b in ipairs(RR.InstanceBlocks(raid)) do
+                    if b.type == "button" then out[#out + 1] = b.label end
+                    if b.type == "text" then text = text .. "\n" .. b.text end
+                end
+                return table.concat(out, "|"), text
+            end
+            bag[277136], done[96265] = nil, nil
+            rep = { reaction = 4, currentStanding = 0, currentReactionThreshold = 0, nextReactionThreshold = 3000 }
+            bag[277172] = 1
+            local btn, text = Labels()
+            assert(btn == "", "Pfeil, obwohl in Winterquell nichts zu tun ist: " .. btn)
+            assert(text:find("Als Nächstes", 1, true) and text:find("Brunnen des Kummers: Verderbter trauriger Splitter", 1, true), "nächster Schritt fehlt: " .. text)
+            assert(text:find("nur die Rüstmeisterin", 1, true) and text:find("Thera Duskwhisper", 1, true), "Auskunft zur Händlerin fehlt")
+            rep = nil
+            assert(not Labels():find("Händlerin", 1, true), "Pfeil zur Händlerin bei unbekanntem Ruf")
+            rep = { reaction = 6, currentStanding = 9000, currentReactionThreshold = 9000, nextReactionThreshold = 21000 }
+            assert(Labels() == "Pfeil zur Händlerin Nelanna Keeneye", "kein Pfeil trotz Ruf: " .. Labels())
+            bag[277153], bag[275985] = 1, 1
+            assert(Labels() == "Eulenstatuette abgeben: Pfeil", "Filigranarbeit da, Statuette da: " .. Labels())
+            done[97267] = true
+            assert(Labels() == "", "Statuette schon abgegeben: " .. Labels())
+            done[97267], done[96265] = nil, true
+            assert(Labels():find("Questpfeil zum nächsten Schritt", 1, true), "kein Pfeil zu Thera")
+            bag[277153], bag[275985], bag[277172], bag[277136] = nil, nil, nil, 1
+            assert(Labels() == "", "Pfeile trotz Brosche: " .. Labels())
+            -- Zu breit gerechnet, solange der Detailbereich noch zu ist.
+            local M, host = WeintCodex.Metrics, WeintCodex.ContentHost
+            local hw = host:GetWidth()
+            local wide = WeintCodex.RaidPages.PageWidth({ GetWidth = function() return hw end })
+            local slim = WeintCodex.RaidPages.PageWidth({ GetWidth = function() return hw - M.DETAIL_W - M.DETAIL_GAP - M.PAD_X end })
+            assert(wide == slim and wide < hw, "Breite mit und ohne Detailbereich verschieden: " .. wide .. "/" .. slim)
+        end
 
         -- Questpfeil und Ruestmeisterin auf der Ruf-Seite.
         local QA = WeintCodex.UIQuestArrow

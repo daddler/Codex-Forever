@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.48.0",
+        date    = "30.12.2026",
+        notes   = {
+            "|cff7C6CFFKeine Wege mehr umsonst|r: Die Seite der Tiefengrabhügel nennt jetzt den nächsten Schritt zur Brosche. Der Pfeil zur Händlerin in Winterquell erscheint erst, wenn dein Ruf für ihre Ware reicht.",
+            "|cff7C6CFFDie Eulenstatuette zählt nur einmal|r: Die Seite rechnete bisher mit mehreren. Jetzt steht dort, wie viele Bosssiege dir mit und ohne sie fehlen. Hast du sie in der Tasche, führt dich ein Pfeil zu Thera Duskwhisper.",
+            "|cff7C6CFFDer Rufbalken bleibt in seiner Karte|r: Beim ersten Öffnen lief er quer über die rechte Spalte.",
+        },
+    },
+    {
         version = "1.1.47.0",
         date    = "29.12.2026",
         notes   = {

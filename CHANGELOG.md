@@ -9,6 +9,14 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.48.0] – 2026-12-30
+### Geändert
+- Schlachtzüge · Tiefengrabhügel: „Als Nächstes“ aus `AT.Steps`, Pfeil nur zu Zielen, an denen jetzt etwas zu tun ist; zur Händlerin erst ab ausreichendem Ruf, zu Thera Duskwhisper mit einer Eulenstatuette in der Tasche (`RR.NextBlocks`)
+
+### Behoben
+- Fehlender Ruf bei den Behütern: die Unbefleckte Eulenstatuette zählt einmal je Charakter, nicht beliebig oft (`RR.MissingText`, `RR.ItemUsed`)
+- Rufbalken und Texthöhen der Schlachtzugseite rechneten beim ersten Öffnen ohne den Detailbereich (`RaidPages.PageWidth`)
+
 ## [1.1.47.0] – 2026-12-29
 ### Hinzugefügt
 - Questhilfe: Ruf je Quest (Feld 24 in `data/questdb.lua`, „Fraktion:ab:unter“), verglichen mit dem Ruf aus dem Client (`QH.RepOK`); Questlinks und der Anfang einer Questreihe nennen den fehlenden Ruf (`QH.RepLine`)

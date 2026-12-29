@@ -26,6 +26,12 @@
 -- Manche nennen 770 und 275 statt 700 und 250: genau zehn Prozent mehr, also
 -- vermutlich mit dem Rufbonus der Menschen gemessen - hier steht der
 -- Grundwert.
+-- EINMAL JE CHARAKTER (berichtigt in 1.1.48.0 - bis dahin rechnete die Seite
+-- mit mehreren): Statuette 275985 ist seelengebunden (ItemSparse Bonding 1),
+-- ihre Quest 97267 traegt in keiner Sammlung das Zeichen "wiederholbar", und
+-- mehrere Anleitungen sagen "once per character"; eine nennt es unbestaetigt.
+-- Sie ist die einzige Quest der Questdatenbank mit Ruf fuer 2819. Eine
+-- Quelle ausserhalb des Schlachtzugs hat niemand gesammelt.
 -- NICHT BEKANNT, und so steht es auf der Seite: ob eine Brosche fuer die
 -- ganze Gruppe reicht (die meisten sagen ja, ein Bericht raet jedem zur
 -- eigenen); was die letzten Bosse an Ruf bringen.
@@ -45,6 +51,9 @@ WeintCodex.RaidRepData = {
         barrow_deeps = {
             faction = 2819, standing = 6, attune = "barrow_brooch",
             key = 277136, part = 277153, vendor = 266861,
+            -- 1.1.48.0: Thera nimmt Edelstein und Statuetten (Quest 97267);
+            -- bei der Haendlerin beginnt ab Freundlich eine Quest (97235).
+            giver = 268606, repItem = 275985, itemQuest = 97267, vendorQuest = 97235,
             locked = { ravus_and_darlissa = true, dellynar_songwood = true, sonya_darkhallow = true, umbrinoth = true },
             shards = { deepscar_matriarch = 277172, well_of_sorrow = 277178, amethrax = 277179,
                        khalith_dreadspinner = 277174, elder_tangleclaw = 277175 },
@@ -59,13 +68,17 @@ WeintCodex.RaidRepData = {
         [2819] = {
             { "Gegner in den Tiefengrabhügeln", "5 bis 40 je Gegner", "nur bis Freundlich, danach nichts mehr" },
             { "Die ersten fünf Bosse", "700 je Sieg", "auch nach Freundlich, einmal je Woche" },
-            { "Unbefleckte Eulenstatuette", "1.500 je Stück", "seltene Beute der Gegner dort, abgeben bei Thera Duskwhisper in Winterquell" },
+            { "Unbefleckte Eulenstatuette", "1.500", "wohl nur einmal je Charakter: Beute der Gegner dort, seelengebunden, abgeben bei Thera Duskwhisper in Winterquell – am besten erst ab Freundlich, bis dahin bringen auch die Gegner Ruf" },
         },
         [2765] = {
             { "Gegner auf dem Hyjalgipfel", nil, "nur bis Freundlich" },
             { "Bosse auf dem Hyjalgipfel", "etwa 250 je Sieg", "einmal je Woche" },
             { "Quests von Jereman im Schlachtzug", "200 je Quest" },
         },
+    },
+
+    farmNote = {
+        [2819] = "Außerhalb der Tiefengrabhügel ist keine Quelle für diesen Ruf bekannt.",
     },
 
     -- Ruestmeister, die data/reprewards.lua (erzeugt) noch nicht nennt.

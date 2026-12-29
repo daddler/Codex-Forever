@@ -179,9 +179,20 @@ Client-Tabellen steht und was gesammelt ist), Darstellung
   Quests nicht, daher `chain`; die Splitter stehen in `before` und gelten
   als erledigt, sobald der Edelstein, die Quest danach oder die Brosche da
   ist – sie sind dann verbraucht.
+- **Pfeile nur dorthin, wo jetzt etwas zu tun ist (1.1.48.0).** Bis
+  1.1.47.0 führte „Questpfeil zu Nelanna Keeneye“ jeden hin, auch mit
+  Neutral – ein Spieler stand vor einer Rüstmeisterin ohne Quest.
+  `RR.NextBlocks` nennt den nächsten Schritt aus `AT.Steps`; den Pfeil zur
+  Händlerin gibt es erst, wenn der Ruf sicher reicht, den zu Thera
+  Duskwhisper mit einer Eulenstatuette in der Tasche.
 - **Unbekannt ist nicht null:** Kennt der Client die Fraktion nicht, steht
   „noch unbekannt“ da – kein Balken, kein „noch 9.000“ (`RR.Rep`,
   `RR.State().missing` bleiben `nil`).
+- **Die Eulenstatuette zählt einmal je Charakter** (berichtigt in
+  1.1.48.0; Belege in `data/raidrep.lua`). `RR.MissingText` rechnet mit
+  Bosssiegen und zieht sie höchstens einmal ab; ist Quest 97267 erledigt,
+  gar nicht. Unter Freundlich steht „höchstens“, weil dort auch die Gegner
+  Ruf bringen.
 - **700 je Boss**, nicht 770: der Zauber im Client heißt „Watchers
   Reputation + 700“; Berichte mit 770 und 275 liegen genau zehn Prozent
   darüber (vermutlich der Rufbonus der Menschen).
