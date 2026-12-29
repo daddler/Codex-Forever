@@ -23937,6 +23937,57 @@ do
 end
 
 
+-- 1.1.40.0 (Bild eines frischen Magiers: "Ruestung fehlt", obwohl die
+-- Frostruestung anlag): Startzauber lehrt kein Lehrer, sie stehen im Bestand nur
+-- als Voraussetzung fuer Rang 2 - und zaehlten als Talent, ihre Aura als keine.
+-- Hier mit der echten Klasse und Auren, wie der Client sie liefert.
+do
+    local G = _G
+    local R = WeintCodex.UIReminders
+    local names = { "UnitClass", "UnitLevel", "IsPlayerSpell", "C_UnitAuras", "C_Spell", "GetTime" }
+    local saved = {}
+    for i, n in ipairs(names) do saved[i] = G[n] end
+    local ok, err = pcall(function()
+        local now = 1000
+        for _, t in ipairs({ { "MAGE", 168, "Frostrüstung", "Rüstung" }, { "WARLOCK", 687, "Dämonenhaut", "Dämonen" } }) do
+            local class, id, name = t[1], t[2], t[3]
+            G.UnitClass = function() return "x", class, 1 end
+            G.UnitLevel = function() return 2 end
+            G.GetTime = function() now = now + 1 return now end
+            G.IsPlayerSpell = function(x) return x == id end
+            G.C_Spell = { GetSpellInfo = function(k)
+                if k == id or k == name then return { name = name, spellID = id, iconID = 1 } end
+                return nil
+            end }
+            local on = true
+            local aura = { name = name, spellId = id, icon = 1, duration = 1800, expirationTime = 2700 }
+            G.C_UnitAuras = {
+                GetPlayerAuraBySpellID = function(x) return on and x == id and aura or nil end,
+                GetAuraDataBySpellName = function(_, n) return on and n == name and aura or nil end,
+                GetAuraDataByIndex = function(_, i) return on and i == 1 and aura or nil end,
+            }
+            R.ClearCache()
+            wipe(R._rankCache) wipe(R._prereq)
+            local rule
+            for _, sg in ipairs(R.Suggestions(class)) do
+                if sg.kind == "buff" and sg.label and sg.label:find(t[4], 1, true) then rule = sg end
+            end
+            assert(rule and R.Applies(rule, class), class .. ": Regel gilt nicht")
+            assert(R.Check(rule) == nil, name .. " liegt an und gilt als fehlend")
+            on = false
+            assert(R.Check(rule), name .. " fehlt und niemand sagt es")
+        end
+        -- Talente bleiben aussen vor (Aura des Volltreffers heisst wie ihr Talent).
+        G.UnitClass = function() return "x", "HUNTER", 1 end
+        wipe(R._prereq)
+        assert(R.OnlyPrereq(1299346) and not R.OnlyPrereq(1515), "Talent und Startzauber verwechselt")
+    end)
+    for i, n in ipairs(names) do G[n] = saved[i] end
+    R.ClearCache()
+    wipe(R._rankCache) wipe(R._prereq)
+    Check(ok, "Erinnerungen: Startzauber zaehlen als Buff, Talente nicht" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 6.26.14.0: 1080p, 1440p, 4K - die Einrichtung stellt die Skalierung so,
 -- dass die Oberflaeche so hoch ist, wie ui/layout.lua rechnet.
 do

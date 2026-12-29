@@ -16,6 +16,9 @@ nicht zusammen.
 - `.github/scripts/make_simguide.py` mit `simguide/shots.html`: neun eigene Zeichnungen, BLP für das Addon und PNG für die Companion.
 - `SG.SupportText`: welche Talentbäume der eigenen Klasse wowsims nicht oder nur vorläufig rechnet, aus `support` in `data/companion_sim.lua` (Companion ab 1.9.0). Fehlt die Angabe, sagt die Anleitung nichts dazu.
 
+### Behoben
+- Meldung mit Bild (frischer Magier): „Rüstung (Frost, Eis oder Magie) fehlt“, obwohl die Frostrüstung anliegt. `R.OnlyPrereq` hielt jeden Zauber, der im Lehrerbestand nur als Voraussetzung steht, für ein Talent und überging seine Aura. Das trifft Startzauber, die kein Lehrer lehrt: Frostrüstung Rang 1 (168) und Dämonenhaut Rang 1 (687). Jetzt zählt nur `requiredTalentId`.
+
 ### Geändert
 - Die kurze Frage nach der Sim-Anfrage (`SE.Ask`) wartet, bis die Anleitung gesehen ist; das Hinweisfenster geht nicht auf, solange sie offen ist.
 

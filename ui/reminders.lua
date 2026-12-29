@@ -766,8 +766,12 @@ function R.Ranks(id)
     return out
 end
 
--- Steht die Nummer im Lehrerbestand nur als Voraussetzung (Talent), nie als
+-- Ist die Nummer im Lehrerbestand ein Talent (`requiredTalentId`), nie ein
 -- gelehrter Zauber? Dann ist sie kein Rang - ihre (passive) Aura zaehlt nicht.
+-- 1.1.40.0 (Bild eines frischen Magiers: "Ruestung fehlt", Frostruestung lag
+-- an): hier zaehlte auch, was nur in `requiredIds` steht. Das sind aber die
+-- Startzauber (Frostruestung 168, Daemonenhaut 687 ...) - kein Lehrer lehrt
+-- sie, Rang 2 setzt sie voraus. Ihre Aura wurde deshalb nie gesehen.
 local prereq = {}
 R._prereq = prereq
 function R.OnlyPrereq(id)
@@ -782,7 +786,6 @@ function R.OnlyPrereq(id)
             for _, sp in ipairs(list) do
                 taught[sp.id] = true
                 if sp.requiredTalentId then prereq[sp.requiredTalentId] = true end
-                for _, r in ipairs(sp.requiredIds or {}) do prereq[r] = true end
             end
         end
         for tid in pairs(taught) do prereq[tid] = nil end
