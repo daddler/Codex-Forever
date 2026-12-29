@@ -221,6 +221,125 @@ end
 
 QH.ABOVE = 10
 
+--------------------------------------------------
+-- 1.1.47.0 (Spieler: "Quests auf der Map, die erst freigeschaltet werden,
+-- wenn man einen gewissen Ruf hat"): der Bestand nennt je Quest den Ruf
+-- (Feld 24, "Fraktion:ab:unter", mehrere durch ";"), der Client deinen.
+-- Bis dahin waren bekannte Rufquests immer weg, unbekannte immer da.
+-- Antwortet der Client nicht, gilt die Quest nicht als annehmbar.
+--------------------------------------------------
+-- Untergrenze je Stufe (hasserfuellt .. ehrfuerchtig), ab Neutral gezaehlt.
+QH.REP_FLOOR = { -42000, -6000, -3000, 0, 3000, 9000, 21000, 42000 }
+
+-- Dein Ruf: Punkte (oder nil), Stufe (oder nil).
+function QH.Rep(fid)
+    local RR = WeintCodex.RaidRep
+    local r = RR and RR.Rep and RR.Rep(fid)
+    if not r then return nil end
+    return r.cur, r.reaction
+end
+
+local function RepAtLeast(value, reaction, need)
+    if value then return value >= need end
+    if not reaction then return nil end
+    if QH.REP_FLOOR[reaction] >= need then return true end
+    -- Nur die Stufe bekannt: unter der Schwelle sicher erst, wenn schon die
+    -- naechste Stufe nicht darueber liegt.
+    local top = QH.REP_FLOOR[reaction + 1]
+    if top and top <= need then return false end
+    return nil
+end
+
+-- true: Ruf reicht (oder keiner verlangt). false: reicht nicht. nil: unbekannt.
+-- Dahinter bei false/nil die Fraktion und was verlangt ist (ab, unter).
+function QH.RepOK(text)
+    if not text or text == "" then return true end
+    for fid, low, high in text:gmatch("(%d+):(%-?%d*):(%-?%d*)") do
+        fid, low, high = tonumber(fid), tonumber(low), tonumber(high)
+        local value, reaction = QH.Rep(fid)
+        local ok = true
+        if low then ok = RepAtLeast(value, reaction, low) end
+        if ok and high then
+            local over = RepAtLeast(value, reaction, high)
+            if over == nil then ok = nil else ok = not over end
+        end
+        if not ok then return ok, fid, low, high end
+    end
+    return true
+end
+
+-- "Freundlich", "Freundlich (+1.500)" - Name der Stufe zu einem Rufwert.
+function QH.RepWord(value)
+    local step = 1
+    for i, floor in ipairs(QH.REP_FLOOR) do if value >= floor then step = i end end
+    local RR = WeintCodex.RaidRep
+    local name = RR and RR.StandingName and RR.StandingName(step) or tostring(step)
+    local more = value - QH.REP_FLOOR[step]
+    if more <= 0 then return name end
+    return string.format("%s (+%d)", name, more)
+end
+
+-- Zeile fuer Tooltips: "Erst ab Freundlich bei Holzschlundfeste - du: Neutral".
+-- nil, wenn der Ruf reicht oder keiner verlangt ist.
+function QH.RepLine(q)
+    local ok, fid, low, high = QH.RepOK(q and q[24])
+    if ok then return nil end
+    local RR = WeintCodex.RaidRep
+    local name = RR and RR.FactionName and RR.FactionName(fid) or ("Fraktion " .. fid)
+    local value, reaction = QH.Rep(fid)
+    local mine = reaction and RR and RR.StandingName and RR.StandingName(reaction) or "unbekannt"
+    local tooMuch = high and (not low or RepAtLeast(value, reaction, low))
+    return string.format(tooMuch and "Nur unter %s bei %s – du: %s" or "Erst ab %s bei %s – du: %s",
+        QH.RepWord(tooMuch and high or low), name, mine)
+end
+
+-- Schwellen aller Fraktionen, die im Bestand eine Quest sperren. Fuer die
+-- neuen Fraktionen von Forever dazu jede Stufe: ihre Geber bieten manches
+-- erst spaeter an, ohne dass der Bestand es weiss (QH.NotOffered).
+QH.REP_WATCH = { 2740, 2747, 2758, 2765, 2782, 2787, 2798, 2799, 2819, 2826, 2827 }
+local repSteps, repRank = nil, {}
+local function RepSteps()
+    if repSteps then return repSteps end
+    repSteps = {}
+    local function add(fid, v)
+        local s = repSteps[fid]
+        if not s then s = {} repSteps[fid] = s end
+        for _, o in ipairs(s) do if o == v then return end end
+        s[#s + 1] = v
+    end
+    for _, raw in pairs(Data().q) do
+        local rep = type(raw) == "string" and raw:match("\t(%d+:%-?%d*:%-?[%d:;%-]*)$")
+        for fid, low, high in (rep or ""):gmatch("(%d+):(%-?%d*):(%-?%d*)") do
+            if tonumber(low) then add(tonumber(fid), tonumber(low)) end
+            if tonumber(high) then add(tonumber(fid), tonumber(high)) end
+        end
+    end
+    for _, fid in ipairs(QH.REP_WATCH) do
+        for i = 3, 8 do add(fid, QH.REP_FLOOR[i]) end
+    end
+    return repSteps
+end
+
+-- Gibt zwei Antworten: ist etwas neu zu rechnen (Schwelle ueberschritten oder
+-- Ruf erstmals bekannt), und war es eine Schwelle? Die erste Antwort je
+-- Fraktion ist der Ausgangspunkt - was ein Geber nicht anbot, bleibt gemerkt.
+function QH.RepChanged()
+    local changed, crossed = false, false
+    for fid, steps in pairs(RepSteps()) do
+        local value, reaction = QH.Rep(fid)
+        if value or reaction then
+            local rank = 0
+            for i = 1, #steps do if RepAtLeast(value, reaction, steps[i]) then rank = rank + 1 end end
+            if repRank[fid] ~= rank then
+                changed = true
+                if repRank[fid] ~= nil then crossed = true end
+                repRank[fid] = rank
+            end
+        end
+    end
+    return changed, crossed
+end
+
 -- "avail", "low" oder nil: kann ich die Quest annehmen?
 function QH.Offer(id, q, me)
     if not (me.level and (me.race or me.faction) and me.class) then return nil end
@@ -245,6 +364,7 @@ function QH.Offer(id, q, me)
     -- Zauber), gilt nicht als annehmbar - unbekannt ist kein "!".
     if (q[18] or 0) > 0 and me.level > q[18] then return nil end
     if q[20] and q[20] ~= "" then return nil end
+    if not QH.RepOK(q[24]) then return nil end
     if (q[16] or 0) > 0 and not QH.HasSkill(q[16], q[17] or 0) then return nil end
     for _, n in ipairs(q[19] or {}) do
         if QH.Done(n) == true or log[n] then return nil end
@@ -391,7 +511,8 @@ function QH.Parse(raw)
     q[19] = List(fields[19])
     q[20] = fields[20] or ""
     for i = 21, 23 do q[i] = List(fields[i]) end
-    for i = 16, 23 do fields[i] = nil end
+    q[24] = fields[24] or ""
+    for i = 16, 24 do fields[i] = nil end
     return q
 end
 function QH.Quest(id) return QH.Parse(Data().q[id]) end
@@ -415,7 +536,7 @@ function QH.ChainStart(id)
     local r = QH.Quest(cur)
     local out = { root = cur, name = r[1], steps = steps, level = r[3] or 0,
                   prof = (r[16] or 0) > 0 and r[16] or nil, profMin = r[17] or 0,
-                  locked = (r[20] or "") ~= "" }
+                  locked = (r[20] or "") ~= "", rep = QH.RepLine(r) }
     local npc = r[6] and r[6][1]
     local rec = npc and d.n and d.n[npc]
     if rec then
@@ -1734,8 +1855,8 @@ QH.Refresh = function() return Refresh(true) end   -- von aussen: immer neu
 QH.RefreshIfChanged = Refresh
 
 local REFRESH = { "QUESTLINE_UPDATE", "QUEST_LOG_UPDATE", "QUEST_ACCEPTED", "QUEST_TURNED_IN", "QUEST_REMOVED", "PLAYER_LEVEL_UP",
-                  "SUPER_TRACKING_CHANGED", "GOSSIP_SHOW" }
-local pending = false
+                  "SUPER_TRACKING_CHANGED", "GOSSIP_SHOW", "UPDATE_FACTION" }
+local pending, repPending = false, false
 local ev = CreateFrame("Frame")
 ev:SetScript("OnEvent", WeintCodex.Measured("questhelper", function(_, event, name)
     if event == "ADDON_LOADED" then
@@ -1751,6 +1872,21 @@ ev:SetScript("OnEvent", WeintCodex.Measured("questhelper", function(_, event, na
         QH.LearnFromGossip()
         return
     end
+    -- Ruf: kommt mit jedem Gegner - hoechstens einmal je zwei Sekunden
+    -- nachsehen und nur neu rechnen, wenn eine Schwelle ueberschritten ist.
+    if event == "UPDATE_FACTION" then
+        if repPending then return end
+        repPending = true
+        local function look()
+            repPending = false
+            if not QH.Active() then return end
+            local changed, crossed = QH.RepChanged()
+            if crossed then QH.ForgetNotOffered() end
+            if changed then Refresh(true) end
+        end
+        if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(2, look) else look() end
+        return
+    end
     if event == "PLAYER_LEVEL_UP" then QH.ForgetNotOffered() end
     if event == "QUEST_TURNED_IN" and type(name) == "number" then
         local q = QH.Quest(name)
@@ -1764,6 +1900,7 @@ ev:SetScript("OnEvent", WeintCodex.Measured("questhelper", function(_, event, na
         if QH.Active() then
             -- Verzeichnis Karte -> Quests jetzt, unter dem Ladebildschirm.
             QH.MapIndex()
+            QH.RepChanged()
             Refresh(true) EnsureDriver() mmTicker:SetShown(QH.MinimapActive())
         end
         return
@@ -1847,6 +1984,7 @@ function QH.Diagnose()
             elseif not QH.RaceOK(q[4], me) or not Bit(q[5], me.class or 0) then count("Volk/Klasse")
             elseif QH.Done(id) == true then count("erledigt")
             elseif QH.Done(id) == nil then count("erledigt unbekannt")
+            elseif not QH.RepOK(q[24]) then count("Ruf reicht nicht")
             else count("Voraussetzung/Sperre") end
         end
     end
@@ -2099,6 +2237,9 @@ function QH.OnLinkTip(tt, link)
     local t = QH.LINK_TEXT[state]
     local c = C[t[2]] or C.textMuted
     tt:AddLine(t[1], c[1], c[2], c[3])
+    -- 1.1.47.0: verlangt die Quest Ruf, den du nicht hast, steht er dabei.
+    local rep = state == "open" and QH.RepLine(QH.Quest(id))
+    if rep then tt:AddLine(rep, C.gold[1], C.gold[2], C.gold[3]) end
     st.shown = st.shown + 1
     if tt.Show then tt:Show() end
 end

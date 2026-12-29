@@ -2234,7 +2234,8 @@ local function DrawQuestBody(inner, y, w, q)
         local need = {}
         if start.level > 0 then need[#need + 1] = "ab Stufe " .. start.level end
         if start.prof then need[#need + 1] = "Beruf ab " .. start.profMin end
-        if start.locked then need[#need + 1] = "weitere Bedingung (Ruf, Zauber oder Rang)" end
+        if start.rep then need[#need + 1] = start.rep end
+        if start.locked then need[#need + 1] = "weitere Bedingung (Zauber oder Rang)" end
         y = BodyText(inner, y, "Questreihe beginnt (" .. start.steps .. (start.steps == 1 and " Quest" or " Quests")
             .. " davor): „" .. QuestTitleById(start.root) .. "“ bei " .. where
             .. (#need > 0 and (" · " .. table.concat(need, " · ")) or ""), w, { size = 11, color = "textMuted" })

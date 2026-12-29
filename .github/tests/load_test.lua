@@ -41211,6 +41211,67 @@ do
     Check(ok, "Behaelter oeffnen, Material fuer, seltene Gegner, Bosszeiten" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.47.0: Quests, die Ruf verlangen, gegen den Ruf des Charakters.
+do
+    local G = _G
+    local QH = WeintCodex.UIQuestHelper
+    local d = WeintCodex.QuestDBData
+    local sv = { rep = G.C_Reputation, log = G.C_QuestLog, off = QH.NotOffered }
+    local standing = {}
+    local floor = QH.REP_FLOOR
+    local ok, err = pcall(function()
+        G.C_Reputation = { GetFactionDataByID = function(fid)
+            local v = standing[fid]
+            if v == nil then return nil end
+            local r = 1
+            for i, f in ipairs(floor) do if v >= f then r = i end end
+            return { name = "F" .. fid, reaction = r, currentStanding = v, currentReactionThreshold = floor[r],
+                     nextReactionThreshold = floor[r + 1] or 43000 }
+        end }
+        G.C_QuestLog = { IsQuestFlaggedCompleted = function() return false end, GetNumQuestLogEntries = function() return 0 end }
+        QH.NotOffered = function() return false end
+        QH.ReadLog()
+        local me = { level = 60, race = 1, faction = "Alliance", class = 1, gray = 8 }
+        local function Q(rep) return QH.Parse("X\t58\t54\t0\t0\t10\t\t10\t\t\t\t\t\t\t\t0\t0\t0\t\t\t\t\t\t" .. rep) end
+        assert(QH.Offer(990001, Q(""), me) == "avail", "ohne Ruf")
+        assert(QH.Offer(990001, Q("576:3000:"), me) == nil, "Ruf unbekannt gilt nicht als annehmbar")
+        standing[576] = 2999
+        assert(QH.Offer(990001, Q("576:3000:"), me) == nil, "zu wenig Ruf")
+        local line = QH.RepLine(Q("576:3000:"))
+        assert(line and line:find("Erst ab") and line:find("F576"), "Zeile: " .. tostring(line))
+        standing[576] = 3000
+        assert(QH.Offer(990001, Q("576:3000:"), me) == "avail", "Ruf reicht")
+        assert(QH.RepLine(Q("576:3000:")) == nil, "Zeile trotz Ruf")
+        assert(QH.Offer(990001, Q("576:0:3000"), me) == nil, "obere Grenze")
+        assert(QH.RepLine(Q("576:0:3000")):find("Nur unter"), "Zeile obere Grenze")
+        standing[21] = -6500
+        assert(QH.Offer(990001, Q("21::-6000;576:3000:"), me) == "avail", "zwei Fraktionen")
+        standing[21] = 0
+        assert(QH.Offer(990001, Q("21::-6000;576:3000:"), me) == nil, "zweite Fraktion verfehlt")
+        -- Baumrindenfurbolgs: Start feindselig, nach Brerufas Quest geht es hinein.
+        assert(type(d.q[93828]) == "string" and QH.Parse(d.q[93828])[24] == "2747:-3000:", "Hoehlenkraeuter ohne Ruf")
+        assert(QH.Parse(d.q[93952])[24] == "", "Brerufas erste Quest darf nicht gesperrt sein")
+        standing[2747] = -3400
+        assert(QH.Offer(93828, QH.Quest(93828), me) == nil, "feindselig, trotzdem angeboten")
+        assert(QH.Offer(93952, QH.Quest(93952), me) == "avail", "erste Quest fehlt")
+        QH.RepChanged()
+        standing[2747] = -3000
+        local changed, crossed = QH.RepChanged()
+        assert(changed and crossed, "Schwelle nicht bemerkt")
+        assert(QH.Offer(93828, QH.Quest(93828), me) == "avail", "unfreundlich, nicht angeboten")
+        standing[2747] = -2990
+        assert(not QH.RepChanged(), "jeder Rufpunkt rechnet neu")
+        -- Aus dem Questtext: Symbole der Macht (Zul'Gurub).
+        assert(QH.Parse(d.q[8054])[24] == "270:9000:", "Ruf aus dem Questtext")
+        -- "Erhoeht euren Ruf auf ..." ist das Ziel, keine Bedingung.
+        assert(QH.Parse(d.q[96666])[24] == "2747:-3000:", "Questziel als Bedingung gelesen")
+    end)
+    G.C_Reputation, G.C_QuestLog, QH.NotOffered = sv.rep, sv.log, sv.off
+    QH.ReadLog()
+    QH.Forget()
+    Check(ok, "Questhilfe: Ruf je Quest" .. (ok and "" or (": " .. tostring(err))))
+end
+
 if failures == 0 then
     print("BESTANDEN")
     os.exit(0)

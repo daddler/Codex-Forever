@@ -9,6 +9,15 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.47.0] – 2026-12-29
+### Hinzugefügt
+- Questhilfe: Ruf je Quest (Feld 24 in `data/questdb.lua`, „Fraktion:ab:unter“), verglichen mit dem Ruf aus dem Client (`QH.RepOK`); Questlinks und der Anfang einer Questreihe nennen den fehlenden Ruf (`QH.RepLine`)
+- Import: Rufbedingungen, die nur im Questtext stehen (110), und Geber, die mit dem Startruf feindselig sind (Bau der Baumrindenfurbolgs, 15 Quests)
+
+### Behoben
+- Quests der Baumrindenfurbolgs standen auf der Karte, obwohl der Ruf fehlte
+- Quests mit bekannter Rufbedingung wurden nie angeboten, auch bei ausreichendem Ruf
+
 ## [1.1.46.0] – 2026-12-29
 ### Hinzugefügt
 - Berufe · Farmen (`modules/farming.lua`, `data/farmspots.lua`): Kräuter, Adern, Gegner und Fischgründe je Karte; Gebiete nach Dichte je Rundweg oder nach Wert aus eigenen Auktionspreisen, Vorschlag nach Stufe und Fertigkeit, Karte, Chancen, Farmroute, Questpfeil. „Lohnt sich“: Gegner nach Materialwert. Fundorte auch in der Merkliste.

@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.47.0",
+        date    = "29.12.2026",
+        notes   = {
+            "|cff7C6CFFKeine Quests mehr, für die dir der Ruf fehlt|r: Die Questhilfe vergleicht jede Quest mit deinem Ruf. Im Bau der Baumrindenfurbolgs am Hyjal stehen die Quests zum Beispiel erst auf der Karte, wenn die Furbolgs dir nicht mehr feindlich gesinnt sind.",
+            "|cff7C6CFFRufquests erscheinen, sobald du sie annehmen kannst|r: Bisher blieben Quests mit bekannter Rufbedingung immer ausgeblendet, auch wenn dein Ruf längst reichte. Das betrifft etwa Holzschlundfeste, Argentumdämmerung und die Zentauren in Desolace.",
+            "|cff7C6CFFWelcher Ruf fehlt?|r Klickst du im Chat auf einen Questlink, steht unter dem Tooltip, ab welcher Rufstufe es die Quest gibt und wo du gerade stehst.",
+        },
+    },
+    {
         version = "1.1.46.0",
         date    = "29.12.2026",
         notes   = {

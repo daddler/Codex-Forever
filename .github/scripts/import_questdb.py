@@ -17,6 +17,11 @@ von questie_blacklist.lua) - ausser Quests der Feste (data/questevents.lua,
 die schaltet der Kalender). Dazu je Quest: Beruf (ID, Stufe), Hoechststufe,
 Folgequest, Ruf/Zauber noetig.
 
+1.1.47.0: Ruf als Werte (Feld 24, "Fraktion:ab:unter") statt nur "r" - das
+Addon vergleicht mit dem Ruf des Charakters. Herkunft, in dieser Reihenfolge:
+requiredMinRep/requiredMaxRep, sonst der Questtext selbst ("You must also
+have a reputation equal to or greater than Friendly with ..."), dazu REP_GIVER.
+
 Braucht das Paket cbor2. Die Datenbank wird nur gelesen, nie ausgefuehrt.
 """
 import base64
@@ -32,6 +37,34 @@ OUT = os.path.join(ROOT, "data", "questdb.lua")
 
 GIVER_SPAWNS = 6       # Lagen je Geber/Abgabe und Karte
 TARGET_SPAWNS = 25     # Lagen je Ziel und Karte (gleichmaessig ausgewaehlt; 6.30.7.0: 10 -> 25)
+# Questgeber, die mit dem Startruf feindselig sind und dann nicht reden: die
+# Baumrindenfurbolgs in ihrem Bau. Startruf laut Client (Faction 2747):
+# -3400 = feindselig; Brerufa vor dem Bau gibt die erste Quest (+400, damit
+# genau -3000 = unfreundlich), erst danach geht es hinein (von Spielern
+# gesammelt, mehrere Anleitungen; Brerufa selbst steht deshalb nicht hier).
+REP_GIVER = {n: (2747, -3000) for n in (256626, 256627, 256629, 256646, 256650, 256660, 260661)}
+
+REP_STEP = {"neutral": 0, "friendly": 3000, "honored": 9000, "revered": 21000, "exalted": 42000}
+REP_NAME = {"zandalar": 270, "brood of nozdormu": 910, "cenarion circle": 609, "argent dawn": 529,
+            "timbermaw": 576}
+# Nur Saetze, die etwas VERLANGEN. "Raise your reputation ... to Friendly"
+# oder "Gain ..." ist das Ziel der Quest, keine Bedingung.
+REP_TEXT = re.compile(r"(?:you (?:must|will) also[^.]*?|requires |unless you are of )"
+                      r"(neutral|friendly|honored|revered|exalted)[^.]*?(?=\.|$)", re.I)
+
+
+def rep_from_text(texts):
+    """[(Fraktion, ab)] aus dem Questtext, sonst []."""
+    full = " ".join(texts)
+    m = REP_TEXT.search(full)
+    if not m:
+        return []
+    for name, fid in REP_NAME.items():
+        if name in m.group(0).lower() or (name == "timbermaw" and "Timbermaw will not speak" in full):
+            return [(fid, REP_STEP[m.group(1).lower()])]
+    raise SystemExit("Ruf im Text ohne bekannte Fraktion: " + m.group(0))
+
+
 ITEM_SOURCES = 6       # hoechstens so viele Quellen je Gegenstand
 
 
@@ -224,7 +257,7 @@ def main():
     st = Store(read_meta(os.path.join(folder, "QuestieDB_Forever.toc")))
     zmap = zone_map(folder)
 
-    qids, quests = st.entity("Quest-", [2, 3, 10, 11, 12, 13, 16, 18, 19, 20, 21, 22, 23, 24, 25, 27, 28, 30, 31, 32, 33, 34, 35, 36])
+    qids, quests = st.entity("Quest-", [2, 3, 8, 10, 11, 12, 13, 16, 18, 19, 20, 21, 22, 23, 24, 25, 27, 28, 30, 31, 32, 33, 34, 35, 36])
     qde = st.german("Quest", qids)
 
     need_npc, need_obj, need_item = set(), set(), set()
@@ -268,8 +301,9 @@ def main():
         "-- q[Quest] = Name, Stufe, ab Stufe, Rassen, Klassen, Geber-NPC, Geber-Objekt,",
         "--            Abgabe-NPC, Abgabe-Objekt, Ziel-NPC, Ziel-Objekt, Gegenstand,",
         "--            alle vorher, eine vorher, schliesst aus, Beruf (Fertigkeit-ID),",
-        "--            Beruf ab, hoechstens Stufe, weg wenn erledigt/im Log, Sperren (r = Ruf,",
-        "--            z = Zauber, b = Berufsrang), Elternquest im Log, ab Quest, weg wenn im Log",
+        "--            Beruf ab, hoechstens Stufe, weg wenn erledigt/im Log, Sperren (z = Zauber,",
+        "--            b = Berufsrang), Elternquest im Log, ab Quest, weg wenn im Log,",
+        "--            Ruf (\"Fraktion:ab:unter\", mehrere durch \";\", ab Neutral = 0 gezaehlt)",
         "-- n[NPC] / o[Objekt] = Name, dann je Karte \"Karte:x,y,x,y\" durch \";\" getrennt",
         "-- i[Gegenstand] = NPCs, Objekte   (wer ihn fallen laesst)",
         "-- qi[Gegenstand] = Quests, die ihn brauchen, mitgeben oder mit ihm starten",
@@ -282,6 +316,7 @@ def main():
         "    q = {",
     ]
     nq = 0
+    stat = {"ruf": 0, "text": 0, "geber": 0}
     uses, repeat = {}, []
     for i in sorted(quests):
         q = quests[i]
@@ -315,7 +350,26 @@ def main():
             v = q.get(k)
             return [v] if isinstance(v, int) and v else ids(v)
         sk = q.get(18) if isinstance(q.get(18), list) else None
-        flags = (("r" if q.get(19) or q.get(20) else "") + ("z" if q.get(30) else "")
+        # Ruf: je Fraktion "ab" und "unter" (leer = keine Grenze).
+        rep = {}
+        for k, pos in ((19, 0), (20, 1)):
+            v = q.get(k)
+            if v:
+                rep.setdefault(int(el(v, 0)), [None, None])[pos] = int(el(v, 1))
+        if not rep:
+            for fid, low in rep_from_text([text(x) or "" for x in vals(q.get(8))]):
+                rep[fid] = [low, None]
+                stat["text"] += 1
+        gives = {REP_GIVER[n] for n in grp(sb, 0) if n in REP_GIVER}
+        for fid, low in gives if len(gives) == 1 and all(n in REP_GIVER for n in grp(sb, 0)) else ():
+            if fid not in rep:
+                rep[fid] = [low, None]
+                stat["geber"] += 1
+        reps = ";".join("%d:%s:%s" % (f, "" if v[0] is None else v[0], "" if v[1] is None else v[1])
+                        for f, v in sorted(rep.items()))
+        if reps:
+            stat["ruf"] += 1
+        flags = (("z" if q.get(30) else "")
                  + ("b" if q.get(31) or q.get(35) else ""))
         fields += [str(int(el(sk, 0) or 0)) if sk else "0", str(int(el(sk, 1) or 0)) if sk else "0",
                    str(int(q.get(32) or 0)),
@@ -323,7 +377,8 @@ def main():
                    flags,
                    csv(one(25)),                          # muss im Log stehen
                    csv(one(34)),                          # muss erledigt oder im Log sein
-                   csv(ids(q.get(28)) + one(36))]         # im Log -> weg
+                   csv(ids(q.get(28)) + one(36)),         # im Log -> weg
+                   reps]                                  # Ruf: Fraktion:ab:unter;...
         lines.append("        [%d] = %s," % (i, lua_str("\t".join(fields)).replace("\t", "\\t")))
         nq += 1
         # 1.0.8.23 (Questgegenstaende in den Taschen): welche Quest welchen
@@ -346,6 +401,7 @@ def main():
     # 1.1.36.0: noch nicht im Spiel (spaetere Phase) - nur, was im Bestand steht.
     later = sorted(i for i in later_phase(sys.argv[2]) if i in quests and i not in blocked) if len(sys.argv) == 3 else []
     lines.append('    np = "%s",' % csv(later))
+    print("Ruf: %d Quests, davon aus dem Questtext %d, ueber den Geber %d" % (stat["ruf"], stat["text"], stat["geber"]))
     print("noch nicht im Spiel:", len(later))
 
     def places(table, names, key, out_name):

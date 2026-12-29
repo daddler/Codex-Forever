@@ -2579,6 +2579,21 @@ Seit 1.1.36.0 bleibt die Völkermaske ungekürzt (Skyborne in den Bits 32/33,
 `np` nennt Quests einer späteren Phase (`QH.NotYet`) – sie werden nicht
 angeboten. Die laufende Phase liest der Import aus Questie.
 
+**Ruf (1.1.47.0).** Feld 24 je Quest: `Fraktion:ab:unter`, mehrere durch
+`;`, ab Neutral = 0 gezählt. Herkunft im Import, in dieser Reihenfolge:
+`requiredMinRep`/`requiredMaxRep`; sonst der Questtext, wenn er etwas
+*verlangt* („You must also have a reputation …“ – „Raise your reputation …“
+ist das Ziel, keine Bedingung); sonst `REP_GIVER` für Geber, die mit dem
+Startruf feindselig sind. Das sind bisher nur die Baumrindenfurbolgs in
+ihrem Bau: Startruf −3400 steht im Client, dass es nach Brerufas erster
+Quest (+400) hineingeht, sagen Anleitungen (`community`) – im Spiel nicht
+gemessen. `QH.RepOK` vergleicht mit `RR.Rep`; antwortet der Client nicht,
+gilt die Quest nicht als annehmbar. `UPDATE_FACTION` rechnet nur neu, wenn
+eine Schwelle überschritten ist (`QH.RepChanged`), höchstens alle zwei
+Sekunden; dann wird auch vergessen, was Geber bisher nicht anboten. Verlangt
+eine Quest Ruf, von dem der Bestand nichts weiß, hilft nur das Gespräch mit
+dem Geber (`QH.LearnFromGossip`).
+
 **Was der Client weiß, fragt die Hilfe ihn:** erledigt
 (`C_QuestLog.IsQuestFlaggedCompleted` – fehlt sie, wird nichts angeboten),
 Questlog und „fertig“ (`C_QuestLog.GetInfo`/`IsComplete`), Stufe, Rasse,
