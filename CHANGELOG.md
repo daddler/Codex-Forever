@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.44.0] – 2026-12-29
+### Hinzugefügt
+- Symbole auf den Gruppenrahmen: „In eine Reihe“ legt alle eigenen Zauber nebeneinander, die Reihenfolge ändert man durch Ziehen. Griff für die ganze Reihe (Platz, gemeinsame Größe), Umbruch im schmaleren Schlachtzugrahmen, je Klasse gemerkt, auflösbar.
+- Zauber auf Zauber gezogen tauscht die Plätze; ein neuer Zauber ersetzt den alten. Mit Umschalt liegt er weiterhin frei, auch darüber.
+
 ## [1.1.43.0] – 2026-12-29
 ### Hinzugefügt
 - Gruppenrahmen · Symbole (`ui/groupdesigner.lua`): ein vergrößerter echter Gruppenrahmen, in den man Zauber und Symbole zieht. Einrasten an Kanten, Mitte und Nachbarn (Umschalt: frei), neun feste Plätze, Größe je Symbol, Gruppe/Schlachtzug, Beispielgruppe, Rückgängig, Zurücksetzen. Erreichbar über die Klickzauber und `/wcui symbole`.

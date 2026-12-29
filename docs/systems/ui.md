@@ -5680,6 +5680,9 @@ setzt die Klicks seiner Rahmen selbst.
 * **Je Klasse:** Felder tragen die Klasse im Schlüssel (`hot1_DRUID`, `hot1At_DRUID`); fehlt er, gilt der alte ohne. Buffs, Debuffs, Rolle usw. gelten für alle Klassen des Profils.
 * **Reihen** wachsen nach links, sobald sie rechts der Mitte liegen – Anker und Richtung des Behälters folgen (`GP.Grow`).
 * **Editor:** ein echter Rahmen (`GF.PreviewButton`), nur vergrößert; er steht nicht in `GF.buttons`. Ein Schatten (`w.ghost`) dient jedem Ziehen, `GD.Snap` rastet ein (Umschalt: frei), `GP.Batch` baut die Rahmen einmal je Schritt neu, `GP.Snapshot`/`Restore` tragen „Rückgängig“.
+* **Reihe (1.1.44.0):** `hotRow_<KLASSE> = "2,1,3"` ist die Folge der Felder, `hotRowAt_<KLASSE>` der eine Platz der Reihe (Kennung `row`, nicht in `GP.IDS`). `GP.Rect("hotN")` rechnet daraus; passt die Reihe nicht in die Breite, bricht sie um. Ein Zauber, der gerade nicht läuft, lässt seinen Platz leer – jeder Zauber ist ein eigener Behälter und kann im Kampf nicht nachrücken.
+* **Tauschen (1.1.44.0):** `GP.Swap` tauscht den Inhalt zweier Felder (Zauber, Größe), nie die Lage. `GP.preview`/`GP.guest` zeigen beim Ziehen die künftige Reihe und sind nur während eines Aufrufs gesetzt.
+* **Reihe „Buffs“:** füllt und sortiert das Spiel; eine eigene Reihenfolge gibt es nur für eigene Zauber.
 * **Nur eigene Rahmen.** Bei `source = "game"` sagt die Seite, dass das Spiel die Plätze bestimmt.
 * Zauber aus dem Zauberbuch stehen neben den Vorschlägen, weil Forever eigene hat; ob einer eine Aura hinterlässt, sagt der Client nicht – der Tooltip sagt das dazu.
 * Vorschau ohne Spiel: Szene `groupdesigner`. Im Spiel noch nicht geprüft.

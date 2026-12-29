@@ -106,7 +106,7 @@ P["unitframes/pet"] = { title = "Einheitenrahmen · Begleiter", text = "Rahmen d
 P["groupframes/allgemein"] = { title = "Gruppenrahmen · Allgemein",
     text = "Rahmen für Gruppe und Schlachtzug. Für Heiler: Klickzauber stellst du unter Komfort → Klickzauber ein.",
     words = "raidframes partyframes heiler heilen" }
-P["groupframes/symbole"] = { title = "Gruppenrahmen · Symbole", text = "Welcher Zauber und welches Symbol wo auf dem Rahmen steht: in das Vorschaubild ziehen, verschieben, Größe wählen. Bis zu acht eigene Zauber, auch im Kampf sichtbar.", words = "hot hots heal erneuerung verjüngung buff debuff platz anordnen ziehen verschieben drag drop vorschau symbole ecke position" }
+P["groupframes/symbole"] = { title = "Gruppenrahmen · Symbole", text = "Welcher Zauber und welches Symbol wo auf dem Rahmen steht: in das Vorschaubild ziehen, verschieben, Größe wählen. Zauber auf Zauber tauscht die Plätze; „In eine Reihe“ legt sie nebeneinander, die Reihenfolge änderst du durch Ziehen. Bis zu acht eigene Zauber, auch im Kampf sichtbar.", words = "reihe reihenfolge tauschen sortieren hot hots heal erneuerung verjüngung buff debuff platz anordnen ziehen verschieben drag drop vorschau symbole ecke position" }
 P["groupframes/hots"] = { title = "Gruppenrahmen · Bannen", text = "Farbiger Ring oder eingefärbter Rahmen, wenn jemand etwas trägt, das du bannen kannst – Magie, Fluch, Krankheit, Gift.", words = "bannen dispel ring debuff fluch magie gift krankheit einfärben" }
 P["groupframes/gruppe"] = { title = "Gruppenrahmen · Gruppe", text = "Rahmen der Fünfergruppe.", words = "party" }
 P["groupframes/raid"] = { title = "Gruppenrahmen · Schlachtzug", text = "Rahmen im Schlachtzug.", words = "raid" }

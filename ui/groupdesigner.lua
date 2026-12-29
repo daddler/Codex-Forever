@@ -6,6 +6,9 @@
 -- Hineinziehen. Der Rahmen ist ein echter (GF.PreviewButton), nur
 -- vergroessert - gezeichnet wird mit derselben Lage wie im Spiel (GP.Rect).
 --
+-- ZAUBER AUF ZAUBER tauscht die Plaetze (1.1.44.0); in der Reihe ruecken die
+-- anderen zur Seite. GP.preview gilt dabei nur waehrend eines Aufrufs.
+--
 -- ZIEHEN laeuft ohne RegisterForDrag: ein Symbol soll dem Zeiger ab dem
 -- ersten Bildpunkt folgen und beim Loslassen liegen, wo der Schatten liegt.
 -- Ein einziger Schatten (w.ghost) dient Zauber, Symbol und Reihe. Gerechnet
@@ -45,6 +48,7 @@ local ICON = {
 local function Opt(k) return K.Get(KEY, k) end
 
 function GD.Label(id)
+    if id == "row" then return "Reihe deiner Zauber" end
     if GP.FIXED[id] then return GP.FIXED[id].label end
     local s = GF.HotSpell(GP.HotIndex(id))
     return s and (GF.SpellName(s) or ("Zauber " .. s)) or "Leer"
@@ -90,8 +94,10 @@ function GD.Snap(id, left, top, bw, bh, w, h)
     Try(left, pad, 0)
     Try(left, w - bw - pad, w)
     Try(left, (w - bw) / 2, w / 2)
+    -- Die Reihe rastet nicht an sich selbst ein.
+    local function Other(o) return o ~= id and GP.Active(o) and not (id == "row" and GP.InRow(o)) end
     for _, o in ipairs(GP.IDS) do
-        if o ~= id and GP.Active(o) then
+        if Other(o) then
             local l, _, ow = GP.Rect(o, w, h)
             Try(left, l, l)
             Try(left, l + ow - bw, l + ow)
@@ -106,7 +112,7 @@ function GD.Snap(id, left, top, bw, bh, w, h)
     Try(top, h - bh - GP.PowerHeight() - 3, h - GP.PowerHeight())
     Try(top, (h - bh) / 2, h / 2)
     for _, o in ipairs(GP.IDS) do
-        if o ~= id and GP.Active(o) then
+        if Other(o) then
             local _, t, _, oh = GP.Rect(o, w, h)
             Try(top, t, t)
             Try(top, t + oh - bh, t + oh)
@@ -258,7 +264,7 @@ function GD.Build(parent, width)
     tools.hint:SetJustifyH("LEFT")
     tools.hint:SetJustifyV("TOP")
     tools.hint:SetTextColor(unpack(C.textMuted))
-    tools.hint:SetText("Klick auf ein Symbol im Bild wählt es aus.\n\nZiehen verschiebt es. Es rastet an Kanten, Mitte und Nachbarn ein, mit Umschalt frei.\n\nAus dem Rahmen gezogen oder rechts geklickt: weg.")
+    tools.hint:SetText("Klick auf ein Symbol im Bild wählt es aus.\n\nZiehen verschiebt es und rastet ein, mit Umschalt frei.\n\nZauber auf Zauber: Plätze tauschen.\n\nAus dem Rahmen gezogen oder rechts geklickt: weg.")
     -- Platz: neun Felder, wie sie im Rahmen liegen.
     tools.spots = {}
     for i = 1, 9 do
@@ -313,7 +319,9 @@ function GD.Build(parent, width)
     function w.Size() return w.btn:GetWidth(), w.btn:GetHeight() end
     function w.Remove(id)
         w.Remember()
-        GP.Batch(function() GP.Turn(id, false) end)
+        GP.Batch(function()
+            if id == "row" then GP.RowSplit(w.Size()) else GP.Turn(id, false) end
+        end)
         if st.sel == id then st.sel = nil end
         w.Sync()
     end
@@ -329,11 +337,20 @@ function GD.Build(parent, width)
     function w.MoveTo(i)
         if not st.sel then return end
         local fw, fh = w.Size()
-        local bw, bh = GP.Extent(st.sel)
+        -- Ein Zauber der Reihe hat keinen eigenen Platz: es wandert die Reihe.
+        local id = GP.InRow(st.sel) and "row" or st.sel
+        local bw, bh = GP.Extent(id, fw)
         local col, row, pad = (i - 1) % 3, math.floor((i - 1) / 3), GP.INSET
         local l = col == 0 and pad or (col == 2 and fw - bw - pad or (fw - bw) / 2)
         local t = row == 0 and pad or (row == 2 and fh - bh - GP.PowerHeight() - 3 or (fh - bh) / 2)
-        w.Put(st.sel, nil, l, t)
+        -- Fuellt es den Rahmen fast aus, zaehlt der Rand mehr als der Abstand:
+        -- sonst laege "links" im breiteren oder schmaleren Rahmen rechts.
+        local x, y = GP.ToShare(id, l, t, fw, fh)
+        if fw - bw < 2 * pad + 1 then x = col / 2 end
+        if fh - bh < 2 * pad + 1 then y = row / 2 end
+        w.Remember()
+        GP.Batch(function() GP.Place(id, x, y) end)
+        w.Sync()
     end
     -- Ablegen. id nil: der Zauber kommt in ein freies Feld. Liefert die Kennung.
     function w.Put(id, spell, left, top)
@@ -345,16 +362,59 @@ function GD.Build(parent, width)
         w.Remember()
         GP.Batch(function()
             if spell and not known then GP.SetHot(id, spell)
+            elseif id == "row" then -- nur der Platz
             elseif GP.HotIndex(id) then K.Set(KEY, "hots", true)
             else GP.Turn(id, true) end
             if known and not left then return end   -- nur wieder eingeschaltet
             local fw, fh = w.Size()
+            if not left and GP.Active("row") then   -- es gibt eine Reihe: hinten anstellen
+                GP.SetRow(GP.RowWith(GP.HotIndex(id), 99))
+                return
+            end
+            GP.RowDrop(id)
             if not left then left, top = GD.FreeSpot(id, fw, fh) end
             GP.Place(id, GP.ToShare(id, left, top, fw, fh))
         end)
         st.sel = id
         w.Sync()
         return id
+    end
+    -- In die Reihe, an die Stelle, die beim Ziehen frei wurde.
+    function w.PutRow(id, spell, order)
+        local text = table.concat(order, ",")
+        st.sel = id
+        if not spell and text == table.concat(GP.RowShown(), ",") then w.Sync() return id end
+        w.Remember()
+        GP.Batch(function()
+            if spell and not GP.HotOf(spell) then GP.SetHot(id, spell) end
+            GP.SetRow(order)
+        end)
+        w.Sync()
+        return id
+    end
+    -- Auf einen anderen Zauber gelegt: tauschen - oder ersetzen, wenn der
+    -- gezogene noch keinen Platz hat.
+    function w.PutOn(id, spell, target)
+        w.Remember()
+        GP.Batch(function()
+            if id then GP.Swap(id, target) else GP.SetHot(target, spell) end
+        end)
+        st.sel = target
+        w.Sync()
+        return target
+    end
+    function w.Row()
+        if GP.Active("row") then w.Remove("row") return end
+        w.Remember()
+        local ok
+        GP.Batch(function() ok = GP.RowMake(w.Size()) end)
+        if not ok then
+            table.remove(st.undo)
+            w.Say("Leg zuerst einen Zauber auf den Rahmen.")
+            return
+        end
+        st.sel = "row"
+        w.Sync()
     end
     function w.Say(text) st.note = text w.Sync() st.note = nil end
 
@@ -382,6 +442,102 @@ function GD.Build(parent, width)
         end
         tex:Show()
     end
+    -- Griffe der eigenen Zauber (und der Reihe) an ihren Platz, auch waehrend
+    -- des Ziehens. l, t: die Reihe haengt gerade am Zeiger.
+    function w.PlaceHots(l, t)
+        local fw, fh = w.Size()
+        for i = 1, GP.HOTS do
+            local id = GP.IDS[i]
+            local h = w.handles[id]
+            if h and GP.Active(id) then
+                local x, y = GP.Rect(id, fw, fh)
+                if l and GP.InRow(id) then
+                    local cx, cy = GP.RowCell(i)
+                    x, y = l + cx, t + cy
+                end
+                h:ClearAllPoints()
+                h:SetPoint("TOPLEFT", w.btn, "TOPLEFT", x, -y)
+            end
+        end
+        w.grip:SetShown(GP.Active("row"))
+        if GP.Active("row") then
+            local x, _, bw = GP.Rect("row", fw, fh)
+            w.grip:ClearAllPoints()
+            w.grip:SetPoint("BOTTOM", w.btn, "TOPLEFT", ((l or x) + bw / 2) * (st.scale or 1), 5)
+        end
+    end
+
+    -- Beim Losziehen eines Zaubers: wo die Plaetze der Reihe liegen, wenn er
+    -- dabei ist. Steht fuer die ganze Bewegung fest, sonst zittert es.
+    local function RowSlots()
+        drag.slots, drag.field = nil, nil
+        if not GP.Active("row") or not (drag.spell or GP.HotIndex(drag.id)) then return end
+        local id = drag.id or GP.FreeHot()
+        if not id then return end
+        local n = GP.HotIndex(id)
+        drag.field = n
+        local base = GP.InRow(id) and GP.RowShown() or GP.RowWith(n, 99)
+        GP.preview, GP.guest = base, n
+        local fw, fh = w.Size()
+        local l, t, bw, bh = GP.Rect("row", fw, fh)
+        local s = {}
+        for k, i in ipairs(base) do
+            local cx, cy = GP.RowCell(i)
+            local half = GP.Size(GP.IDS[i]) / 2
+            s[k] = { l + cx + half, t + cy + half }
+        end
+        GP.preview, GP.guest = nil, nil
+        drag.slots, drag.rl, drag.rt, drag.rr, drag.rb = s, l, t, l + bw, t + bh
+        drag.without = GP.RowWith(n)
+    end
+    -- Naechster Platz der Reihe unter dem Mittelpunkt, nil = daneben.
+    local function RowSlot(cx, cy)
+        if not drag.slots then return nil end
+        if cx < drag.rl - 5 or cx > drag.rr + 5 or cy < drag.rt - 2 or cy > drag.rb + 2 then return nil end
+        local best, at = math.huge, nil
+        for k, s in ipairs(drag.slots) do
+            local d = (cx - s[1]) ^ 2 + (cy - s[2]) ^ 2
+            if d < best then best, at = d, k end
+        end
+        return at
+    end
+    -- Freier Zauber unter dem Mittelpunkt: Kandidat zum Tauschen.
+    local function Under(cx, cy, fw, fh)
+        if not (drag.spell or GP.HotIndex(drag.id)) then return nil end
+        for i = 1, GP.HOTS do
+            local o = GP.IDS[i]
+            if o ~= drag.id and GP.Active(o) and not GP.InRow(o) then
+                local l, t, bw, bh = GP.Rect(o, fw, fh)
+                if cx >= l and cx <= l + bw and cy >= t and cy <= t + bh then return o, l + bw / 2, t + bh / 2 end
+            end
+        end
+    end
+    -- Reihe umgruppieren, waehrend gezogen wird (nur bei Wechsel der Stelle).
+    local function Shuffle(k)
+        if not drag.slots or drag.k == k and drag.order then return end
+        drag.k = k
+        local order = {}
+        for _, i in ipairs(drag.without) do order[#order + 1] = i end
+        if k then table.insert(order, k, drag.field) end
+        drag.order = order
+        GP.preview, GP.guest = order, drag.field
+        w.PlaceHots()
+        GP.preview, GP.guest = nil, nil
+        if drag.handle then drag.handle:SetAlpha(k and 0.3 or 0) end
+    end
+    local function SayDrag(what)
+        if what == drag.said then return end
+        drag.said = what
+        local text = "Loslassen: hier ablegen"
+        if what == "out" then text = drag.handle and "Loslassen: vom Rahmen nehmen" or "Auf den Rahmen ziehen"
+        elseif what == "row" then text = "Loslassen: an dieser Stelle der Reihe"
+        elseif what == "move" then text = "Ganze Reihe verschieben"
+        elseif what ~= "free" then
+            text = drag.id and ("Loslassen: Platz tauschen mit " .. GD.Label(what)) or ("Loslassen: ersetzt " .. GD.Label(what))
+        end
+        w.stageText:SetText(text)
+    end
+
     local function Move()
         local x, y = w.Cursor()
         if not x then return end
@@ -391,20 +547,32 @@ function GD.Build(parent, width)
             local e = K.Plain(w.btn:GetEffectiveScale()) or 1
             local u = K.Plain(UIParent:GetEffectiveScale()) or 1
             w.ghost:SetScale(e / u)
-            GP.Draw(w.ghost, drag.id or "hot1", drag.spell, 0, "RIGHT")
+            GP.Draw(w.ghost, drag.id or GP.FreeHot() or "hot1", drag.spell, 0, "RIGHT")
             w.ghost:Show()
-            if drag.handle then drag.handle:SetAlpha(0.15) end
+            RowSlots()
+            if drag.handle and drag.id ~= "row" then drag.handle:SetAlpha(0.15) end
             _G.GameTooltip:Hide()
         end
         local fw, fh = w.Size()
         local bw, bh = w.ghost:GetWidth(), w.ghost:GetHeight()
         local l, t = x - drag.dx, y - drag.dy
-        drag.out = x < -GD.OUT or y < -GD.OUT or x > fw + GD.OUT or y > fh + GD.OUT
+        local whole = drag.id == "row"
+        drag.out = not whole and (x < -GD.OUT or y < -GD.OUT or x > fw + GD.OUT or y > fh + GD.OUT)
+        local free = _G.IsShiftKeyDown and K.Bool(_G.IsShiftKeyDown(), false)
         local gx, gy
-        if not drag.out then
+        drag.over, drag.overK = nil, nil
+        if not drag.out and not free and not whole then
+            local cx, cy = l + bw / 2, t + bh / 2
+            drag.overK = RowSlot(cx, cy)
+            if not drag.overK then
+                local o, ox, oy = Under(cx, cy, fw, fh)
+                if o then drag.over, l, t = o, ox - bw / 2, oy - bh / 2 end
+            end
+        end
+        if not drag.out and not drag.overK and not drag.over then
             l = math.max(0, math.min(math.max(0, fw - bw), l))
             t = math.max(0, math.min(math.max(0, fh - bh), t))
-            if not (_G.IsShiftKeyDown and K.Bool(_G.IsShiftKeyDown(), false)) then
+            if not free then
                 l, t, gx, gy = GD.Snap(drag.id or "", l, t, bw, bh, fw, fh)
                 l = math.max(0, math.min(math.max(0, fw - bw), l))
                 t = math.max(0, math.min(math.max(0, fh - bh), t))
@@ -416,10 +584,15 @@ function GD.Build(parent, width)
         w.ghost:SetAlpha(drag.out and 0.45 or 1)
         Guide(w.gx, true, gx)
         Guide(w.gy, false, gy)
-        if drag.out ~= drag.said then
-            drag.said = drag.out
-            w.stageText:SetText(drag.out and (drag.handle and "Loslassen: vom Rahmen nehmen" or "Auf den Rahmen ziehen") or "Loslassen: hier ablegen")
+        Shuffle(drag.overK)
+        if whole then w.PlaceHots(l, t) end
+        if drag.over ~= drag.lit then
+            local a, b = drag.lit and w.handles[drag.lit], drag.over and w.handles[drag.over]
+            if a then a.ring:SetShown(st.sel == drag.lit) end
+            if b then b.ring:SetShown(true) end
+            drag.lit = drag.over
         end
+        SayDrag(whole and "move" or (drag.out and "out") or (drag.overK and "row") or drag.over or "free")
     end
     w.Move = Move
     function w.Begin(id, spell, handle)
@@ -427,6 +600,7 @@ function GD.Build(parent, width)
         if not x then return end
         drag.id, drag.spell, drag.handle, drag.active = id, spell, handle, true
         drag.on, drag.out, drag.said, drag.x0, drag.y0 = false, false, nil, x, y
+        drag.over, drag.overK, drag.lit, drag.k, drag.order, drag.slots = nil, nil, nil, nil, nil, nil
         if handle then
             local l, t = GP.Rect(id, w.Size())
             drag.dx, drag.dy = x - l, y - t
@@ -449,6 +623,10 @@ function GD.Build(parent, width)
         if cancel then w.Sync() return true end
         if drag.out then
             if drag.handle then w.Remove(drag.id) else w.Sync() end
+        elseif drag.overK then
+            w.PutRow(GP.IDS[drag.field], drag.spell, drag.order)
+        elseif drag.over then
+            w.PutOn(drag.id, drag.spell, drag.over)
         else
             w.Put(drag.id, drag.spell, drag.l, drag.t)
         end
@@ -490,7 +668,8 @@ function GD.Build(parent, width)
             tip:SetText(GD.Label(id), 1, 1, 1)
             local d = C.textMuted
             tip:AddLine(TIP[id] or "Dein Zauber, solange er auf dem Mitspieler liegt.", d[1], d[2], d[3], true)
-            tip:AddLine("Ziehen: verschieben · Rechtsklick: vom Rahmen nehmen", ac[1], ac[2], ac[3], true)
+            tip:AddLine(GP.InRow(id) and "Ziehen: Reihenfolge ändern · aus der Reihe ziehen: eigener Platz · Rechtsklick: vom Rahmen nehmen"
+                or "Ziehen: verschieben · Rechtsklick: vom Rahmen nehmen", ac[1], ac[2], ac[3], true)
             tip:Show()
         end)
         h:SetScript("OnLeave", function(self) self.ring:SetShown(st.sel == id) _G.GameTooltip:Hide() end)
@@ -498,11 +677,42 @@ function GD.Build(parent, width)
         return h
     end
 
+    ------------------------------------------------ Griff der ganzen Reihe
+    -- Ueber dem Rahmen, nicht darauf: er soll keinem Symbol im Weg sein.
+    w.grip = CreateFrame("Frame", nil, stage)
+    w.grip:SetSize(74, 17)
+    w.grip:SetFrameLevel((K.Plain(stage:GetFrameLevel()) or 1) + 4)
+    w.grip.bg = Flat(w.grip, C.surface3, 6, "surface1")
+    w.grip.text = K.NewText(w.grip, 10)
+    w.grip.text:SetPoint("CENTER", w.grip, "CENTER", 0, 0)
+    w.grip.text:SetText("Reihe ziehen")
+    w.grip:EnableMouse(true)
+    w.grip:SetScript("OnMouseDown", function(_, button)
+        if button ~= "LeftButton" then return end
+        st.sel = "row"
+        w.Sync()
+        w.Begin("row", nil, w.grip)
+    end)
+    w.grip:SetScript("OnMouseUp", function() w.Finish() end)
+    w.grip:SetScript("OnEnter", function(self)
+        if drag.active then return end
+        local tip = _G.GameTooltip
+        tip:SetOwner(self, "ANCHOR_TOP")
+        tip:SetText("Ganze Reihe", 1, 1, 1)
+        tip:AddLine("Ziehen: alle Zauber zusammen verschieben · Klick: Platz und Größe für alle", ac[1], ac[2], ac[3], true)
+        tip:Show()
+    end)
+    w.grip:SetScript("OnLeave", function() _G.GameTooltip:Hide() end)
+
     ------------------------------------------------ Zauber
     local y0 = 38 + GD.STAGE_H + 10
     w.spellText = K.NewText(w, 12)
     w.spellText:SetPoint("TOPLEFT", w, "TOPLEFT", 0, -y0)
-    w.spellText:SetWidth(width)
+    w.spellText:SetWidth(width - 134)
+    w.rowBtn = WeintCodex.CreateButton(w, { text = "In eine Reihe", kind = "secondary", height = 22, size = 11, width = 124, radius = 6,
+        tooltip = "Legt alle eigenen Zauber nebeneinander. Die Reihenfolge änderst du durch Ziehen, die anderen rücken zur Seite. Noch ein Klick löst die Reihe auf.",
+        onClick = function() w.Row() end })
+    w.rowBtn:SetPoint("TOPRIGHT", w, "TOPRIGHT", 0, -(y0 - 3))
     w.spellText:SetJustifyH("LEFT")
     w.spellText:SetWordWrap(false)
     local perRow = math.floor((width + GD.TILE_GAP) / (GD.TILE + GD.TILE_GAP))
@@ -589,6 +799,7 @@ function GD.Build(parent, width)
         local fw, fh = GF.PreviewPaint(w.btn, st.kind)
         local scale = math.min(4, (stage:GetWidth() - 40) / fw, (GD.STAGE_H - 56) / fh)
         w.btn:SetScale(scale)
+        st.scale = scale
         for k, b in pairs(w.kinds) do b._line:SetShown(k == st.kind) end
         for _, id in ipairs(GP.IDS) do
             local h = w.handles[id]
@@ -605,16 +816,27 @@ function GD.Build(parent, width)
                 h:Hide()
             end
         end
+        w.PlaceHots()
         if st.sel and not GP.Active(st.sel) then st.sel = nil end
         w.stageText:SetText(string.format("%d × %d im Spiel, hier vergrößert · blass: nur manchmal zu sehen", fw, fh))
 
         local id = st.sel
+        local row = id and (id == "row" or GP.InRow(id)) or false
+        for i = 1, GP.HOTS do   -- ganze Reihe gewaehlt: alle umrandet
+            local h = w.handles[GP.IDS[i]]
+            if h and id == "row" and GP.InRow(GP.IDS[i]) then h.ring:SetShown(true) end
+        end
+        local g = id == "row" and C.accentBright or C.textMuted
+        w.grip.text:SetTextColor(g[1], g[2], g[3])
+        w.rowBtn:SetText(GP.Active("row") and "Reihe auflösen" or "In eine Reihe")
+        tools.spotText:SetText(row and "Platz der ganzen Reihe" or "Platz")
+        tools.remove:SetText(id == "row" and "Reihe auflösen" or "Vom Rahmen nehmen")
         tools.hint:SetShown(not id)
         tools.title:SetText(id and GD.Label(id) or "Symbole anordnen")
         for i, b in ipairs(tools.spots) do
             b:SetShown(id and true or false)
             if id then
-                local l, t, bw, bh = GP.Rect(id, fw, fh)
+                local l, t, bw, bh = GP.Rect(row and "row" or id, fw, fh)
                 local cx, cy = (l + bw / 2) / fw, (t + bh / 2) / fh
                 local here = math.min(2, math.floor(cx * 3)) + 3 * math.min(2, math.floor(cy * 3)) + 1 == i
                 local s = here and C.accentDim or C.surface3

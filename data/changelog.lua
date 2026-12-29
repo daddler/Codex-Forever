@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.44.0",
+        date    = "29.12.2026",
+        notes   = {
+            "|cff7C6CFFReihenfolge deiner Zauber ändern|r: Unter „Gruppenrahmen · Symbole“ legt „In eine Reihe“ alle eigenen Zauber nebeneinander. Zieh einen an eine andere Stelle, und die übrigen rücken zur Seite.",
+            "|cff7C6CFFPlätze tauschen|r: Lässt du einen Zauber auf einem anderen los, wechseln beide den Platz. Vorher lagen sie übereinander.",
+            "|cff7C6CFFDie ganze Reihe auf einmal|r: Über den Griff „Reihe ziehen“ verschiebst du alle zusammen und stellst eine gemeinsame Größe ein. Einzelne Zauber kannst du jederzeit wieder herausziehen.",
+        },
+    },
+    {
         version = "1.1.43.0",
         date    = "29.12.2026",
         notes   = {

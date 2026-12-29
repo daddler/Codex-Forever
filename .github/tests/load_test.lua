@@ -2068,6 +2068,101 @@ do
         assert(GF.HotSpell(3) == nil and GF.HotSpell(1) == 774 and at("role", 120, 40) == "3/3" and K.Get(KEY, "debuffs") == true, "nicht wie ausgeliefert")
         w.Undo()
         assert(GF.HotSpell(8) == 18562 and K.Get(KEY, "debuffs") == false, "Zuruecksetzen nicht rueckgaengig")
+        -- 1.1.44.0 ("die Reihenfolge kann ich nicht aendern, oder?"): tauschen
+        -- und eine Reihe, deren Folge man zieht.
+        w.Remember()
+        GP.Reset()
+        local function row(ids) local o = {} for _, i in ipairs(ids or GP.RowShown()) do o[#o + 1] = GF.HotSpell(i) end return table.concat(o, " ") end
+        local p1, p2 = at("hot1", 120, 40), at("hot2", 120, 40)
+        assert(drag("hot1", nil, w.handles.hot1, 111, 20, 10, 21), "Ziehen auf den Nachbarn")
+        assert(GF.HotSpell(1) == 8936 and GF.HotSpell(2) == 774, "Zauber haben nicht getauscht")
+        assert(at("hot1", 120, 40) == p1 and at("hot2", 120, 40) == p2 and w.state.sel == "hot2", "Plaetze haben sich verschoben")
+        w.Undo()
+        assert(GF.HotSpell(1) == 774 and GF.HotSpell(2) == 8936, "Tausch nicht rueckgaengig")
+        -- Mit Umschalt liegt er frei, auch darueber.
+        local shift = _G.IsShiftKeyDown
+        _G.IsShiftKeyDown = function() return true end
+        drag("hot1", nil, w.handles.hot1, 111, 20, 11, 20)
+        _G.IsShiftKeyDown = shift
+        assert(GF.HotSpell(1) == 774 and GP.At("hot1"), "Umschalt tauscht trotzdem")
+        w.Undo()
+        -- Ein neuer Zauber auf einem alten ersetzt ihn.
+        drag(nil, 467, nil, 200, 90, 111, 20)
+        assert(GF.HotSpell(1) == 467 and GF.HotSpell(3) == nil and at("hot1", 120, 40) == p1, "neuer Zauber ersetzt nicht")
+        w.Undo()
+        -- Reihe: Folge und Platz wie sie lagen, neue stellen sich hinten an.
+        assert(not GP.Active("row") and not w.grip:IsShown(), "Reihe ohne Zutun")
+        w.Row()
+        assert(row() == "8936 774" and at("row", 120, 40) == "2/13" and w.grip:IsShown(), "Reihe: " .. row() .. " " .. at("row", 120, 40))
+        w.Put(nil, 1126)
+        w.Put(nil, 467)
+        assert(row() == "8936 774 1126 467", "neue Zauber nicht hinten: " .. row())
+        -- Der Platz ist ein Anteil des freien Wegs: waechst die Reihe, rueckt sie um einen Bildpunkt.
+        local x0 = GP.Rect("row", 120, 40)
+        assert(x0 <= 2 and at("hot2", 120, 40) == x0 .. "/13" and at("hot1", 120, 40) == (x0 + 15) .. "/13" and at("hot3", 120, 40) == (x0 + 30) .. "/13", "Reihe liegt nicht nebeneinander: " .. at("hot1", 120, 40))
+        -- Den letzten an die zweite Stelle: die anderen ruecken schon beim Ziehen.
+        cx, cy = 54, 20
+        w.Begin("hot4", nil, w.handles.hot4)
+        cx = 25
+        local hx
+        w.handles.hot1.SetPoint = function(_, _, _, _, x) hx = x end
+        w.Move()
+        w.handles.hot1.SetPoint = nil
+        assert(w.drag.overK == 2 and hx == x0 + 30, "Nachbar rueckt nicht zur Seite")
+        assert(GP.preview == nil and row() == "8936 774 1126 467", "Vorschau gilt schon als Einstellung")
+        w.Finish()
+        assert(row() == "8936 467 774 1126", "Reihenfolge nicht geaendert: " .. row())
+        local n0 = #w.state.undo
+        drag("hot4", nil, w.handles.hot4, 24, 20, 26, 21)
+        assert(#w.state.undo == n0, "gleiche Stelle: Schritt gemerkt")
+        w.Undo()
+        assert(row() == "8936 774 1126 467", "Reihenfolge nicht rueckgaengig")
+        -- Der Rahmen im Spiel folgt der Reihe.
+        b:Layout(120, 40)
+        assert(b._wc.wcHots[3].points[1][4] == x0 + 30 and b._wc.wcHots[2].points[1][4] == x0, "Rahmen kennt die Reihe nicht")
+        -- Neuer Zauber mitten hinein, einer heraus, einer weg.
+        drag(nil, 29166, nil, 200, 90, 24, 20)
+        assert(row() == "8936 29166 774 1126 467", "Einfuegen: " .. row())
+        drag("hot5", nil, w.handles.hot5, 24, 20, 60, 33)
+        assert(row() == "8936 774 1126 467" and GF.HotSpell(5) == 29166 and not GP.InRow("hot5"), "Herausziehen: " .. row())
+        drag("hot5", nil, w.handles.hot5, 60, 33, 9, 20)
+        assert(row():find("^29166 8936"), "zurueck in die Reihe: " .. row())
+        w.Remove("hot1")
+        assert(row() == "29166 8936 1126 467", "entfernter Zauber steht noch in der Reihe")
+        -- Griff: alle zusammen, gemeinsame Groesse, in jeder Rahmengroesse drin.
+        drag("row", nil, w.grip, 10, 0, 10, -12)
+        assert(select(2, GP.Rect("row", 120, 40)) <= 2 and row() == "29166 8936 1126 467", "Reihe nicht verschoben: " .. at("row", 120, 40) .. " " .. row())
+        w.state.sel = "row"
+        w.Resize(4)
+        assert(GP.Size("hot2") == 18 and GP.Size("hot4") == 18, "Groesse gilt nicht fuer alle")
+        for i, id in ipairs({ 774, 740, 2893, 18562 }) do w.Put(nil, id) end
+        for _, col in ipairs({ 1, 5, 9 }) do
+            w.MoveTo(col)
+            for _, f in ipairs({ { 120, 40 }, { 88, 40 } }) do
+                local seen = {}
+                for i = 1, 8 do
+                    local l, t, bw, bh = GP.Rect("hot" .. i, f[1], f[2])
+                    assert(l >= 0 and t >= 0 and l + bw <= f[1] and t + bh <= f[2], "hot" .. i .. " ragt aus " .. f[1])
+                    assert(not seen[l .. "/" .. t], "zwei Zauber auf einem Platz")
+                    seen[l .. "/" .. t] = true
+                end
+            end
+        end
+        w.MoveTo(1)
+        assert(GP.At("row").x == 0, "volle Reihe: links verloren")
+        w.state.sel = "row"
+        w.Resize(-4)
+        assert(GP.Size("hot8") == 14 and GP.Size("hot1") == 14, "Reihe hat nicht eine Groesse")
+        w.MoveTo(1)
+        assert(GP.At("row").x == 0, "links ist im Schlachtzug nicht links: " .. GP.At("row").x)
+        -- Aufloesen: jeder bleibt liegen.
+        local was = at("hot4", 120, 40)
+        w.Row()
+        assert(not GP.Active("row") and at("hot4", 120, 40) == was and not w.grip:IsShown(), "Aufloesen verschiebt")
+        w.Undo()
+        assert(GP.Active("row"), "Aufloesen nicht rueckgaengig")
+        GP.Reset()
+        assert(not GP.Active("row") and at("hot1", 120, 40) == p1, "Zuruecksetzen laesst die Reihe stehen")
         -- Mit den Rahmen des Spiels wirkt nichts davon - das steht da.
         K.Set(KEY, "source", "game")
         assert(GD.Warning() and GD.Warning():find("Spiels", 1, true) or not K.IsActive(KEY), "kein Hinweis bei den Rahmen des Spiels")
