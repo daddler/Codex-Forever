@@ -202,8 +202,8 @@ function RR.NextBlocks(raidId, s, m)
             text = vendor .. " ist nur die Rüstmeisterin: Mit der Reihe zur Brosche hat sie nichts zu tun, außer dass sie ab "
                 .. RR.StandingName(d.standing) .. " die " .. ItemName(d.part) .. " verkauft."
                 .. (q and (" Ab Freundlich hat sie die Quest „" .. q .. "“.") or "")
-                .. (nxt and nxt.boss and (" Die Reihe selbst beginnt mit dem " .. ItemName(277154)
-                    .. " aus den fünf Splittern, abgegeben wird bei " .. (a.NpcName(d.giver) or "?") .. " neben ihr.") or "") }
+                .. (nxt and nxt.boss and (" Die Reihe selbst beginnt, sobald du aus den fünf Splittern „" .. ItemName(277154)
+                    .. "“ gemacht hast; abgegeben wird bei " .. (a.NpcName(d.giver) or "?") .. " neben ihr.") or "") }
     end
     if a.Owned(d.repItem) == true and RR.ItemUsed(d) ~= true and a.Place(d.giver) then
         if s.rep and s.rep.reaction < 5 then
