@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.40.1] – 2026-12-29
+### Behoben
+- Meldung eines Spielers (Jäger, Stufe 60): nach dem Einloggen kam nur „Neuer Sim empfohlen“, aber keine Erklärung dazu. Der Hinweis kam vor der Anleitung und auch in Instanzen, wo die Anleitung wartet. Steht die Anleitung noch aus, kommt sie jetzt zuerst und der Hinweis nach dem Schließen (`SG.Waiting`, `SP.Offer`).
+- Die Anleitung galt schon beim Aufgehen als gesehen. Ein Neuladen oder ESC im falschen Moment, und sie kam nie wieder. Jetzt zählt sie erst beim Schließen und nur, wenn sie mindestens fünf Sekunden offen war (`SG.OnClosed`). `SG.EDITION` steigt auf 2: sie erscheint bei allen noch einmal, weil sie manchen in 1.1.40.0 entgangen ist.
+
 ## [1.1.40.0] – 2026-12-28
 
 ### Neu

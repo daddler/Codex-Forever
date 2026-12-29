@@ -38271,15 +38271,27 @@ do
     local G = _G
     local SG, SE, SP, SR = WeintCodex.SimGuide, WeintCodex.SimExport, WeintCodex.SimPrompt, WeintCodex.SimResults
     local names = { "UnitLevel", "UnitName", "UnitClass", "InCombatLockdown", "IsInInstance", "C_Timer", "print",
-        "WeintCodex_CompanionSim", "StaticPopup_Show" }
+        "WeintCodex_CompanionSim", "StaticPopup_Show", "GetTime" }
     local saved = {}
     for i, n in ipairs(names) do saved[i] = G[n] end
     local sd = WeintCodex.SavedData
     local savedSim, savedGuide = sd.sim, sd.simGuide
     local WL = WeintCodex.UIWelcome
     local pending = WL and WL.Pending
+    local reasons, hide = SP.Reasons, nil
     local ok, err = pcall(function()
         assert(SG, "SimGuide fehlt")
+        local clock = 1000
+        G.GetTime = function() return clock end
+        -- Wie im Spiel: Schliessen loest OnHide aus (die Attrappe tut es nicht).
+        SG.Open()
+        local gf = G.WeintCodexSimGuide
+        hide = gf and gf.Hide
+        gf.Hide = function(f)
+            local was = f:IsShown()
+            hide(f)
+            if was then f:GetScript("OnHide")(f) end
+        end
         sd.sim, sd.simGuide = nil, nil
         SG._reset()
         SG.Hide()
@@ -38331,14 +38343,47 @@ do
         G.WeintCodex_CompanionSim = { v = 1, results = {} }
         assert(SE.Ask() == false and asked == 0, "Frage vor der Anleitung")
         timers[2][2]()
-        assert(SG.IsShown() and SG.Pending() == false, "Anleitung kommt nicht")
+        assert(SG.IsShown(), "Anleitung kommt nicht")
         assert(SP.Offer() == false, "Hinweisfenster vor der Anleitung")
+
+        -- 1.1.40.1: Aufgehen ist nicht gesehen. Nach zwei Sekunden zu (ESC,
+        -- Neuladen) heisst: beim naechsten Einloggen noch einmal.
+        assert(SG.Pending(), "gilt schon beim Aufgehen als gesehen")
+        clock = clock + 2
+        SG.Hide()
+        assert(SG.Pending() and SG.Offer() == false, "kurz offen gilt als gesehen oder kommt sofort wieder")
+
+        -- 1.1.40.1 (Jaeger auf 60: nur der Hinweis auf einen neuen Sim, keine
+        -- Anleitung): gibt es einen Grund, kommt zuerst die Anleitung, der
+        -- Hinweis nach dem Schliessen. Im Kampf wartet beides.
+        SG._reset()
+        SE.SetEnabled(true)
+        SP.Reasons = function() return { "Für diesen Charakter gibt es noch keinen Sim." }, { "first" }, {} end
+        fight, timers = true, {}
+        assert(SP.Offer() == false and not SP.IsShown() and not SG.IsShown() and #timers == 1, "nicht gewartet")
+        fight = false
+        assert(SP.Offer() == false and SG.IsShown() and not SP.IsShown(), "Hinweis vor der Anleitung")
+        clock, timers = clock + 30, {}
+        SG.Hide()
+        assert(SG.Pending() == false and #timers == 1 and not SP.IsShown(), "nach dem Lesen nicht gemerkt")
+        timers[1][2]()
+        assert(SP.IsShown(), "Hinweis nach der Anleitung verschluckt")
+        -- Von Hand geoeffneter Hinweis: die Anleitung wartet.
+        sd.simGuide = nil
+        SG._reset()
+        assert(SG.Offer() == false and SP.IsShown() and not SG.IsShown(), "Anleitung ueber dem Hinweis")
+        G.WeintCodexSimPrompt:Hide()
+        SP.Reasons = reasons
+        sd.sim = nil
+        SG._reset()
+        assert(SG.Offer() == true, "Anleitung kommt nicht")
 
         -- "Später": diese Sitzung Ruhe, beim naechsten Einloggen wieder.
         SG.Later()
         assert(not SG.IsShown() and SG.Pending() and SG.Offer() == false, "Später fragt sofort wieder oder nie")
         SG._reset()
         assert(SG.Offer() == true, "nach Später nicht wieder")
+        clock = clock + 6
         SG.Hide()
         SG._reset()
         assert(SG.Offer() == false, "Anleitung zweimal")
@@ -38379,9 +38424,11 @@ do
     end)
     for i, n in ipairs(names) do G[n] = saved[i] end
     if WL then WL.Pending = pending end
+    SP.Reasons = reasons
     sd.sim, sd.simGuide = savedSim, savedGuide
     SG._reset()
     SG.Hide()
+    if hide then G.WeintCodexSimGuide.Hide = hide end
     Check(ok, "Sim-Anleitung: einmal auf Stufe 60, nur in Ruhe, Später fragt wieder, Bilder und Marken stimmen, jederzeit aufrufbar"
         .. (ok and "" or (": " .. tostring(err))))
 end

@@ -279,6 +279,8 @@ function SP.Fill(reasons)
     return lines
 end
 
+function SP.IsShown() return frame ~= nil and frame:IsShown() and true or false end
+
 -- Darf jetzt ein Fenster aufgehen?
 function SP.Calm()
     if Plain(Call(_G.InCombatLockdown)) == true then return false, "kampf" end
@@ -311,6 +313,10 @@ function SP.Offer()
     if #reasons == 0 or not SR.MayTell(why, s.slots) then return false end
     local SG = WeintCodex.SimGuide
     if SG and SG.IsShown() then return false end   -- nicht vor die Anleitung
+    -- 1.1.40.1 (Spieler, Jaeger auf 60: "nur die Info, dass ich einen neuen Sim
+    -- starten soll, aber nicht, dass es das Feature gibt"): steht die Anleitung
+    -- noch aus, kommt sie zuerst; danach fragt sie hier selbst nach.
+    if SG and SG.Waiting() then SG.Offer() return false end
     local calm = SP.Calm()
     if calm ~= true then
         if not waiter and CreateFrame then

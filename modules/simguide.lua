@@ -13,7 +13,7 @@
 -- (.github/scripts/make_simguide.py).
 --
 -- Von selbst einmal je Account: beim Einloggen auf Stufe 60 oder eine Minute
--- nach dem Aufstieg, nur in Ruhe (nicht im Kampf, in einer Instanz, tot, neben
+-- nach dem Aufstieg (vor dem Hinweis auf einen neuen Sim), nur in Ruhe (nicht im Kampf, in einer Instanz, tot, neben
 -- Einfuehrung oder Willkommen). „Später“ = naechstes Einloggen; sonst gilt
 -- gesehen ist gesehen. Wieder auf: /wc sim hilfe, Einstellungen → Zugriff &
 -- Daten, Suche, Knopf im Fenster „Neuer Sim empfohlen“.
@@ -30,13 +30,14 @@ local SR = WeintCodex.SimResults
 local SP = WeintCodex.SimPrompt
 local C = WeintCodex.Colors
 
-SG.EDITION = 1          -- steigt sie, bekommen alle die Anleitung noch einmal
+SG.EDITION = 2          -- steigt sie, bekommen alle die Anleitung noch einmal (2: 1.1.40.1, siehe SG.OnClosed)
 SG.WIDTH, SG.HEIGHT = 850, 600
 SG.NAV_W = 206
 SG.IMG_W, SG.IMG_H = 600, 300
 SG.LOGIN_DELAY = 25     -- nach der Sim-Anfrage (simexport.lua, 8 + 12 s)
 SG.LEVEL_DELAY = 60     -- nach Feuerwerk und Begruessung
 SG.RETRY = 30
+SG.SEEN_SECS = 5        -- so lange muss sie offen gewesen sein, um als gesehen zu gelten
 SG.MEDIA = "Interface\\AddOns\\WeintCodex\\media\\simguide\\"
 SG.URL = "https://github.com/daddler/Companion-Forever/releases/latest"
 
@@ -261,6 +262,7 @@ local function Build()
     WeintCodex.DrawBorder(frame, C.borderStrong[1], C.borderStrong[2], C.borderStrong[3], 1, 1)
     if type(_G.UISpecialFrames) == "table" then tinsert(_G.UISpecialFrames, "WeintCodexSimGuide") end
     frame:Hide()
+    frame:SetScript("OnHide", function() SG.OnClosed() end)
 
     -- Linke Spalte
     local nav = CreateFrame("Frame", nil, frame)
@@ -470,16 +472,41 @@ local function Store(create)
     return type(sd.simGuide) == "table" and sd.simGuide or nil
 end
 
--- Von Hand: immer. page = Schluessel einer Seite.
-function SG.Open(page)
+local waiting, skip, shownAt = false, false, nil
+
+local function MarkSeen()
+    local st = Store(true)
+    if st then st.edition = SG.EDITION end
+end
+
+local function Show(page, byItself)
     Build()
-    auto = false
+    auto = byItself
     current = page and Index(page) or 1
     SG.Render()
     frame:Show()
-    local st = Store(true)
-    if st then st.edition = SG.EDITION end
+end
+
+-- Von Hand: immer. page = Schluessel einer Seite.
+function SG.Open(page)
+    shownAt = nil
+    Show(page, false)
+    MarkSeen()
     return true
+end
+
+-- Von selbst aufgegangen gilt sie erst beim Schliessen als gesehen, und nur,
+-- wenn sie wenigstens SEEN_SECS offen war (1.1.40.1). Vorher zaehlte schon das
+-- Aufgehen: ein Neuladen oder ESC im falschen Moment, und sie kam nie wieder.
+function SG.OnClosed()
+    local at = shownAt
+    shownAt = nil
+    if not at then return end
+    if (_G.GetTime and _G.GetTime() or 0) - at >= SG.SEEN_SECS then MarkSeen() end
+    skip = true    -- in dieser Sitzung nicht noch einmal
+    -- Der Hinweis auf einen neuen Sim hat auf sie gewartet.
+    local t = _G.C_Timer
+    if t and t.After then t.After(1, function() SP.Offer() end) end
 end
 
 -- Steht die Anleitung noch aus? Unbekannte Stufe = nein.
@@ -495,13 +522,19 @@ end
 function SG.Calm()
     if SP.Calm() ~= true then return false end
     if Plain(Call(_G.IsInInstance)) == true then return false end
+    if SP.IsShown() then return false end    -- von Hand geoeffnet: abwarten
     local OB, WL = WeintCodex.Onboarding, WeintCodex.UIWelcome
     if OB and OB.IsShowing and OB.IsShowing() then return false end
     if WL and ((WL.IsShown and WL.IsShown()) or (WL.Pending and WL.Pending())) then return false end
     return true
 end
 
-local waiting, skip = false, false
+-- Kommt sie in dieser Sitzung noch von selbst? Dann wartet der Hinweis auf
+-- einen neuen Sim (modules/simprompt.lua): erst erklaeren, dann auffordern.
+function SG.Waiting()
+    return not skip and SG.Pending()
+end
+
 local function After(s, fn)
     local t = _G.C_Timer
     if t and t.After then t.After(s, fn) return true end
@@ -519,9 +552,8 @@ function SG.Offer()
         if not waiting then waiting = true After(SG.RETRY, Retry) end
         return false
     end
-    SG.Open()
-    auto = true
-    SG.Render()
+    Show(nil, true)
+    shownAt = _G.GetTime and _G.GetTime() or 0
     return true
 end
 
@@ -529,10 +561,11 @@ function SG.Later()
     local st = Store(true)
     if st then st.edition = nil end
     skip = true    -- bis zum naechsten Einloggen
+    if shownAt then shownAt = math.huge end    -- "Spaeter" ist nicht "gesehen"
     SG.Hide()
     print(WeintCodex.AC .. "[WeintCodex]|r Die Sim-Anleitung kommt beim nächsten Einloggen wieder. Oder jetzt: /wc sim hilfe")
 end
-SG._reset = function() waiting, skip, auto = false, false, false end   -- nur fuer den Ladetest
+SG._reset = function() waiting, skip, auto, shownAt = false, false, false, nil end   -- nur fuer den Ladetest
 
 local ev = CreateFrame("Frame")
 SG.events = ev

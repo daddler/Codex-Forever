@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.40.1",
+        date    = "29.12.2026",
+        notes   = {
+            "|cff7C6CFFErst die Anleitung, dann der Hinweis|r: Auf Stufe 60 erklärt dir die Sim-Anleitung zuerst, was der Sim ist und was er dir bringt. „Neuer Sim empfohlen“ kommt erst danach.",
+            "|cff7C6CFFDie Anleitung geht nicht mehr verloren|r: Schließt du sie sofort wieder oder lädst neu, kommt sie beim nächsten Einloggen noch einmal. Mit diesem Update erscheint sie bei allen auf Stufe 60 ein weiteres Mal.",
+        },
+    },
+    {
         version = "1.1.40.0",
         date    = "28.12.2026",
         notes   = {
