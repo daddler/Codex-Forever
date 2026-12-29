@@ -104,7 +104,11 @@ function BT.Of(codex)
             for _, e in ipairs(classic or {}) do if e[2] == "hp" then hp[e[1]] = e end end
             m = {}
             local have = {}
-            for _, e in ipairs(hand or {}) do m[#m + 1] = e have[e[1]] = true end
+            for _, e in ipairs(hand or {}) do
+                m[#m + 1] = e
+                have[e[1]] = true
+                if e.same then have[e.same] = true end
+            end
             for _, e in ipairs(meas or {}) do
                 if not have[e[1]] then m[#m + 1] = hp[e[1]] or e have[e[1]] = true end
             end

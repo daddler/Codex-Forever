@@ -52,7 +52,7 @@ local ADD = {
         { id = 97244, name = "Call of Fire", lv = 10, rl = 10, ra = 8589934592, giver = -97244, pre = { 97243 }, ofa = true },
         { id = 97245, name = "Call of Fire", lv = 10, rl = 10, ra = 8589934592, giver = -97245, pre = { 97244 }, ofa = true },
         { id = 97257, name = "Call of Fire", lv = 10, rl = 10, ra = 8589934592, giver = -97257, pre = { 97245 }, ofa = true },
-        { id = 98517, name = "Call of Fire", lv = 10, rl = 10, ra = 8589934592, giver = 3173, pre = {  }, ofa = true },
+        { id = 98517, name = "Call of Fire", lv = 10, rl = 10, ra = 8589934592, giver = 3066, pre = {  }, ofa = true },
     },
 }
 Q.OFA_NPCS[-79358] = { "Veyric Thunderhame", 1417, 59.8, 27.6, "A" }

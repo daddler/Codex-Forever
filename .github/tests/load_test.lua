@@ -31665,7 +31665,12 @@ do
                     assert(not ids[e[1]] or e[2] == "hp", k .. ": kein Zauber doppelt")
                     ids[e[1]] = true
                 end
-                for _, e in ipairs(logs[k]) do assert(ids[e[1]], k .. ": gemessener Zauber ergaenzt") end
+                local same = {}
+                for _, e in ipairs(hand) do if e.same then same[e.same] = true end end
+                for _, e in ipairs(logs[k]) do
+                    -- 1.1.46.0: `same` = dieselbe Faehigkeit unter zweiter Nummer.
+                    assert((ids[e[1]] ~= nil) ~= (same[e[1]] ~= nil), k .. ": gemessener Zauber ergaenzt")
+                end
             end
         end
         -- Nur gemessen: die Messung vor Classic, aber Lebensschwellen aus
@@ -41044,6 +41049,166 @@ do
     WeintCodex.SavedData.loot, WeintCodex.SavedData.questHidden = sv.loot, sv.hid
     for k in pairs(TI.owned) do TI.owned[k] = nil end
     Check(ok, "Nummern im Tooltip, erfuellte Wuensche, Quests ausblenden" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.46.0 (Update_29_12): Farmen - Bestand entpacken, Vorschlag nach Stufe,
+-- Wert nur aus Preisen, eigene Fraktion nie, Route nie still ersetzt.
+do
+    local G, FM, PT, FS, GA = _G, WeintCodex.Farming, WeintCodex.ProfTools, WeintCodex.FarmSpots, WeintCodex.UIGatherAtlas
+    local PRO, SD = WeintCodex.Professions, WeintCodex.SavedData
+    local sv = { price = PT.Price, lvl = G.UnitLevel, fac = G.UnitFactionGroup, sk = PRO.Skills, pr = G.print, set = GA.SetRoute,
+        act = GA.Active, route = GA.Route, follow = GA.Follow, time = G.GetTime, tool = PT.tool }
+    local ok, err = pcall(function()
+        local level, side = 20, "Alliance"
+        G.UnitLevel = function() return level end
+        G.UnitFactionGroup = function() return side end
+        PT.Price = function() return nil end
+        PRO.Skills = function() return { herbalism = { rank = 100, max = 150 } }, true end
+        -- Jede Lage auf der Karte, jeder Gegner lesbar.
+        local pts, bad = 0, 0
+        for map, z in pairs(FS.zones) do
+            for i, s in z[3]:gmatch("(%d+):([^;]+)") do
+                if not FS.kinds[tonumber(i)] or #s % 4 ~= 0 then bad = bad + 1 end
+                for _, p in ipairs(FM.Points(s)) do pts = pts + 1 if p[1] < 0 or p[1] > 1 or p[2] < 0 or p[2] > 1 then bad = bad + 1 end end
+            end
+        end
+        assert(pts > 20000 and bad == 0, "Fundstellen " .. pts .. ", falsch " .. bad)
+        for npc in pairs(FS.mobs) do assert(FM.Mob(npc), "Gegner " .. npc .. " unlesbar") end
+        local n = 0
+        for _, c in ipairs(FM.CATS) do if c.key ~= "worth" then
+            local l = FM.List(c.key)
+            assert(#l > 0, "Rubrik leer: " .. c.key)
+            for _, id in ipairs(l) do
+                local e = FM.Item(id)
+                local i = FM.Best(e, 20)
+                assert(e.zones[i], "kein Vorschlag fuer " .. id)
+                for _, z in ipairs(e.zones) do for _, m in ipairs(z.mobs or {}) do
+                    assert(m.friend ~= "A", "eigene Fraktion empfohlen: " .. m.name)
+                    assert(m.chance == nil or m.chance > 0, "Chance 0")
+                end end
+                n = n + 1
+            end
+        end end
+        assert(n > 200, "Gegenstaende " .. n)
+        -- Leinenstoff: auf 20 passt etwas, auf 60 auch; Stufe unbekannt = nil.
+        local linen = FM.Item(2589)
+        local i, fits = FM.Best(linen, 12)
+        assert(fits == true and linen.zones[i].hi <= 14, "Leinen auf 12")
+        local _, no = FM.Best(linen, 1)
+        assert(no == false, "auf 1 passt nichts, trotzdem ein Vorschlag")
+        -- Ohne Preis kein Wert, mit Preis eine Reihenfolge.
+        local w, any = FM.WorthMobs(20)
+        assert(#w == 0 and any == false, "Wert ohne Preis")
+        local zones, byWorth = FM.GatherZones("herb", 100)
+        assert(#zones > 3 and not byWorth and zones[1].dense >= zones[2].dense and zones[1].each == nil, "nach Dichte")
+        PT.Price = function() return 100 end
+        w, any = FM.WorthMobs(20)
+        assert(any and #w > 5 and w[1].value >= w[2].value and w[1].value > 0, "Wert mit Preis")
+        for _, e in ipairs(w) do assert(e.mob.hi <= 22 and not e.mob.elite, "Gegner zu stark") end
+        zones, byWorth = FM.GatherZones("herb", 100)
+        assert(byWorth and math.abs(zones[1].each - 100) < 0.01, "Wert je Stelle: " .. tostring(zones[1].each))
+        for _, z in ipairs(zones) do for _, k in ipairs(z.kinds) do assert(FS.kinds[k.i][2] <= 100, "ueber der Fertigkeit") end end
+        -- Route: vorhandene erst nach dem zweiten Klick ersetzen.
+        local said, set, now, have = 0, 0, 100, true
+        G.print = function() said = said + 1 end
+        G.GetTime = function() return now end
+        GA.Active = function() return false end
+        assert(FM.MakeRoute(zones[1].map, { { 0.1, 0.1 }, { 0.2, 0.2 } }) == false and said == 1, "Atlas aus")
+        GA.Active, GA.Route, GA.Follow = function() return true end, function() return have end, function() end
+        GA.SetRoute = function(_, p) set = set + 1 return #p end
+        assert(FM.MakeRoute(1, { { 0.1, 0.1 }, { 0.2, 0.2 } }) == nil and set == 0, "still ersetzt")
+        now = 120
+        assert(FM.MakeRoute(1, { { 0.1, 0.1 } }) == nil and set == 0, "Frage verjaehrt")
+        now = 123
+        assert(FM.MakeRoute(1, { { 0.1, 0.1 } }) == true and set == 1, "zweiter Klick")
+        G.print = sv.pr
+        -- Alle Rubriken und beide Detailkarten zeichnen.
+        for _, c in ipairs(FM.CATS) do
+            if c.key ~= "worth" then assert(#FM.ItemInspector(FM.List(c.key)[1]) > 1, "Detail " .. c.key) end
+        end
+        assert(#FM.ZoneInspector("herb", zones[1].map) > 1, "Detail Gebiet")
+        assert(#PT.ItemBlocks(2589) > 3, "Merkliste nennt Fundorte")
+    end)
+    PT.Price, G.UnitLevel, G.UnitFactionGroup, PRO.Skills, G.print, G.GetTime = sv.price, sv.lvl, sv.fac, sv.sk, sv.pr, sv.time
+    GA.SetRoute, GA.Active, GA.Route, GA.Follow, PT.tool = sv.set, sv.act, sv.route, sv.follow, sv.tool
+    Check(ok, "Farmen: Bestand, Vorschlag, Wert nur aus Preisen, Route mit Rueckfrage" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.46.0: Behaelter oeffnen (nie neben einem Fenster, nie Verschlossenes),
+-- "Material fuer", seltene Gegner ohne Stufe, Bosszeiten ohne Doppelte.
+do
+    local G, K, BX, BM = _G, WeintCodex.UIKit, WeintCodex.UIBagExtra, WeintCodex.UIBagMarks
+    local PRO, RA, BT = WeintCodex.Professions, WeintCodex.UIRares, WeintCodex.UIBossTimers
+    local sv = { cc = G.C_Container, ti = G.C_TooltipInfo, lock = G.LOCKED, act = K.IsActive, get = K.Get, com = K.InCombat, busy = BX.Busy,
+        mark = BM.Mark, pr = G.print, time = G.GetTime, item = G.C_Item, sk = PRO.Skills, learned = PRO.Learned, mer = G.MerchantFrame }
+    local ok, err = pcall(function()
+        local opt, used, said, locked, now, marks = {}, {}, 0, {}, 100, {}
+        K.IsActive = function() return true end
+        K.Get = function(m, k) if opt[k] ~= nil then return opt[k] end return K.Module(m).defaults[k] end
+        G.print = function() said = said + 1 end
+        G.GetTime = function() return now end
+        G.LOCKED = "Verschlossen"
+        local free = 10
+        local bag = { { itemID = 1, hasLoot = false }, { itemID = 2, hasLoot = true, isLocked = false }, { itemID = 3, hasLoot = true, isLocked = false }, { itemID = 4, hasLoot = true, isLocked = false } }
+        locked[2] = true
+        marks[3] = "keep"
+        G.C_Item = { GetItemCount = function() return 1 end }
+        G.C_Container = { GetContainerNumSlots = function(b) return b == 0 and 4 or 0 end, GetContainerItemInfo = function(_, s) return bag[s] end,
+            GetContainerNumFreeSlots = function(b) return b == 0 and free or 0, 0 end, UseContainerItem = function(_, s) used[#used + 1] = s end }
+        G.C_TooltipInfo = { GetBagItem = function(_, s) return { lines = { { leftText = locked[s] and "Verschlossen" or "Kiste" } } } end }
+        BM.Mark = function(id) return marks[id] end
+        BX.Busy = function() return nil end
+        assert(BX.Step() == false and #used == 0, "ab Werk an")
+        opt.openBoxes = true
+        assert(BX.Step() == true and used[1] == 4, "nur die offene, ungeschuetzte Kiste")
+        free = 2
+        assert(BX.Step() == false, "Plaetze behalten")
+        free = 10
+        assert(BX.Step() and not BX.Step() and #used == 2, "hoechstens zwei Versuche")
+        G.C_TooltipInfo = nil
+        BX.tries[4] = nil
+        assert(BX.Step() == false, "Client schweigt: zu lassen")
+        BX.Busy = sv.busy
+        K.InCombat = function() return true end
+        assert(BX.Busy() == "Kampf", "Kampf")
+        K.InCombat = function() return false end
+        G.MerchantFrame = { IsShown = function() return true end }
+        assert(BX.Busy() == "MerchantFrame", "beim Haendler wuerde es verkauft")
+        G.MerchantFrame = sv.mer
+        assert(not BX.OnBlocked("Anderes") and BX.OnBlocked("WeintCodex") and BX.stopped and said == 1, "gesperrt: aus und gesagt")
+        BX.stopped = nil
+        -- Material fuer: Kupferbarren.
+        PRO.Skills = function() return { blacksmithing = { rank = 10, max = 75 } }, true end
+        PRO.Learned = function(r) return r.spell % 2 == 0 end
+        local us = BX.Uses(2840)
+        assert(us and us[1].key == "blacksmithing" and us[1].mine and us[1].n > 5 and us[1].known < us[1].n, "Schmiedekunst zuerst")
+        assert(BX.UsesLines(2840)[1]:find("gelernt") and BX.Uses(1) == nil, "Zeilen")
+        PRO.Learned = function() return nil end
+        assert(not BX.UsesLines(2840)[1]:find("gelernt"), "unbekannt als 0 gelernt")
+        local tt = { n = 0, AddLine = function(self) self.n = self.n + 1 end }
+        G.GameTooltip, sv.tt = tt, G.GameTooltip
+        BX.OnItem(tt, { id = 2840 })
+        local off = tt.n
+        opt.usesTip = true
+        BX.OnItem(tt, { id = 2840 })
+        G.GameTooltip = sv.tt
+        assert(off == 0 and tt.n > 0, "Tooltip nur auf Wunsch")
+        -- Selten, Stufe unbekannt: kein "Stufe 0".
+        local t = RA.Info(7846)
+        assert(t and t.elite and t.lv1 == nil and not RA.Describe(t):find("Stufe") and RA.RespawnText(t) == nil, "Teremus: " .. RA.Describe(t))
+        -- Del'lynars Vormarsch steht unter zwei Nummern, aber nur einmal da.
+        local list, seen = BT.Of({ dungeon = "barrow_deeps", boss = "dellynar_songwood" }), {}
+        for _, e in ipairs(list) do seen[e[1]] = true end
+        assert(seen[1297898] and not seen[1296945], "Vormarsch doppelt")
+        list, seen = BT.Of({ dungeon = "hyjal_summit", boss = "council_of_thorns" }), {}
+        for _, e in ipairs(list) do seen[e[1]] = true end
+        assert(seen[1289238], "Tigerfuror")
+    end)
+    G.C_Container, G.C_TooltipInfo, G.LOCKED, K.IsActive, K.Get, K.InCombat, BX.Busy = sv.cc, sv.ti, sv.lock, sv.act, sv.get, sv.com, sv.busy
+    BM.Mark, G.print, G.GetTime, G.C_Item, PRO.Skills, PRO.Learned, G.MerchantFrame = sv.mark, sv.pr, sv.time, sv.item, sv.sk, sv.learned, sv.mer
+    BX.stopped = nil
+    for k in pairs(BX.tries) do BX.tries[k] = nil end
+    Check(ok, "Behaelter oeffnen, Material fuer, seltene Gegner, Bosszeiten" .. (ok and "" or (": " .. tostring(err))))
 end
 
 if failures == 0 then

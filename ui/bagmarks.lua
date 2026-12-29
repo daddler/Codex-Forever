@@ -245,6 +245,8 @@ local function Build(B)
             description = "Waffen und Rüstung, die deine Klasse oder deine Stufe nicht tragen kann. Nur in der WeintCodex-Tasche." },
           { type = "toggle", label = "Wert der Taschen am Gold", key = "bagWorth",
             description = "Mit der Maus über deinem Gold: geschätzter Wert und die fünf wertvollsten Gegenstände. Auktionspreise nur, wenn du welche gesammelt hast." })
+    -- 1.1.46.0: Behälter oeffnen, "Material fuer" (ui/bagextra.lua).
+    if WeintCodex.UIBagExtra then WeintCodex.UIBagExtra.BuildRows(B) end
     B:Note("Ausrüstungssets als eigene Abteilung und die Reihenfolge der Abteilungen stellst du unter Taschen → Kategorien ein.")
 end
 BM.BuildPage = Build

@@ -88,6 +88,8 @@ function RR.State(raidId)
     return s
 end
 
+RR.UNSEEN = "Steht die Fraktion nicht in deiner Rufliste? Sie erscheint vermutlich erst, wenn du das erste Mal Ruf bei ihr bekommen hast."
+
 -- "Freundlich, 1.200 von 6.000" | "Freundlich" | "noch unbekannt"
 function RR.StandingText(rep)
     if not rep then return "noch unbekannt" end
@@ -288,6 +290,11 @@ function RR.InstanceBlocks(raid)
     }
     if s.missing then rows[#rows + 1] = { label = "Es fehlen", value = Thousands(s.missing) .. " Ruf" } end
     blocks[#blocks + 1] = { type = "rows", rows = rows }
+    -- 1.1.46.0 (Rueckfrage: "ich finde hier nichts, dass wir eine solche
+    -- Fraktion haben"): "vermutlich", gemessen hat es niemand.
+    if not s.rep then
+        blocks[#blocks + 1] = { type = "text", size = 11, color = "textMuted", text = RR.UNSEEN }
+    end
     local a = AT()
     if a and a.Place(d.vendor) then
         blocks[#blocks + 1] = { type = "button", label = "Questpfeil zu Nelanna Keeneye", style = "primary",

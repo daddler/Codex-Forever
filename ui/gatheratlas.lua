@@ -396,6 +396,13 @@ function GA.BuildRoute(mapID, kind)
             for _, p in ipairs(list) do pts[#pts + 1] = { p.x, p.y } end
         end
     end
+    return GA.SetRoute(mapID, pts, kind)
+end
+
+-- Route aus gegebenen Punkten { x, y } (auch von modules/farming.lua).
+function GA.SetRoute(mapID, pts, kind)
+    local g = GA.Store(true)
+    if not (g and type(mapID) == "number") then return 0 end
     if #pts == 0 then g.routes[mapID] = nil Changed() return 0 end
     local stops = FR.Order(FR.Cluster(pts, 0.02, 150), GA.Aspect(mapID))
     for _, s in ipairs(stops) do
@@ -1618,7 +1625,7 @@ GA.ROUTE_KINDS = {
 
 function GA.BuildRows(B)
     local off = function() return not K.Get(KEY, "gatherAtlas") end
-    B:Section("Sammel-Atlas", "Merkt sich jede Stelle, an der du Kräuter, Erz, Truhen oder Fischschwärme gesammelt hast – auf Welt- und Minikarte, mit Farmroute. WeintCodex bringt keine Fundstellen mit: nur, was du (oder deine Gilde) selbst gesammelt hast.")
+    B:Section("Sammel-Atlas", "Merkt sich jede Stelle, an der du Kräuter, Erz, Truhen oder Fischschwärme gesammelt hast – auf Welt- und Minikarte, mit Farmroute. Hier steht nur, was du (oder deine Gilde) selbst gesammelt hast; alle bekannten Vorkommen findest du unter Berufe → Farmen.")
     B:Row({ type = "toggle", label = "Sammel-Atlas", key = "gatherAtlas",
             description = "Nicht in Instanzen. Maus auf ein Symbol: Name, wie oft, zuletzt." },
           { type = "toggle", label = "Mit der Gilde teilen", key = "gatherShare", disabled = off,

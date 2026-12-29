@@ -22,6 +22,22 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.46.0",
+        date    = "29.12.2026",
+        notes   = {
+            "|cff7C6CFFWo farme ich das am besten?|r Unter „Berufe“ gibt es jetzt „Farmen“: für Kräuter, Erz, Stoff, Leder, Elementares, Kochzutaten und Fisch die ergiebigsten Gebiete, passend zu deiner Stufe und Fertigkeit – mit Karte, Gegnern und Chancen.",
+            "|cff7C6CFFWelche Gegner sich lohnen|r: „Lohnt sich“ ordnet die Gegner deiner Stufe nach dem Wert ihrer Materialien, gerechnet mit den Preisen aus deinen Scans im Auktionshaus.",
+            "|cff7C6CFFFarmroute auf Knopfdruck|r: Für Kräuter und Erz legt Codex in dem Gebiet eine Route an, der Questpfeil führt dich. Eine vorhandene Route wird erst nach einem zweiten Klick ersetzt. Der Sammel-Atlas muss dafür an sein.",
+            "|cff7C6CFFMerkliste mit Fundorten|r: Bei jedem Material steht jetzt auch, wo es wächst, liegt oder wer es fallen lässt.",
+            "|cff7C6CFF52 weitere seltene Gegner|r, die meisten in den Flusslanden, am Hyjal und in den Östlichen Pestländern.",
+            "|cff7C6CFFBehälter von selbst öffnen|r (Taschen-Helfer, ab Werk aus): Muscheln, Kisten und Beutel gehen nacheinander auf, nie im Kampf und nie, solange Händler, Post oder Bank offen ist.",
+            "|cff7C6CFF„Material für“ im Tooltip|r (Taschen-Helfer, ab Werk aus): welche Berufe ein Material brauchen und wie viele Rezepte davon du schon kannst.",
+            "|cff7C6CFFBosszeiten|r: Tigerfuror beim Rat der Dornen ist neu, Mehrfachschuss bei Fährtenleser Stillwind genauer, und Del'lynars Unaufhaltsamer Vorstoß steht nicht mehr doppelt da.",
+            "|cff7C6CFFBlackrockspitze|r: Im Stadion von Blackrock zeigt die Dungeonkarte die richtige Ebene.",
+            "|cff7C6CFFFraktion nicht in deiner Rufliste?|r Die Schlachtzugseite sagt jetzt, woran das vermutlich liegt.",
+        },
+    },
+    {
         version = "1.1.45.0",
         date    = "29.12.2026",
         notes   = {

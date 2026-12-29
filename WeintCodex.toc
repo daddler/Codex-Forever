@@ -3,7 +3,7 @@
 ## Notes: Raid Guide & Intelligence System — Forever Edition
 ## Author: Fabian
 ## IconTexture: Interface\AddOns\WeintCodex\media\ui\logo_64
-## Version: 1.1.45.0
+## Version: 1.1.46.0
 ## SavedVariables: WeintCodex_SavedData, WeintCompanionDB, WeintCompanionInboxDB, WeintCodex_WhispersAccount
 ## SavedVariablesPerCharacter: WeintCodex_Whispers, WeintCodex_Backup
 
@@ -169,6 +169,8 @@ data/boss_timers_logs.lua
 data/boss_abilities.lua
 # Seltene Gegner (6.16.0.0, erzeugt); gelesen von ui/rares.lua.
 data/rares.lua
+# Nachtrag (1.1.46.0, erzeugt): seltene Gegner, die dort fehlen.
+data/rares_nf.lua
 # Buecher der Bibliothek (6.56.0.0, erzeugt); gelesen von modules/library.lua.
 data/books.lua
 # Gemuetlicher Schlafsack (1.4.0.0); gelesen von modules/sleepingbag.lua.
@@ -298,6 +300,9 @@ modules/simguide.lua
 # Foto des Charakters fuer die Sim-Seite der Companion (1.1.33.0): zwei Bildschirmfotos, nur auf Klick.
 modules/charphoto.lua
 modules/proftools.lua
+# Farmen (1.1.46.0): wo man was am besten bekommt; Bestand erzeugt von .github/scripts/import_farmspots.py.
+data/farmspots.lua
+modules/farming.lua
 # Rezeptbuecher von Blizzard (1.1.42.0): fuehrt geteilte und abgerufene zusammen.
 modules/guildbooks.lua
 # Angel-Logbuch (1.3.0.0): Wuerfe und Faenge je Gebiet, gezeigt als Werkzeug "Angeln".
@@ -527,6 +532,7 @@ ui/smartitems.lua
 ui/lowhealth.lua
 ui/bgtimers.lua
 ui/bagmarks.lua
+ui/bagextra.lua
 ui/playernotes.lua
 ui/barsets.lua
 ui/reminderextra.lua

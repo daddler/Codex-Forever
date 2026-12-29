@@ -32,6 +32,7 @@ local NEW = {
     [5511] = { map = 1420, x = 0.833, y = 0.692, who = "Apotheker Dithers" }, -- scholomance: The Key to Scholomance
     [5526] = { map = 1450, x = 0.517, y = 0.451, who = "Rabine Saturna" }, -- dire_maul: Shards of the Felvine
     [6821] = { map = 1447, x = 0.793, y = 0.737, who = "Fürst Hydraxis" }, -- upper_blackrock_spire: Eye of the Emberseer
+    [7581] = { map = 1419, x = 0.341, y = 0.501, who = "Daio der Klapprige" }, -- dire_maul: The Prison's Bindings
     [7629] = { map = 1428, x = 0.124, y = 0.316, who = "Gorzeeki Wildeyes" }, -- scholomance: Imp Delivery
     [7631] = { map = 1428, x = 0.127, y = 0.316, who = "Mor'zul Bloodbringer" }, -- dire_maul: Dreadsteed of Xoroth
     [7643] = { map = 1453, x = 0.484, y = 0.502, who = "Lord Grayson Shadowbreaker" }, -- dire_maul: Ancient Equine Spirit
@@ -117,6 +118,7 @@ local NEW = {
     [97130] = { map = 1416, x = 0.154, y = 0.741, who = "Erzmagier Timear" }, -- drowned_city: Ancient Gurubashi Secrets
     [97169] = { map = 1455, x = 0.471, y = 0.138, who = "Eldrun Stormbreaker" }, -- scholomance: The Darkreaver Menace
     [97173] = { map = 1416, x = 0.154, y = 0.741, who = "Erzmagier Timear" }, -- blackmaw_hold: Blackmaw Magic
+    [97185] = { map = 1420, x = 0.221, y = 0.447, who = "Danitha Morr" }, -- scholomance: Justice and Retribution
     [97196] = { map = 1412, x = 0.346, y = 0.23, who = "Sutara Plainstalker" }, -- razorfen_downs: The Coldbringer's Eye
     [97197] = { map = 1412, x = 0.334, y = 0.225, who = "Alaana Stormwalker" }, -- blackrock_depths: Fragment of the Firelands
     [97198] = { map = 1412, x = 0.334, y = 0.226, who = "Muln Earthfury" }, -- blackmaw_hold: Blackmaw Magic
@@ -141,4 +143,4 @@ for _, d in pairs(J.DATA) do for _, q in ipairs(d.quests or {}) do
     local p = NEW[q.id] or MOVED[q.id]
     if p and not q.giver and not q.giverNpc then q.giverNpc = { name = p.who, map = p.map, x = p.x, y = p.y } end
 end end
-J.GIVERS_NEW, J.GIVERS_MOVED = 114, 6
+J.GIVERS_NEW, J.GIVERS_MOVED = 116, 6

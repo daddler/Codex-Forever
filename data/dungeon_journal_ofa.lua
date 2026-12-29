@@ -57,6 +57,7 @@ J.OFA_QUESTS = {
         { id = 82062, name = "Ever After", level = 56, requires = 48, faction = "both" },
     },
     dire_maul = {
+        { id = 7581, name = "The Prison's Bindings", level = 60, requires = 60, faction = "both", classes = { "WARLOCK" } },
         { id = 7643, name = "Ancient Equine Spirit", level = 60, requires = 60, faction = "alliance", classes = { "PALADIN" } },
         { id = 5247, name = "Fragments of the Past", level = 57, requires = 53, faction = "alliance" },
     },
@@ -84,6 +85,7 @@ J.OFA_QUESTS = {
     scholomance = {
         { id = 7629, name = "Imp Delivery", level = 60, requires = 60, faction = "both", classes = { "WARLOCK" } },
         { id = 7647, name = "Judgment and Redemption", level = 60, requires = 60, faction = "alliance", classes = { "PALADIN" } },
+        { id = 97185, name = "Justice and Retribution", level = 60, requires = 60, faction = "horde", classes = { "PALADIN" } },
     },
     stratholme = {
         { id = 5281, name = "The Restless Souls", level = 60, requires = 55, faction = "both" },
@@ -264,6 +266,7 @@ J.OFA_CHAIN = {
     [96393] = { { 96391, "Underground Map" } },
     [96984] = { { 544, "Prison Break In" }, { 93680, "Key to the City" }, { 545, "Dalaran Patrols" }, { 92434, "Blood in the Streets" } },
     [97169] = { { 97168, "Material Assistance" } },
+    [97185] = { { 97174, "A Worthy Endeavor" }, { 97175, "Due Sacrifice" }, { 97177, "Acts of Mercy" }, { 97176, "Exorcising Terrordale" }, { 97178, "Ott of Tarren Mill" }, { 97179, "Collection of Goods" }, { 97180, "Ott's Finest Work" }, { 97182, "An Offering of Vengeance" }, { 97186, "Manna-Enriched Horse Feed" }, { 97183, "Blessed Arcanite Barding" }, { 97184, "The Divination Scryer" } },
     [97289] = { { 97288, "Unending Torment" } },
     [97292] = { { 97288, "Unending Torment" }, { 97289, "Unending Torment" }, { 97290, "Unending Torment" }, { 97291, "Unending Torment" } },
     [98815] = { { 469, "Daily Delivery", true }, { 484, "Young Crocolisk Skins" } },

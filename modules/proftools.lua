@@ -52,6 +52,8 @@ end
 PT.TOOLS = {
     { key = "gilde",    label = "Gilde" },
     { key = "planer",   label = "Planer" },
+    -- 1.1.46.0: wo man was am besten farmt (modules/farming.lua).
+    { key = "farmen",   label = "Farmen" },
     { key = "merkliste", label = "Merkliste" },
     { key = "cooldowns", label = "Abklingzeiten" },
     -- 1.3.0.0: das Angel-Logbuch (modules/fishlog.lua).
@@ -1474,6 +1476,9 @@ local function Head(body, y, w, label, right)
     return y - HEAD_H - 4
 end
 
+-- Bausteine der Seite fuer eigene Werkzeuge (modules/farming.lua).
+PT.UI = { Row = Row, Head = Head, Note = Note }
+
 local function Money(c)
     local AP = WeintCodex.UIAuctionPrices
     if AP and AP.Money then return AP.Money(c) end
@@ -1484,6 +1489,7 @@ PT.MoneyText = function(c) return Money(c) end
 local SUBS = {
     gilde     = "Wer in deiner Gilde und unter deinen Charakteren welches Rezept kann.",
     planer    = "Der günstigste Weg bis zur Obergrenze deiner Fertigkeit – mit Einkaufsliste.",
+    farmen    = "Wo du Kräuter, Erz, Stoff, Leder und andere Materialien am besten bekommst – passend zu Stufe und Fertigkeit.",
     merkliste = "Vorgemerkte Rezepte und was dir an Reagenzien noch fehlt.",
     cooldowns = "Welche Rezepte gerade abklingen – für alle deine Charaktere.",
     angeln    = "Was du wo geangelt hast – je Gebiet, mit Würfen und Fängen.",
@@ -2611,6 +2617,15 @@ function PT.ItemBlocks(id)
             end }
         end
     end
+    -- 1.1.46.0: gesammelte Fundorte (Kraut, Ader, Gegner, Fisch).
+    local FM = WeintCodex.Farming
+    local farmed = FM and not (vs[1] and vs[1].m) and FM.WhereBlocks(id, blocks, function() PT.Draw("merkliste") end)
+    if farmed then
+        any = true
+    elseif FM and FM.Item(id) then
+        any = true
+        blocks[#blocks + 1] = { type = "button", label = "Wo farmen?", onClick = function() FM.OpenItem(id) end }
+    end
     local GA = WeintCodex.UIGatherAtlas
     local where = GA and GA.WhereItem and GA.WhereItem(id) or {}
     local QM = WeintCodex.QuestMap
@@ -2624,7 +2639,7 @@ function PT.ItemBlocks(id)
         end
         blocks[#blocks + 1] = { type = "card", lines = lines }
         local e = where[1]
-        if BP and BP.MapWidget and not (vs[1] and vs[1].m) then
+        if BP and BP.MapWidget and not farmed and not (vs[1] and vs[1].m) then
             blocks[#blocks + 1] = { type = "custom", create = function(parent, width)
                 local wdg = BP.MapWidget(parent, width)
                 BP.PaintMap(wdg, e.mapID, e.x, e.y)
@@ -2644,7 +2659,7 @@ function PT.ItemBlocks(id)
         end
     end
     if not any then
-        blocks[#blocks + 1] = { type = "text", text = "Kein Fundort im Bestand. Sammelst du es selbst, merkt sich der Sammel-Atlas die Stellen; Stoff und Fleisch fallen von Gegnern – wo genau, weiß WeintCodex nicht." }
+        blocks[#blocks + 1] = { type = "text", text = "Kein Fundort im Bestand. Sammelst du es selbst, merkt sich der Sammel-Atlas die Stellen." }
     end
     return blocks
 end
@@ -2819,6 +2834,10 @@ function PT.Draw(key)
     if key == "merkliste" and PT.selItem and nav and nav.SetInspector then
         nav.SetInspector(PT.ItemBlocks(PT.selItem))
     end
+    if key == "farmen" and WeintCodex.Farming and nav and nav.SetInspector then
+        local blocks = WeintCodex.Farming.Inspector()
+        if blocks then nav.SetInspector(blocks) end
+    end
     if key == "gilde" and PT.bookSel and PRO.RecipeInspector and nav and nav.SetInspector then
         nav.SetInspector(PRO.RecipeInspector(PT.bookSel))
     end
@@ -2829,6 +2848,9 @@ function PT.Draw(key)
     f.Scroll:SetSize(cw, math.max(60, ch))
     f.Body:SetWidth(cw - 10)
     ResetPools()
+    local FM = WeintCodex.Farming
+    if FM then FM.Sync(key == "farmen") end
+    if key ~= "farmen" and f.PaintOrders then f.PaintOrders() end
     local w = cw - 14
     local y
     if key == "planer" then y = PT.DrawPlanner(f.Body, w)
@@ -2837,6 +2859,7 @@ function PT.Draw(key)
     elseif key == "angeln" then y = PT.DrawFishing(f.Body, w)
     elseif key == "gewinn" then y = PT.DrawProfit(f.Body, w)
     elseif key == "kisten" then y = PT.DrawCrates(f.Body, w)
+    elseif key == "farmen" and FM then y = FM.Draw(f.Body, w, f, PT.UI)
     else y = PT.DrawGuild(f.Body, w) end
     f.Body:SetHeight(math.max(1, -(y or 0)))
     PT.lastDraw = { key = key, rows = used.row }

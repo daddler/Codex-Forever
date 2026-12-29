@@ -39,6 +39,7 @@ WeintCodex.DungeonFloors = {
         [4] = { de = "Halle der Blackhand", "hall of blackhand", "halle der blackhand", "schwarzfausthalle" },
         [5] = { de = "Halycons Hort", "halycon's lair", "halycons hort" },
         [6] = { de = "Kammer der Schlachten", "chamber of battle", "kammer der schlachten" },
+        [7] = { de = "Stadion von Blackrock", "blackrock stadium", "schwarzfelsstadion", "stadion von blackrock" },
     },
     [230] = {
         [1] = { de = "Gefängnisblock", "detention block", "gefängnisblock" },

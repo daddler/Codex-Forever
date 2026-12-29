@@ -12,7 +12,7 @@
 --   unbekannt" fuehrt, steht beim Boss, den OneForAll (Data/Dungeons,
 --   GPL-3.0, nur Daten) fuer diesen Gegenstand nennt.
 -- Namen, Symbole und Qualitaet der Gegenstaende liefert der Client.
--- 68 Bereiche, 704 Bosse/Gruppen, 5750 Eintraege, 4540 Gegenstaende.
+-- 68 Bereiche, 704 Bosse/Gruppen, 5752 Eintraege, 4540 Gegenstaende.
 -- FORMAT:
 --   i[n] = Schluessel, Rubrik (d Dungeon, r Schlachtzug, f Ruf, p PvP, s Sets),
 --          Art, Gebiet/Fraktion (Nummer oder 0), Name, Stufen  (Tabulator)
@@ -558,7 +558,7 @@ WeintCodex.LootData = {
             "Trash		286987,286989,286988,286990,286991,286992,286993,286994,286995,286996",
         },
         [37] = {
-            "Zul'Alai		274598,274599,274600",
+            "Zul'Alai		274598,274599,274600,271718",
             "Gill		286646,286649",
             "Captain Dreadrise		274603,274604,274605",
             "Primeval Elemental		274611,274612,274615",
@@ -577,7 +577,7 @@ WeintCodex.LootData = {
             "Cinder		280029,280028",
             "Bolt		280031,280032",
             "Snowtalon		280026",
-            "Vitrix		280031,280027",
+            "Vitrix		280031,280027,280028",
             "Izha'Rel and Tor'Rel		280014,280013,280012",
             "Nanaya		280023,280025,273128,280024,273116",
             "Trash		287037,287044,287045,287038,287039,287040,287041,287043,287046",

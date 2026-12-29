@@ -1279,8 +1279,10 @@ do
     local n, bad, located = 0, 0, 0
     for id, raw in pairs(R.RAW) do
         n = n + 1
-        local name, lv1, lv2, flags, rs1, rs2, pos = raw:match("^([^|]+)|(%d+)|(%d+)|([%a%-]+)|([%d%-]+)|([%d%-]+)|(.*)$")
-        if not (type(id) == "number" and id > 0 and name and tonumber(lv1) and tonumber(lv2) and tonumber(lv1) <= tonumber(lv2)) then
+        local name, lv1, lv2, flags, rs1, rs2, pos = raw:match("^([^|]+)|([%d%-]+)|([%d%-]+)|([%a%-]+)|([%d%-]+)|([%d%-]+)|(.*)$")
+        -- 1.1.46.0: "-|-" = Stufe unbekannt (Totenkopf), nie nur eine Seite.
+        local noLevel = lv1 == "-" and lv2 == "-"
+        if not (type(id) == "number" and id > 0 and name and (noLevel or (tonumber(lv1) and tonumber(lv2) and tonumber(lv1) <= tonumber(lv2)))) then
             bad = bad + 1
         elseif (rs1 == "-") ~= (rs2 == "-") then
             bad = bad + 1

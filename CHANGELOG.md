@@ -9,6 +9,19 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.46.0] – 2026-12-29
+### Hinzugefügt
+- Berufe · Farmen (`modules/farming.lua`, `data/farmspots.lua`): Kräuter, Adern, Gegner und Fischgründe je Karte; Gebiete nach Dichte je Rundweg oder nach Wert aus eigenen Auktionspreisen, Vorschlag nach Stufe und Fertigkeit, Karte, Chancen, Farmroute, Questpfeil. „Lohnt sich“: Gegner nach Materialwert. Fundorte auch in der Merkliste.
+- Taschen-Helfer (`ui/bagextra.lua`): „Behälter von selbst öffnen“ und „Material für“ im Tooltip, beide ab Werk aus.
+- Seltene Gegner: 52 ergänzt (`data/rares_nf.lua`).
+- Bosszeiten: Tigerfuror (Rat der Dornen), Mehrfachschuss (Stillwind) mit wechselndem Abstand.
+- Schlachtzugseite: Hinweis, warum eine Fraktion in der Rufliste fehlen kann.
+### Geändert
+- Abgleich aller genutzten Sammlungen (Update vom 29.12.2026): Beute, Questgeber, Städte, Sammelgebiete, Kassetten, Wildtiere, Rezeptquellen.
+### Behoben
+- Del'lynars Unaufhaltsamer Vorstoß stand unter zwei Zaubernummern doppelt in der Zeitleiste.
+- Dungeonkarte der Blackrockspitze: Stadion von Blackrock an der Unterzone erkannt.
+
 ## [1.1.45.0] – 2026-12-29
 ### Hinzugefügt
 - Ruf und Zugang der Schlachtzüge (`data/raidrep.lua`, `modules/raidrep.lua`): Karte „Ruf für die letzten Bosse“ in den Tiefengrabhügeln (Wohlwollend bei „Die Behüter“ für die Aufwendige Filigranarbeit, daraus die Brosche der Wächterinnen), dein Stand vom Client, was fehlt, Rufquellen mit Mengen, Questpfeil zur Rüstmeisterin.

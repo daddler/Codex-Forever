@@ -26,6 +26,9 @@ import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 EXTRA = {
+    # 1.1.46.0: die siebte Karte der Spitze traegt im Client keinen Namen; dass
+    # sie das Stadion zeigt, nennt MapUtils (nur diese Tatsache uebernommen).
+    229: {7: ["Blackrock Stadium"]},
     329: {1: ["Main Gate", "Crusaders' Square", "King's Square", "Market Row", "Festival Lane",
               "The Scarlet Bastion", "The Hall of Lights", "The Crimson Throne", "The Hoard"],
           2: ["Service Entrance", "Elders' Square", "The Gauntlet", "Slaughter Square", "The Slaughter House"]},

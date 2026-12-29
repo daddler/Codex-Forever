@@ -473,7 +473,20 @@ Schritt „Beruf“ nur mit bekanntem Gelernten (`HM.Professions`).
 
 Nach dem Verhalten von Profession Master („All Rights Reserved“, kein Code).
 Umschalter unter dem Kopf der Seite „Berufe“ (die Spalte links ist voll):
-Rezepte · Gilde · Planer · Merkliste · Abklingzeiten.
+Rezepte · Gilde · Planer · Farmen · Merkliste · Abklingzeiten.
+
+- **Farmen** (1.1.46.0, `modules/farming.lua`, Bestand `data/farmspots.lua`,
+  **erzeugt** von `.github/scripts/import_farmspots.py` – Lagen, Stufen und
+  Dropchancen aus QuestieDB, Fischgründe aus Naowh Forever, nur Zahlen,
+  `community`, Chancen aus Classic). Die Zahlen heißen, was sie sind:
+  *mögliche* Fundstellen, nie Stück oder Gold je Stunde – wie schnell etwas
+  wiederkommt, weiß niemand. Verglichen wird über die Dichte je 100 m
+  geschätztem Rundweg; Lagen mit mehreren Sorten zählen anteilig, Gegner
+  höchstens einmal je 25 m (gemeldet werden Sichtungen, keine Spawnpunkte).
+  Wert nur aus eigenen Auktionspreisen (`PT.Price`), ohne Preis unbekannt.
+  Gegner der eigenen Fraktion fallen heraus; Elite ist nie der Vorschlag,
+  solange etwas anderes passt. `FM.MakeRoute` ersetzt eine vorhandene Route
+  erst nach dem zweiten Klick. `FM.WhereBlocks` speist auch die Merkliste.
 
 - **Berufslink im Chat** (1.1.41.4, `PT.OnTradeLink`): ein Fehler des
   Spiels. Berufslinks gehen nur zwischen Charakteren mit derselben internen

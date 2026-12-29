@@ -38,6 +38,10 @@
 -- Name, aber ohne richtiges Symbol; hier bleiben die bisherigen. Kathris,
 -- Nythus, Gharalis und Stillwind nennt es als "fruehestens": dort gelten die
 -- je rund 29 Kampfaufzeichnungen weiter, die genauer sind.
+-- Seit 1.1.46.0 (Update_29_12) DBM-Raids-Forever r847: Tiger's Fury beim Rat
+-- der Dornen (Wutanfall, entfernbar) und Mehrfachschuss von Stillwind (im
+-- Wechsel 20,6 und 71 s). Del'lynars Advance stand unter zwei Nummern und damit
+-- als zwei Leisten da: `same` nennt die zweite, sie faellt aus der Messung.
 -- Art `community` ("von Spielern gesammelt").
 --
 -- NICHT uebernommen:
@@ -56,6 +60,7 @@
 --   { Zauber, "seq", { t1, t2, ... }, Breite }     feste Zeitpunkte ab Pull
 --   after = { Ausloeser, frueh, spaet }            zusaetzlich nach dem Ausloeser
 --   gaps = { { frueh, spaet }, ... }               Abstaende im Wechsel (1.1.35.0)
+--   same = Zauber     dieselbe Faehigkeit unter zweiter Nummer (nicht doppelt zeigen)
 --   phase = n         beim "after": nur nach dem n-ten Einsatz dieses Wechsels
 --   sync = "channel"  nur ein Kanalisieren des Bosses gilt als dieser Zauber
 --   sync = false      nie mit einem geheimen Zauber abgleichen (nur die Uhr)
@@ -165,7 +170,7 @@ WeintCodex.BossTimersLive = {
           gaps = { { 20.7, 23 }, { 37.4, 46.1 } } },                      -- Arcane Orb
         { 1296873, 25.7, 26.6, 0, 0, 100, sync = false,
           after = { 1295752, 6, 8.5, phase = 1 } },                       -- Runic Tempest
-        { 1297898, 42.2, 54.5, 0, 0, 100, sync = false,
+        { 1297898, 42.2, 54.5, 0, 0, 100, sync = false, same = 1296945,
           after = { 1295752, 3.8, 12.2, phase = 2 } },                    -- Inexorable Advance
     },
     -- Sonya Darkhallow (1.1.35.0): DBM-Raids-Forever r846 (4 Pulls). Bei 75 %
@@ -180,9 +185,13 @@ WeintCodex.BossTimersLive = {
         { 1292989, "hp", 50 },
         { 26662, 390, 390, 0, 0, 100, sync = false },                    -- Berserker
     },
-    -- Faehrtenleser Stillwind (1.1.35.0): nur das Ende der Zeit, alles andere
-    -- steht gemessen in data/boss_timers_logs.lua.
+    -- Faehrtenleser Stillwind (1.1.35.0): das Ende der Zeit; seit 1.1.46.0
+    -- Mehrfachschuss nach DBM r847 (2 Pulls): erster 7,2-11,0 s (Aufzeichnungen
+    -- bis 12,3), dann abwechselnd 20,6-20,7 und 70,8-71,6 s. Alles andere steht
+    -- gemessen in data/boss_timers_logs.lua.
     ["hyjal_summit/tracker_stillwind"] = {
+        { 1288961, 7.2, 12.3, 20.6, 20.7, 100, sync = false,
+          gaps = { { 20.6, 20.7 }, { 70.8, 71.6 } } },                    -- Multi-Shot
         { 26662, 270, 270, 0, 0, 100, sync = false },                    -- Berserker
     },
     -- Rat der Dornen (1.1.35.0): BigWigs_Forever 12.1.17 fuehrt Hurrikan und
@@ -194,6 +203,7 @@ WeintCodex.BossTimersLive = {
         { 1289133, 46.25, 46.25, 46.16, 46.16, 100, sync = false },      -- Mass Insect Swarm (1.1.39.0)
         { 1289145, 61.8, 61.8, 0, 0, 100, sync = false },                -- Empowering Roar
         { 1289137, 35.1, 36.1, 70.3, 70.7, 100, sync = false },          -- Dire Bear Form
+        { 1289238, 21.7, 22.1, 70, 70.5, 100, sync = false },            -- Tiger's Fury (1.1.46.0, DBM r847)
     },
     -- Ancient of Decay: Putrefaction ist sein einziges Kanalisieren.
     -- 1.1.25.0: DBM r845 (4 Pulls) - Abstand bis 53,5 s.
