@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.41.1",
+        date    = "29.12.2026",
+        notes   = {
+            "|cff7C6CFFVerschwundene Aktionsleisten kommen zurück|r: War eine Leiste nach dem Einloggen gar nicht zu sehen und erst im Bearbeitungsmodus wieder da, setzt WeintCodex sie jetzt an ihren gemerkten Platz.",
+        },
+    },
+    {
         version = "1.1.41.0",
         date    = "29.12.2026",
         notes   = {

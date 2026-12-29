@@ -9,6 +9,12 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.41.1] – 2026-12-29
+### Behoben
+- Derselbe Spieler mit 1.1.41.0: Leiste 2 bleibt jetzt unten (bestätigt: sie war am ausgeblendeten Erfahrungsbalken eingerastet), aber Leiste 3 war unsichtbar. Laut Bericht hatte sie gar keinen Anker mehr. Eine sichtbare Leiste ohne Anker kommt jetzt ebenso an ihren gemerkten Platz zurück; geht der Anker an Leiste 1 nicht, an dieselbe Stelle am Bildschirm. Warum das Spiel den Anker nicht setzen konnte, ist noch offen.
+### Geändert
+- `/wcui prüfen` nennt je Leiste auch den gespeicherten Anker des Layouts, Rahmen ohne Anker und Anker, die im Kreis hängen – dazu Leiste 1, Mikromenü, Taschenleiste und Erfahrungsbalken.
+
 ## [1.1.41.0] – 2026-12-29
 ### Behoben
 - Bilder eines Spielers (Hexenmeister, Stufe 60, eigenes Layout): nach dem Einloggen lagen Leiste 2 und 3 oben links, erst der Bearbeitungsmodus schob sie zurück. Das Spiel stellt beim Laden alle Rahmen nach oben links und ordnet Balken und Leisten am Standardplatz danach nur, wenn sie sichtbar sind; eine Leiste, die an einem ausgeblendeten Rahmen eingerastet ist (Erfahrungsbalken auf 60, Begleiterleiste), bleibt dort hängen. WeintCodex merkt sich den richtigen Platz nach dem Bearbeitungsmodus (`AB.LearnSpots`) und holt sie zurück (`AB.RescueBars`) – nie im Kampf, nie ohne gemerkten Platz, nie eine Leiste am Standardplatz. Die Ursache ist im Quelltext der Spieloberfläche nachgelesen, am Rechner des Spielers noch nicht bestätigt.

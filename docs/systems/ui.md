@@ -1533,7 +1533,11 @@ dem gespeicherten Anker des Layouts als Kennung) und setzt ihn über
 `SetPointBase` – die einzige Ausnahme von „Leisten verschiebt WeintCodex
 nicht“: nur außerhalb des Kampfes, nur eine Leiste, die **nicht** am
 Standardplatz steht (die stapelt das Spiel nie selbst), nur bei gleichem
-Anker. Ohne gemerkten Platz nur ein Hinweis.
+Anker. Ohne gemerkten Platz nur ein Hinweis. **1.1.41.1:** auch eine Leiste
+**ohne Anker** (`GetNumPoints` = 0, sichtbar und doch nirgends) gilt als
+gestrandet – das Spiel löst erst und setzt dann, und das Setzen kann
+scheitern. Ersatz, wenn Leiste 1 den Anker verweigert: dieselbe Stelle am
+Bildschirm. `AB.DescribeBars` nennt gespeicherten Anker und Kreise.
 
 **6.3.0.7:** Schadensanzeige mit Aufschlüsselung per Klick (Kennzahlen,
 Zauber mit Balken, Messart-Reiter, Blättern; nur was `C_DamageMeter`

@@ -14534,14 +14534,17 @@ do
         local function F(name, w, h)
             local f = CreateFrame("Frame", name, UIParent)
             G[name] = f
-            f.shown, f.sets = true, 0
+            f.shown, f.sets, f.a, f.refuse = true, 0, false, false
             f.IsShown = function() return f.shown end
-            f.GetNumPoints = function() return 1 end
-            f.GetPoint = function() return unpack(f.a, 1, 5) end
+            f.GetNumPoints = function() return f.a and 1 or 0 end
+            f.GetPoint = function() if f.a then return unpack(f.a, 1, 5) end end
             f.ClearAllPoints = function() error("Buchfuehrung des Spiels angefasst") end
             f.SetPoint = f.ClearAllPoints
-            f.ClearAllPointsBase = function() end
-            f.SetPointBase = function(_, ...) f.a = { ... } f.sets = f.sets + 1 end
+            f.ClearAllPointsBase = function() f.a = false end
+            f.SetPointBase = function(_, ...)
+                if f.refuse and select(2, ...) == f.refuse then error("Cannot anchor to a region dependent on it") end
+                f.a = { ... } f.sets = f.sets + 1
+            end
             f.GetEffectiveScale = function() return 1 end
             local function Pos()
                 local p, rel, rp, x, y = unpack(f.a, 1, 5)
@@ -14619,9 +14622,37 @@ do
         two.a = { "TOPLEFT", UIParent, "TOPLEFT", 0, 0 }
         assert(AB.RescueBars() == true and two:GetLeft() == wantL, "geloeste Leiste nicht zurueckgeholt")
 
+        -- 1.1.41.1: Leiste 3 ganz ohne Anker (unsichtbar) - ihr gemerkter Platz
+        -- gilt; verweigert Leiste 1 den Anker, steht sie am Bildschirm richtig.
+        a3.relativeTo, a3.point, a3.relativePoint = "MicroMenuContainer", "RIGHT", "LEFT"
+        three.a = { "BOTTOMLEFT", main, "BOTTOMLEFT", 480, 61 }
+        AB.LearnSpots(true)
+        assert(prof.barSpots.MultiBarBottomRight.x == 480, "Leiste 3 nicht gemerkt")
+        local l3, b3 = three:GetLeft(), three:GetBottom()
+        AB._rescueReset()
+        three.a = false
+        assert(AB.Stranded(three), "Leiste ohne Anker gilt als in Ordnung")
+        assert(table.concat(AB.DescribeBars(), "|"):find("MultiBarBottomRight: OHNE ANKER · Layout: RIGHT>MicroMenuContainer>LEFT", 1, true),
+            table.concat(AB.DescribeBars(), "|"))
+        assert(AB.RescueBars() == true and three:GetLeft() == l3 and three:GetBottom() == b3, "Leiste ohne Anker nicht zurueckgeholt")
+        three.a, three.refuse = false, main
+        assert(AB.RescueBars() == true and three.a[2] == UIParent and three:GetLeft() == l3 and three:GetBottom() == b3,
+            "ohne Anker an Leiste 1 bleibt sie verschwunden")
+        three.refuse = false
+        -- Kreis im gespeicherten Layout wird genannt.
+        local oldMicro = G.MicroMenuContainer
+        local micro = F("MicroMenuContainer", 200, 40)
+        micro.a, micro.system, micro.systemIndex = { "BOTTOM", UIParent, "BOTTOM", 0, 0 }, 13, 1
+        info.layouts[1].systems[3] = { system = 13, systemIndex = 1, anchorInfo = { point = "LEFT", relativeTo = "MultiBarBottomRight",
+            relativePoint = "RIGHT", offsetX = 0, offsetY = 0 } }
+        local text = table.concat(AB.DescribeBars(), "|")
+        G.MicroMenuContainer = oldMicro
+        assert(text:find("KREIS IM LAYOUT: MultiBarBottomRight → MicroMenuContainer → MultiBarBottomRight", 1, true), text)
+
         -- Im Layout inzwischen woanders: der alte Platz gilt nicht mehr.
         a2.offsetX = 30
         Login(false)
+        three.a = { "BOTTOMLEFT", main, "BOTTOMLEFT", 480, 61 }
         assert(AB.RescueBars() == false and two.a[2] == xp, "veralteten Platz benutzt")
         -- Am Bildschirm oder am Standardplatz: nie anfassen, Gemerktes weg.
         a2.relativeTo = "UIParent"

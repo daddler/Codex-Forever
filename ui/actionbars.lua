@@ -1421,6 +1421,7 @@ end
 -- Spiel auch im Kampf selbst). Gesetzt wird ueber die Grundfunktionen
 -- (SetPointBase), damit WeintCodex nicht in die Buchfuehrung des Spiels
 -- schreibt, wer woran haengt.
+AB.RESCUE_TRIES = 5       -- je Laden bzw. Bearbeitungsmodus
 AB.CORNER = 60            -- so nah an der Ecke gilt eine geloeste Leiste als gestrandet
 AB.rescued, AB.stranded = {}, {}
 local told = false
@@ -1438,6 +1439,15 @@ local function Shown(f)
     if type(f) ~= "table" or not f.IsShown then return false end
     local ok, v = pcall(f.IsShown, f)
     return ok and K.Bool(v, false) or false
+end
+-- 1.1.41.1 (derselbe Spieler, Bericht: "MultiBarBottomRight: ? an ?"): eine
+-- Leiste ganz OHNE Anker ist da, aber nirgends zu sehen. Das Spiel loest den
+-- alten Anker, und der neue scheitert (der Rahmen fehlt noch, oder beide
+-- hingen im Kreis aneinander). Nur eine gemessene 0 zaehlt.
+local function Lost(f)
+    if type(f) ~= "table" or type(f.GetNumPoints) ~= "function" then return false end
+    local ok, n = pcall(f.GetNumPoints, f)
+    return ok and K.Plain(n) == 0
 end
 local isOther = {}
 for _, n in ipairs(OTHER_BARS) do isOther[n] = true end
@@ -1469,6 +1479,7 @@ end
 
 function AB.Stranded(bar)
     if not Shown(bar) then return false end
+    if Lost(bar) then return true, bar end
     local f, via, p, rp, x, y = Root(bar)
     if not f or via or p ~= "TOPLEFT" or (rp ~= nil and rp ~= "TOPLEFT") then return false end
     if f == bar then return math.abs(x) <= AB.CORNER and math.abs(y) <= AB.CORNER, f end
@@ -1492,7 +1503,7 @@ local function SavedAnchor(bar, info)
             if s.isInDefaultPosition or type(a) ~= "table" or type(a.relativeTo) ~= "string"
                 or a.relativeTo == "UIParent" then return nil end
             return string.format("%s>%s>%s %.1f %.1f", tostring(a.point), a.relativeTo, tostring(a.relativePoint),
-                tonumber(a.offsetX) or 0, tonumber(a.offsetY) or 0)
+                tonumber(a.offsetX) or 0, tonumber(a.offsetY) or 0), a.relativeTo
         end
     end
     return nil
@@ -1538,30 +1549,45 @@ function AB.RescueBars()
     local done, info, spots, main = false, nil, nil, nil
     for _, n in ipairs(OTHER_BARS) do
         local bar = _G[n]
-        if type(bar) == "table" and not given[bar] then
-            local stuck, at = AB.Stranded(bar)
+        if type(bar) == "table" and (given[bar] or 0) < AB.RESCUE_TRIES then
+            local stuck = AB.Stranded(bar)
             if stuck then
                 if not info then
                     local PF = WeintCodex.UIProfile
                     info = PF and PF.Layouts and PF.Layouts()
                     spots, main = Spots(), MainBar()
-                    if not (info and spots and Shown(main)) then return false end   -- noch nicht so weit
+                    -- noch nicht so weit
+                    if not (info and spots and Shown(main) and Num(main, "GetLeft") and Num(main, "GetBottom")) then return false end
                 end
-                given[bar] = true
+                -- Ohne gemerkten Platz genuegt ein Blick, sonst ein paar Versuche.
+                given[bar] = (given[bar] or 0) + 1
                 local sig = info and SavedAnchor(bar, info)
                 local spot = sig and spots and spots[n]
                 if sig then AB.stranded[n] = sig:match(">(.-)>") or "?" end
-                if spot and spot.sig == sig and not DependsOn(main, bar) then
-                    local ok = pcall(function()
-                        (bar.ClearAllPointsBase or bar.ClearAllPoints)(bar);
-                        (bar.SetPointBase or bar.SetPoint)(bar, "BOTTOMLEFT", main, "BOTTOMLEFT", spot.x, spot.y)
-                    end)
+                if not (spot and spot.sig == sig) then
+                    given[bar] = AB.RESCUE_TRIES
+                else
+                    local clear, set = bar.ClearAllPointsBase or bar.ClearAllPoints, bar.SetPointBase or bar.SetPoint
+                    local ok, why = false, nil
+                    pcall(clear, bar)
+                    if not DependsOn(main, bar) then
+                        ok, why = pcall(set, bar, "BOTTOMLEFT", main, "BOTTOMLEFT", spot.x, spot.y)
+                    end
+                    -- An Leiste 1 geht es nicht: dieselbe Stelle am Bildschirm. Eine
+                    -- geloeste Leiste ohne Anker zu lassen hiesse, sie zu verstecken.
+                    if not ok then
+                        local ms, s = Num(main, "GetEffectiveScale") or 1, Num(bar, "GetEffectiveScale") or 1
+                        if s <= 0 then s = 1 end
+                        ok, why = pcall(set, bar, "BOTTOMLEFT", UIParent, "BOTTOMLEFT",
+                            Num(main, "GetLeft") * ms / s + spot.x, Num(main, "GetBottom") * ms / s + spot.y)
+                    end
+                    if not ok then AB.rescueError = n .. ": " .. tostring(why) end
                     if ok and not AB.Stranded(bar) then
                         given[bar] = nil
                         done = true
                         AB.rescued[n] = (AB.rescued[n] or 0) + 1
                         local ER = WeintCodex.UIErrors
-                        if ER and ER.Trace then ER.Trace(n .. " von oben links zurückgeholt") end
+                        if ER and ER.Trace then ER.Trace(n .. " an den gemerkten Platz zurückgeholt") end
                     end
                 end
             end
@@ -1578,7 +1604,7 @@ function AB.TellStranded()
         local bar = _G[n]
         if AB.stranded[n] and type(bar) == "table" and AB.Stranded(bar) then
             told = true
-            print(WeintCodex.AC .. "[WeintCodex]|r Eine Aktionsleiste hängt oben links fest: Sie ist an einem Teil des Spiels eingerastet, der gerade ausgeblendet ist. Öffne einmal den Bearbeitungsmodus (Esc → Bearbeitungsmodus) und schließe ihn wieder. WeintCodex merkt sich dann den Platz.")
+            print(WeintCodex.AC .. "[WeintCodex]|r Eine Aktionsleiste steht nicht an ihrem Platz (oben links oder gar nicht zu sehen): Sie ist an einem Teil des Spiels eingerastet, der gerade fehlt. Öffne einmal den Bearbeitungsmodus (Esc → Bearbeitungsmodus) und schließe ihn wieder. WeintCodex merkt sich dann den Platz.")
             return true
         end
     end
@@ -1587,19 +1613,55 @@ end
 
 AB._rescueReset = function() wipe(given) told = false end
 
--- Fuer /wcui pruefen: woran jede sichtbare Leiste haengt.
+-- Fuer /wcui pruefen: woran jede sichtbare Leiste haengt (jetzt und im
+-- gespeicherten Layout), dazu die Rahmen, an denen Leisten einrasten.
+AB.ANCHOR_FRAMES = { "MainActionBar", "MicroMenuContainer", "BagsBar", "MainStatusTrackingBarContainer",
+    "SecondaryStatusTrackingBarContainer" }
+local function NameOf(f)
+    if f == UIParent then return "Bildschirm" end
+    if type(f) ~= "table" or not f.GetName then return "?" end
+    local ok, n = pcall(f.GetName, f)
+    return ok and type(n) == "string" and n or "namenlos"
+end
 function AB.DescribeBars()
     local out, spots = {}, Spots() or {}
-    for i, n in ipairs(OTHER_BARS) do
-        local bar = _G[n]
-        if type(bar) == "table" and Shown(bar) then
-            local p, rel, rp, x, y = Anchor(bar)
-            local name = type(rel) == "table" and (rel == UIParent and "Bildschirm" or (rel.GetName and rel:GetName())) or "?"
-            out[#out + 1] = string.format("%s: %s an %s %s %.0f/%.0f%s%s%s%s", n, p or "?", tostring(name or "namenlos"), rp or "?",
-                x or 0, y or 0, (rel ~= UIParent and not Shown(rel)) and " (ausgeblendet!)" or "",
-                AB.Stranded(bar) and " · HÄNGT OBEN LINKS" or "", spots[n] and " · Platz gemerkt" or "",
-                AB.rescued[n] and (" · " .. AB.rescued[n] .. "× zurückgeholt, war eingerastet an " .. tostring(AB.stranded[n])) or "")
+    local PF = WeintCodex.UIProfile
+    local info = PF and PF.Layouts and PF.Layouts()
+    -- Haengen gespeicherte Anker im Kreis? (a an b, b an a)
+    local function Loop(name)
+        local at, path = name, name
+        for _ = 1, 8 do
+            local _, rel = SavedAnchor(_G[at] or {}, info)
+            if not rel then return nil end
+            path = path .. " → " .. rel
+            if rel == name then return path end
+            at = rel
         end
+        return nil
+    end
+    local function Add(n, bar)
+        local p, rel, rp, x, y = Anchor(bar)
+        local where = Lost(bar) and "OHNE ANKER"
+            or p and string.format("%s an %s %s %.0f/%.0f%s", p, NameOf(rel), rp or "?", x, y,
+                (rel ~= UIParent and not Shown(rel)) and " (ausgeblendet!)" or "")
+            or "Anker nicht lesbar"
+        local sig = SavedAnchor(bar, info)
+        local spot, loop = spots[n], Loop(n)
+        out[#out + 1] = n .. (Shown(bar) and "" or " (ausgeblendet)") .. ": " .. where
+            .. (sig and (" · Layout: " .. sig) or "")
+            .. (loop and (" · KREIS IM LAYOUT: " .. loop) or "")
+            .. (Shown(bar) and isOther[n] and AB.Stranded(bar) and " · NICHT AN SEINEM PLATZ" or "")
+            .. (spot and (spot.sig == sig and " · Platz gemerkt" or " · Platz gemerkt, passt nicht mehr zum Layout") or "")
+            .. (AB.rescued[n] and (" · " .. AB.rescued[n] .. "× zurückgeholt, war eingerastet an " .. tostring(AB.stranded[n])) or "")
+    end
+    for _, n in ipairs(OTHER_BARS) do
+        if type(_G[n]) == "table" and Shown(_G[n]) then Add(n, _G[n]) end
+    end
+    if #out > 0 then
+        for _, n in ipairs(AB.ANCHOR_FRAMES) do
+            if type(_G[n]) == "table" then Add(n, _G[n]) end
+        end
+        if AB.rescueError then out[#out + 1] = "Zurückholen gescheitert: " .. AB.rescueError end
     end
     return out
 end
