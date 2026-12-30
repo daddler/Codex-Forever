@@ -259,6 +259,7 @@ end
 -- 1.0.11.0: Lage eines Bosspunkts in der Welt (x, y) ueber die Grenzen
 -- seiner Ebene (data/dungeonpos.lua), sonst nil.
 function DM.PinWorld(inst, p)
+    if type(p[7]) == "number" and type(p[8]) == "number" then return p[7], p[8] end   -- gemessen
     local DPm = WeintCodex.UIDungeonPos
     local b = DPm and DPm.Bounds and DPm.Bounds(inst, p[3])
     -- Ebene ohne Grenzen: haben alle bekannten Ebenen der Instanz dieselben
@@ -659,11 +660,14 @@ function DM.PlacePins()
                 b.x, b.y = p[4] * w, -p[5] * h
             end
             -- 1.0.8.21: Herkunft der Lage (Spieltabelle aus Classic oder von Spielern gesammelt).
-            b.origin = (p[6] == "n") and "Lage von Spielern gesammelt" or "Lage aus Classic"
+            -- 1.1.49.0: "m" = gemessen, wo der Kampf begann (data/bosspositions.lua).
+            b.origin = (p[6] == "m" and "Lage gemessen, von Spielern gesammelt") or (p[6] == "n" and "Lage von Spielern gesammelt") or "Lage aus Classic"
+            if p[9] and view.floor ~= 0 then b.origin = "Der Ort stimmt, aber die Karte des Spiels zeichnet diesen Raum nicht – der Lageplan schon. " .. b.origin end
             if rough then b.origin = b.origin .. " · auf dem Lageplan nur ungefähr" end
             b:SetFrameLevel(level + ((DM.IsPicked and DM.IsPicked(p[1], p[2])) and 9 or 5))
             b:SetShown(b.x ~= false)
             Seen("boss")
+            if p[9] and view.floor ~= 0 then Seen("off") end
             if b.qmark == "active" then Seen("quest") end
             if b.dead then Seen("dead") end
         end
@@ -739,7 +743,9 @@ end
 -- Eingang und Treppen (1.1.29.0, data/dungeonways.lua)
 --------------------------------------------------
 -- Von Spielern gesammelt; wo keiner steht, ist keiner BEKANNT. Klick auf eine
--- Treppe wechselt die Ebene.
+-- Treppe wechselt die Ebene. 1.1.49.0 (Spieler: "die Markierungen sind echt
+-- schlecht"): eine Treppe war eine kleine helle Raute mit Zahl und sah aus
+-- wie ein Bosspunkt. Jetzt ein dunkles Schild mit Stufen und der Zielebene.
 DM.wayList = {}
 local function WayPin(i)
     local b = DM.wayList[i]
@@ -750,15 +756,17 @@ local function WayPin(i)
     b.tex = b:CreateTexture(nil, "ARTWORK", nil, 1)
     b.text = K.NewText(b, 11)
     b.text:SetPoint("CENTER", b, "CENTER", 0, 0)
-    local d = C.surface0 or C.surface1
-    b.text:SetTextColor(d[1], d[2], d[3])
+    b.fill = b:CreateTexture(nil, "ARTWORK", nil, 1)
+    b.fill:SetPoint("TOPLEFT", b, "TOPLEFT", 1.5, -1.5)
+    b.fill:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1.5, 1.5)
+    b.tex:SetDrawLayer("ARTWORK", 2)
     b.to, b.item = false, false
     b:SetScript("OnEnter", function(self)
         local gt, m = _G.GameTooltip, C.textMuted
         gt:SetOwner(self, "ANCHOR_RIGHT")
         if self.to then
             local name = DM.FloorName and DM.FloorName(self.to)
-            gt:SetText("Treppe zu Ebene " .. self.to .. (name and (": " .. name) or ""), 1, 1, 1)
+            gt:SetText("Weg zu Ebene " .. self.to .. (name and (": " .. name) or ""), 1, 1, 1)
             if self.item then
                 local w = C.warningBright or C.textNormal
                 gt:AddLine("Braucht: " .. (DM.ItemName(self.item) or "einen Schlüssel"), w[1], w[2], w[3])
@@ -803,10 +811,13 @@ function DM.PlaceWays()
             b.to, b.item = false, false
             b.rim:SetTexture(K.MEDIA .. "disc_hd")
             b.rim:SetVertexColor(gold[1], gold[2], gold[3], 1)
-            b.tex:SetPoint("TOPLEFT", b, "TOPLEFT", 4, -4)
-            b.tex:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -4, 4)
+            b.fill:SetTexture(K.MEDIA .. "disc_hd")
+            b.fill:SetVertexColor(d[1], d[2], d[3], 1)
+            b.fill:Show()
+            b.tex:SetSize(size * 0.6, size * 0.6)
+            b.tex:SetPoint("CENTER", b, "CENTER", 0, 0)
             b.tex:SetTexture(K.MEDIA .. "icon_gate")
-            b.tex:SetVertexColor(d[1], d[2], d[3], 1)
+            b.tex:SetVertexColor(gold[1], gold[2], gold[3], 1)
             b.tex:Show()
             b.text:SetText("")
             if DM.seen then DM.seen.entrance = true end
@@ -816,9 +827,22 @@ function DM.PlaceWays()
         if e[1] == view.floor and view.map.floors[e[4]] then
             local b = Put(e[2], e[3])
             b.to, b.item = e[4], e[5] or false
-            b.rim:SetTexture(K.MEDIA .. "diamond")
+            local ph = math.max(18, math.floor(size * 0.86 + 0.5))
+            b:SetSize(ph * 2, ph)
+            b.rim:SetTexture(K.MEDIA .. "way_pill")
             b.rim:SetVertexColor(t[1], t[2], t[3], 1)
-            b.tex:Hide()
+            b.fill:SetTexture(K.MEDIA .. "way_pill")
+            b.fill:SetVertexColor(d[1], d[2], d[3], 1)
+            b.fill:Show()
+            b.tex:SetSize(ph * 0.62, ph * 0.62)
+            b.tex:SetPoint("CENTER", b, "LEFT", ph * 0.68, 0)
+            b.tex:SetTexture(K.MEDIA .. "icon_stairs")
+            b.tex:SetVertexColor(t[1], t[2], t[3], 1)
+            b.tex:Show()
+            b.text:ClearAllPoints()
+            b.text:SetPoint("CENTER", b, "RIGHT", -ph * 0.64, 0)
+            K.SetFont(b.text, math.max(11, math.floor(ph * 0.6 + 0.5)))
+            b.text:SetTextColor(t[1], t[2], t[3])
             b.text:SetText(tostring(e[4]))
             if DM.seen then DM.seen.stairs = true end
         end

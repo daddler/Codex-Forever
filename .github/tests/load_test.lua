@@ -27203,7 +27203,7 @@ do
                 assert(d, "unbekannter Dungeon " .. tostring(p[1]))
                 assert(DM.Boss(p[1], p[2]), "unbekannter Boss " .. p[1] .. "/" .. tostring(p[2]))
                 assert(m.floors[p[3]], "Punkt auf fehlender Ebene: " .. p[2])
-                assert(p[6] == "s" or p[6] == "n", "Herkunft fehlt: " .. p[2])
+                assert(p[6] == "s" or p[6] == "n" or p[6] == "m", "Herkunft fehlt: " .. p[2])
                 assert(p[4] > 0 and p[4] < 1 and p[5] > 0 and p[5] < 1, "Lage ausserhalb der Karte: " .. p[2])
             end
         end
@@ -38277,7 +38277,8 @@ do
 
         -- Neuer Dungeon ohne Kartengrenzen: Mitte und Lage aus den Bossen.
         assert(WeintCodex.DungeonPosData.FLOORS[3065] == nil and DPx.Center(3065), "Hallen der Thane ohne Mitte")
-        assert(DPx.Center(2974) == nil, "Mitte ohne Bosspunkte erfunden")
+        assert(DPx.Center(999999) == nil, "Mitte ohne Bosspunkte erfunden")
+        assert(DPx.Center(2974), "Blackmaw Hold trotz Bosspunkten ohne Mitte")
         inst = 3065
         local p = WeintCodex.DungeonPins[3065][1]
         local l = (WeintCodex.DungeonJournal.BOSS_LEVEL[p[1]] or {})[p[2]] or { 18 }
@@ -39746,7 +39747,7 @@ do
         for inst, l in pairs(W.ENTRANCES) do for _, e in ipairs(l) do nE = nE + 1 In(inst, e[1], e[2], e[3]) end end
         for inst, l in pairs(W.STAIRS) do for _, e in ipairs(l) do nS = nS + 1 In(inst, e[1], e[2], e[3]) assert(maps[inst].floors[e[4]] and e[4] ~= e[1], "Treppe ins Leere: " .. inst) end end
         for inst, l in pairs(W.ALSO) do for _, e in ipairs(l) do nA = nA + 1 In(inst, e[3], e[4], e[5]) assert(DM.Boss(e[1], e[2]), "Zusatzort ohne Boss") end end
-        assert(nE >= 20 and nS >= 5 and nA >= 5, "zu wenig: " .. nE .. "/" .. nS .. "/" .. nA)
+        assert(nE >= 40 and nS >= 80 and nA >= 5, "zu wenig: " .. nE .. "/" .. nS .. "/" .. nA)
         assert(W.SOURCE.kind == "community", "Herkunft fehlt")
         -- Liste: jeder Boss jeder Karte steht genau einmal da, in der Reihenfolge des Codex.
         for inst in pairs(maps) do
@@ -39837,11 +39838,35 @@ do
         DM.floorOf[2974] = nil
         DM.Refresh()
         assert(DM.PlaceWays() >= 1, "Treppe fehlt")
-        local st
-        for _, b in ipairs(DM.wayList) do if b:IsShown() and b.to then st = b end end
+        local st, gate
+        for _, b in ipairs(DM.wayList) do
+            if b:IsShown() then if b.to then st = b else gate = b end end
+        end
+        -- 1.1.49.0: Schild mit Stufen und Zahl, breiter als hoch - kein Bosspunkt.
+        assert(gate and st:GetWidth() == 2 * st:GetHeight() and st.text:GetText() == tostring(st.to), "Treppe sieht aus wie ein Bosspunkt")
+        assert(DM.seen.stairs and DM.seen.entrance and not DM.seen.off, "Legende ohne Treppe/Eingang")
         local to = st.to
         st:GetScript("OnClick")(st)
         assert(DM.view.floor == to, "Treppe fuehrt nicht weiter")
+        -- Gemessene Bosspunkte (data/bosspositions.lua): ersetzen, nicht verdoppeln,
+        -- die Weltlage gilt auch auf Zeichnungen; ausserhalb Gezeichnetes steht in der Legende.
+        for inst, l in pairs(WeintCodex.BossPositions) do
+            for _, p2 in ipairs(l) do
+                local n2 = 0
+                for _, q in ipairs(WeintCodex.DungeonPins[inst]) do if q[1] == p2[1] and q[2] == p2[2] then n2 = n2 + 1 end end
+                assert(n2 == 1, "Punkt doppelt oder weg: " .. p2[2])
+                if p2[7] then assert(DM.PinWorld(inst, p2) == p2[7], "gemessene Weltlage nicht benutzt: " .. p2[2]) end
+            end
+        end
+        G.GetInstanceInfo = function() return "Hoehlen", "party", 1, "", 5, 0, false, 43 end
+        DM.seen.off = nil
+        DM.Refresh()
+        DM.PlacePins()
+        assert(DM.view.inst == 43 and DM.seen.off, "Skum steht im leeren Papier, und niemand sagt es")
+        G.GetInstanceInfo = function() return "Stadt", "party", 1, "", 5, 0, false, 2970 end
+        DM.Refresh()
+        assert(DM.view.strip.sub:GetText():find("2 Bosse fehlen", 1, true), "unbekannte Orte verschwiegen: " .. tostring(DM.view.strip.sub:GetText()))
+        DM.floorOf[43], DM.floorOf[2970] = nil, nil
         DM.floorOf[2974], DM.floorOf[36] = nil, nil
         v.GetWidth, v.GetHeight, v.page.GetWidth, v.page.GetHeight = nil, nil, nil, nil
     end)

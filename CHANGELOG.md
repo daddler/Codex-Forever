@@ -14,6 +14,11 @@ nicht zusammen.
 - Sim-Anfrage: anlegbare Teile aus Taschen und Bank mit vollem Itemstring (`SavedData.sim[…].stock`, `SE.ScanStock`), Platz des Gegenstands (`loc`) und Beidhändigkeit – für den Vergleich ganzer Zusammenstellungen in der Companion ab 1.12.0
 - Knopf „Sim bereitlegen“ auf der Charakterseite, in Einstellungen und Suche (`SP.Button`); das Fenster geht auch bei ausgeschalteter Anfrage auf, „Bereitlegen“ schaltet sie ein
 - „Raus da!“ im Kampf: Bodeneffekte aus `data/groundeffects.lua` (erzeugt von `.github/scripts/import_groundeffects.py` aus SpellEffect/SpellMisc des Clients) werden über `C_UnitAuras.AddAuraSound` beim Spiel angemeldet; dazu `FA.Rhythm` (Zaubertreffer im Sekundentakt, Lava) aus `UNIT_COMBAT`. Neuer Schalter `fireBeat`
+- Dungeonkarten: gemessene Bosspositionen (`data/bosspositions.lua`, erzeugt von `.github/scripts/import_bosspositions.py`) – 48 Bosse, die bisher keinen Punkt hatten (alle acht von Blackmaw Hold), 22 berichtigt; Weltlage im Punkt, damit gilt sie auch auf dem Lageplan
+- Dungeonkarten: Wege zwischen den Ebenen für alle mehrstöckigen Dungeons außer Scholomance (86 statt 7) und Eingänge für alle Karten (41)
+
+### Geändert
+- Dungeonkarten: Treppen als dunkles Schild mit Stufen und Zielebene statt heller Raute, Eingang dunkel hinterlegt; die Karte sagt, wenn der Ort eines Bosses nicht bekannt ist oder in einem Raum liegt, den sie nicht zeichnet
 
 ## [1.1.48.0] – 2026-12-30
 ### Geändert

@@ -685,6 +685,32 @@ def icon_gate(x, y):
     return outer or arch or inner or arch2
 
 
+def icon_stairs(x, y):
+    # Vier Stufen von links unten nach rechts oben, gefuellt (1.1.49.0):
+    # Weg zu einer anderen Ebene. Klein gezeigt - deshalb Flaeche, keine Linie.
+    if not (-0.84 <= x <= 0.84 and y <= 0.72):
+        return False
+    step = min(3, int((x + 0.84) / 0.42))
+    return y >= 0.72 - 0.38 * (step + 1) + 0.04
+
+
+def render_pill(w, h):
+    """Schild mit runden Enden, gefuellt; w:h = 2:1."""
+    r = h / 2.0 - 0.5
+    cx1, cx2, cy = h / 2.0, w - h / 2.0, h / 2.0
+    out = []
+    for py in range(h):
+        for px in range(w):
+            n = 0
+            for sy in range(SAMPLES):
+                for sx in range(SAMPLES):
+                    x, y = px + (sx + 0.5) / SAMPLES, py + (sy + 0.5) / SAMPLES
+                    if math.hypot(x - min(max(x, cx1), cx2), y - cy) <= r:
+                        n += 1
+            out.append((255, 255, 255, round(255 * n / (SAMPLES * SAMPLES))))
+    return out
+
+
 def icon_hammer(x, y):
     # Ein Hammer, Stiel schraeg: reparieren.
     # Feld: y waechst nach UNTEN - oben rechts heisst x > 0, y < 0.
@@ -737,8 +763,9 @@ def make_home_media():
     for name, fn in (("icon_book", icon_book), ("icon_quest", icon_quest),
                      ("icon_gate", icon_gate), ("icon_hammer", icon_hammer),
                      ("icon_search", icon_search), ("icon_calendar", icon_calendar),
-                     ("icon_mail", icon_mail)):
+                     ("icon_mail", icon_mail), ("icon_stairs", icon_stairs)):
         files.append((name, ICON, render_shape(ICON, fn)))
+    write_tga(os.path.join(OUT, "way_pill.tga"), 128, 64, render_pill(128, 64))
     for name, size, pixels in files:
         target = os.path.join(OUT, name + ".tga")
         write_tga(target, size, size, pixels)

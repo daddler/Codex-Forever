@@ -653,8 +653,9 @@ DM.LEGEND = {
     { "ready",    "?",     "Quest abgeben" },
     { "use",      "dot",   "hier etwas tun" },
     { "entrance", "gate",  "Eingang" },
-    { "stairs",   "stair", "Treppe – Klick wechselt die Ebene" },
+    { "stairs",   "stair", "Weg zur Ebene mit dieser Zahl – Klick wechselt" },
     { "also",     "pale",  "Boss kann auch hier stehen" },
+    { "off",      "ring",  "Raum nur auf dem Lageplan" },
     { "dead",     "check", "in diesem Lauf besiegt" },
 }
 DM.seen = {}
@@ -683,7 +684,7 @@ local function PaintLegend(strip, x, w)
             if kind == "blue" or kind == "dot" then col = C.blueBright
             elseif kind == "!" or kind == "?" then col, glyph = C.surface2 or C.border, kind
             elseif kind == "gate" then file = "icon_gate"
-            elseif kind == "stair" then file, col = "diamond", C.textBright
+            elseif kind == "stair" then file, col = "icon_stairs", C.textBright
             elseif kind == "check" then file, col = "icon_check", C.successBright end
             l.tex:SetTexture(K.MEDIA .. file)
             l.tex:SetVertexColor(col[1], col[2], col[3], kind == "pale" and 0.45 or 1)
@@ -745,9 +746,15 @@ function DM.FillStrip()
         strip.name:SetWidth(W - x - 12)
         strip.name:SetText(#DM.BossList(v.inst) > 0 and "Klick auf einen Boss: Tipp, Fähigkeiten und Beute" or "Zu diesem Dungeon ist kein Boss bekannt")
         strip.sub:SetWidth(W - x - 12)
+        local lost = 0
+        for _, r in ipairs(DM.BossList(v.inst)) do if r.b and not r.floor then lost = lost + 1 end end
         strip.sub:SetText(v.floor == 0 and "Lageplan: Mausrad zoomt, ziehen verschiebt."
             or (v.map and #v.map.floors > 1 and "Punkte auf der Karte und Zeilen rechts gehören zusammen. Mausrad: Ebene wechseln.")
             or "Punkte auf der Karte und Zeilen rechts gehören zusammen.")
+        if lost > 0 and v.floor ~= 0 then
+            strip.sub:SetText(lost == #DM.BossList(v.inst) and "Wo die Bosse hier stehen, ist noch nicht bekannt – deshalb keine Punkte auf der Karte."
+                or (lost == 1 and "Ein Boss fehlt auf der Karte: Sein Ort ist nicht bekannt." or lost .. " Bosse fehlen auf der Karte: Ihr Ort ist nicht bekannt."))
+        end
         strip.tip:SetText("")
         PaintLegend(strip, x, W - x - 12)
         return true

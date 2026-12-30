@@ -191,6 +191,7 @@ data/dungeonpingeo.lua
 # Wege und NPCs auf dem Lageplan (1.0.12.2, erzeugt von .github/scripts/import_dungeonroutes.py); gelesen von ui/dungeonmm.lua.
 data/dungeonroutes.lua
 data/dungeonpins.lua
+data/bosspositions.lua
 data/dungeonquestpins.lua
 # Eingaenge, Treppen, Zusatzorte (erzeugt, community; 1.1.29.0), gelesen von ui/dungeonmap.lua.
 data/dungeonways.lua
