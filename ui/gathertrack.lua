@@ -36,6 +36,10 @@ GT.DEFAULTS = {
 }
 GT.MIN = 15                -- globale Abklingzeit: 1,5 s
 GT.SPELLS = { herb = 2383, ore = 2580 }   -- Kraeutersuche, Mineraliensuche
+-- Andere Aufspuerzauber (Jaeger, Druide, Zwerg, Hexenmeister, Paladin, Fische)
+-- - Nummern aus Classic. Gilt nur als Rueckfall, wenn das Spiel die Art der
+-- Suche ("spell") nicht nennt.
+GT.OTHER = { 1494, 19878, 19879, 19880, 19882, 19883, 19884, 19885, 2481, 5225, 5500, 5502, 43308 }
 GT.BLOCK_WINDOW = 0.5
 GT.ALIVE_GRACE = 3
 GT.ALIVE_TRUST = 30
@@ -90,14 +94,14 @@ local function SpellName(id)
     end
 end
 
--- name, aktiv, spellID einer Suche - Tabelle (neuer Client) oder Liste.
+-- name, aktiv, spellID, Art einer Suche - Tabelle (neuer Client) oder Liste.
 local function Info(get, i)
     local ok, a, b, c, d, e, f = pcall(get, i)
     if not ok then return end
     if type(a) == "table" then
-        return K.Plain(a.name), K.Bool(a.active, false), K.Plain(a.spellID)
+        return K.Plain(a.name), K.Bool(a.active, false), K.Plain(a.spellID), K.Plain(a.type)
     end
-    return K.Plain(a), K.Bool(c, false), nil
+    return K.Plain(a), K.Bool(c, false), nil, K.Plain(d)
 end
 
 -- Indizes von Kraeuter- und Mineraliensuche und welche gerade an ist.
@@ -117,6 +121,46 @@ function GT.Find()
         if isOre then ore = i if active then on = i end end
     end
     return herb, ore, on
+end
+
+-- 1.1.49.0 (Bericht eines Jaegers: im Dungeon laeuft "Wildtiere aufspueren"
+-- fuer den Schaden aus dem Talent, und trotzdem steht die ganze Zeit
+-- "Mineraliensuche ist aus" da): laeuft ein ANDERER Aufspuerzauber, hat der
+-- Spieler ihn gewaehlt. Dann erinnert nichts, und der Wechsel ueberschreibt
+-- ihn nicht. Gibt den Namen zurueck (oder true), sonst nil.
+local otherIds
+function GT.OtherActive()
+    local num, get = API()
+    if not num then return nil end
+    local ok, n = pcall(num)
+    n = ok and K.Plain(n)
+    if type(n) ~= "number" then return nil end
+    if not otherIds then
+        otherIds = {}
+        for _, id in ipairs(GT.OTHER) do otherIds[id] = true end
+    end
+    local herbName, oreName = SpellName(GT.SPELLS.herb), SpellName(GT.SPELLS.ore)
+    for i = 1, n do
+        local name, active, spell, kind = Info(get, i)
+        if active and spell ~= GT.SPELLS.herb and spell ~= GT.SPELLS.ore
+           and not (name and (name == herbName or name == oreName)) then
+            if kind == "spell" or (spell and otherIds[spell]) then return name or true end
+            if name and not spell then
+                for _, id in ipairs(GT.OTHER) do
+                    if name == SpellName(id) then return name end
+                end
+            end
+        end
+    end
+    return nil
+end
+
+-- Dungeon, Schlachtzug, Schlachtfeld: dort sammelt niemand nebenbei.
+function GT.InInstance()
+    if not _G.IsInInstance then return false end
+    local _, kind = _G.IsInInstance()
+    kind = K.Plain(kind)
+    return kind == "party" or kind == "raid" or kind == "pvp" or kind == "arena"
 end
 
 function GT.IsOn(i)
@@ -165,6 +209,13 @@ end
 -- Ein Takt: hat der letzte Wechsel gewirkt? Dann zur anderen Suche.
 function GT.Swap()
     if not GT.Active() then return false end
+    -- 1.1.49.0: eine andere, selbst gewaehlte Suche bleibt. Nur wer den
+    -- Wechsel gerade eingeschaltet hat, will ihn jetzt (GT.force, einmal).
+    if not GT.force and GT.OtherActive() then
+        pending, misses = nil, 0
+        stats.other = (stats.other or 0) + 1
+        return false
+    end
     if pending then
         if GT.IsOn(pending) then misses = 0
         else
@@ -201,7 +252,7 @@ function GT.Swap()
     swapAt = Now()
     local ok = pcall(set, target, true)
     if not ok then return false end
-    pending = target
+    pending, GT.force = target, nil
     stats.swaps = stats.swaps + 1
     GT.HideGcd()
     return true
@@ -277,12 +328,13 @@ end
 -- hier nicht sicher sagen - dass sie aus ist, schon: kennt der Charakter
 -- Kraeuter- oder Mineraliensuche und laeuft keine davon laenger als
 -- GT.OFF_GRACE s, gibt es eine Erinnerung. Tot nie; der Wechsel selbst
--- stellt sie im naechsten Takt wieder an (darum die Frist).
+-- stellt sie im naechsten Takt wieder an (darum die Frist). Seit 1.1.49.0
+-- nie in Instanzen und nie, solange ein anderer Aufspuerzauber laeuft.
 GT.OFF_GRACE = 6
 function GT.TrackHit(now)
     if _G.UnitIsDeadOrGhost and K.Bool(_G.UnitIsDeadOrGhost("player"), false) then GT.offSince = nil return nil end
     local herb, ore, on = GT.Find()
-    if not (herb or ore) or on then GT.offSince = nil return nil end
+    if not (herb or ore) or on or GT.InInstance() or GT.OtherActive() then GT.offSince = nil return nil end
     now = now or Now()
     GT.offSince = GT.offSince or now
     if now - GT.offSince < GT.OFF_GRACE then return nil, GT.OFF_GRACE - (now - GT.offSince) end
@@ -342,7 +394,7 @@ end
 ev:SetScript("OnEvent", WeintCodex.Measured("Suche wechseln", function(_, event, addon)
     if event == "PLAYER_DEAD" or event == "PLAYER_ALIVE" or event == "PLAYER_UNGHOST" then GT.OnLife(event) return end
     if event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then GT.OnBlocked(addon)
-    elseif event == "PLAYER_LOGIN" then GT.HookMenu() end
+    elseif event == "PLAYER_LOGIN" then GT.wasOn = GT.Active() GT.HookMenu() end
 end))
 pcall(ev.RegisterEvent, ev, "PLAYER_LOGIN")
 for _, e in ipairs({ "PLAYER_DEAD", "PLAYER_ALIVE", "PLAYER_UNGHOST" }) do pcall(ev.RegisterEvent, ev, e) end
@@ -408,6 +460,9 @@ function GT.StatusLines()
         .. (on and (" · an: " .. (on == herb and "Kräuter" or "Erz")) or "")
     out[#out + 1] = string.format("Gewechselt %d · pausiert %d · ohne Wirkung %d · gesperrt %d",
         stats.swaps, stats.paused, stats.noEffect, stats.blocked)
+    local other = GT.OtherActive()
+    out[#out + 1] = "Andere Suche: " .. (other and ("läuft" .. (type(other) == "string" and (" (" .. other .. ")") or "")) or "keine")
+        .. " · dem Wechsel vorgegangen " .. (stats.other or 0) .. "×"
     if GT.stopped then out[#out + 1] = "Abgeschaltet: " .. GT.stopped end
     out[#out + 1] = "Eintrag im Aufspürmenü: " .. (GT.menu.hooked and "angehängt" or "nicht möglich")
         .. " · gezeigt " .. GT.menu.built .. "×"
@@ -418,7 +473,7 @@ local function Build(B)
     local off = function() return not K.Get(KEY, "gatherSwap") end
     B:Section("Kräuter und Erz", "Das Spiel lässt nur eine Suche zugleich laufen. WeintCodex wechselt zwischen Kräuter- und Mineraliensuche – auf der Minikarte steht jede Art jeden zweiten Takt. Im Kampf wechselt nichts: dort bleibt die Suche, die gerade an ist. Schneller an und aus: unten im Aufspürmenü an der Minikarte, Eintrag „WeintCodex“.")
     B:Row({ type = "toggle", label = "Kräuter- und Mineraliensuche wechseln", key = "gatherSwap",
-            description = "Im Kampf, tot, beim Zaubern und mit einem Gegner im Ziel kein Wechsel." },
+            description = "Kein Wechsel im Kampf, tot, beim Zaubern, mit einem Gegner im Ziel oder solange eine andere Suche läuft, etwa Wildtiere aufspüren." },
           { type = "empty" })
     -- Seit 1.3.0.0 unter "Erweitert": die Seite ist voll (Angeln mit
     -- einer Taste, ui/fishing.lua), und der Takt ist eine Feinheit.
@@ -440,7 +495,13 @@ if mod then
 end
 
 K.Listen(function(kind, key)
-    if (kind == "active" or kind == "setting") and key == KEY then Apply() end
+    if (kind == "active" or kind == "setting") and key == KEY then
+        local on = GT.Active()
+        if kind == "setting" and on and GT.wasOn == false then GT.force = true end
+        if not on then GT.force = nil end
+        GT.wasOn = on
+        Apply()
+    end
 end)
 
 GT.HookMenu()

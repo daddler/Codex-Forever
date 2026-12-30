@@ -3289,7 +3289,7 @@ K.Register({
             B:Row({ type = "toggle", label = "An ruhigen Orten ausblenden", key = "hideResting",
                     description = "In Städten und Gasthäusern (wo das Spiel „ruhend“ sagt) keine Erinnerung und kein Symbol." },
                   { type = "toggle", label = "Kräuter- oder Mineraliensuche aus", key = "trackRemind",
-                    description = "Erinnert, wenn du Kräuter- oder Mineraliensuche kannst und keine läuft – etwa nach dem Tod." })
+                    description = "Erinnert, wenn du Kräuter- oder Mineraliensuche kannst und keine läuft – etwa nach dem Tod. Nicht in Instanzen und nicht, solange eine andere Suche läuft, etwa Wildtiere aufspüren." })
             B:Row({ type = "toggle", label = "Dein Gruppenbuff fehlt jemandem", key = "groupBuffs",
                     description = "Nennt, wem in der Gruppe dein Buff fehlt – Mal der Wildnis, Arkane Intelligenz, Seelenstärke. Gelesen außerhalb des Kampfes; wer tot, offline oder außer Sicht ist, zählt nicht." },
                   { type = "toggle", label = "Seelenstein nicht vergeben", key = "soulstone",

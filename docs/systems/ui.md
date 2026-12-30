@@ -2299,6 +2299,13 @@ Einstellungsseite: Szene oben, Kamera-Feinheiten unter „Erweitert“
   gesperrt 0. Die Wache bleibt für spätere Clients: `ADDON_ACTION_BLOCKED`/
   `FORBIDDEN` binnen 0,5 s oder dreimal ohne Wirkung → aus, mit Meldung;
   `/wcui prüfen` → „Sammeln“.
+- **Eine andere Suche geht vor (1.1.49.0).** Läuft ein anderer
+  Aufspürzauber (Wildtiere, Untote, Humanoide …), hat der Spieler ihn
+  gewählt – beim Jäger wegen des Schadens aus dem Talent. `GT.OtherActive`
+  erkennt ihn an der Art `"spell"`, ersatzweise an den Nummern `GT.OTHER`.
+  Der Wechsel überschreibt ihn nicht (Ausnahme: der Spieler schaltet den
+  Wechsel gerade ein, `GT.force`, einmal), und die Erinnerung „Suche aus“
+  schweigt; in Instanzen (`GT.InInstance`) erinnert sie nie.
 - Nicht möglich: eigene Symbole für Kraut/Erz – die Punkte der Minikarte
   zeichnet das Spiel, Lage und Art bekommen Addons nicht.
   Der Bestand deckt alle 50 Karten der Quelle ab, auch die neuen Gebiete

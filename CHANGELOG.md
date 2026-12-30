@@ -20,6 +20,9 @@ nicht zusammen.
 ### Geändert
 - Dungeonkarten: Treppen als dunkles Schild mit Stufen und Zielebene statt heller Raute, Eingang dunkel hinterlegt; die Karte sagt, wenn der Ort eines Bosses nicht bekannt ist oder in einem Raum liegt, den sie nicht zeichnet
 
+### Behoben
+- „Mineraliensuche ist aus“ stand auch da, wenn ein anderer Aufspürzauber lief (Jäger mit „Wildtiere aufspüren“ im Dungeon): `GT.OtherActive` erkennt ihn, die Erinnerung schweigt dann und in Instanzen immer, der Wechsel Kräuter/Erz überschreibt ihn nicht mehr
+
 ## [1.1.48.0] – 2026-12-30
 ### Geändert
 - Schlachtzüge · Tiefengrabhügel: „Als Nächstes“ aus `AT.Steps`, Pfeil nur zu Zielen, an denen jetzt etwas zu tun ist; zur Händlerin erst ab ausreichendem Ruf, zu Thera Duskwhisper mit einer Eulenstatuette in der Tasche (`RR.NextBlocks`)

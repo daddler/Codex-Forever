@@ -1159,6 +1159,24 @@ do
         casting = true
         assert(GT.Swap() == false and #sets == 2, "beim Zaubern gewechselt")
         casting = false
+        -- 1.1.49.0: Wildtiere aufspueren laeuft - der Wechsel laesst es
+        -- stehen, die Erinnerung schweigt; frisch eingeschaltet gilt der Wechsel.
+        list[4] = { name = "Wildtiere aufspüren", active = true, type = "spell", spellID = 1494 }
+        list[3].active = false
+        assert(GT.OtherActive() == "Wildtiere aufspüren", "andere Suche nicht erkannt")
+        assert(GT.Swap() == false and #sets == 2 and list[4].active, "Faehrte des Jaegers ueberschrieben")
+        GT.offSince = nil
+        local hit, wait = GT.TrackHit(500)
+        assert(hit == nil and wait == nil, "erinnert, obwohl eine andere Suche laeuft")
+        list[4].type = nil
+        assert(GT.OtherActive(), "ohne Art nicht an der Nummer erkannt")
+        list[1].type, list[4].active = "other", false
+        assert(GT.OtherActive() == nil, "Gastwirt zaehlt als Suche")
+        list[4].active = true
+        K.Set("comfort", "gatherSwap", false)
+        K.Set("comfort", "gatherSwap", true)
+        assert(GT.force and GT.Swap() and #sets == 3 and not GT.force, "frisch eingeschaltet wechselt nichts")
+        sets[3], list[4] = nil, nil
         -- Wirkungslos (1.0.5.69): nach drei Versuchen eine Pause, der
         -- Schalter bleibt an - kein "fuer immer aus" mehr.
         works = false
@@ -1797,6 +1815,11 @@ do
         GT.Find = function() return nil, 3, nil end
         GT.TrackHit(200)
         assert(GT.TrackHit(300).text == "Mineraliensuche ist aus", "nur Erz: falscher Text")
+        local oInst = _G.IsInInstance
+        _G.IsInInstance = function() return true, "party" end
+        local inDungeon = GT.TrackHit(340)
+        _G.IsInInstance = oInst
+        assert(inDungeon == nil, "in der Instanz erinnert")
         dead = true
         assert(GT.TrackHit(350) == nil, "tot erinnert")
         dead = false
