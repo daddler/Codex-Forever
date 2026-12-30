@@ -94,6 +94,8 @@ local function SpellName(id)
     end
 end
 
+GT.SpellName = SpellName
+
 -- name, aktiv, spellID, Art einer Suche - Tabelle (neuer Client) oder Liste.
 local function Info(get, i)
     local ok, a, b, c, d, e, f = pcall(get, i)
@@ -151,6 +153,22 @@ function GT.OtherActive()
                 end
             end
         end
+    end
+    return nil
+end
+
+-- Laeuft dieser Aufspuerzauber? true/false, nil = steht nicht in der Liste
+-- des Spiels (nicht gelernt) oder der Client antwortet nicht.
+function GT.SpellOn(id)
+    local num, get = API()
+    if not num then return nil end
+    local ok, n = pcall(num)
+    n = ok and K.Plain(n)
+    if type(n) ~= "number" then return nil end
+    local want = SpellName(id)
+    for i = 1, n do
+        local name, active, spell = Info(get, i)
+        if spell == id or (want and name == want) then return active and true or false end
     end
     return nil
 end

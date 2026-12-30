@@ -5822,6 +5822,7 @@ Alles ab Werk aus, jede Datei erklärt sich im Kopf selbst. Seite → Datei:
 | PvP | `ui/bgtimers.lua` | Zeiten aus den Meldungen des Schlachtfelds |
 | Questhilfe | `ui/questlead.lua` | Warnung vor Quests, die eine andere schließen; ausgeblendete Geber `SavedData.questHidden` |
 | Bequem | `ui/tipids.lua` | Nummern im Tooltip, erfüllte Wünsche |
+| Erinnerungen → Anzeige (nur Jäger, 1.1.49.0) | `ui/trackfit.lua` | passende Fährte zur Kreaturenart des Ziels, nur mit Talent 24293, nur Dungeon/Schlachtzug; Art → Zauber aus `SpellEffect` des Clients (`TF.BY_KIND`); Klick wirkt sie (`pick.spell`); im Kampf nur mit „Auch im Kampf“; ungemessen, ob die Art im Kampf lesbar ist – `/wcui prüfen` → „Passende Fährte“ zählt |
 | Erinnerungen → Anzeige | `ui/reminderextra.lua` | nur Taschen und Plätze gelesen; Client schweigt → keine Erinnerung |
 
 **Inventar, Tabellenansichten** (`modules/bags.lua` `BG.View`/`BG.DrawTable`):

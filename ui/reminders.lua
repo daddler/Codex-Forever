@@ -1052,7 +1052,9 @@ local function SpellName(id)
     return type(n) == "string" and n or nil
 end
 
-function R.PetlessByTraits()
+-- Ist ein Talent gesetzt, dessen Zauber `match(spellID)` bejaht? nil = der
+-- Client antwortet nicht.
+function R.HasTrait(match)
     local ct, tr = _G.C_ClassTalents, _G.C_Traits
     if not (ct and tr and ct.GetActiveConfigID and tr.GetConfigInfo and tr.GetTreeNodes and tr.GetNodeInfo
             and tr.GetEntryInfo and tr.GetDefinitionInfo) then return nil end
@@ -1072,14 +1074,19 @@ function R.PetlessByTraits()
                     local ei = Call(tr.GetEntryInfo, cfg, eid)
                     local def = type(ei) == "table" and Call(tr.GetDefinitionInfo, ei.definitionID)
                     local sid = type(def) == "table" and K.Plain(def.spellID)
-                    local n = type(sid) == "number" and SpellName(sid)
-                    if n and R.PETLESS[n] then return true end
+                    if type(sid) == "number" and match(sid) then return true end
                 end
             end
         end
     end
     return false
 end
+
+local function PetlessSpell(sid)
+    local n = SpellName(sid)
+    return n and R.PETLESS[n] or false
+end
+function R.PetlessByTraits() return R.HasTrait(PetlessSpell) end
 
 function R.PetlessBySpell()
     local cs = _G.C_Spell
@@ -2525,6 +2532,12 @@ function R.Active()
     -- 1.1.39.0: die falsche Waffe zaehlt gerade im Kampf.
     local RX = WeintCodex.UIReminderExtra
     if RX and Opt("showReminders") then RX.GearHits(out) end
+    -- 1.1.49.0: Jaeger, Faehrte passend zur Art des Gegners (ui/trackfit.lua).
+    local TF = WeintCodex.UITrackFit
+    if TF and not R.Quiet() then
+        local fit = TF.Hit()
+        if fit then out[#out + 1] = fit end
+    end
     -- 1.0.5.35 (Spieler: „Talentpunkt-Erinnerung funktioniert noch immer
     -- nicht“): nur ihr eigener Schalter und kein Kampf - vorher schwieg sie
     -- in Stadt und Gasthaus (dort levelt man ab) und unter „Wo“.
@@ -3298,7 +3311,12 @@ K.Register({
                     description = "Nach dem Stufenaufstieg, sobald du aus dem Kampf bist – überall, auch wenn die übrigen Erinnerungen aus sind. Klick blendet sie aus." },
                   { type = "toggle", label = "Buffs erst mit Gegner im Ziel", key = "buffsOnTarget",
                     description = "Fehlende Buffs erst, wenn du einen Gegner anvisierst. Essen stellst du auf seiner eigenen Seite ein. Waffe, Begleiter und Munition wie immer. Beim Angeln schweigen die Erinnerungen ohnehin." })
-            B:Row({ type = "toggle", label = "Kein Gesundheits- oder Manastein", key = "remindStones",
+            -- Jaeger brauchen keinen Stein, dafuer die passende Faehrte.
+            local TF = WeintCodex.UITrackFit
+            B:Row(TF and TF.IsHunter()
+                and { type = "toggle", label = "Passende Fährte zum Gegner", key = "trackFit",
+                    description = "Mit dem Talent Verbessertes Fährtenlesen: Passt deine Fährte in Dungeon oder Schlachtzug nicht zum Gegner im Ziel, nennt die Erinnerung die richtige – anklicken stellt um. Im Kampf nur mit „Auch im Kampf“." }
+                or { type = "toggle", label = "Kein Gesundheits- oder Manastein", key = "remindStones",
                     description = "Für Hexenmeister und Magier, die ihn herstellen können. Nicht im Kampf." },
                   { type = "toggle", label = "Falsche Waffe in der Hand", key = "remindGear",
                     description = "Angel oder leere Hand im Kampf und in Instanzen. In Stratholme und Scholomance auch, wenn das Schmuckstück der Argentumdämmerung nur in der Tasche liegt." })

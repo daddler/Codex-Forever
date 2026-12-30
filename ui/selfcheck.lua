@@ -829,6 +829,16 @@ Check("Sammeln", function(add)
     for _, line in ipairs(GT.StatusLines()) do add("", "   " .. line) end
 end)
 
+-- Passende Faehrte (1.1.49.0): nennt Forever die Art des Gegners im Kampf?
+Check("Passende Fährte", function(add)
+    local TF = WeintCodex.UITrackFit
+    if not TF or not TF.IsHunter() then add(SC.OPEN, "Nur für Jäger.") return end
+    add(TF.stats.open > 0 and SC.OK or TF.stats.secret > 0 and SC.BAD or SC.OPEN,
+        TF.stats.open + TF.stats.secret > 0 and "Art des Gegners abgefragt"
+            or "Noch nichts gemessen – im Dungeon einen Gegner anvisieren")
+    for _, line in ipairs(TF.StatusLines()) do add("", "   " .. line) end
+end)
+
 -- Sammel-Atlas (6.82.0.0): sieht die Erkennung eine Beutequelle (GUID) oder
 -- wenigstens das Ziel des Sammelzaubers? Ungemessen auf Forever.
 Check("Sammel-Atlas", function(add)

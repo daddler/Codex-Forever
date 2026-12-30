@@ -71,6 +71,15 @@ local function Arm(b, id, hand)
 end
 RP.Arm = Arm
 
+-- 1.1.49.0: eigener Zauber statt Gegenstand (passende Faehrte). Der Name kommt
+-- vom Client, also in der Sprache des Spiels.
+local function ArmSpell(b, name)
+    b:SetAttribute("type1", "macro")
+    b:SetAttribute("type2", "macro")
+    b:SetAttribute("macrotext1", "/cast " .. name)
+    b:SetAttribute("macrotext2", "/cast " .. name)
+end
+
 local function HandsText(hand, sep)
     if hand == "off" then return "Links: Nebenhand" .. sep .. "Rechts: Haupthand" end
     return "Links: Haupthand" .. sep .. "Rechts: Nebenhand"
@@ -85,10 +94,13 @@ local function Tip(owner, pick, id)
     local tt = _G.GameTooltip
     if not tt then return end
     tt:SetOwner(owner, "ANCHOR_RIGHT")
-    if id and tt.SetItemByID then tt:SetItemByID(id) end
+    if pick and pick.spell and tt.SetSpellByID then tt:SetSpellByID(pick.spell)
+    elseif id and tt.SetItemByID then tt:SetItemByID(id) end
     local weapon = pick and pick.hand ~= nil
     local g = C.textMuted or { 0.7, 0.7, 0.7 }
-    if id then
+    if pick and pick.spell then
+        tt:AddLine("Klick: wirken", g[1], g[2], g[3])
+    elseif id then
         tt:AddLine(weapon and HandsText(pick.hand, " · ") or "Klick: benutzen", g[1], g[2], g[3])
     else
         tt:AddLine("Klick: Auswahl öffnen", g[1], g[2], g[3])
@@ -235,7 +247,7 @@ local function Line(i)
     -- Mehrere Sorten: der sichere Klick tut nichts (kein Typ), der Haken
     -- oeffnet den Ring.
     b:HookScript("OnClick", function(self)
-        if not self._single and self._pick then RP.Open(self._pick) end
+        if not self._single and self._pick and self._pick.items then RP.Open(self._pick) end
     end)
     b:Hide()
     lines[i] = b
@@ -271,7 +283,7 @@ function RP.Sync(banner, list, n)
     for i = 1, math.max(#lines, n) do
         local item = list[i]
         local pick = on and i <= n and item and item.pick
-        if pick and pick.items and #pick.items > 0 then
+        if pick and (pick.spell or (pick.items and #pick.items > 0)) then
             local b = Line(i)
             local row = banner.lines[i]
             -- 6.51.1.0 (Fehlerbericht: "Cannot anchor protected frames to
@@ -280,7 +292,10 @@ function RP.Sync(banner, list, n)
             -- Er steht an UIParent, Lage einmal abgelesen (wie RA.ArmClick).
             RP.Place(b, row.icon, banner)
             b._pick = pick
-            if #pick.items == 1 then
+            if pick.spell then
+                b._single = nil
+                ArmSpell(b, pick.name)
+            elseif #pick.items == 1 then
                 b._single = pick.items[1]
                 Arm(b, pick.items[1], pick.hand)
             else

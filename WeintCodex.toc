@@ -539,6 +539,7 @@ ui/bagextra.lua
 ui/playernotes.lua
 ui/barsets.lua
 ui/reminderextra.lua
+ui/trackfit.lua
 ui/charlog.lua
 ui/deals.lua
 ui/recipevendors.lua

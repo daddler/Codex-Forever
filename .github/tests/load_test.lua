@@ -1793,6 +1793,82 @@ do
     Check(ok, "Schaden und Heilung an dir als schwebende Zahl" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.49.0: Jaeger - Faehrte passend zur Art des Gegners.
+do
+    local G = _G
+    local K, R = WeintCodex.UIKit, WeintCodex.UIReminders
+    local TF, GT, RP = WeintCodex.UITrackFit, WeintCodex.UIGatherTrack, WeintCodex.UIReminderPick
+    local names = { "UnitClass", "IsInInstance", "UnitIsDeadOrGhost", "UnitCreatureType", "C_Minimap", "C_Spell", "InCombatLockdown" }
+    local sv = {}
+    for _, n in ipairs(names) do sv[n] = G[n] end
+    local get, host, trait, fighting, inCombat = K.Get, R.HostileTarget, R.HasTrait, R.Fighting, K.InCombat
+    local ok, err = pcall(function()
+        assert(K.Module("reminders").defaults.trackFit == true, "ab Werk aus")
+        local opt = { trackFit = true, showReminders = true, remindInCombat = false }
+        K.Get = function(m, k) if opt[k] ~= nil then return opt[k] end return get(m, k) end
+        local class, where, kindName, kindID, fight, has = "HUNTER", "party", "Untoter", 6, false, true
+        local NAMES = { [1494] = "Wildtiere aufspüren", [19884] = "Untote aufspüren" }
+        local list = {
+            { name = "Mineraliensuche", active = false, type = "spell", spellID = 2580 },
+            { name = "Wildtiere aufspüren", active = true, type = "spell", spellID = 1494 },
+            { name = "Untote aufspüren", active = false, type = "spell", spellID = 19884 },
+        }
+        G.UnitClass = function() return "?", class end
+        G.IsInInstance = function() return where ~= "none", where end
+        G.UnitIsDeadOrGhost = function() return false end
+        G.UnitCreatureType = function() return kindName, kindID end
+        G.InCombatLockdown = function() return false end
+        G.C_Spell = { GetSpellName = function(id) return NAMES[id] end, GetSpellTexture = function() return 7 end }
+        G.C_Minimap = { GetNumTrackingTypes = function() return #list end, GetTrackingInfo = function(i) return list[i] end, SetTracking = function() end }
+        R.HostileTarget = function() return true end
+        R.Fighting = function() return fight end
+        K.InCombat = function() return fight end
+        R.HasTrait = function(match) if has == nil then return nil end return has and match(24293) or false end
+        TF.Forget()
+        local h = TF.Hit()
+        assert(h and h.text == "Passende Fährte: Untote aufspüren" and h.pick.spell == 19884, "nicht erinnert")
+        kindID = nil
+        assert(TF.Hit(), "Art nicht am Namen erkannt")
+        kindName = nil
+        assert(TF.Hit() == nil, "unbekannte Art geraten")
+        kindName, kindID = "Wildtier", 1
+        assert(TF.Hit() == nil, "passende Faehrte laeuft und trotzdem erinnert")
+        kindName, kindID = "Mechanisch", 9
+        assert(TF.Hit() == nil, "Art ohne Faehrte")
+        kindName, kindID = "Dämon", 3
+        assert(TF.Hit() == nil, "nicht gelernte Faehrte genannt")
+        kindName, kindID = "Untoter", 6
+        fight = true
+        assert(TF.Hit() == nil, "im Kampf ohne Schalter erinnert")
+        opt.remindInCombat = true
+        assert(TF.Hit() and TF.stats.fightOpen >= 2, "im Kampf mit Schalter nicht erinnert")
+        fight = false
+        where = "none" assert(TF.Hit() == nil, "ausserhalb des Dungeons erinnert") where = "raid"
+        class = "MAGE" assert(TF.Hit() == nil, "Magier erinnert") class = "HUNTER"
+        has = false TF.Forget() assert(TF.Hit() == nil, "ohne Talent erinnert")
+        has = nil TF.Forget() assert(TF.Hit() == nil and TF.StatusLines()[1]:find("nicht abfragbar", 1, true), "Talent geraten")
+        has = true TF.Forget() assert(TF.Hit(), "Talent neu gesetzt")
+        opt.trackFit = false assert(TF.Hit() == nil, "ausgeschaltet erinnert")
+        -- Klick: wirkt den Zauber, oeffnet keinen Ring.
+        local made
+        local oCF = G.CreateFrame
+        G.CreateFrame = function(t, ...) local f = oCF(t, ...) if t == "Button" then made = f end return f end
+        local banner = oCF("Frame", nil, UIParent)
+        banner.lines = {}
+        local many = {}
+        for i = 1, 40 do banner.lines[i] = { icon = oCF("Frame", nil, banner) } many[i] = h end
+        RP.Sync(banner, many, 40)
+        G.CreateFrame = oCF
+        assert(made and made:GetAttribute("macrotext1") == "/cast Untote aufspüren", "Klick wirkt nicht")
+        RP.Sync(banner, {}, 0)
+        assert(made:GetAttribute("type1") == nil, "Knopf bleibt scharf")
+    end)
+    K.Get, R.HostileTarget, R.HasTrait, R.Fighting, K.InCombat = get, host, trait, fighting, inCombat
+    for _, n in ipairs(names) do G[n] = sv[n] end
+    TF.Forget()
+    Check(ok, "Passende Faehrte zum Gegner" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.5.69: Erinnerung "Suche aus" und "dein Gruppenbuff fehlt jemandem".
 do
     local GT, GX = WeintCodex.UIGatherTrack, WeintCodex.UIGroupExtra
