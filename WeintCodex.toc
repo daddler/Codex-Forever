@@ -3,7 +3,7 @@
 ## Notes: Raid Guide & Intelligence System — Forever Edition
 ## Author: Fabian
 ## IconTexture: Interface\AddOns\WeintCodex\media\ui\logo_64
-## Version: 1.1.48.0
+## Version: 1.1.49.0
 ## SavedVariables: WeintCodex_SavedData, WeintCompanionDB, WeintCompanionInboxDB, WeintCodex_WhispersAccount
 ## SavedVariablesPerCharacter: WeintCodex_Whispers, WeintCodex_Backup
 
@@ -201,6 +201,8 @@ data/dungeonmapids.lua
 data/dungeonmarks.lua
 # Unterzonen je Ebene der Dungeonkarte (1.1.30.0, erzeugt von .github/scripts/import_dungeonfloors.py), gelesen von ui/dungeonfloor.lua.
 data/dungeonfloors.lua
+# Schaedliche Bodeneffekte (1.1.49.0, erzeugt von .github/scripts/import_groundeffects.py), gelesen von ui/firealarm.lua.
+data/groundeffects.lua
 # Karten der neuen Forever-Dungeons (Santiago Reyes, 1.0.5.43).
 data/dungeonmaps_forever.lua
 # Karten der Forever-Schlachtzuege aus Kacheln des Clients (1.1.10.0, erzeugt, MapUtils).

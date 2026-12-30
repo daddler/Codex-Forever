@@ -22,6 +22,16 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.49.0",
+        date    = "30.12.2026",
+        notes   = {
+            "|cff7C6CFFWelche Teile aus deinen Taschen sind die besten?|r Codex legt der Companion jetzt auch bereit, was an Ausrüstung in deinen Taschen und in der Bank liegt. In der Companion klickst du unter „Sim“ → „Taschen“ an, was du vergleichen willst, und bekommst die beste Zusammenstellung und das beste Teil je Platz.",
+            "|cff7C6CFF„Raus da!“ warnt jetzt auch mitten im Kampf|r: Stehst du in Feuer, Blizzard, einer Giftwolke oder einer Pfütze eines Bosses, kommt der Ton sofort. Bisher blieb er im Kampf meistens stumm, weil das Spiel den Schaden dort verdeckt. Fast 200 Bodeneffekte sind hinterlegt, dazu erkennt Codex Lava und Schaden im Sekundentakt.",
+            "|cff7C6CFFSim bereitlegen, wann du willst|r: Auf der Seite „Charakter“ gibt es dafür jetzt einen Knopf, ebenso in den Einstellungen und in der Suche. Ist der Sim für den Charakter noch aus, schaltet „Bereitlegen“ ihn ein.",
+            "|cff7C6CFFFür den Vergleich brauchst du|r Companion 1.12.0 und Stufe 60. Damit auch die Bank dabei ist, öffne sie vorher einmal.",
+        },
+    },
+    {
         version = "1.1.48.0",
         date    = "30.12.2026",
         notes   = {

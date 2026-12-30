@@ -81,7 +81,7 @@ SG.STEPS = {
       title = "Schritt 1: Im Spiel bereitlegen",
       rows = {
         { 1, "Klick auf " .. A("„Bereitlegen & neu laden“") .. ". Das Fenster kommt von selbst, sobald sich ein neuer Sim lohnt." },
-        { 2, "Oder öffne es jederzeit selbst mit " .. A("/wc sim bereit") .. "." },
+        { 2, "Oder öffne es jederzeit selbst: auf der Seite „Charakter“ mit " .. A("„Sim bereitlegen“") .. " oder mit " .. A("/wc sim bereit") .. "." },
         { nil, "Das Neuladen muss sein: Erst dabei schreibt das Spiel deine Daten in die Datei, die die Companion liest. Ausloggen geht genauso." },
       } },
     { key = "rechnen", nav = "2 · Rechnen", shot = "starten",

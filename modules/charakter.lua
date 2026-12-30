@@ -331,6 +331,13 @@ local function BuildPage()
         height  = 84,
     })
 
+    -- 1.1.49.0: Sim von Hand bereitlegen (modules/simprompt.lua); erst ab 60.
+    local SP = WeintCodex.SimPrompt
+    if SP and SP.Button then
+        f.SimButton = SP.Button(f)
+        f.SimButton:SetPoint("TOPRIGHT", f.Head, "TOPRIGHT", 0, -14)
+    end
+
     --------------------------------------------------
     -- Linke Spalte: Ausruestung
     --------------------------------------------------
@@ -568,6 +575,7 @@ function WeintCodex.Charakter.Show()
     if f.Head and f.Head.Title then
         f.Head.Title:SetText(UnitName("player") or "Charakter")
     end
+    if f.SimButton then f.SimButton:SetShown(WeintCodex.SimPrompt.AtLevel()) end
 
     -- Die Bildlauffelder an die tatsaechliche Kartenhoehe anpassen: die
     -- Karten haengen an zwei Kanten und sind deshalb erst nach dem

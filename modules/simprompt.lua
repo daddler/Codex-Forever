@@ -153,11 +153,22 @@ end
 -- Bereitlegen
 --------------------------------------------------
 
+SP.OFF_TEXT = "Für diesen Charakter ist der Sim noch aus. „Bereitlegen“ schaltet ihn ein: Codex merkt sich dann"
+    .. " Ausrüstung, Talente und Taschen für die Companion. Die Daten bleiben auf deinem Rechner."
+
+function SP.AtLevel()
+    local lvl = SE and SE.Level()
+    return type(lvl) == "number" and lvl >= SE.LEVEL
+end
+
 -- Legt die Anfrage jetzt an und merkt, dass der Spieler gefragt hat
 -- (`asked`, bleibt bis zur naechsten Anfrage von Hand - auch durch das
 -- Schreiben beim Abmelden). Gibt zurueck, ob etwas bereitliegt.
 function SP.Prepare()
     if not SE then return false, "client" end
+    -- 1.1.49.0: wer selbst auf „Bereitlegen“ drueckt, schaltet damit ein
+    -- (das Fenster sagt es vorher, SP.OFF_TEXT).
+    if SE.Enabled() ~= true and SP.AtLevel() then SE.SetEnabled(true) end
     local m = SE.Memory(true)
     if m and SE.Enabled() == true then m.asked = Now() end
     return SE.Capture("knopf")
@@ -262,7 +273,9 @@ function SP.Fill(reasons)
     end
     local lines = {}
     for _, r in ipairs(reasons) do lines[#lines + 1] = "•  " .. r end
-    if #reasons == 0 then
+    if SE.Enabled() ~= true then
+        lines[#lines + 1] = SP.OFF_TEXT
+    elseif #reasons == 0 then
         lines[#lines + 1] = "Dein letzter Sim passt noch zu Ausrüstung und Talenten. Bereitlegen kannst du trotzdem."
     end
     lines[#lines + 1] = ""
@@ -279,6 +292,16 @@ function SP.Fill(reasons)
     return lines
 end
 
+-- 1.1.49.0 (Wunsch: "einen Button in Codex, wo ich aktiv einen Sim bereit
+-- legen kann"): der feste Knopf. Er oeffnet das Fenster oben; neu geladen
+-- wird erst dort - ein geschuetzter Knopf im Codex-Fenster selbst wuerde es
+-- im Kampf festhalten.
+function SP.Button(parent)
+    return WeintCodex.CreateButton(parent, { text = "Sim bereitlegen", kind = "secondary", height = 30,
+        tooltip = "Schreibt Ausrüstung, Talente und Taschen für die Companion. Dort rechnest du unter „Sim“ weiter.",
+        onClick = function() SP.Open() end })
+end
+
 function SP.IsShown() return frame ~= nil and frame:IsShown() and true or false end
 
 -- Darf jetzt ein Fenster aufgehen?
@@ -289,10 +312,12 @@ function SP.Calm()
     return true
 end
 
--- Von Hand (/wc sim bereit): immer, mit oder ohne Gruende.
+-- Von Hand (Knopf auf der Charakterseite, Einstellungen, Suche, /wc sim
+-- bereit): immer, mit oder ohne Gruende. 1.1.49.0: auch bei ausgeschalteter
+-- Anfrage - dann sagt das Fenster, dass „Bereitlegen“ sie einschaltet.
 function SP.Open()
-    if not SE or SE.Enabled() ~= true then
-        print(WeintCodex.AC .. "[WeintCodex]|r Die Sim-Anfrage ist für diesen Charakter aus – erst einschalten: /wc sim an")
+    if not SP.AtLevel() then
+        print(WeintCodex.AC .. "[WeintCodex]|r Sims gibt es erst ab Stufe " .. (SE and SE.LEVEL or 60) .. ".")
         return false
     end
     if SP.Calm() ~= true then

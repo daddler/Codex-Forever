@@ -3442,6 +3442,110 @@ do
     Check(ok, "Raus da: eigene Toene aus der Companion" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.49.0: Raus da im Kampf. Das Spiel spielt den Ton zu bekannten
+-- Bodeneffekten (AddAuraSound); dazu Zaubertreffer im Sekundentakt. Gift
+-- alle 3 s, Nahkampf und ungleichmaessige Treffer bleiben still.
+do
+    local G = _G
+    local FA = WeintCodex.UIFireAlarm
+    local names = { "C_UnitAuras", "InCombatLockdown", "GetTime", "PlaySoundFile", "C_RestrictedActions", "IsSwimming", "IsInInstance" }
+    local saved = {}
+    for i, n in ipairs(names) do saved[i] = G[n] end
+    local ok, err = pcall(function()
+        local now, combat, boss, played, added, removed, swim, kind = 500, false, false, 0, {}, 0, false, "party"
+        G.InCombatLockdown = function() return combat end
+        G.GetTime = function() return now end
+        G.PlaySoundFile = function() played = played + 1 end
+        G.IsSwimming = function() return swim end
+        G.IsInInstance = function() return kind ~= "none", kind end
+        G.C_RestrictedActions = { IsAddOnRestrictionActive = function(t) return t == 1 and boss end }
+        G.C_UnitAuras = {
+            AddAuraSound = function(trigger, info)
+                assert(trigger == 0 and info.unitToken == "player" and type(info.spellID) == "number", "falsch angemeldet")
+                assert((info.soundFileName == nil) ~= (info.soundFileID == nil), "Datei und Nummer zugleich oder keins")
+                added[#added + 1] = info
+                return #added
+            end,
+            RemoveAuraSound = function() removed = removed + 1 end,
+        }
+        local n = #WeintCodex.GroundEffects
+        local has = {}
+        for _, id in ipairs(WeintCodex.GroundEffects) do assert(not has[id], "doppelt: " .. id) has[id] = true end
+        assert(n >= 150 and has[1328846] and has[1311628] and has[16455], "Bodeneffekte fehlen")
+        K.Set("comfort", "fireSound", "raus")
+        K.Set("comfort", "fireWhere", "all")
+        K.Set("comfort", "fireAlarm", true)
+        assert(#added == n and FA.sounds.ok == n, "nicht alle angemeldet: " .. #added)
+        assert(added[1].soundFileName == FA.SOUND_PATH .. "raus.ogg" and added[1].throttleSeconds == FA.GAP, "Ton")
+        stub.FireEvent("GROUP_ROSTER_UPDATE")
+        assert(#added == n and removed == 0, "ohne Aenderung neu angemeldet")
+        -- Ton des Spiels: die Datei dahinter.
+        K.Set("comfort", "fireSound", "raid")
+        assert(removed == n and #added == 2 * n and added[#added].soundFileID == 567397, "Ton gewechselt")
+        for k, s in pairs(FA.SOUNDS) do assert(FA.FileOf(s) or s.dat, "Ton ohne Datei: " .. k) end
+        -- Im Kampf nichts, danach nachgeholt; im Bosskampf auch nicht.
+        combat = true
+        K.Set("comfort", "fireSound", "tief")
+        assert(#added == 2 * n, "im Kampf angemeldet")
+        assert(table.concat(FA.StatusLines(), "\n"):find("folgt nach dem Kampf", 1, true), "Bericht sagt nichts")
+        combat, boss = false, true
+        stub.FireEvent("PLAYER_REGEN_ENABLED")
+        assert(#added == 2 * n, "im Bosskampf angemeldet")
+        boss = false
+        stub.FireEvent("ADDON_RESTRICTION_STATE_CHANGED")
+        assert(#added == 3 * n, "nicht nachgeholt")
+        -- "Nur in Instanzen": draussen abgemeldet, drinnen wieder an.
+        K.Set("comfort", "fireWhere", "instance")
+        assert(#added == 3 * n or #added == 4 * n, "Wo")
+        local before, gone = #added, removed
+        kind = "none"
+        stub.FireEvent("PLAYER_ENTERING_WORLD")
+        assert(#added == before and removed == gone + n, "draussen noch angemeldet")
+        K.Set("comfort", "fireWhere", "all")
+
+        -- Takt im Kampf.
+        combat = true
+        local function Hits(school, ...)
+            FA.Reset()
+            local p0 = played
+            now = now + 100
+            FA.OnUnitCombat("player", "WOUND", school)
+            for _, d in ipairs({ ... }) do now = now + d FA.OnUnitCombat("player", "WOUND", school) end
+            return played - p0
+        end
+        assert(Hits(4, 1) == 0, "Ton nach zwei Treffern")
+        assert(Hits(4, 1, 1.05) == 1, "kein Ton beim dritten Treffer im Takt")
+        assert(Hits(4, 1, 1, 1.1, 1.1) >= 2, "schweigt, waehrend man stehen bleibt")
+        assert(Hits(8, 3, 3, 3, 3) == 0, "Gift alle 3 s")
+        assert(Hits(1, 1, 1, 1) == 0, "Nahkampf")
+        assert(Hits(32, 0.5, 1.2, 0.5, 1.2) == 0, "ungleichmaessig")
+        assert(Hits(nil, 1, 1, 1) == 0 and Hits(setmetatable({}, {}), 1, 1) == 0, "unbekannte Schule")
+        swim = true
+        assert(Hits(4, 3) == 1, "Lava schweigt")
+        swim = false
+        K.Set("comfort", "fireBeat", false)
+        assert(Hits(4, 1, 1, 1) == 0, "Ton, obwohl abgestellt")
+        K.Set("comfort", "fireBeat", true)
+        -- Mitten im Kampf ausgeschaltet: danach abgemeldet.
+        gone = removed
+        K.Set("comfort", "fireAlarm", false)
+        assert(removed == gone and Hits(4, 1, 1, 1) == 0, "aus wirkt nicht")
+        combat = false
+        stub.FireEvent("PLAYER_REGEN_ENABLED")
+        assert(removed == gone + n, "nach dem Ausschalten angemeldet geblieben")
+        -- Ein Client ohne die Funktion: kein Fehler, der Bericht sagt es.
+        G.C_UnitAuras = {}
+        K.Set("comfort", "fireAlarm", true)
+        assert(table.concat(FA.StatusLines(), "\n"):find("keine Töne zu Effekten", 1, true), "Bericht ohne Funktion")
+    end)
+    K.Set("comfort", "fireAlarm", false)
+    K.Set("comfort", "fireSound", "raus")
+    K.Set("comfort", "fireWhere", "all")
+    for i, n in ipairs(names) do G[n] = saved[i] end
+    FA.Reset()
+    Check(ok, "Raus da im Kampf: Bodeneffekte beim Spiel angemeldet, Treffer im Takt, Lava" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 6.25.1.0: Raus da ausserhalb des Kampfes (Lagerfeuer): zweimal Leben
 -- verloren binnen 3 s -> Ton; einmal (Sturz) nicht; im Kampf nicht.
 do
@@ -38344,6 +38448,87 @@ do
         .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.49.0: anlegbare Teile aus Taschen und Bank fuer den Vergleich in der
+-- Companion (SE.ScanStock): voller Itemstring, Bank nur bei offener Bank
+-- (nie "leer", wenn sie nie offen war), nie geraten, nie im Kampf.
+do
+    local G = _G
+    local SE, IV = WeintCodex.SimExport, WeintCodex.UIInventory
+    local names = { "UnitLevel", "UnitName", "C_Timer", "InCombatLockdown", "GetItemInfo", "GetDetailedItemLevelInfo",
+        "C_Item", "GetItemInfoInstant", "C_Container", "C_PlayerInfo", "CanDualWield" }
+    local saved = {}
+    for i, n in ipairs(names) do saved[i] = G[n] end
+    local savedSim, savedBags, savedBank = WeintCodex.SavedData.sim, IV.BagList, IV.BankList
+    local ok, err = pcall(function()
+        G.UnitLevel = function() return 60 end
+        G.UnitName = function() return "Testa" end
+        G.InCombatLockdown = function() return false end
+        G.C_Timer = { After = function(_, f) f() end }
+        G.CanDualWield = function() return true end
+        IV.BagList = function() return { 0, 1 } end
+        IV.BankList = function() return { -1 } end
+        local function L(str, name) return "|cff0070dd|H" .. str .. "|h[" .. name .. "]|h|r" end
+        local RING, RING2 = "item:501:0:0:0:0:0:85:0:60", "item:501:0:0:0:0:0:86:0:60"
+        local bags = {
+            [0] = { L(RING, "Ring des Affen"), L(RING, "Ring des Affen"), L(RING2, "Ring des Adlers"), L("item:601", "Leinenstoff") },
+            [1] = { L("item:502:1900", "Schwert"), L("item:503", "Wappenrock"), L("item:504", "Plattenhelm"), L("item:505", "Rätsel") },
+            [-1] = { L("item:506", "Umhang") },
+        }
+        local loc = { ["501"] = "INVTYPE_FINGER", ["502"] = "INVTYPE_WEAPON", ["503"] = "INVTYPE_TABARD",
+                      ["504"] = "INVTYPE_HEAD", ["506"] = "INVTYPE_CLOAK", ["601"] = "INVTYPE_NON_EQUIP_IGNORE" }
+        G.C_Container = {
+            GetContainerNumSlots = function(b) return bags[b] and 16 or 0 end,
+            GetContainerItemInfo = function(b, s) local l = bags[b] and bags[b][s] return l and { hyperlink = l, stackCount = 1 } or nil end,
+        }
+        G.C_Item = { GetItemInfoInstant = function(l) local id = l:match("item:(%d+)") return tonumber(id), "", "", loc[id] end }
+        G.GetItemInfo = function(l) return "x", l, 3, 62 end
+        G.GetDetailedItemLevelInfo = nil
+        G.C_PlayerInfo = { CanUseItem = function(id) return id ~= 504 end }
+
+        WeintCodex.SavedData.sim = nil
+        assert(not SE.ScanStock() and not SE.Memory(false), "liest ungefragt")
+        SE.Memory(true).enabled = true
+        assert(SE.ScanStock(), "liest nicht")
+        local st = SE.Memory(false).stock
+        local by = {}
+        for _, p in ipairs(st.bags) do by[p.i] = p end
+        assert(#st.bags == 4, "Teile in den Taschen: " .. #st.bags)
+        assert(by[RING].c == 2 and by[RING2] and by[RING2].c == nil, "gleiche Teile / andere Zufallswerte")
+        assert(by[RING].n == "Ring des Affen" and by[RING].q == 3 and by[RING].l == 62 and by[RING].loc == "INVTYPE_FINGER", "Angaben")
+        assert(by["item:502:1900"] and by["item:504"].no == true and by["item:502:1900"].no == nil, "Verzauberung / nicht benutzbar")
+        assert(not by["item:503"] and not by["item:601"] and not by["item:505"], "Wappenrock, Stoff oder Unbekanntes dabei")
+        assert(st.bank == nil and st.bankAt == nil and st.dual == true, "Bank erfunden")
+
+        -- Bank: nur bei offener Bank gelesen, danach gemerkt.
+        SE.events:GetScript("OnEvent")(SE.events, "BANKFRAME_OPENED")
+        SE.events:GetScript("OnEvent")(SE.events, "BANKFRAME_CLOSED")
+        bags[-1] = {}
+        assert(SE.ScanStock())
+        st = SE.Memory(false).stock
+        assert(#st.bank == 1 and st.bank[1].i == "item:506" and st.bankAt, "Bank nicht gemerkt")
+
+        -- Der Client antwortet nicht (Ausloggen): der alte Stand bleibt.
+        G.C_Container.GetContainerNumSlots = function() return nil end
+        assert(not SE.ScanStock() and #SE.Memory(false).stock.bags == 4, "Schweigen als leere Taschen gemerkt")
+        G.C_Container.GetContainerNumSlots = function(b) return bags[b] and 16 or 0 end
+
+        -- Im Kampf nichts, danach nachgeholt.
+        G.InCombatLockdown = function() return true end
+        bags[0] = {}
+        SE.events:GetScript("OnEvent")(SE.events, "BAG_UPDATE_DELAYED")
+        assert(#SE.Memory(false).stock.bags == 4, "liest im Kampf")
+        G.InCombatLockdown = function() return false end
+        SE.events:GetScript("OnEvent")(SE.events, "PLAYER_REGEN_ENABLED")
+        assert(#SE.Memory(false).stock.bags == 2, "nach dem Kampf nicht nachgeholt")
+        -- Ausschalten nimmt alles mit.
+        SE.SetEnabled(false)
+        assert(SE.Memory(false).stock == nil, "Teile bleiben nach dem Ausschalten liegen")
+    end)
+    for i, n in ipairs(names) do G[n] = saved[i] end
+    WeintCodex.SavedData.sim, IV.BagList, IV.BankList = savedSim, savedBags, savedBank
+    Check(ok, "Teile aus Taschen und Bank fuer den Vergleich in der Companion" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.1.18.0: Sim-Anfrage fuer die Companion (modules/simexport.lua) - nur
 -- Stufe 60, Frage beim zweiten Einloggen und nur, wenn die Companion rechnen
 -- kann; unbekannt != leer; Talente nil ohne Antwort.
@@ -38926,6 +39111,20 @@ do
         -- Von Hand geht immer, auch ohne Grund.
         assert(SP.Open() == true and f:IsShown(), "/wc sim bereit")
         f:Hide()
+        -- 1.1.49.0: der feste Knopf - auch bei ausgeschalteter Anfrage; erst
+        -- "Bereitlegen" schaltet ein, das Oeffnen allein nicht. Unter 60 nichts.
+        SE.SetEnabled(false)
+        local knopf = SP.Button(G.UIParent)
+        knopf:GetScript("OnClick")(knopf)
+        assert(f:IsShown() and SE.Enabled() == false, "Knopf oeffnet nicht oder schaltet schon ein")
+        assert(SP.Fill(SP.Reasons())[1] == SP.OFF_TEXT, "Fenster verschweigt, dass die Anfrage aus ist")
+        f:Hide()
+        assert(SP.Prepare() and SE.Enabled() == true, "Bereitlegen schaltet nicht ein")
+        local lvl = G.UnitLevel
+        G.UnitLevel = function() return 59 end
+        assert(SP.Open() == false and not f:IsShown() and not SP.AtLevel(), "Fenster unter 60")
+        G.UnitLevel = lvl
+        printed = {}
 
         -- Bereitlegen: `asked` bleibt in der Anfrage, auch nach dem Schreiben beim Abmelden.
         clock = clock + 5

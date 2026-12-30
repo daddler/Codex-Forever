@@ -136,6 +136,10 @@ local function BuildStatic()
         local SG = WeintCodex.SimGuide
         if SG then SG.Open() end
     end)
+    Add(index, "page", "Sim bereitlegen", function()
+        local SP = WeintCodex.SimPrompt
+        if SP then SP.Open() end
+    end)
 
     -- EIN TREFFER LANDET AUF DEM TREFFER, nicht auf der Seite, auf der
     -- er steht. Wer "Sonya Darkhallow" sucht, will bei Sonya

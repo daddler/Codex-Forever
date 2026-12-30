@@ -9,6 +9,12 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.49.0] – 2026-12-30
+### Hinzugefügt
+- Sim-Anfrage: anlegbare Teile aus Taschen und Bank mit vollem Itemstring (`SavedData.sim[…].stock`, `SE.ScanStock`), Platz des Gegenstands (`loc`) und Beidhändigkeit – für den Vergleich ganzer Zusammenstellungen in der Companion ab 1.12.0
+- Knopf „Sim bereitlegen“ auf der Charakterseite, in Einstellungen und Suche (`SP.Button`); das Fenster geht auch bei ausgeschalteter Anfrage auf, „Bereitlegen“ schaltet sie ein
+- „Raus da!“ im Kampf: Bodeneffekte aus `data/groundeffects.lua` (erzeugt von `.github/scripts/import_groundeffects.py` aus SpellEffect/SpellMisc des Clients) werden über `C_UnitAuras.AddAuraSound` beim Spiel angemeldet; dazu `FA.Rhythm` (Zaubertreffer im Sekundentakt, Lava) aus `UNIT_COMBAT`. Neuer Schalter `fireBeat`
+
 ## [1.1.48.0] – 2026-12-30
 ### Geändert
 - Schlachtzüge · Tiefengrabhügel: „Als Nächstes“ aus `AT.Steps`, Pfeil nur zu Zielen, an denen jetzt etwas zu tun ist; zur Händlerin erst ab ausreichendem Ruf, zu Thera Duskwhisper mit einer Eulenstatuette in der Tasche (`RR.NextBlocks`)

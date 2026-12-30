@@ -99,7 +99,7 @@ function SE.SetEnabled(on)
     if not m then return false end
     m.enabled = on and true or false
     if type(lvl) == "number" then m.level = lvl end
-    if on then SE.Capture("schalter") else m.request, m.due = nil, nil end
+    if on then SE.Capture("schalter") else m.request, m.due, m.stock = nil, nil, nil end
     return true
 end
 
@@ -121,7 +121,7 @@ end
 -- aus wowsims haette. { n = Name, q = Qualitaet, l = Gegenstandsstufe,
 -- e = Text der Verzauberung }; was der Client nicht beantwortet, fehlt
 -- (nie 0, nie ein geratener Name).
-function SE.ItemInfo(slotId, link)
+function SE.LinkInfo(link)
     link = Plain(link)
     if type(link) ~= "string" then return nil end
     local out = {}
@@ -141,13 +141,148 @@ function SE.ItemInfo(slotId, link)
     local level = Plain(Call((ci and ci.GetDetailedItemLevelInfo) or _G.GetDetailedItemLevelInfo, link))
     if type(level) ~= "number" or level <= 0 then level = baseLevel end
     if type(level) == "number" and level > 0 then out.l = level end
+    -- 1.1.49.0: wohin das Teil gehoert ("INVTYPE_FINGER"), wie der Client es nennt.
+    local loc = SE.EquipLoc(link)
+    if loc and loc ~= "" then out.loc = loc end
+    return next(out) and out or nil
+end
+
+-- "INVTYPE_..." / "" (nicht anlegbar) / nil (der Client sagt nichts).
+function SE.EquipLoc(link)
+    local fn = (_G.C_Item and _G.C_Item.GetItemInfoInstant) or _G.GetItemInfoInstant
+    if type(fn) ~= "function" then return nil end
+    local ok, _, _, _, loc = pcall(fn, link)
+    loc = ok and Plain(loc) or nil
+    if type(loc) ~= "string" then return nil end
+    return loc == "INVTYPE_NON_EQUIP_IGNORE" and "" or loc
+end
+
+-- Angelegt: dazu der Text der Verzauberung.
+function SE.ItemInfo(slotId, link)
+    local out = SE.LinkInfo(link)
+    if not out then return nil end
     local EN = WeintCodex.UIEnchants
     if EN and EN.EnchantText then
         local ok, text = pcall(EN.EnchantText, slotId)
         text = ok and Plain(text) or nil
         if type(text) == "string" and text ~= "" then out.e = text end
     end
-    return next(out) and out or nil
+    return out
+end
+
+--------------------------------------------------
+-- 1.1.49.0: was in Taschen und Bank liegt
+--------------------------------------------------
+-- Wunsch: "verschiedene Teile im Inventar anklicken und durchsimmen ... wie
+-- bei Raidbots". Angeklickt und gerechnet wird in der Companion; der
+-- Bestand (ui/inventory.lua) kennt aber nur Nummern - ohne Verzauberung
+-- und ohne Zufallswerte ("des Affen") laesst sich nichts rechnen. Also
+-- liegen die anlegbaren Teile hier mit vollem Itemstring:
+--   stock = { v = 1, at, dual, bags = { Teil, ... }, bank = { ... }, bankAt }
+--   Teil  = { i = Itemstring, n, q, l, loc, c = Anzahl (fehlt = 1),
+--             no = true (der Client sagt: nicht benutzbar) }
+-- bank fehlt = die Bank war nie offen (nicht "leer"). Neben der Anfrage,
+-- nicht darin: beim Ausloggen antwortet der Client nicht mehr, und ein
+-- neues Teil in der Tasche macht keinen Sim veraltet.
+
+SE.STOCK_VERSION = 1
+SE.STOCK_MAX = 150        -- Teile je Ort
+SE.STOCK_DELAY = 3        -- Sekunden nach der letzten Aenderung
+SE.STOCK_BANK_DELAY = 0.5 -- bei offener Bank: sie ist oft gleich wieder zu
+
+-- Was im Sim keinen Platz hat.
+local NOT_GEAR = { INVTYPE_BAG = true, INVTYPE_QUIVER = true, INVTYPE_TABARD = true, INVTYPE_BODY = true,
+                   INVTYPE_AMMO = true, INVTYPE_PROFESSION_TOOL = true, INVTYPE_PROFESSION_GEAR = true }
+local known = {}          -- Link -> Teil (ohne Anzahl), solange die Sitzung laeuft
+
+local function Piece(link)
+    local str = SE.ItemString(link)
+    if not str then return nil end
+    local have = known[str]
+    if have ~= nil then return have or nil end
+    local loc = SE.EquipLoc(link)
+    -- Ohne Antwort des Clients nicht raten - und auch nicht merken.
+    if loc == nil then return nil end
+    if loc == "" or NOT_GEAR[loc] then
+        known[str] = false
+        return nil
+    end
+    local info = SE.LinkInfo(link) or {}
+    local out = { i = str, n = info.n, q = info.q, l = info.l, loc = loc }
+    local cp = _G.C_PlayerInfo
+    local id = tonumber(str:match("^item:(%d+)"))
+    if cp and cp.CanUseItem and id then
+        if Plain(Call(cp.CanUseItem, id)) == false then out.no = true end
+    end
+    if out.n and out.q and out.l then known[str] = out end
+    return out
+end
+
+-- Liste der Teile in diesen Taschen; nil, wenn der Client nicht antwortet.
+function SE.ReadGear(bags)
+    local cc = _G.C_Container
+    if not (cc and cc.GetContainerNumSlots and cc.GetContainerItemInfo) then return nil end
+    local list, at, answered = {}, {}, false
+    for _, bag in ipairs(bags) do
+        local n = Plain(Call(cc.GetContainerNumSlots, bag))
+        n = type(n) == "number" and n or 0
+        if n > 0 then answered = true end
+        for slot = 1, n do
+            local info = Call(cc.GetContainerItemInfo, bag, slot)
+            local p = type(info) == "table" and Piece(Plain(info.hyperlink)) or nil
+            if p then
+                local have = at[p.i]
+                if have then
+                    have.c = (have.c or 1) + 1
+                elseif #list < SE.STOCK_MAX then
+                    have = { i = p.i, n = p.n, q = p.q, l = p.l, loc = p.loc, no = p.no }
+                    at[p.i] = have
+                    list[#list + 1] = have
+                end
+            end
+        end
+    end
+    return answered and list or nil
+end
+
+function SE.ScanStock()
+    if SE.Enabled() ~= true then return false end
+    local lvl = SE.Level()
+    if type(lvl) ~= "number" or lvl < SE.LEVEL then return false end
+    local m, IV = SE.Memory(true), WeintCodex.UIInventory
+    if not (m and IV and IV.BagList) then return false end
+    local bags = SE.ReadGear(IV.BagList())
+    if not bags then return false end
+    local old = type(m.stock) == "table" and m.stock or {}
+    local dual = Plain(Call(_G.CanDualWield))
+    m.stock = { v = SE.STOCK_VERSION, at = Now(), bags = bags, bank = old.bank, bankAt = old.bankAt }
+    if type(dual) == "boolean" then m.stock.dual = dual end
+    if SE.bankOpen then
+        local bank = SE.ReadGear(IV.BankList())
+        if bank then m.stock.bank, m.stock.bankAt = bank, Now() end
+    end
+    return true
+end
+
+local stockQueued, stockDirty = false, false
+function SE.StockSoon()
+    if SE.Enabled() ~= true then return end
+    stockDirty = true
+    local K = WeintCodex.UIKit
+    if stockQueued or (K and K.InCombat and K.InCombat()) then return end
+    local function run()
+        stockQueued = false
+        if K and K.InCombat and K.InCombat() then return end   -- PLAYER_REGEN_ENABLED holt es nach
+        stockDirty = false
+        SE.ScanStock()
+    end
+    local t = _G.C_Timer
+    if t and t.After then
+        stockQueued = true
+        t.After(SE.bankOpen and SE.STOCK_BANK_DELAY or SE.STOCK_DELAY, run)
+    else
+        run()
+    end
 end
 
 -- gear = { [Platzname] = Itemstring }, empty / unknown = { Platzname, ... },
@@ -475,6 +610,7 @@ function SE.Capture(why)
     if not req then return false, "client" end
     local m = SE.Memory(true)
     if not m then return false, "client" end
+    if why ~= "abmelden" then pcall(SE.ScanStock) end
     -- 1.1.24.0: von Hand bereitgelegt (Knopf im Hinweisfenster, /wc sim
     -- bereit) - bleibt stehen, auch wenn beim Abmelden neu geschrieben wird.
     -- Die Companion meldet daran eine Anfrage, die sie schon kennt.
@@ -634,6 +770,11 @@ function SE.StatusLines()
     elseif on == true then
         lines[#lines + 1] = "Noch nichts bereitgelegt."
     end
+    local st = m and m.stock
+    if type(st) == "table" and type(st.bags) == "table" then
+        lines[#lines + 1] = string.format("Zum Vergleichen in der Companion: %d Teile in den Taschen, %s.", #st.bags,
+            type(st.bank) == "table" and (#st.bank .. " in der Bank") or "Bank unbekannt (einmal öffnen)")
+    end
     -- 1.1.18.0: was zurueckkam (modules/simresults.lua).
     local SR = WeintCodex.SimResults
     if SR and SR.StatusLines then
@@ -656,12 +797,24 @@ local ev = CreateFrame("Frame")
 SE.events = ev
 for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "PLAYER_EQUIPMENT_CHANGED", "PLAYER_LEVEL_UP",
                      "TRAIT_CONFIG_UPDATED", "ACTIVE_COMBAT_CONFIG_CHANGED", "PLAYER_TALENT_UPDATE",
-                     "PLAYER_LOGOUT", "UNIT_PET" }) do
+                     "PLAYER_LOGOUT", "UNIT_PET", "BAG_UPDATE_DELAYED", "PLAYER_REGEN_ENABLED",
+                     "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "PLAYERBANKSLOTS_CHANGED" }) do
     pcall(ev.RegisterEvent, ev, e)
 end
 local started = false
 ev:SetScript("OnEvent", WeintCodex.Measured("Sim-Anfrage", function(_, event, a)
-    if event == "PLAYER_ENTERING_WORLD" then
+    if event == "BAG_UPDATE_DELAYED" or event == "PLAYERBANKSLOTS_CHANGED" then
+        SE.StockSoon()
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        if stockDirty then SE.StockSoon() end
+    elseif event == "BANKFRAME_OPENED" then
+        SE.bankOpen = true
+        SE.StockSoon()
+    elseif event == "BANKFRAME_CLOSED" then
+        -- Beim Schliessen antwortet der Client womoeglich schon mit leeren
+        -- Faechern - gelesen wird nur bei offener Bank.
+        SE.bankOpen = false
+    elseif event == "PLAYER_ENTERING_WORLD" then
         if started then return end
         started = true
         local t = _G.C_Timer

@@ -13,6 +13,18 @@
 -- die eigene Summe, hat einen etwas getroffen, dem man haette ausweichen
 -- koennen: Ton. Welche Zauber "vermeidbar" sind, entscheidet das Spiel.
 --
+-- 1.1.49.0 (Spieler: "kommt meist immer noch kein Ton"): das reichte nicht,
+-- weil die Summe im Kampf geheim ist. Zwei Wege kommen dazu:
+--   1. FA.Register - das SPIEL spielt den Ton selbst, sobald ein bekannter
+--      Bodeneffekt auf einem liegt (C_UnitAuras.AddAuraSound). Das geht auch
+--      mitten im Kampf, wo Addons die Effekte nicht lesen duerfen. Welche
+--      Zauber das sind: data/groundeffects.lua, aus dem Client nach Bauart.
+--   2. FA.Rhythm - Bodenschaden trifft im Takt von rund einer Sekunde.
+--      UNIT_COMBAT nennt im Kampf Art und Schule des Treffers offen (nur die
+--      Zahl ist geheim). Drei gleichmaessige Treffer derselben Schule in
+--      hoechstens FA.BEAT_MAX s Abstand: Ton. Gifte und Flueche ticken alle
+--      zwei bis drei Sekunden, Zauber brauchen laenger - beides bleibt still.
+--
 -- DIE GRENZE: im Kampf kann der Client die Summe GEHEIM geben (gemessen
 -- 6.6.2.3 an der Schadensanzeige). Mit einem geheimen Wert laesst sich
 -- nicht vergleichen - dann schweigt der Ton, statt zu raten, und
@@ -36,6 +48,7 @@ FA.DEFAULTS = {
     -- 6.27.0.0 (Beta-Test: "Gift-Dot beim Leveln ... jeder Gegner verpasst
     -- mir einen Dot - NOWAY"): Unterpunkte zum Ein- und Ausschalten.
     fireInCombat  = true,   -- im Kampf (vermeidbarer Schaden des Spiels)
+    fireBeat      = true,   -- 1.1.49.0: im Kampf auch bei Zaubertreffern im Sekundentakt
     fireNoDots    = true,   -- nicht, solange ein schaedlicher Effekt auf dir liegt
     fireWhere     = "all",  -- all | group | instance
 }
@@ -100,15 +113,15 @@ FA.SOUNDS = {
     vo_milhouse = { fid = 555337, text = "Stimme: Milhouse" },
     vo_voidreaver = { fid = 563787, text = "Stimme: Leerhäscher – markiert" },
     vo_yogg    = { fid = 564859, text = "Stimme: Yogg-Saron – Lachen" },
-    raid    = { kit = "RAID_WARNING", id = 8959, text = "Schlachtzugswarnung" },
-    ready   = { kit = "READY_CHECK", id = 8960, text = "Bereitschaftscheck" },
-    alarm   = { kit = "ALARM_CLOCK_WARNING_3", id = 12889, text = "Wecker" },
-    alarm2  = { kit = "ALARM_CLOCK_WARNING_2", id = 12867, text = "Wecker, kurz" },
-    whisper = { kit = "TELL_MESSAGE", id = 3081, text = "Flüstern" },
-    boss    = { kit = "UI_RAID_BOSS_WHISPER_WARNING", id = 37666, text = "Bosswarnung" },
-    invite  = { kit = "IG_PLAYER_INVITE", id = 880, text = "Einladung" },
-    queue   = { kit = "PVP_THROUGH_QUEUE", id = 8459, text = "Warteschlange" },
-    toast   = { kit = "UI_BNET_TOAST", id = 18019, text = "Battle.net-Hinweis" },
+    raid    = { kit = "RAID_WARNING", id = 8959, dat = 567397, text = "Schlachtzugswarnung" },
+    ready   = { kit = "READY_CHECK", id = 8960, dat = 567409, text = "Bereitschaftscheck" },
+    alarm   = { kit = "ALARM_CLOCK_WARNING_3", id = 12889, dat = 567458, text = "Wecker" },
+    alarm2  = { kit = "ALARM_CLOCK_WARNING_2", id = 12867, dat = 567399, text = "Wecker, kurz" },
+    whisper = { kit = "TELL_MESSAGE", id = 3081, dat = 567421, text = "Flüstern" },
+    boss    = { kit = "UI_RAID_BOSS_WHISPER_WARNING", id = 37666, dat = 876098, text = "Bosswarnung" },
+    invite  = { kit = "IG_PLAYER_INVITE", id = 880, dat = 567451, text = "Einladung" },
+    queue   = { kit = "PVP_THROUGH_QUEUE", id = 8459, dat = 568011, text = "Warteschlange" },
+    toast   = { kit = "UI_BNET_TOAST", id = 18019, dat = 567402, text = "Battle.net-Hinweis" },
 }
 FA.ORDER = { "raus", "achtung", "fehler", "trill", "hoch", "tief", "dreifach", "hupe", "sirene", "meme_raus", "meme_fahr", "meme_rose", "meme_hallo", "meme_alarm", "warn_low", "warn_mid", "warn_crit", "nebell", "pvpflag", "vo_illidan", "vo_illidan2", "vo_kj", "vo_algalon", "vo_wolf", "vo_loatheb", "vo_horseman", "vo_kazrogal", "vo_malande", "vo_milhouse", "vo_voidreaver", "vo_yogg", "raid", "boss", "ready", "alarm", "alarm2", "whisper", "invite", "queue", "toast" }
 
@@ -293,9 +306,122 @@ function FA.HasDebuff()
     return a ~= nil
 end
 
+--------------------------------------------------
+-- Weg 1: das Spiel spielt den Ton (1.1.49.0)
+--------------------------------------------------
+-- Angemeldet wird ausserhalb des Kampfes; in Bosskaempfen nimmt das Spiel
+-- nichts an, dann nach dem Kampf. Die Anmeldung gilt bis /reload.
+local registered, wanted = {}, false
+FA.sounds = { ok = 0, failed = 0 }
+
+-- Der Ton als Datei: AddAuraSound kennt keine SOUNDKIT-Nummern, darum steht
+-- bei den Toenen des Spiels die Datei dahinter dabei (`dat`, Tabelle
+-- SoundKitEntry des Clients).
+function FA.AuraFile()
+    FA.MergeCustom()
+    local s = FA.SOUNDS[K.Get(KEY, "fireSound")] or FA.SOUNDS.raus
+    return FA.FileOf(s) or s.dat
+end
+
+function FA.Restricted()
+    if _G.InCombatLockdown and K.Bool(_G.InCombatLockdown(), true) then return true end
+    local ra = _G.C_RestrictedActions
+    if ra and ra.IsAddOnRestrictionActive then
+        local ok, on = pcall(ra.IsAddOnRestrictionActive, 1)      -- 1 = Bosskampf
+        if ok and K.Bool(on, true) then return true end
+    end
+    return false
+end
+
+function FA.CanRegister()
+    local ua = _G.C_UnitAuras
+    return ua and type(ua.AddAuraSound) == "function" and type(ua.RemoveAuraSound) == "function" or false
+end
+
+local function State()
+    if not (FA.Active() and K.Get(KEY, "fireInCombat") and FA.Here()) then return "" end
+    return tostring(FA.AuraFile()) .. "/" .. FA.Gap()
+end
+
+-- Liefert true, wenn alles so angemeldet ist, wie es eingestellt ist.
+function FA.Register()
+    if not FA.CanRegister() then return false end
+    local state = State()
+    if wanted == state then return true end
+    if FA.Restricted() then return false end
+    local ua = _G.C_UnitAuras
+    for i = #registered, 1, -1 do
+        pcall(ua.RemoveAuraSound, registered[i])
+        registered[i] = nil
+    end
+    FA.sounds.ok, FA.sounds.failed = 0, 0
+    wanted = state
+    if state == "" then return true end
+    local file = FA.AuraFile()
+    for _, spell in ipairs(WeintCodex.GroundEffects or {}) do
+        local info = { unitToken = "player", spellID = spell, outputChannel = "master", throttleSeconds = FA.Gap() }
+        if type(file) == "number" then info.soundFileID = file else info.soundFileName = file end
+        local ok, id = pcall(ua.AddAuraSound, 0, info)            -- 0 = Effekt kommt neu dazu
+        if ok and type(id) ~= "nil" then
+            registered[#registered + 1] = id
+            FA.sounds.ok = FA.sounds.ok + 1
+        else
+            FA.sounds.failed = FA.sounds.failed + 1
+        end
+    end
+    return true
+end
+
+--------------------------------------------------
+-- Weg 2: Zaubertreffer im Takt (1.1.49.0)
+--------------------------------------------------
+FA.BEAT_MIN, FA.BEAT_MAX = 0.35, 1.35     -- Abstand zweier Treffer (s)
+FA.BEAT_SAME = 0.3                        -- so gleichmaessig (s)
+FA.BEAT_HITS = 3
+FA.FIRE = 4                               -- Schule Feuer (Bit)
+local beatAt, beatGap, beatHits = {}, {}, {}   -- je Schule
+
+local function InLiquid()
+    return K.Bool(_G.IsSwimming and _G.IsSwimming(), false) or K.Bool(_G.IsSubmerged and _G.IsSubmerged(), false)
+end
+
+function FA.Rhythm(action, school)
+    if not (FA.Active() and K.Get(KEY, "fireInCombat") and K.Get(KEY, "fireBeat")) then return false end
+    action, school = K.Plain(action), K.Plain(school)
+    -- Schule 1 ist koerperlich: Nahkampf trifft auch im Takt.
+    if action ~= "WOUND" or type(school) ~= "number" or school <= 1 or not FA.Here() then return false end
+    local now = Now()
+    local gap = now - (beatAt[school] or -math.huge)
+    if gap < 0.05 then return false end          -- zwei Ereignisse desselben Augenblicks
+    beatAt[school] = now
+    -- Feuerschaden beim Schwimmen ist Lava: da reicht der zweite Treffer.
+    if school == FA.FIRE and gap <= FA.OUT_WINDOW and InLiquid() then
+        stats.lava = (stats.lava or 0) + 1
+    elseif gap < FA.BEAT_MIN or gap > FA.BEAT_MAX then
+        beatHits[school], beatGap[school] = 1, nil
+        return false
+    else
+        local before = beatGap[school]
+        beatGap[school] = gap
+        if before and math.abs(before - gap) > FA.BEAT_SAME then
+            beatHits[school] = 2
+            return false
+        end
+        beatHits[school] = (beatHits[school] or 1) + 1
+        if beatHits[school] < FA.BEAT_HITS then return false end
+    end
+    if now - lastAlarm < FA.Gap() then return false end
+    lastAlarm = now
+    stats.beats = (stats.beats or 0) + 1
+    stats.alarms = stats.alarms + 1
+    FA.Play()
+    return true
+end
+
 -- Kampfbeginn: was vorher war, zaehlt nicht.
 function FA.Reset()
     last, lastAlarm = nil, -math.huge
+    _G.wipe(beatAt) _G.wipe(beatGap) _G.wipe(beatHits)
 end
 
 --------------------------------------------------
@@ -324,8 +450,14 @@ ev:SetScript("OnEvent", WeintCodex.Measured("Raus da", function(_, event)
         -- Noch ein Blick: der letzte Treffer vor dem Kampfende.
         FA.Check()
         ticker:Hide()
+        FA.Register()
+    else
+        -- Gebiet, Gruppe, Beschraenkungen: "Wo" gilt anders, oder es darf
+        -- jetzt angemeldet werden. Unveraendert kostet es nichts.
+        FA.Register()
     end
 end))
+FA.events = ev
 
 --------------------------------------------------
 -- Ausserhalb des Kampfes: Leben sinkt wiederholt
@@ -421,10 +553,10 @@ end
 -- heraus. UNIT_COMBAT meldet einen Treffer ("WOUND") ohne dass man eine
 -- Zahl vergleichen muss - die Art kommt offen oder verdeckt; verdeckt
 -- zaehlt als Treffer, offen nur "WOUND".
-function FA.OnUnitCombat(unit, action)
+function FA.OnUnitCombat(unit, action, school)
     if K.Plain(unit) ~= "player" then return false end
+    if _G.InCombatLockdown and K.Bool(_G.InCombatLockdown(), false) then return FA.Rhythm(action, school) end
     if not (FA.Active() and K.Get(KEY, "fireOutside")) then return false end
-    if _G.InCombatLockdown and K.Bool(_G.InCombatLockdown(), false) then return false end
     stats.wounds = (stats.wounds or 0) + 1
     local a = K.Plain(action)
     stats.lastAction = type(a) == "string" and a or (type(action) == "nil" and "keine" or "verdeckt")
@@ -436,7 +568,9 @@ function FA.OnUnitCombat(unit, action)
 end
 
 local cev = CreateFrame("Frame")
-cev:SetScript("OnEvent", WeintCodex.Measured("Raus da", function(_, _, unit, action) FA.OnUnitCombat(unit, action) end))
+cev:SetScript("OnEvent", WeintCodex.Measured("Raus da", function(_, _, unit, action, _, _, school)
+    FA.OnUnitCombat(unit, action, school)
+end))
 FA.combatEvents = cev
 
 local outTicker = CreateFrame("Frame")
@@ -450,15 +584,26 @@ outTicker:SetScript("OnUpdate", K.Measured("Raus da außerhalb", function(_, el)
 end))
 FA.outTicker = outTicker
 
+FA.PLACE_EVENTS = { "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE", "ADDON_RESTRICTION_STATE_CHANGED" }
+
 local function Apply()
     if FA.Active() and K.Get(KEY, "fireOutside") then
         outTicker:Show()
-        pcall(cev.RegisterEvent, cev, "UNIT_COMBAT")
     else
         outTicker:Hide()
-        pcall(cev.UnregisterEvent, cev, "UNIT_COMBAT")
         lastHealth = nil
     end
+    if FA.Active() then
+        if not (cev.RegisterUnitEvent and pcall(cev.RegisterUnitEvent, cev, "UNIT_COMBAT", "player")) then
+            pcall(cev.RegisterEvent, cev, "UNIT_COMBAT")
+        end
+    else
+        pcall(cev.UnregisterEvent, cev, "UNIT_COMBAT")
+    end
+    for _, e in ipairs(FA.PLACE_EVENTS) do
+        pcall(FA.Active() and ev.RegisterEvent or ev.UnregisterEvent, ev, e)
+    end
+    local done = FA.Register() or not FA.CanRegister()
     if FA.Active() then
         pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_DISABLED")
         pcall(ev.RegisterEvent, ev, "PLAYER_REGEN_ENABLED")
@@ -466,7 +611,8 @@ local function Apply()
         if inCombat then ticker:Show() end
     else
         pcall(ev.UnregisterEvent, ev, "PLAYER_REGEN_DISABLED")
-        pcall(ev.UnregisterEvent, ev, "PLAYER_REGEN_ENABLED")
+        -- Mitten im Kampf ausgeschaltet: abgemeldet wird danach.
+        pcall(done and ev.UnregisterEvent or ev.RegisterEvent, ev, "PLAYER_REGEN_ENABLED")
         ticker:Hide()
     end
 end
@@ -494,15 +640,19 @@ function FA.StatusLines()
             stats.lastAction or "?", stats.otherActions or 0,
             stats.minGap and stats.minGap < math.huge and string.format("%.1f s", stats.minGap) or "–", FA.OUT_WINDOW)
     end
+    out[#out + 1] = not FA.CanRegister() and "Bodeneffekte: Dieses Spiel spielt keine Töne zu Effekten ab."
+        or string.format("Bodeneffekte beim Spiel angemeldet: %d von %d%s", FA.sounds.ok, #(WeintCodex.GroundEffects or {}),
+            wanted ~= State() and " · Änderung folgt nach dem Kampf" or "")
+    out[#out + 1] = string.format("Zaubertreffer im Takt: Töne %d · davon Lava %d", stats.beats or 0, stats.lava or 0)
     if stats.secret > 0 and stats.plain == 0 then
-        out[#out + 1] = "Im Kampf nur geheime Summen – dann kann WeintCodex nicht warnen."
+        out[#out + 1] = "Vermeidbarer Schaden im Kampf nur verdeckt – dafür gibt es die beiden Wege darüber."
     end
     return out
 end
 
 local function Build(B)
     local off = function() return not K.Get(KEY, "fireAlarm") end
-    B:Section("Raus da!", "Ein Ton, sobald du in etwas stehst, das dir schadet und dem man ausweichen kann – nicht nur Feuer: alles am Boden (Gift, Leere, Eis, Blitze, Wirbel), Kegel und Wellen vor dem Gegner. Was vermeidbar ist, sagt das Spiel; ein Kampflog gibt es für Addons nicht.")
+    B:Section("Raus da!", "Ein Ton, sobald du in etwas stehst, das dir schadet: Feuer, Gift, Schatten, Eis, Lava.")
     local items = FA.Items(false)
     B:Row({ type = "toggle", label = "Warnton, wenn du in etwas stehst", key = "fireAlarm",
             description = "Höchstens einmal je Sekunde." },
@@ -514,12 +664,15 @@ local function Build(B)
                 { value = "instance", text = "Nur in Dungeons und Schlachtzügen" } } })
     B:Section("Wann")
     B:Row({ type = "toggle", label = "Im Kampf", key = "fireInCombat", disabled = off,
-            description = "Wenn das Spiel vermeidbaren Schaden zählt." },
+            description = "Sobald ein bekannter Bodeneffekt auf dir liegt: Blizzard, Feuerregen, Giftwolken, die Pfützen der Bosse." },
           { type = "toggle", label = "Auch außerhalb des Kampfes", key = "fireOutside", disabled = off,
             description = "Lagerfeuer, Lava und Ähnliches: Ton, wenn dein Leben zweimal kurz hintereinander sinkt. Ein einzelner Sturz zählt nicht." })
     B:Row({ type = "toggle", label = "Still bei Gift, Krankheit, Fluch", key = "fireNoDots", disabled = off,
-            description = "Außerhalb des Kampfes kein Ton, solange ein schädlicher Effekt auf dir liegt – aus einem Dot kannst du nicht herausgehen, ob du ihn entfernen kannst oder nicht." }, nil)
-    B:Note("Gibt das Spiel die Summe im Kampf nur verdeckt heraus, bleibt der Ton stumm – /wcui prüfen sagt dann „geheim“.")
+            description = "Außerhalb des Kampfes kein Ton, solange ein schädlicher Effekt auf dir liegt – aus einem Dot kannst du nicht herausgehen, ob du ihn entfernen kannst oder nicht." },
+          { type = "toggle", label = "Im Kampf auch bei Treffern im Sekundentakt", key = "fireBeat",
+            disabled = function() return off() or not K.Get(KEY, "fireInCombat") end,
+            description = "Für Feuer und Lava, die das Spiel nicht als Effekt führt: Ton ab dem dritten gleichmäßigen Zaubertreffer. Schlägt er bei dir falsch an, schalte das aus." })
+    B:Note("Was du hier änderst, gilt im Kampf erst nach dem Kampf. Einen einzelnen Kegel oder eine Welle kann WeintCodex nicht erkennen, nur Stellen, die dich weiter verletzen. Klappt etwas nicht, zeigt /wcui prüfen, woran es liegt.")
 end
 
 local mod = K.Module(KEY)

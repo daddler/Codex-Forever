@@ -599,6 +599,14 @@ local function ViewAccess(y)
             })
             -- 1.1.24.0: Hinweisfenster (modules/simprompt.lua)
             local SP = WeintCodex.SimPrompt
+            if SP then
+                y = Buttons(y, { {
+                    text = "Sim bereitlegen",
+                    tooltip = "Schreibt Ausrüstung, Talente und Taschen für die Companion. Auch auf der Seite"
+                        .. " „Charakter“ und mit /wc sim bereit",
+                    onClick = function() SP.Open() end,
+                } })
+            end
             if SP and SE.Enabled() == true then
                 y = Toggle(y, {
                     label = "Hinweis, wenn ein neuer Sim fällig ist",

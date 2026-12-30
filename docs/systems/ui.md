@@ -2553,7 +2553,25 @@ Möglichkeit, ihn zu entfernen): Unterpunkte `fireInCombat`, `fireWhere`
 (`all`/`group`/`instance`, `FA.Here`) und `fireNoDots` (an). Mit
 `fireNoDots` zählt `FA.Hit` nicht, solange `FA.HasDebuff()` einen
 schädlichen Effekt am Spieler meldet; `nil` (geheim, keine Schnittstelle)
-zählt wie bisher. Ob „entfernbar“ – das fragt niemand: aus einem Dot geht
+zählt wie bisher.
+
+**1.1.49.0 – im Kampf** (Spieler: „kommt meist immer noch kein Ton“). Die
+Summe des vermeidbaren Schadens ist im Kampf geheim, der alte Weg schwieg
+also fast immer (er bleibt, falls ein Client sie offen gibt). Neu:
+(1) `FA.Register` meldet jeden Zauber aus `data/groundeffects.lua` mit
+`C_UnitAuras.AddAuraSound(0, { unitToken, spellID, soundFileName|soundFileID,
+outputChannel, throttleSeconds })` an – den Ton spielt das Spiel, auch wo
+Addons Auren nicht lesen dürfen. Nur außerhalb des Kampfes und nicht im
+Bosskampf (`C_RestrictedActions.IsAddOnRestrictionActive(1)`), sonst danach;
+`State()` hält fest, was angemeldet ist (Ton, Abstand, „Wo“). SOUNDKIT-Töne
+brauchen ihre Datei (`dat`, Tabelle `SoundKitEntry`). Der Bestand ist
+**erzeugt** (`import_groundeffects.py`) nach Bauart: Fläche mit regelmäßigem
+Schaden (Effekt 27) oder Schaden ohne Ende auf ein fremdes Ziel – so baut
+Forever Pfützen. (2) `FA.Rhythm`: `UNIT_COMBAT` nennt im Kampf Art und Schule
+offen; drei gleichmäßige Zaubertreffer einer Schule im Abstand 0,35–1,35 s →
+Ton, Feuer beim Schwimmen (Lava) ab dem zweiten. **Ungemessen** im Spiel:
+ob alle Anmeldungen angenommen werden – `/wcui prüfen` nennt „n von m“.
+Ob „entfernbar“ – das fragt niemand: aus einem Dot geht
 man nicht heraus. `/wcui prüfen` zählt „wegen Effekt still“.
 
 ## Questhilfe auf der Karte *(6.30.0.0, `ui/questhelper.lua`, Seite „Questhilfe“)*
