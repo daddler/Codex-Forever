@@ -833,7 +833,8 @@ end)
 Check("Passende Fährte", function(add)
     local TF = WeintCodex.UITrackFit
     if not TF or not TF.IsHunter() then add(SC.OPEN, "Nur für Jäger.") return end
-    add(TF.stats.open > 0 and SC.OK or TF.stats.secret > 0 and SC.BAD or SC.OPEN,
+    -- 1.1.51.0: verschluesselt ist kein Fehler mehr - das Feld uebernimmt das Spiel.
+    add(TF.stats.failed > 0 and SC.BAD or TF.stats.open + TF.stats.secret > 0 and SC.OK or SC.OPEN,
         TF.stats.open + TF.stats.secret > 0 and "Art des Gegners abgefragt"
             or "Noch nichts gemessen – im Dungeon einen Gegner anvisieren")
     for _, line in ipairs(TF.StatusLines()) do add("", "   " .. line) end

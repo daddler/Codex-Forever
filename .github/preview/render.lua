@@ -257,7 +257,23 @@ function M:GetStatusBarTexture()
     t.SetVertexColor = function(o, r, g, b, a) vc(o, r, g, b, a) self._barc, self._bargrad = { r, g, b, a or 1 }, nil end
     t.SetGradient = function(o, dir, x, y) gr(o, dir, x, y) self._bargrad = o._grad end
     self._fillTex = t
+    if self._orient == "VERTICAL" then self:SetValue(self._value or 0) end
     return t
+end
+-- Senkrechte Balken: die Fuellung liegt wirklich so hoch wie der Stand - an
+-- ihrer Kante haengen Felder (ui/trackfit.lua).
+function M:SetOrientation(v) self._orient = v if rawget(self, "_fillTex") then self:SetValue(self._value or 0) end end
+local setValue = M.SetValue
+function M:SetValue(v)
+    if setValue then setValue(self, v) else self._value = v end
+    local t = self._orient == "VERTICAL" and rawget(self, "_fillTex")
+    if t then
+        local lo, hi = self._min or 0, self._max or 1
+        t:ClearAllPoints()
+        t:SetPoint("BOTTOMLEFT", self, "BOTTOMLEFT", 0, 0)
+        t:SetPoint("BOTTOMRIGHT", self, "BOTTOMRIGHT", 0, 0)
+        t:SetHeight(M.GetHeight(self) * math.max(0, math.min(1, (v - lo) / (hi - lo))))
+    end
 end
 
 local newTex, newFS = M.CreateTexture, M.CreateFontString

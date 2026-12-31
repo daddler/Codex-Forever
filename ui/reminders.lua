@@ -2669,6 +2669,8 @@ end
 
 function R.UpdateBanner()
     if not banner then return end
+    local TF = WeintCodex.UITrackFit
+    if TF then TF.sealed = nil end   -- R.Active setzt es neu
     local list = banner._unlock and { { text = "Kampfschrei fehlt" }, { text = "Waffe (Haupthand) ohne Verzauberung" } }
         or R.Active()
     local n = math.min(#list, MAX_LINES)
@@ -2688,8 +2690,11 @@ function R.UpdateBanner()
     end
     -- 6.39.0.0: Klick auf eine Erinnerung (ui/reminderpick.lua).
     if R.OnBanner then R.OnBanner(banner, list, n) end
+    local scale = math.max(0.5, math.min(2.5, (tonumber(Opt("bannerScale")) or 100) / 100))
+    -- 1.1.51.0: Faehrte bei verschluesselter Art - eigenes Feld, kein Zeilentext.
+    if TF then TF.Tile(banner, n, scale, Alpha()) end
     if n == 0 then banner:Hide() return end
-    banner:SetScale(math.max(0.5, math.min(2.5, (tonumber(Opt("bannerScale")) or 100) / 100)))
+    banner:SetScale(scale)
     banner:SetAlpha(banner._unlock and 1 or Alpha())
     banner:SetSize(math.max(200, widest + 46), n * 24 + 12)
     banner:Show()
@@ -3315,7 +3320,7 @@ K.Register({
             local TF = WeintCodex.UITrackFit
             B:Row(TF and TF.IsHunter()
                 and { type = "toggle", label = "Passende Fährte zum Gegner", key = "trackFit",
-                    description = "Mit dem Talent Verbessertes Fährtenlesen: Passt deine Fährte in Dungeon oder Schlachtzug nicht zum Gegner im Ziel, nennt die Erinnerung die richtige – anklicken stellt um. Im Kampf nur mit „Auch im Kampf“." }
+                    description = "Mit dem Talent Verbessertes Fährtenlesen: Passt deine Fährte in Dungeon oder Schlachtzug nicht zum Gegner im Ziel, nennt die Erinnerung die richtige, auch im Kampf. Nennt das Spiel die Art des Gegners nur verschlüsselt, zeigt es die Zeile selbst – anklicken geht dann nicht." }
                 or { type = "toggle", label = "Kein Gesundheits- oder Manastein", key = "remindStones",
                     description = "Für Hexenmeister und Magier, die ihn herstellen können. Nicht im Kampf." },
                   { type = "toggle", label = "Falsche Waffe in der Hand", key = "remindGear",

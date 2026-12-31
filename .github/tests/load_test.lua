@@ -1839,14 +1839,43 @@ do
         assert(TF.Hit() == nil, "nicht gelernte Faehrte genannt")
         kindName, kindID = "Untoter", 6
         fight = true
-        assert(TF.Hit() == nil, "im Kampf ohne Schalter erinnert")
-        opt.remindInCombat = true
-        assert(TF.Hit() and TF.stats.fightOpen >= 2, "im Kampf mit Schalter nicht erinnert")
+        assert(TF.Hit() and TF.stats.fightOpen >= 1, "im Kampf nicht erinnert")
         fight = false
+        -- 1.1.51.0: Art verschluesselt (in Instanzen) - das Spiel waehlt die
+        -- Zeile, WeintCodex reicht den Wert nur weiter.
+        do
+            local SECRET = setmetatable({}, { __eq = function() error("verglichen") end, __lt = function() error("verglichen") end,
+                __index = function() error("gelesen") end, __concat = function() error("verkettet") end })
+            sv.issecretvalue = G.issecretvalue
+            G.issecretvalue = function(v) return rawequal(v, SECRET) end
+            local bn = G.CreateFrame("Frame", nil, UIParent)
+            kindName, kindID = SECRET, SECRET
+            assert(TF.Hit() == nil and rawequal(TF.sealed, SECRET), "verschluesselte Art geraten")
+            assert(TF.Tile(bn, 0, 1, 1) == true, "Feld nicht gezeigt")
+            local tl = TF.TileFrame()
+            assert(tl:IsShown() and rawequal(tl.bar._value, SECRET), "Wert nicht weitergereicht")
+            assert(tl.bar._min == 0 and tl.bar._max == TF.KINDS and TF.KINDS > 14, "Leiste zu kurz")
+            assert(tl.cells[6].text:IsShown() and tl.cells[6].text:GetText() == "Passende Fährte: Untote aufspüren", "Feld Untote fehlt")
+            assert(not tl.cells[1].text:IsShown() and not tl.cells[1].edge:IsShown(), "laufende Faehrte genannt")
+            assert(not tl.cells[3].text:IsShown(), "nicht gelernte Faehrte genannt")
+            list[2].active, list[3].active = false, true
+            tl.stale = true TF.Tile(bn, 2, 1, 1)
+            assert(tl.cells[1].text:IsShown() and not tl.cells[6].text:IsShown(), "Wechsel nicht bemerkt")
+            list[2].active, list[3].active = true, false
+            local setv = tl.bar.SetValue
+            tl.bar.SetValue = function() error("gesperrt") end
+            assert(TF.Tile(bn, 0, 1, 1) == false and not tl:IsShown(), "Sperre: Feld bleibt stehen")
+            tl.bar.SetValue = setv
+            has = false TF.Forget() TF.Hit() assert(TF.sealed == nil and TF.Tile(bn, 0, 1, 1) == false, "ohne Talent gezeigt")
+            has = true TF.Forget()
+            assert(TF.StatusLines()[3]:find("alle Bedingungen", 1, true), "Pruefzeile")
+            G.issecretvalue = sv.issecretvalue
+            kindName, kindID = "Untoter", 6
+        end
         where = "none" assert(TF.Hit() == nil, "ausserhalb des Dungeons erinnert") where = "raid"
         class = "MAGE" assert(TF.Hit() == nil, "Magier erinnert") class = "HUNTER"
         has = false TF.Forget() assert(TF.Hit() == nil, "ohne Talent erinnert")
-        has = nil TF.Forget() assert(TF.Hit() == nil and TF.StatusLines()[1]:find("nicht abfragbar", 1, true), "Talent geraten")
+        has = nil TF.Forget() assert(TF.Hit() == nil and TF.StatusLines()[1]:find("nicht abfragbar", 1, true) and TF.StatusLines()[3]:find("kein Hinweis", 1, true), "Talent geraten")
         has = true TF.Forget() assert(TF.Hit(), "Talent neu gesetzt")
         opt.trackFit = false assert(TF.Hit() == nil, "ausgeschaltet erinnert")
         -- Klick: wirkt den Zauber, oeffnet keinen Ring.
@@ -1865,6 +1894,7 @@ do
     end)
     K.Get, R.HostileTarget, R.HasTrait, R.Fighting, K.InCombat = get, host, trait, fighting, inCombat
     for _, n in ipairs(names) do G[n] = sv[n] end
+    G.issecretvalue = sv.issecretvalue
     TF.Forget()
     Check(ok, "Passende Faehrte zum Gegner" .. (ok and "" or (": " .. tostring(err))))
 end

@@ -9,6 +9,14 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.51.0] – 2026-12-31
+### Behoben
+- Passende Fährte (`ui/trackfit.lua`): schwieg im Dungeon. `UnitCreatureType` ist auf Forever `SecretWhenUnitIdentityRestricted`, die Art des Gegners in Instanzen also nicht lesbar. `TF.Tile` reicht den verschlüsselten Wert jetzt an eine Leiste weiter, deren Füllkante die passende Zeile in ein Fenster schiebt; ohne Klick, weil das Addon die Zeile selbst nicht kennt. Im Spiel noch nicht gemessen
+- Der Hinweis hing am Schalter „Auch im Kampf“ (ab Werk aus) und verschwand mit dem Pull. Er gilt jetzt immer auch im Kampf
+
+### Geändert
+- `/wcui prüfen` → „Passende Fährte“ nennt die Bedingung, die gerade fehlt, die Zahl der gelernten Fährten und die laufende
+
 ## [1.1.50.0] – 2026-12-31
 ### Hinzugefügt
 - Sim-Anleitung: Schritt „Taschen vergleichen“ mit Bild (`media/simguide/taschen.blp`) und die Frage „In der Companion fehlen Teile aus meiner Bank“. `SG.EDITION` bleibt, die Anleitung geht dafür nicht noch einmal von selbst auf

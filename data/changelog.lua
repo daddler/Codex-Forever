@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.51.0",
+        date    = "31.12.2026",
+        notes   = {
+            "|cff7C6CFFJäger: Der Hinweis auf die passende Fährte soll jetzt auch im Dungeon erscheinen|r. Dort nennt das Spiel die Art des Gegners nur verschlüsselt, und der Hinweis schwieg. Jetzt wählt das Spiel die passende Zeile selbst aus – die Fährte stellst du dann von Hand um, anklicken geht dabei nicht.",
+            "|cff7C6CFFDer Hinweis kommt auch im Kampf|r, ohne dass „Auch im Kampf“ an sein muss. Kommt trotzdem keiner, nennt /wcui prüfen unter „Passende Fährte“ den Grund.",
+        },
+    },
+    {
         version = "1.1.50.0",
         date    = "31.12.2026",
         notes   = {
