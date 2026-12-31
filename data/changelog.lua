@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.49.1",
+        date    = "31.12.2026",
+        notes   = {
+            "|cff7C6CFFVon „Kompakt“ zurück auf „Groß“ geht wieder|r: War vorher die Raidplanung offen, brach das Umschalten mit einer Fehlermeldung ab, und das Fenster blieb halb umgebaut stehen.",
+        },
+    },
+    {
         version = "1.1.49.0",
         date    = "30.12.2026",
         notes   = {

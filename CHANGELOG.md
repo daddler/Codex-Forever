@@ -9,6 +9,13 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.49.1] – 2026-12-31
+### Behoben
+- `WeintCodex.ApplyCompactLayout` brach beim Wechsel von kompakt zu groß mit „Cannot anchor protected frames to regions“ ab, sobald die Raidplanung einmal offen war: ihr Knopf „Neu laden“ macht `TitleBarActions` geschützt, und der Bereich hing am Text der Fassung. Er hängt jetzt am Knopf „Kompakt“, die Breite wird gemessen
+
+### Geändert
+- Client-Attrappe: `SetPoint`/`SetAllPoints` brechen wie im Spiel ab, wenn ein geschützter Rahmen (auch nur über ein Kind) direkt oder über die Ankerkette an einem Text oder Bild hängt
+
 ## [1.1.49.0] – 2026-12-30
 ### Hinzugefügt
 - Sim-Anfrage: anlegbare Teile aus Taschen und Bank mit vollem Itemstring (`SavedData.sim[…].stock`, `SE.ScanStock`), Platz des Gegenstands (`loc`) und Beidhändigkeit – für den Vergleich ganzer Zusammenstellungen in der Companion ab 1.12.0

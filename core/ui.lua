@@ -3393,8 +3393,22 @@ WeintCodex.VersionLabel = versionLbl
 -- Aktionsbereich je Modul, links neben der Versionsmarke.
 local titleActions = CreateFrame("Frame", nil, titleBar)
 titleActions:SetHeight(TITLEBAR_H)
-titleActions:SetPoint("RIGHT", versionLbl, "LEFT", -12, 0)
 titleActions:SetWidth(1)
+-- 1.1.49.1 (Fehlerbericht: "Cannot anchor protected frames to regions" beim
+-- Wechsel von kompakt zu gross): in diesem Bereich steckt der geschuetzte Knopf
+-- "Neu laden" der Raidplanung - damit ist er selbst geschuetzt und darf nie an
+-- einem Text haengen. Er haengt am Knopf "Kompakt"; die Breite der Fassung
+-- daneben wird gemessen.
+local function PlaceTitleActions(on)
+    local gap = 8
+    if not on then
+        local w = tonumber(versionLbl:GetStringWidth()) or 0
+        gap = 8 + (w > 0 and math.ceil(w) or 90) + 12
+    end
+    titleActions:ClearAllPoints()
+    titleActions:SetPoint("RIGHT", compactBtn, "LEFT", -gap, 0)
+end
+PlaceTitleActions(false)
 WeintCodex.TitleBarActions = titleActions
 
 --------------------------------------------------
@@ -3762,12 +3776,7 @@ function WeintCodex.ApplyCompactLayout(on)
     -- Suche schmaler und links, damit sie nie unter die Knoepfe einer Seite rutscht.
     breadcrumb:SetShown(not on)
     versionLbl:SetShown(not on)
-    titleActions:ClearAllPoints()
-    if on then
-        titleActions:SetPoint("RIGHT", WeintCodex.CompactButton, "LEFT", -8, 0)
-    else
-        titleActions:SetPoint("RIGHT", versionLbl, "LEFT", -12, 0)
-    end
+    PlaceTitleActions(on)
     PlaceSearch(on)
     breadcrumb:ClearAllPoints()
     breadcrumb:SetPoint("LEFT", titleBar, "LEFT", (on and COMPACT_NAV_W or NAV_W) + 24, 0)

@@ -283,14 +283,62 @@ function Methods:Leave()
     if handler then handler(self) end
 end
 
-function Methods:SetPoint(...) end
-function Methods:ClearAllPoints() end
+-- GESCHUETZTE RAHMEN haengen nie an Texten oder Bildern (1.1.49.1): das Spiel
+-- bricht SetPoint dann mit "Cannot anchor protected frames to regions" ab -
+-- auch, wenn nur ein KIND geschuetzt ist (die Titelleiste, seit in ihr ein
+-- Knopf "Neu laden" steckt) oder der Text weiter hinten in der Kette der Anker
+-- steht. _secure zaehlt geschuetzte Rahmen in diesem Ast (er selbst mit),
+-- _rel sammelt, woran er haengt.
+local SECURE = { "SecureActionButton", "SecureUnitButton", "SecureHandler", "SecureFrameTemplate", "SecureGroupHeader" }
+local function IsSecureTemplate(t)
+    if type(t) ~= "string" then return false end
+    for _, w in ipairs(SECURE) do
+        if t:find("^" .. w) or t:find("[ ,]" .. w) then return true end
+    end
+    return false
+end
+local function CountSecure(from, n)
+    local f, guard = from, 0
+    while type(f) == "table" and n ~= 0 and guard < 60 do
+        rawset(f, "_secure", (rawget(f, "_secure") or 0) + n)
+        f, guard = rawget(f, "_parent"), guard + 1
+    end
+end
+local REGION = { Texture = true, FontString = true, MaskTexture = true }
+local function RegionInChain(rel, depth)
+    if type(rel) == "string" then rel = _G[rel] end
+    if type(rel) ~= "table" or depth > 30 then return false end
+    if REGION[rawget(rel, "_type")] then return true end
+    for _, r in ipairs(rawget(rel, "_rel") or {}) do
+        if RegionInChain(r, depth + 1) then return true end
+    end
+    return false
+end
+local function Anchor(self, rel)
+    if rel == nil or type(rel) == "number" then return end
+    if (rawget(self, "_secure") or 0) > 0 and RegionInChain(rel, 0) then
+        error("Action[SetPoint] failed because[Cannot anchor protected frames to regions]", 3)
+    end
+    local list = rawget(self, "_rel")
+    if not list then list = {} rawset(self, "_rel", list) end
+    for _, r in ipairs(list) do if r == rel then return end end
+    list[#list + 1] = rel
+end
+
+function Methods:SetPoint(_, rel) Anchor(self, rel) end
+function Methods:SetAllPoints(rel) rawset(self, "_rel", nil) Anchor(self, rel) end
+function Methods:ClearAllPoints() rawset(self, "_rel", nil) end
 
 -- GetParent muss ein ECHTES Objekt liefern: LibDBIcon liest
 -- `self:GetParent().dataObject`, und eine Noop-Funktion laesst sich
 -- nicht indizieren.
 function Methods:GetParent() return self._parent or _G.UIParent end
-function Methods:SetParent(parent) self._parent = parent end
+function Methods:SetParent(parent)
+    local n = rawget(self, "_secure") or 0
+    CountSecure(rawget(self, "_parent"), -n)
+    self._parent = parent
+    CountSecure(parent, n)
+end
 
 FrameMeta.__index = function(tbl, key)
 
@@ -340,6 +388,7 @@ function M.Install()
         local frame = NewObject(kind or "Frame", name)
         frame._parent = parent
         frame._template = template   -- welche Vorlage (Pruefung des Neuladeknopfs)
+        if IsSecureTemplate(template) then CountSecure(frame, 1) end
 
         -- UIPanelScrollFrameTemplate bringt eine Bildlaufleiste mit. Im
         -- modernen Client haengt sie als Feld am Rahmen, in Classic als

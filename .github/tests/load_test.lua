@@ -37765,6 +37765,25 @@ do
     Check(ok, "Fenster: letzte Rubrik, klein/gross" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.49.1: kompakt und gross, nachdem die Raidplanung offen war - ihr Knopf
+-- "Neu laden" macht die Titelzeile geschuetzt; sie darf an keinem Text haengen
+-- (die Attrappe bricht dann ab wie das Spiel).
+do
+    local ok, err = pcall(function()
+        local nav = WeintCodex.Navigation
+        local ta = WeintCodex.TitleBarActions
+        WeintCodex.MainFrame:Show()
+        nav.ShowPlanning("anmeldung")
+        assert((rawget(ta, "_secure") or 0) > 0, "Titelzeile ohne geschuetzten Knopf - Pruefung misst nichts")
+        assert(not pcall(ta.SetPoint, ta, "RIGHT", WeintCodex.VersionLabel, "LEFT", 0, 0), "Attrappe kennt die Regel nicht")
+        for _ = 1, 2 do WeintCodex.ToggleCompact() end
+        assert(not WeintCodex.IsCompact(), "nicht wieder gross")
+        WeintCodex.MainFrame:Hide()
+        WeintCodex.ResetToHome()
+    end)
+    Check(ok, "Fenster: kompakt/gross nach der Raidplanung" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.0.13.0: Planer auf Knopfdruck mit Ladebalken, Herstellzeit, Fahrplan.
 do
     local ok, err = pcall(function()
