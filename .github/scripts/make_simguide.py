@@ -35,7 +35,7 @@ W, H = 1024, 512
 SCENES = {
     "kreislauf": (True, True), "brauchst": (True, True), "bereitlegen": (True, True),
     "starten": (True, True), "ergebnis": (False, True), "gewichte": (False, True),
-    "tooltip": (True, True), "auktion": (True, True), "neu": (True, True),
+    "tooltip": (True, True), "taschen": (True, True), "auktion": (True, True), "neu": (True, True),
 }
 
 

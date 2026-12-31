@@ -9,6 +9,10 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.50.0] – 2026-12-31
+### Hinzugefügt
+- Sim-Anleitung: Schritt „Taschen vergleichen“ mit Bild (`media/simguide/taschen.blp`) und die Frage „In der Companion fehlen Teile aus meiner Bank“. `SG.EDITION` bleibt, die Anleitung geht dafür nicht noch einmal von selbst auf
+
 ## [1.1.49.1] – 2026-12-31
 ### Behoben
 - `WeintCodex.ApplyCompactLayout` brach beim Wechsel von kompakt zu groß mit „Cannot anchor protected frames to regions“ ab, sobald die Raidplanung einmal offen war: ihr Knopf „Neu laden“ macht `TitleBarActions` geschützt, und der Bereich hing am Text der Fassung. Er hängt jetzt am Knopf „Kompakt“, die Breite wird gemessen

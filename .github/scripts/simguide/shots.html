@@ -57,6 +57,7 @@ const G={
  game:'<path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.500-1 8-4 8-9V6z"/><path d="M12 8v8M8.500 12h7"/>',
  pc:'<rect x="3" y="4" width="18" height="12" rx="1.500"/><path d="M9 20h6M12 16v4"/>',
  star:'<path d="m12 3 2.700 5.800 6.300.700-4.700 4.300 1.300 6.200-5.600-3.200L6.400 20l1.300-6.200L3 9.500l6.300-.700z"/>',
+ bank:'<rect x="3.500" y="9" width="17" height="11" rx="1"/><path d="M3.500 9c0-3 2-5 4-5h9c2 0 4 2 4 5M3.500 13h17M12 11.500v3"/>',
  clock:'<circle cx="12" cy="12" r="8.500"/><path d="M12 7v5l3.500 2"/>', tal:'<path d="M12 20v-7M12 13 6 8M12 13l6-5"/><circle cx="6" cy="6" r="2.500"/><circle cx="18" cy="6" r="2.500"/><circle cx="12" cy="13" r="2.200"/>' };
 const g=(k,x,y,s,c="#8B7BFF",w=1.7)=>`<svg style="left:${x}px;top:${y}px" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${G[k]}</svg>`;
 const icon=(k,x,y,s,q)=>box("",x,y,s,s,g(k,s*.14,s*.14,s*.72,"#dfe3ee",1.5),`background:linear-gradient(140deg,#3a4152,#1b1e27);border:2px solid ${q};border-radius:5px;`);
@@ -104,7 +105,7 @@ S.starten=()=>box("app",44,34,936,444,appbar(936,"WeintCompanion · Sim")
 S.ergebnis=()=>box("app",44,34,936,444,appbar(936,"WeintCompanion · Sim")
  +box("card",28,54,880,112,box("",20,20,72,72,g("game",12,12,48,"#a9d271"),"border-radius:12px;background:#1f2a18;border:1px solid #42552f")+T(112,22,27,"Dein Charakter","color:var(--tb)","serif")+T(112,62,17,"Gerechnet heute 20:15 · steht im Spiel","color:var(--green)")
    +T(520,16,13,"Schaden pro Sekunde","","eb")+T(520,34,44,"627,6","color:var(--tb)","sans")+T(728,16,12,"Zum Lauf davor","","eb")+T(728,40,27,"+21,3","color:var(--green)","sans"),"background:linear-gradient(90deg,#232b1a,#17171d 60%);border-color:#42552f")
- +box("card",28,184,880,46,["Charakter","Fähigkeiten","Ablauf","Gewichte","Verzauberungen","Talente","Verlauf","Details"].map((t,i)=>T([24,138,266,350,458,618,712,802][i],12,16,t,i?"color:var(--tm)":"color:var(--acc)","sans")).join("")+box("",12,5,106,36,"","border:1px solid var(--acc);border-radius:8px"))
+ +box("card",28,184,880,46,["Charakter","Fähigkeiten","Ablauf","Gewichte","Taschen","Verzauberungen","Talente","Verlauf","Details"].map((t,i)=>T([24,125,237,311,403,489,630,714,798][i],12,16,t,i?"color:var(--tm)":"color:var(--acc)","sans")).join("")+box("",12,5,98,36,"","border:1px solid var(--acc);border-radius:8px"))
  +[["helm","Kopf","Jagdhelm","25,8",.42,BLUE],["ring","Finger","Siegelring","14,2",.24,GREEN],["sword","Waffenhand","Langklinge","73,6",.92,BLUE],["boot","Füße","Reitstiefel","22,3",.36,BLUE]].map((r,i)=>box("card",28+(i%2)*446,248+(i>>1)*82,434,72,icon(r[0],12,10,50,r[5])+T(76,8,14,r[1],"color:var(--td)")+T(76,32,20,r[2],`color:${r[5]}`,"sans")+T(330,8,21,r[3],"color:var(--tb);width:86px;text-align:right","mono")+box("",330,46,88,8,box("",0,0,88*r[4],8,"",`border-radius:4px;background:${r[5]}`),"border-radius:4px;background:#08080a"))).join(""))
  +N(526,66,1)+N(26,222,2)+N(26,299,3);
 
@@ -124,6 +125,24 @@ S.tooltip=()=>{ const tt=(x,y,w,h,ic,name,q,lines)=>box("game",x,y,w,h,icon(ic,1
  +tt(600,36,380,130,"helm","Lederkappe",GREEN,[["kein messbarer Unterschied (statt Kopf)","var(--tm)",86,17]])
  +tt(600,190,380,130,"helm","Eisenhaube",GREEN,[["Schlechter als Alter Helm (Kopf): Wert −9,2 (±0,8)","var(--red)",88,15,"sans"]])
  +box("card",600,344,380,130,["var(--green)","var(--tm)","var(--red)"].map((c,i)=>box("",22,24+i*33,16,16,"",`border-radius:50%;background:${c}`)+T(52,18+i*33,18,["Grün: anlegen lohnt sich","Grau: es ist egal","Rot: behalte das alte Teil"][i])).join("")); };
+
+// Taschen vergleichen (gui/widgets/gear_view.py: "Auswahl simmen", "Deine beste Ausrüstung", "Rangliste je Platz")
+S.taschen=()=>{ const tile=(y,ic,name,sub,q,on)=>box("",20,y,306,52,icon(ic,8,7,36,q)+T(56,5,17,name,`color:${q}`,"sans")+T(56,27,14,sub,"color:var(--tm)")
+   +(on?box("",270,15,22,22,g("check",3,3,16,"#14121C",3),"border-radius:50%;background:var(--acc)"):""),`border-radius:9px;background:${on?"#26224a":"#1b1b22"};border:1px solid ${on?"#8B7BFF":"var(--line)"}`);
+ const row=(y,a,b,c,ok)=>T(0,y,16,a,"color:var(--td)")+T(68,y,16,b,`color:${ok?"var(--tb)":"var(--tm)"}`)+T(232,y,16,c,"color:var(--green);width:66px;text-align:right","sans");
+ return box("game",26,92,232,330,T(0,22,14,"Im Spiel","width:230px;text-align:center","eb")+box("",65,54,100,100,g("bank",20,20,60),"border-radius:50%;background:#1d1b2b;border:2px solid #5D4FE0")
+   +T(0,170,23,"Bank öffnen","width:230px;text-align:center;color:var(--tb)","sans")+T(0,202,16,"und danach","width:230px;text-align:center;color:var(--tm)")
+   +box("btn",22,240,186,46,"Sim bereitlegen","font-size:18px"))
+ +box("app",290,34,708,444,appbar(708,"WeintCompanion · Sim · Taschen")
+   +T(20,48,13,"Was liegt in deinen Taschen?","","eb")
+   +tile(74,"helm","Alter Helm","angelegt","#A0A0AC")+tile(134,"helm","Neuer Helm","Taschen",BLUE,1)+tile(194,"ring","Siegelring","Bank",BLUE,1)+tile(254,"boot","Reitstiefel","Taschen",GREEN,1)+tile(314,"glove","Lederhandschuhe","Taschen",GREEN)
+   +box("btn",150,380,176,46,"Auswahl simmen","font-size:18px;border-radius:8px")
+   +box("card",346,48,342,378,T(20,16,13,"Deine beste Ausrüstung","","eb")+T(20,38,30,"+3,4 % Schaden","color:var(--tb)","serif")
+     +[["helm","Kopf","Neuer Helm"],["ring","Finger · Bank","Siegelring"]].map((r,i)=>box("",20,90+i*62,300,54,icon(r[0],8,8,36,BLUE)+T(56,5,14,r[1],"color:var(--tm)")+T(56,25,18,r[2],`color:${BLUE}`,"sans"),"border-radius:9px;background:#1b1b22;border:1px solid var(--line)")).join("")
+     +T(20,230,13,"Rangliste je Platz","","eb")
+     +box("",20,258,300,108,row(0,"Kopf","Neuer Helm","+2,1 %",1)+row(34,"Ringe","Siegelring","+1,2 %",1)+row(68,"Füße","nichts Besseres",""))))
+ +arrow(262,257,288,257,275,257)+cursor(606,444)
+ +N(232,76,1)+N(600,146,2)+N(402,418,3)+N(970,86,4); };
 
 // 8 · Auktionshaus
 S.auktion=()=>box("game",44,30,936,452,box("",0,0,934,44,T(20,9,19,"Auktionshaus","color:var(--gold)","sans"),"background:#0e0e12;border-bottom:1px solid var(--line)")

@@ -39359,6 +39359,9 @@ do
             SG.Open(s.key)
             assert(SG.IsShown() and SG.Current() == s.key and #SG.Lines() >= #s.rows, s.key .. " nicht gezeichnet")
         end
+        -- 1.1.50.0: der Vergleich der Taschen steht drin, samt Bank zuerst.
+        assert(SG.Open("taschen") ~= false and SG.Current() == "taschen", "Taschen fehlen in der Anleitung")
+        assert(SG.Lines()[1]:find("Bank", 1, true) and SG.EDITION == 2, "Bank nicht zuerst oder Anleitung kaeme noch einmal")
         SG.Hide()
 
         -- Unter 60 oder Stufe unbekannt: nichts von selbst; unbekannt ist nicht "fehlt".

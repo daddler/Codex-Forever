@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.50.0",
+        date    = "31.12.2026",
+        notes   = {
+            "|cff7C6CFFDie Sim-Anleitung erklärt jetzt auch den Vergleich deiner Taschen|r: ein eigener Schritt mit Bild, vom Öffnen der Bank bis zur besten Ausrüstung. Du findest ihn mit /wc sim hilfe unter „Taschen vergleichen“.",
+        },
+    },
+    {
         version = "1.1.49.1",
         date    = "31.12.2026",
         notes   = {

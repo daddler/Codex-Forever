@@ -101,6 +101,15 @@ SG.STEPS = {
         { 2, "Warum: Diese Werte sprechen dafür, diese dagegen, und diese zählen nicht." },
         { 3, A("„Im Sim gemessen“") .. " ist am genauesten: Das Teil wurde mit Effekten und Setboni durchgerechnet. Das gibt es für Schaden, nicht für Tanks und Heiler." },
       } },
+    -- 1.1.50.0 (Nachfrage: "ist das neue Feature auch schon in der Erklärung drin?")
+    { key = "taschen", nav = "Taschen vergleichen", shot = "taschen",
+      title = "Welche Teile aus deinen Taschen sind die besten?",
+      rows = {
+        { 1, "Öffne einmal deine Bank und leg danach den Sim bereit. Sonst fehlen die Teile von dort." },
+        { 2, "In der Companion auf der Seite „Sim“ den Reiter " .. A("Taschen") .. " wählen und anklicken, was du vergleichen willst." },
+        { 3, A("„Auswahl simmen“") .. " rechnet jede Kombination mit dem, was du trägst, samt Effekten und Setboni." },
+        { 4, "Oben steht deine beste Ausrüstung, darunter das beste Teil für jeden Platz." },
+      } },
     { key = "auktion", nav = "Auktionshaus", shot = "auktion",
       title = "Bessere Teile im Auktionshaus finden",
       rows = {
@@ -121,6 +130,7 @@ SG.STEPS = {
       rows = {
         { q = "Mein Charakter fehlt in der Companion.", "Ist die Sim-Anfrage für ihn eingeschaltet? Danach einmal /reload." },
         { q = "Mein neues Teil fehlt in der Companion.", "Das Spiel speichert nur beim Neuladen und Ausloggen. Also /reload, dann zehn Sekunden warten." },
+        { q = "In der Companion fehlen Teile aus meiner Bank.", "Öffne die Bank einmal mit diesem Charakter und leg den Sim neu bereit. Nur solange sie offen ist, sieht WeintCodex hinein." },
         { q = "Im Tooltip steht nichts vom Sim.", "Nach dem Rechnen einmal /reload. Verglichen wird nur, was deine Klasse trägt und was wowsims kennt." },
         { q = "Da steht „veraltet“.", "Du trägst anderes als beim letzten Sim. Die Vergleiche bleiben ein Anhalt, ein neuer Sim macht sie wieder genau." },
         { q = "Was heißt „kein messbarer Unterschied“?", "Die beiden Teile liegen so nah beieinander, dass der Zufall größer ist. Nimm, was dir lieber ist." },
@@ -215,7 +225,7 @@ function SG.Action(step)
         elseif SE.Enabled() ~= true then
             return "Für diesen Charakter einschalten", function() SE.SetEnabled(true) SG.Render() end
         end
-    elseif step.key == "bereitlegen" and SE.Enabled() == true then
+    elseif (step.key == "bereitlegen" or step.key == "taschen") and SE.Enabled() == true then
         return "Jetzt bereitlegen", function()
             SG.Hide()
             SP.Open()
