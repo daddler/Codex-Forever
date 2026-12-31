@@ -34998,7 +34998,7 @@ do
         G.C_QuestLog = { GetLogIndexForQuestID = function(id) return log[id] end }
         -- Abgeben: erst beim zweiten Fragen moeglich
         local done, can = 0, false
-        G.CompleteQuest = function() done = done + 1 end
+        G.CompleteQuest = function() done = done + 1 page = "complete" end
         G.IsQuestCompletable = function() return can end
         page = "progress"
         assert(not EV.OnQuestProgress() and done == 0, "nicht abgebbar und doch abgegeben")
@@ -35095,6 +35095,156 @@ do
         end
     end)
     Check(ok, "Bequem: Quests, Einladen, Duelle, Entzaubern, Flugkarte; Dungeon-Schluessel" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.52.0: Quests automatisch - ein ganzes Gespraech ueber die Ereignisse, mit
+-- einem gespielten Questgeber (Fenster des Spiels und Codex-Stil).
+do
+    local G = _G
+    local EV, DL = WeintCodex.UIEveryday, WeintCodex.UIDialogue
+    local names = { "AcceptQuest", "GetNumQuestChoices", "GetQuestReward", "C_Timer", "QuestFrame", "QuestFrameDetailPanel",
+                    "QuestFrameProgressPanel", "QuestFrameRewardPanel", "CloseQuest", "GetQuestID", "C_QuestLog", "IsQuestCompletable",
+                    "CompleteQuest", "QuestGetAutoAccept", "C_GossipInfo", "GetTime", "UnitGUID", "IsShiftKeyDown", "QuestFlagsPVP",
+                    "GetQuestMoneyToGet", "ShowQuestOffer", "RemoveAutoQuestPopUp", "UnitName" }
+    local sv = {}
+    for _, n in ipairs(names) do sv[n] = G[n] end
+    local oState, oActive = DL.state, DL.Active
+    local ok, err = pcall(function()
+        local now, queue = 5000, {}
+        G.GetTime = function() return now end
+        G.C_Timer = { After = function(t, fn) queue[#queue + 1] = { now + t, fn } end }
+        -- Zeit laufen lassen, Zeitgeber in ihrer Reihenfolge.
+        local function Pass(sec)
+            local stop = now + sec
+            for _ = 1, 200 do
+                local best
+                for i, q in ipairs(queue) do if q[1] <= stop and (not best or q[1] < queue[best][1]) then best = i end end
+                if not best then break end
+                local q = table.remove(queue, best)
+                now = math.max(now, q[1]) q[2]()
+            end
+            now = stop
+        end
+        local handler = EV.events:GetScript("OnEvent")
+        local codex, page, qid = false, nil, 0
+        -- Reihenfolge wie im Spiel: das Fenster des Spiels hoert VOR WeintCodex,
+        -- das im Codex-Stil danach.
+        local function Fire(event, kind, ...)
+            if kind and not codex then page = kind end
+            handler(EV.events, event, ...)
+            if kind and codex then DL.state = kind end
+        end
+        -- Antwort des Servers: spaeter, nie mitten in der Anfrage.
+        local function Soon(fn) G.C_Timer.After(0.05, fn) end
+        local function Page() if codex then return DL.state end return page end
+        local function Shut() if codex then DL.state = nil else page = nil end end
+        local function Panel(k) return { IsShown = function() return not codex and page == k end } end
+        G.QuestFrame = { IsShown = function() return not codex and page ~= nil and page ~= "gossip" end }
+        G.QuestFrameDetailPanel, G.QuestFrameProgressPanel, G.QuestFrameRewardPanel = Panel("detail"), Panel("progress"), Panel("complete")
+        DL.Active = function() return codex end
+        local shift, guid = false, "npc-1"
+        G.IsShiftKeyDown = function() return shift end
+        G.UnitGUID = function() return guid end
+        G.QuestGetAutoAccept, G.QuestFlagsPVP, G.GetQuestMoneyToGet = nil, nil, nil
+        local log, npc, taken, given = {}, nil, {}, {}
+        G.C_QuestLog = { GetLogIndexForQuestID = function(id) return log[id] and 1 or nil end,
+            ReadyForTurnIn = function(id) return log[id] == "done" end }
+        G.GetQuestID = function() return qid end
+        local function Gossip() if #npc.new + #npc.act > 0 then Fire("GOSSIP_SHOW", "gossip") end end
+        G.C_GossipInfo = {
+            GetActiveQuests = function() return npc.act end, GetAvailableQuests = function() return npc.new end, GetOptions = function() return {} end,
+            SelectAvailableQuest = function(id) taken[#taken + 1] = id
+                Soon(function() qid = id Fire(npc.rep == id and "QUEST_PROGRESS" or "QUEST_DETAIL", npc.rep == id and "progress" or "detail") end) end,
+            SelectActiveQuest = function(id) Soon(function() qid = id Fire("QUEST_PROGRESS", "progress") end) end }
+        local slow = 0
+        G.AcceptQuest = function()
+            if slow > 0 then slow = slow - 1 return end
+            for i, q in ipairs(npc.new) do if q.questID == qid then table.remove(npc.new, i) break end end
+            log[qid] = "open"
+        end
+        G.CloseQuest = function() Shut() handler(EV.events, "QUEST_FINISHED") if npc.reopen then Soon(Gossip) end end
+        G.IsQuestCompletable = function() return log[qid] == "done" end
+        G.CompleteQuest = function() Soon(function() Fire("QUEST_COMPLETE", "complete") end) end
+        local choices = 0
+        G.GetNumQuestChoices = function() return choices end
+        local rslow = 0
+        G.GetQuestReward = function()
+            if rslow > 0 then rslow = rslow - 1 return end
+            given[#given + 1] = qid log[qid] = nil
+            for i, q in ipairs(npc.act) do if q.questID == qid then table.remove(npc.act, i) break end end
+            Soon(function() Shut() handler(EV.events, "QUEST_FINISHED") Gossip() end)
+        end
+        local function New(reopen) now = now + 100 queue = {} taken, given = {}, {} log = {} Shut() EV.talk.kind = nil EV.talk.closedAt = nil
+            EV.talk.skip = {} npc = { new = {}, act = {}, reopen = reopen } end
+        local function Q(id, done, rep) return { questID = id, title = "Q" .. id, isComplete = done, repeatable = rep } end
+        K.Set("comfort", "questAccept", true) K.Set("comfort", "questTurnIn", true)
+        for _, mode in ipairs({ false, true }) do
+            codex = mode
+            local tag = mode and "Codex-Stil: " or "Spiel: "
+            -- zwei abgeben, zwei annehmen, ohne einen Klick
+            New(true)
+            npc.act = { Q(1, true), Q(2, true), Q(3, false) } npc.new = { Q(4), Q(5) }
+            log = { [1] = "done", [2] = "done", [3] = "open" }
+            Gossip() Pass(20)
+            assert(#given == 2 and log[4] and log[5] and log[3] == "open", tag .. "Kette reisst: " .. #given .. "/" .. tostring(log[4]) .. "/" .. tostring(log[5]))
+            -- wiederholbare Spende zuerst: uebersprungen, die andere kommt dran
+            New(true)
+            npc.new = { Q(10, nil, true), Q(11) } npc.rep = 10
+            Gossip() Pass(20)
+            assert(log[11] and taken[1] == 11 and #taken == 1, tag .. "Spende versperrt die Quest")
+            -- Umschalt nur beim Ansprechen: das ganze Gespraech haelt
+            New(true)
+            npc.new = { Q(20) } shift = true Gossip() shift = false
+            handler(EV.events, "QUEST_LOG_UPDATE") Pass(5)
+            assert(#taken == 0, tag .. "Umschalt vergessen")
+            G.C_GossipInfo.SelectAvailableQuest(20) Pass(5)
+            assert(not log[20], tag .. "trotz Umschalt angenommen")
+            -- danach neu angesprochen: wieder automatisch
+            Shut() handler(EV.events, "QUEST_FINISHED") Pass(3) Gossip() Pass(5)
+            assert(log[20], tag .. "nach Umschalt bleibt es aus")
+            -- Liste beim Oeffnen noch nicht fertig: QUEST_LOG_UPDATE
+            New(true)
+            npc.act = { Q(30, false) } log = { [30] = "open" }
+            Gossip() Pass(2) assert(#given == 0) log[30] = "done"
+            handler(EV.events, "QUEST_LOG_UPDATE") Pass(5)
+            assert(#given == 1, tag .. "Nachzuegler nicht abgegeben")
+            -- abgelehnt: das Gespraech oeffnet sie nicht noch einmal
+            New(true)
+            npc.new = { Q(40) } slow = 99
+            Gossip() Pass(5)
+            assert(#taken == 1 and not log[40] and Page() == "detail", tag .. "haengende Quest: " .. #taken)
+            Shut() handler(EV.events, "QUEST_FINISHED") Gossip() Pass(5)
+            assert(#taken == 1, tag .. "abgelehnte Quest wieder geoeffnet")
+            slow = 0
+            -- Belohnung beim ersten Mal nicht uebernommen
+            New(false)
+            npc.act = { Q(50, true) } log = { [50] = "done" } rslow = 1
+            Gossip() Pass(10)
+            assert(#given == 1, tag .. "Belohnung nicht nachgefasst")
+            -- mehrere Belohnungen, Gold, PvP: bleibt beim Spieler
+            New(false) npc.act = { Q(60, true) } log = { [60] = "done" } choices = 2
+            Gossip() Pass(10) assert(#given == 0 and Page() == "complete", tag .. "Belohnung gewaehlt") choices = 0
+            New(false) npc.act = { Q(61, true) } log = { [61] = "done" } G.GetQuestMoneyToGet = function() return 500 end
+            Gossip() Pass(10) assert(#given == 0, tag .. "Gold ausgegeben") G.GetQuestMoneyToGet = nil
+            New(false) npc.new = { Q(62) } G.QuestFlagsPVP = function() return true end
+            Gossip() Pass(10) assert(not log[62] and EV.QuestLines()[3]:find("PvP", 1, true), tag .. "PvP angenommen") G.QuestFlagsPVP = nil
+        end
+        -- Quest aus einem Gegenstand: das Spiel schliesst das Angebot sofort
+        codex, DL.state = false, nil New(false)
+        local shown = 0
+        G.ShowQuestOffer = function(id) shown = shown + 1 Soon(function() qid = id Fire("QUEST_DETAIL", "detail") end) end
+        qid = 70 handler(EV.events, "QUEST_DETAIL", 12345) Pass(5)
+        assert(shown == 1 and log[70], "Quest aus Gegenstand nicht angenommen")
+        -- ausgeschaltet geschieht nichts
+        K.Set("comfort", "questAccept", false) K.Set("comfort", "questTurnIn", false)
+        New(true) npc.new = { Q(80) } Gossip() Pass(5)
+        assert(#taken == 0, "ausgeschaltet gehandelt")
+    end)
+    K.Set("comfort", "questAccept", false) K.Set("comfort", "questTurnIn", false)
+    for _, n in ipairs(names) do G[n] = sv[n] end
+    DL.state, DL.Active = oState, oActive
+    EV.talk.kind, EV.talk.hold = nil, false
+    Check(ok, "Quests automatisch: ganzes Gespraech" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.0.8.13: Ausgabe der Befehle im Fenster (Wunsch: "alle Befehle, die

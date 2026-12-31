@@ -22,6 +22,16 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.52.0",
+        date    = "31.12.2026",
+        notes   = {
+            "|cff7C6CFFQuests automatisch annehmen klappt jetzt auch mit Gesprächen im Codex-Stil|r. Dort wurde aus einem Gespräch heraus oft gar nicht angenommen.",
+            "|cff7C6CFFDie Automatik bleibt nicht mehr hängen|r: Eine Quest, die sich nicht abgeben lässt oder die du ablehnst, versperrt nicht länger die übrigen. Nimmt das Spiel eine Belohnung nicht gleich an oder kommt die Questliste zu spät, wird noch einmal nachgefasst.",
+            "|cff7C6CFFManches bleibt jetzt bewusst dir überlassen|r: wiederholbare Spenden, Quests, deren Abgabe Gold kostet, und solche, die dich für PvP markieren. Umschalt beim Ansprechen hält das ganze Gespräch an, nicht nur den Moment.",
+            "|cff7C6CFFQuests aus Gegenständen|r werden ebenfalls angenommen, statt nur als Hinweis in der Questliste zu landen.",
+        },
+    },
+    {
         version = "1.1.51.0",
         date    = "31.12.2026",
         notes   = {

@@ -9,6 +9,19 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.52.0] – 2026-12-31
+### Behoben
+- Quests automatisch (`ui/everyday.lua`): mit Gesprächen im Codex-Stil kam es aus einem Gespräch heraus nie zur Annahme – das Ereignis erreicht `EV` vor `DL`, und `TryAccept` fragte schon beim ersten Versuch nach der Seite
+- Eine nicht abgebbare, wiederholbare oder abgelehnte Quest wurde bei jedem Gespräch wieder als erste geöffnet und versperrte die übrigen. `EV.talk` merkt sich je Gespräch, was dran war
+- Gespräch und Begrüßungsfenster werden bei `QUEST_LOG_UPDATE` und kurz nach dem Öffnen noch einmal gelesen; „fertig“ gilt auch, wenn nur das Questlog es sagt (`ReadyForTurnIn`)
+- `CompleteQuest` und `GetQuestReward` werden wiederholt, wenn die Seite stehen bleibt
+- Quests aus Gegenständen: das Angebot wird über `ShowQuestOffer` geöffnet. Im Spiel noch nicht gemessen
+- Umschalt beim Ansprechen gilt für das ganze Gespräch
+
+### Geändert
+- Nie von selbst: wiederholbare Quests ohne Frist, Abgaben, die Gold kosten, und Quests, die für PvP markieren
+- `/wcui prüfen` → „Quests automatisch“ zählt und nennt, warum zuletzt nichts geschah
+
 ## [1.1.51.0] – 2026-12-31
 ### Behoben
 - Passende Fährte (`ui/trackfit.lua`): schwieg im Dungeon. `UnitCreatureType` ist auf Forever `SecretWhenUnitIdentityRestricted`, die Art des Gegners in Instanzen also nicht lesbar. `TF.Tile` reicht den verschlüsselten Wert jetzt an eine Leiste weiter, deren Füllkante die passende Zeile in ein Fenster schiebt; ohne Klick, weil das Addon die Zeile selbst nicht kennt. Im Spiel noch nicht gemessen

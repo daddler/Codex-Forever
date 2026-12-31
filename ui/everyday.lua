@@ -61,7 +61,10 @@ EV.Opt = Opt
 --------------------------------------------------
 -- Quests annehmen und abgeben
 --------------------------------------------------
-EV.quest = { accepted = 0, turned = 0, left = 0, stuck = 0, closed = 0 }
+EV.quest = { accepted = 0, turned = 0, left = 0, stuck = 0, closed = 0, picked = 0 }
+-- Warum zuletzt nichts geschah - fuer /wcui prüfen.
+local function Note(text) EV.quest.why = text end
+local function Now() return P(_G.GetTime and _G.GetTime()) or 0 end
 
 -- 1.0.8.8 (Rueckmeldung: "manchmal hakt die automatische Questannahme,
 -- dann geht es nicht weiter"). Bis 1.0.8.7 rief WeintCodex AcceptQuest
@@ -114,10 +117,103 @@ function EV.QuestPage(kind)
 end
 EV.InLog, EV.QuestID = InLog, QuestID
 
-function EV.OnQuestDetail()
-    if not Opt("questAccept") or Shift() then return false end
+-- EIN GESPRAECH (1.1.52.0, Rueckmeldung: "geht manchmal nicht richtig").
+-- Bis 1.1.51.0 entschied jedes Ereignis fuer sich. Dadurch
+--   * oeffnete eine Quest, die sich nicht nehmen oder abgeben liess (eine
+--     wiederholbare Spende, eine abgelehnte), bei jedem Ansprechen als erste
+--     wieder und versperrte die anderen;
+--   * blieb das Gespraech stehen, wenn die Liste beim Oeffnen noch nicht
+--     stimmte - das Spiel meldet Nachzuegler nur mit QUEST_LOG_UPDATE;
+--   * hielt Umschalt nur an, solange es gerade gedrueckt war.
+-- Jetzt merkt sich EV.talk, was in diesem Gespraech schon dran war. Es endet,
+-- wenn EV.GAP Sekunden nichts vom Questgeber offen ist.
+EV.GAP, EV.PICKS, EV.SKIP = 1.5, 2, 20
+local talk = { tried = {}, skip = {}, seq = 0, hold = false }
+EV.talk = talk
+
+local function NpcGUID()
+    if not _G.UnitGUID then return nil end
+    local ok, g = pcall(_G.UnitGUID, "npc")
+    g = ok and P(g) or nil
+    return type(g) == "string" and g or nil
+end
+local function Held()
+    if Shift() then talk.hold = true end
+    if talk.hold then Note("Umschalt gehalten") end
+    return talk.hold
+end
+
+-- Bei jedem Fenster des Questgebers, vor der Handlung.
+function EV.Talk(kind)
+    local now, guid = Now(), NpcGUID()
+    local fresh = not talk.kind and (not talk.closedAt or now - talk.closedAt > EV.GAP)
+    if fresh or (guid and talk.guid and guid ~= talk.guid) then
+        talk.hold, talk.last = false, nil
+        wipe(talk.tried)
+    end
+    talk.guid, talk.kind, talk.seq = guid, kind, talk.seq + 1
+    if Shift() then talk.hold = true end
+    if kind == "gossip" or kind == "greeting" then return end
+    -- Die Seite steht: diese Quest war dran, auch wenn der Spieler ablehnt.
+    if talk.last then talk.tried[talk.last] = 99 end
+    local id = QuestID()
+    if id then talk.tried[(kind == "detail" and "an" or "ab") .. id] = 99 end
+end
+function EV.TalkClosed(gossip)
+    if not talk.kind or gossip ~= (talk.kind == "gossip") then return end
+    talk.kind, talk.closedAt, talk.seq = nil, Now(), talk.seq + 1
+end
+
+local function Free(key, id)
+    local s = id and talk.skip[id]
+    if s and Now() < s then return false end
+    return (talk.tried[key] or 0) < EV.PICKS
+end
+-- Steht dieselbe Auswahl nach `sec` noch da, noch einmal schauen.
+function EV.Recheck(sec)
+    local seq = talk.seq
+    if not talk.kind or talk.wait == seq then return end
+    talk.wait = seq
+    Later(sec, function()
+        if talk.wait == seq then talk.wait = nil end
+        if talk.seq ~= seq or talk.hold then return end
+        if talk.kind == "gossip" then EV.OnGossip(true)
+        elseif talk.kind == "greeting" then EV.OnGreeting(true) end
+    end)
+end
+local function Take(key, fn, arg)
+    talk.tried[key] = (talk.tried[key] or 0) + 1
+    talk.last = key
+    EV.quest.picked = EV.quest.picked + 1
+    pcall(fn, arg)
+    EV.Recheck(1.2)
+end
+
+-- Quest aus einem Gegenstand: das Fenster des Spiels legt nur einen Hinweis in
+-- die Questliste und schliesst das Angebot sofort. Einmal selbst oeffnen.
+local offered = {}
+local function OfferFromItem(id)
+    Later(0.3, function()
+        if not Opt("questAccept") or InLog(id) or EV.QuestPage("detail") or offered[id] or not _G.ShowQuestOffer then return end
+        offered[id] = true
+        pcall(_G.ShowQuestOffer, id)
+    end)
+end
+
+function EV.OnQuestDetail(item)
+    if not Opt("questAccept") or Held() then return false end
     if not _G.AcceptQuest then return false end
-    EV.pending = { id = QuestID(), tries = 0 }
+    -- Eine Quest, die dich fuer PvP markiert, fragt im Spiel nach.
+    local pvp = _G.QuestFlagsPVP and select(2, pcall(_G.QuestFlagsPVP))
+    if K.Bool(P(pvp), false) then Note("Quest markiert dich für PvP – annehmen musst du sie selbst") return false end
+    local id = QuestID()
+    item = P(item)
+    local DL = WeintCodex.UIDialogue
+    if id and type(item) == "number" and item > 0 and not EV.QuestPage("detail") and not (DL and DL.Active()) then
+        OfferFromItem(id)
+        return true
+    end
+    EV.pending = { id = id, tries = 0 }
     -- Quests, die das Spiel selbst annimmt: nur bestaetigen und schliessen.
     local auto = _G.QuestGetAutoAccept and select(2, pcall(_G.QuestGetAutoAccept))
     if K.Bool(P(auto), false) then
@@ -133,12 +229,17 @@ function EV.TryAccept()
     local p = EV.pending
     if not p then return false end
     if InLog(p.id) then return EV.Accepted(p.id) end
-    -- Spieler oder Spiel sind weiter: nichts mehr tun.
+    -- Spieler oder Spiel sind weiter: nichts mehr tun. Beim ERSTEN Versuch
+    -- nicht nach der Seite fragen: das Ereignis kommt hier vor dem Fenster im
+    -- Codex-Stil an, dessen Seite dann noch die vorige ist - bis 1.1.51.0 kam
+    -- es deshalb dort nie zur Annahme.
     local now = QuestID()
-    if not EV.QuestPage("detail") or (p.id and now and now ~= p.id) then EV.pending = nil return false end
+    if (p.tries > 0 and not EV.QuestPage("detail")) or (p.id and now and now ~= p.id) then EV.pending = nil return false end
     if p.tries >= EV.ACCEPT_TRIES then
         EV.pending = nil
         EV.quest.stuck = EV.quest.stuck + 1
+        if p.id then talk.skip[p.id] = Now() + EV.SKIP end
+        Note("Annahme " .. EV.ACCEPT_TRIES .. "× versucht, das Spiel hat sie nicht bestätigt")
         return false
     end
     p.tries = p.tries + 1
@@ -158,6 +259,7 @@ function EV.Accepted(id)
     -- Der Client schliesst nach der Annahme nicht selbst (1.0.8.0, Bild):
     -- kurz danach zu - aber nur, solange diese Detailseite noch steht.
     local want = p.id
+    if want and offered[want] and _G.RemoveAutoQuestPopUp then pcall(_G.RemoveAutoQuestPopUp, want) end
     Later(EV.CLOSE_DELAY, function() EV.CloseDetail(want) end)
     return true
 end
@@ -180,13 +282,29 @@ local function Completable()
     local ok, can = pcall(_G.IsQuestCompletable)
     return ok and K.Bool(P(can), false)
 end
+-- Uebernimmt das Spiel die Abgabe nicht (Seite steht noch), noch zweimal.
+local function PushComplete(id, n)
+    pcall(_G.CompleteQuest)
+    if n >= 3 then return end
+    Later(0.8, function()
+        if talk.hold or not EV.QuestPage("progress") or QuestID() ~= id then return end
+        if Completable() then PushComplete(id, n + 1) end
+    end)
+end
 function EV.OnQuestProgress(try)
-    if not Opt("questTurnIn") or Shift() then return false end
+    if not Opt("questTurnIn") or Held() then return false end
     try = try or 0
     if try > 0 and not EV.QuestPage("progress") then return false end
-    if Completable() and _G.CompleteQuest then pcall(_G.CompleteQuest) return true end
+    if Completable() and _G.CompleteQuest then PushComplete(QuestID(), 1) return true end
     local wait = EV.RETRY[try + 1]
-    if wait then Later(wait, function() EV.OnQuestProgress(try + 1) end) end
+    if wait then
+        Later(wait, function() EV.OnQuestProgress(try + 1) end)
+    else
+        -- Fehlt etwas: beim naechsten Ansprechen nicht wieder als erste.
+        local id = QuestID()
+        if id and (talk.last == "ab" .. id or talk.last == "an" .. id) then talk.skip[id] = Now() + EV.SKIP end
+        Note("Quest ist noch nicht abgebbar")
+    end
     return false
 end
 
@@ -198,35 +316,73 @@ function EV.Choices()
     n = ok and P(n) or nil
     return type(n) == "number" and n or nil
 end
-function EV.OnQuestComplete(try)
-    if not Opt("questTurnIn") or Shift() then return false end
-    try = try or 0
+-- Kostet das Abgeben Gold, fragt das Spiel nach - dann entscheidet der Spieler.
+local function Costs()
+    if not _G.GetQuestMoneyToGet then return false end
+    local ok, m = pcall(_G.GetQuestMoneyToGet)
+    m = ok and P(m) or nil
+    return type(m) == "number" and m > 0
+end
+local function Leave(why) EV.quest.left = EV.quest.left + 1 Note(why) return false end
+local run = 0       -- das Ereignis kommt manchmal doppelt: nur der letzte Lauf gilt
+function EV.OnQuestComplete(try, n)
+    if not Opt("questTurnIn") or Held() then return false end
+    try, n = try or 0, n or 1
     if try > 0 and not EV.QuestPage("complete") then return false end
-    local n = EV.Choices()
-    if n ~= nil and n > 1 then EV.quest.left = EV.quest.left + 1 return false end
+    local c = EV.Choices()
+    if c ~= nil and c > 1 then return Leave("mehrere Belohnungen zur Wahl") end
+    if Costs() then return Leave("Abgeben kostet Gold") end
     local wait = EV.RETRY[try + 1]
-    if not wait then EV.quest.left = EV.quest.left + 1 return false end
+    if not wait then return Leave("das Spiel nennt die Belohnungen nicht") end
+    run = run + 1
+    local mine, id = run, QuestID()
     Later(wait, function()
-        if Shift() or not EV.QuestPage("complete") then return end
+        if mine ~= run or Held() or not EV.QuestPage("complete") then return end
         local again = EV.Choices()
-        if again == nil then EV.OnQuestComplete(try + 1) return end
-        if again > 1 then EV.quest.left = EV.quest.left + 1 return end
-        if _G.GetQuestReward then pcall(_G.GetQuestReward, again == 1 and 1 or 0) EV.quest.turned = EV.quest.turned + 1 end
+        if again == nil then EV.OnQuestComplete(try + 1, n) return end
+        if again > 1 then Leave("mehrere Belohnungen zur Wahl") return end
+        if Costs() then Leave("Abgeben kostet Gold") return end
+        if not _G.GetQuestReward then return end
+        pcall(_G.GetQuestReward, again == 1 and 1 or 0)
+        if n == 1 then EV.quest.turned = EV.quest.turned + 1 end
+        -- Steht die Seite danach noch (Netz, volle Taschen): einmal neu.
+        Later(1.0, function()
+            if mine ~= run or not EV.QuestPage("complete") or QuestID() ~= id then return end
+            if n < 2 then EV.OnQuestComplete(0, n + 1)
+            else Leave("Belohnung genommen, das Fenster blieb – Taschen voll?") end
+        end)
     end)
     return true
 end
 
+-- Wiederholbar ohne Frist (Spenden, Marken): nie von selbst - sonst gibt
+-- WeintCodex deinen Stoff weg und kommt an den uebrigen Quests nicht vorbei.
+local function Repeats(rep, freq)
+    freq = P(freq)
+    return K.Bool(P(rep), false) and (type(freq) ~= "number" or freq == 0)
+end
+-- Fertig? Das Gespraech sagt es manchmal noch nicht, das Questlog schon.
+local function Done(flag, id)
+    if K.Bool(P(flag), false) then return true end
+    local ql = _G.C_QuestLog
+    if not (id and ql and ql.ReadyForTurnIn) then return false end
+    local ok, r = pcall(ql.ReadyForTurnIn, id)
+    return ok and K.Bool(P(r), false)
+end
+
 -- Gespraech: zuerst eine fertige Quest abgeben, sonst eine neue nehmen -
 -- je Gespraech eine Handlung (das Spiel oeffnet danach das naechste).
-function EV.OnGossip()
-    if Shift() then return nil end
+-- `again`: nachgeschaut, nicht neu angesprochen - dann kein Flug.
+function EV.OnGossip(again)
+    if Held() then return nil end
     local gi = _G.C_GossipInfo
     if not gi then return nil end
     if Opt("questTurnIn") and gi.GetActiveQuests and gi.SelectActiveQuest then
         local ok, list = pcall(gi.GetActiveQuests)
         for _, q in ipairs(ok and type(list) == "table" and list or {}) do
-            if K.Bool(P(q.isComplete), false) and type(P(q.questID)) == "number" then
-                pcall(gi.SelectActiveQuest, q.questID)
+            local id = P(q.questID)
+            if type(id) == "number" and Free("ab" .. id, id) and Done(q.isComplete, id) then
+                Take("ab" .. id, gi.SelectActiveQuest, id)
                 return "turnin"
             end
         end
@@ -234,12 +390,18 @@ function EV.OnGossip()
     if Opt("questAccept") and gi.GetAvailableQuests and gi.SelectAvailableQuest then
         local ok, list = pcall(gi.GetAvailableQuests)
         for _, q in ipairs(ok and type(list) == "table" and list or {}) do
-            if type(P(q.questID)) == "number" then
-                pcall(gi.SelectAvailableQuest, q.questID)
-                return "accept"
+            local id = P(q.questID)
+            if type(id) == "number" and Free("an" .. id, id) then
+                if Repeats(q.repeatable, q.frequency) then Note("wiederholbare Quest übersprungen")
+                else
+                    Take("an" .. id, gi.SelectAvailableQuest, id)
+                    return "accept"
+                end
             end
         end
     end
+    if again then return nil end
+    EV.Recheck(0.4)
     if Opt("taxiDirect") then return EV.TaxiFromGossip() end
     return nil
 end
@@ -247,8 +409,8 @@ end
 -- Questgeber ohne Gespraech (mehrere Quests, eigenes Begruessungsfenster
 -- des Spiels, QUEST_GREETING): dieselbe Reihenfolge - erst abgeben, dann
 -- annehmen, je Fenster eine Handlung.
-function EV.OnGreeting()
-    if Shift() then return nil end
+function EV.OnGreeting(again)
+    if Held() then return nil end
     local function N(fn)
         if type(fn) ~= "function" then return 0 end
         local ok, n = pcall(fn)
@@ -258,17 +420,41 @@ function EV.OnGreeting()
     if Opt("questTurnIn") and _G.SelectActiveQuest then
         for i = 1, N(_G.GetNumActiveQuests) do
             local ok, _, done = pcall(_G.GetActiveTitle or function() end, i)
-            if ok and K.Bool(P(done), false) then
-                pcall(_G.SelectActiveQuest, i)
+            local ok2, id = pcall(_G.GetActiveQuestID or function() end, i)
+            id = ok2 and P(id) or nil
+            local key = "ab" .. tostring(id or ("#" .. i))
+            if Free(key, id) and Done(ok and done, id) then
+                Take(key, _G.SelectActiveQuest, i)
                 return "turnin"
             end
         end
     end
-    if Opt("questAccept") and _G.SelectAvailableQuest and N(_G.GetNumAvailableQuests) > 0 then
-        pcall(_G.SelectAvailableQuest, 1)
-        return "accept"
+    if Opt("questAccept") and _G.SelectAvailableQuest then
+        for i = 1, N(_G.GetNumAvailableQuests) do
+            local ok, _, freq, rep, _, id = pcall(_G.GetAvailableQuestInfo or function() end, i)
+            id = ok and P(id) or nil
+            local key = "an" .. tostring(id or ("#" .. i))
+            if Free(key, id) then
+                if ok and Repeats(rep, freq) then Note("wiederholbare Quest übersprungen")
+                else
+                    Take(key, _G.SelectAvailableQuest, i)
+                    return "accept"
+                end
+            end
+        end
     end
+    if not again then EV.Recheck(0.4) end
     return nil
+end
+
+function EV.QuestLines()
+    local q = EV.quest
+    return {
+        "Annehmen: " .. (Opt("questAccept") and "an" or "aus") .. " · Abgeben: " .. (Opt("questTurnIn") and "an" or "aus"),
+        string.format("Im Gespräch gewählt %d× · angenommen %d× · abgegeben %d× · dir überlassen %d× · hängen geblieben %d×",
+            q.picked, q.accepted, q.turned, q.left, q.stuck),
+        "Zuletzt nicht gehandelt, weil: " .. (q.why or "–"),
+    }
 end
 
 --------------------------------------------------
@@ -826,25 +1012,34 @@ end
 --------------------------------------------------
 -- Ereignisse
 --------------------------------------------------
+EV.PAGE = { GOSSIP_SHOW = "gossip", QUEST_GREETING = "greeting", QUEST_DETAIL = "detail",
+            QUEST_PROGRESS = "progress", QUEST_COMPLETE = "complete" }
 do
     local ev = CreateFrame("Frame")
     for _, e in ipairs({ "PLAYER_LOGIN", "ADDON_LOADED", "QUEST_DETAIL", "QUEST_PROGRESS", "QUEST_COMPLETE", "GOSSIP_SHOW", "QUEST_GREETING",
-                         "QUEST_ACCEPTED", "QUEST_ITEM_UPDATE",
+                         "QUEST_ACCEPTED", "QUEST_ITEM_UPDATE", "GOSSIP_CLOSED", "QUEST_FINISHED", "QUEST_LOG_UPDATE",
                          "CHAT_MSG_WHISPER", "DUEL_REQUESTED", "PLAYER_ENTERING_WORLD", "GROUP_ROSTER_UPDATE",
                          "CHAT_MSG_SAY", "CHAT_MSG_GUILD", "CHAT_MSG_PARTY", "CHAT_MSG_PARTY_LEADER", "CHAT_MSG_CHANNEL",
                          "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_RAID", "CHAT_MSG_SYSTEM" }) do
         pcall(ev.RegisterEvent, ev, e)
     end
     ev:SetScript("OnEvent", WeintCodex.Measured("Bequem", function(_, event, a1, a2, ...)
+        local page = EV.PAGE[event]
+        if page then EV.Talk(page) end
         if event == "QUEST_DETAIL" then
             -- 1.1.39.0: fuehrt noch eine Quest hierher, wird nicht
             -- automatisch angenommen (ui/questlead.lua).
             local QL = WeintCodex.UIQuestLead
-            if not (QL and QL.OnDetail(QuestID())) then EV.OnQuestDetail() end
+            if not (QL and QL.OnDetail(QuestID())) then EV.OnQuestDetail(a1) end
         elseif event == "QUEST_PROGRESS" then EV.OnQuestProgress()
         elseif event == "QUEST_COMPLETE" then EV.OnQuestComplete()
         elseif event == "GOSSIP_SHOW" then EV.OnGossip()
         elseif event == "QUEST_GREETING" then EV.OnGreeting()
+        elseif event == "GOSSIP_CLOSED" then EV.TalkClosed(true)
+        elseif event == "QUEST_FINISHED" then EV.TalkClosed(false)
+        elseif event == "QUEST_LOG_UPDATE" then
+            -- Das Questlog kam nach dem Gespraech: Liste noch einmal lesen.
+            if talk.kind == "gossip" or talk.kind == "greeting" then EV.Recheck(0.2) end
         elseif event == "QUEST_ACCEPTED" then
             local id = P(a2)
             if type(id) ~= "number" then id = P(a1) end
@@ -954,7 +1149,7 @@ end
 --------------------------------------------------
 local function off(k) return function() return not K.Get(KEY, k) end end
 local function Build(B)
-    B:Section("Quests", "Annehmen und abgeben ohne Klick. Mehrere Belohnungen zur Wahl: nie – die Wahl bleibt bei dir. Umschalt beim Ansprechen hält alles an.")
+    B:Section("Quests", "Annehmen und abgeben ohne Klick. Dir überlassen bleibt: mehrere Belohnungen zur Wahl, wiederholbare Spenden, was Gold kostet oder dich für PvP markiert. Umschalt beim Ansprechen hält das ganze Gespräch an.")
     B:Row({ type = "toggle", label = "Quests automatisch annehmen", key = "questAccept" },
           { type = "toggle", label = "Quests automatisch abgeben", key = "questTurnIn" })
     B:Row({ type = "toggle", label = "Quests der Gruppe im Dungeon", key = "questShare",

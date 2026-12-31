@@ -138,6 +138,20 @@ nicht lesen lässt (geheime Zaubernummern, Auren im Kampf, fehlende Preise),
 zeigt nichts – nie eine geratene Zahl. Mehrere Belohnungen zur Wahl werden
 nie automatisch gewählt.
 
+**Quests automatisch** (`EV.talk`, 1.1.52.0; Spieler: „geht manchmal nicht
+richtig“). Entschieden wird je **Gespräch**, nicht je Ereignis: was schon dran
+war (`tried`), wird nicht wieder geöffnet; was sich nicht nehmen oder abgeben
+ließ, ruht `EV.SKIP` Sekunden (`skip`); Umschalt beim Ansprechen hält alles an
+(`hold`). Ein Gespräch endet, wenn `EV.GAP` Sekunden nichts offen ist. Nach dem
+Öffnen und bei `QUEST_LOG_UPDATE` wird die Liste noch einmal gelesen
+(`EV.Recheck`, nie während eine Auswahl unterwegs ist). **Reihenfolge der
+Ereignisse:** `QuestFrame` hört vor `EV`, das Fenster im Codex-Stil danach –
+beim ersten Versuch darf deshalb nicht nach der Seite gefragt werden. Dem
+Spieler bleiben: mehrere Belohnungen, wiederholbare Quests ohne Frist,
+Abgaben gegen Gold, PvP-Quests. Der Test spielt einen Questgeber mit
+verzögerten Antworten in beiden Fenstern nach; im Spiel zählt `/wcui prüfen` →
+„Quests automatisch“ mit und nennt den letzten Grund.
+
 **„Möglicherweise anstößig“ verbergen bei** (`comfort.censorExclude`,
 1.1.20.1; Spieler mit Bild: „Der Schimpfwortfilter von Blizzard ist aber
 nicht an. Nachricht anzeigen ist auch nicht klickbar“). Die Zeile „Die

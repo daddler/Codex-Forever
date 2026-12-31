@@ -829,6 +829,16 @@ Check("Sammeln", function(add)
     for _, line in ipairs(GT.StatusLines()) do add("", "   " .. line) end
 end)
 
+-- Quests automatisch (1.1.52.0): was geschah, und warum zuletzt nichts.
+Check("Quests automatisch", function(add)
+    local EV = WeintCodex.UIEveryday
+    if not EV then add(SC.OPEN, "Nicht geladen.") return end
+    local q = EV.quest
+    add(q.stuck > 0 and SC.BAD or q.accepted + q.turned > 0 and SC.OK or SC.OPEN,
+        q.accepted + q.turned > 0 and "Hat in dieser Sitzung gehandelt" or "In dieser Sitzung noch nichts angenommen oder abgegeben")
+    for _, line in ipairs(EV.QuestLines()) do add("", "   " .. line) end
+end)
+
 -- Passende Faehrte (1.1.49.0): nennt Forever die Art des Gegners im Kampf?
 Check("Passende Fährte", function(add)
     local TF = WeintCodex.UITrackFit
