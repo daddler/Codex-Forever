@@ -26807,7 +26807,7 @@ do
     local ok, err = pcall(function()
         local plan, teach
         for _, l in ipairs(CL.LINKS) do
-            if l.host == "PlayerSpellsFrame.TalentsFrame" then plan = l elseif l.host == "PlayerSpellsFrame" then teach = l end
+            if l.host == "PlayerSpellsFrame.TalentsFrame" and not l.when then plan = l elseif l.host == "PlayerSpellsFrame" then teach = l end
         end
         assert(plan and teach, "Verweis fehlt")
         CL.buttons[plan], CL.buttons[teach] = nil, nil
@@ -26955,6 +26955,116 @@ do
     G.WeintCodex_SavedData, G.UnitClass, TB.Learned, K.CharState, G.print, TB.Followed = oSD, oClass, oLearned, oState, oPrint, oFF
     TB.class = nil TB.SetPoints({})
     Check(ok, "Talentplaner: Fenster, Speichern, verskillt, anpassen" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.2.0.5: Plan vormerken - nie bestaetigen, Ablehnung und Sperre sagen.
+do
+    local G = _G
+    local TB, K, CL = WeintCodex.UITalentBuilds, WeintCodex.UIKit, WeintCodex.UICodexLinks
+    local saved = { G.C_ClassTalents, G.C_Traits, G.UnitClass, G.UnitLevel, TB.Followed, G.PlayerSpellsFrame, G.C_Timer,
+        K.InCombat, G.print, G.C_SpecializationInfo, K.CharState, G.WeintCodex_SavedData }
+    local ok, err = pcall(function()
+        local tree = WeintCodex.TalentTrees.WARRIOR
+        local plan, ids = {}, {}
+        for n in pairs(tree) do ids[#ids + 1] = n end
+        table.sort(ids, function(x, y) local p, q = tree[x], tree[y]
+            if p[4] ~= q[4] then return p[4] < q[4] end if p[3] ~= q[3] then return p[3] < q[3] end return p[5] < q[5] end)
+        for _ = 1, 3 do for _, n in ipairs(ids) do while #plan < 51 and TB.Add("WARRIOR", plan, n) do end end end
+        assert(#plan == 51, "Testplan: " .. #plan)
+        local have, commits, calls, refuse, lag, combat, level, said, shownCfg, inspect = {}, 0, 0, nil, nil, false, 60, {}, 7, false
+        G.UnitClass = function() return "Krieger", "WARRIOR" end
+        G.UnitLevel = function() return level end
+        K.InCombat = function() return combat end
+        G.print = function(x) said[#said + 1] = x end
+        local function Commit() commits = commits + 1 return true end
+        G.C_ClassTalents = { GetActiveConfigID = function() return 7 end, CommitConfig = Commit }
+        G.C_Traits = {
+            GetNodeInfo = function(_, n) return { currentRank = have[n] or 0 } end,
+            ConfigHasStagedChanges = function() return _G.next(have) ~= nil end,
+            CommitConfig = Commit,
+            PurchaseRank = function(cfg, n)
+                calls = calls + 1
+                assert(cfg == 7, "falsche Nummer")
+                if n == refuse or (lag and calls == lag) then return false end
+                have[n] = (have[n] or 0) + 1
+                return true
+            end }
+        local later = {}
+        G.C_Timer = { After = function(_, fn) later[#later + 1] = fn end }
+        local function Run() local g = 0 while later[1] and g < 200 do g = g + 1 table.remove(later, 1)() end end
+        local visible = true
+        local t = G.CreateFrame("Frame")
+        t.IsVisible = function() return visible end
+        t.GetConfigID = function() return shownCfg end
+        t.IsInspecting = function() return inspect end
+        t.GetTalentButtonByNodeID = function() return nil end
+        G.PlayerSpellsFrame = { TalentsFrame = t }
+        local name = "voll"
+        TB.Followed = function() return { name = name, points = plan } end
+        TB.stage = { runs = 0, asked = 0, got = 0 }
+        local function Count() local n = 0 for _, r in pairs(have) do n = n + r end return n end
+        -- Nicht anfangen: Fenster zu, fremde Talente, anderer Reiter, Kampf.
+        visible = false assert(TB.StageCount() == nil and not TB.Stage(plan), "Fenster zu, trotzdem vorgemerkt")
+        visible = true inspect = true assert(TB.StageCount() == nil and not TB.Stage(plan), "beim Betrachten vorgemerkt")
+        inspect = false shownCfg = 8 assert(TB.StageCount() == nil and not TB.Stage(plan), "im anderen Reiter vorgemerkt")
+        shownCfg = 7 combat = true assert(not TB.Stage(plan), "im Kampf vorgemerkt")
+        combat = false
+        assert(calls == 0, "Spiel trotzdem gefragt")
+        -- Alles frei, der Client zieht einmal nach: alle 51, nie bestaetigt.
+        assert(TB.StageCount() == 51, "Zahl am Knopf: " .. tostring(TB.StageCount()))
+        lag = 12
+        local text, good
+        assert(TB.Stage(plan, function(x, g) text, good = x, g end), "faengt nicht an")
+        assert(not TB.Stage(plan), "zweimal zugleich")
+        Run()
+        assert(good and Count() == 51 and commits == 0, "vorgemerkt: " .. Count() .. ", bestaetigt: " .. commits)
+        assert(text:find("51 Punkte vorgemerkt", 1, true) and text:find("noch nichts", 1, true) and not text:find("abgelehnt", 1, true), text)
+        assert(TB.StageCount() == nil, "Knopf bleibt, obwohl nichts fehlt")
+        -- Stufe 12: nur drei Punkte, keine Ablehnung gemeldet.
+        have, lag, level = {}, nil, 12
+        assert(TB.StageFollowed()) Run()
+        assert(Count() == 3 and said[#said]:find("3 Punkte vorgemerkt.", 1, true), "Stufe 12: " .. tostring(said[#said]))
+        -- Das Spiel lehnt mittendrin ab: gesagt, nicht verschwiegen.
+        have, level, refuse = {}, 60, plan[20]
+        assert(TB.Stage(plan, function(x, g) text, good = x, g end)) Run()
+        assert(good and Count() < 51 and text:find("abgelehnt", 1, true), "Ablehnung verschwiegen: " .. text)
+        have, refuse = {}, plan[1]
+        assert(TB.Stage(plan, function(x, g) text, good = x, g end)) Run()
+        assert(not good and Count() == 0 and text:find("keinen Punkt", 1, true), text)
+        -- Gesperrt: gesagt, der Knopf verschwindet.
+        refuse = nil
+        local real = G.C_Traits.PurchaseRank
+        G.C_Traits.PurchaseRank = function()
+            TB.stageEvents:GetScript("OnEvent")(TB.stageEvents, "ADDON_ACTION_BLOCKED", "WeintCodex", "PurchaseRank()")
+        end
+        assert(TB.Stage(plan, function(x, g) text, good = x, g end)) Run()
+        assert(not good and text:find("lässt WeintCodex keine", 1, true) and TB.StageCount() == nil and not TB.Stage(plan), "Sperre verschwiegen")
+        assert(TB.CheckLines()[2]:find("gesperrt", 1, true), "Selbstpruefung")
+        G.C_Traits.PurchaseRank = real
+        TB.stage = { runs = 0, asked = 0, got = 0 }
+        -- Ein fremdes Addon ist nicht unsere Sperre.
+        TB.stage.running = true
+        TB.stageEvents:GetScript("OnEvent")(TB.stageEvents, "ADDON_ACTION_BLOCKED", "Anderes", "X()")
+        assert(not TB.stage.blocked, "fremde Sperre uebernommen")
+        TB.stage.running = nil
+        -- Der Verweis traegt die Zahl.
+        local link
+        for _, l in ipairs(CL.LINKS) do if l.label and l.when and l.host == "PlayerSpellsFrame.TalentsFrame" then link = l end end
+        assert(link and link.when() and link.label() == "Plan vormerken (51)", "Knopf: " .. tostring(link and link.label()))
+        name = "leer"
+        -- Je Spezialisierung ein Plan.
+        TB.Followed = saved[5]
+        local st, group = {}, 1
+        K.CharState = function() return st end
+        G.WeintCodex_SavedData = {}
+        G.C_SpecializationInfo = { GetActiveSpecGroup = function() return group end }
+        TB.Follow("A") group = 2 TB.Follow("B")
+        assert(st.followBuild == "A" and st.followBuild2 == "B", "Plaene der Spezialisierungen vermischt")
+    end)
+    G.C_ClassTalents, G.C_Traits, G.UnitClass, G.UnitLevel, TB.Followed, G.PlayerSpellsFrame, G.C_Timer = saved[1], saved[2], saved[3], saved[4], saved[5], saved[6], saved[7]
+    K.InCombat, G.print, G.C_SpecializationInfo, K.CharState, G.WeintCodex_SavedData = saved[8], saved[9], saved[10], saved[11], saved[12]
+    TB.stage = { runs = 0, asked = 0, got = 0 }
+    Check(ok, "Talentplaner: Plan vormerken, nie bestätigen" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.10.21.0: Danke ab Werk wieder an.

@@ -5894,6 +5894,20 @@ setzbar, weil alles davor gelernt ist. `lost` = Punkte des Plans, für die bis
 (`TB.CheckDrift`, Stand in `K.CharState().driftN`), auch bei nur vorgemerkten
 Punkten (`currentRank`). Antwortet der Client nicht, gibt es keine Aussage.
 Ob und wie Forever Punkte zurückgibt, behauptet der Planer nicht.
+
+**Plan vormerken** *(1.2.0.5, `TB.Stage`)*: setzt die fehlenden Punkte in der
+Reihenfolge des Plans über `C_Traits.PurchaseRank` – das Spiel merkt sie damit
+nur vor. **WeintCodex ruft `CommitConfig` nie auf** (Prüfung in
+`load_test.lua`): gelernt wird erst, wenn der Spieler im Fenster des Spiels
+bestätigt, denn ein falscher Punkt geht nur durch Verlernen zurück. Nur bei
+offenem Talentfenster mit den eigenen, aktiven Talenten (`TB.WindowReady`:
+nicht beim Betrachten, nicht im Reiter der anderen Spezialisierung), nie im
+Kampf. Lehnt das Spiel nach angenommenen Punkten einen ab, folgt nach
+`TB.WAIT` ein neuer Durchgang (höchstens `TB.TRIES`) – die nächste Reihe kann
+einen Moment später frei werden. **Ungemessen:** die Schnittstelle des Spiels
+nennt keine Sperre für Addons; kommt `ADDON_ACTION_BLOCKED`, sagt WeintCodex
+es und der Knopf verschwindet. Stand in `/wcui prüfen` → „Talentplan“.
+Gefolgt wird je Spezialisierung (`followBuild`, `followBuild2`).
 Vorschau: Szene `talente` (`VIEW=plan|falsch|neu|leer`).
 
 ## Weniger Klicks, Aufräumen, Helfer *(1.1.39.0, Archiv vom 28.12.2026)*

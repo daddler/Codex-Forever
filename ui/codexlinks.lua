@@ -242,6 +242,13 @@ CL.LINKS = {
     { host = "PlayerSpellsFrame.TalentsFrame", titleHost = "PlayerSpellsFrame", where = "title", label = function() return "WeintCodex: Talentplaner" end,
       tip = "Talente Stufe für Stufe planen, teilen und beim Leveln folgen.",
       go = function() local TB = WeintCodex.UITalentBuilds if TB and TB.Open then TB.Open() return true end end },
+    -- 1.2.0.5: die fehlenden Punkte des gefolgten Plans vormerken. Lernen
+    -- bestaetigt der Spieler im Fenster des Spiels (ui/talentbuilds.lua).
+    { host = "PlayerSpellsFrame.TalentsFrame", titleHost = "PlayerSpellsFrame", where = "title",
+      when = function() local TB = WeintCodex.UITalentBuilds return TB and TB.StageCount and TB.StageCount() ~= nil end,
+      label = function() local TB = WeintCodex.UITalentBuilds return "Plan vormerken (" .. (TB.StageCount() or 0) .. ")" end,
+      tip = "Setzt die fehlenden Punkte deines Talentplans hier ins Fenster. Gelernt wird erst, wenn du im Talentfenster selbst bestätigst.",
+      go = function() local TB = WeintCodex.UITalentBuilds return TB.StageFollowed() end },
     -- Reiter Ruf im Charakterfenster: links, der Knopf zum Charakter steht rechts.
     { host = "ReputationFrame", where = "title", titleHost = "CharacterFrame", fallback = "belowleft", label = function() return "WeintCodex: Ruf-Belohnungen" end,
       tip = "Was jede Fraktion bei welcher Rufstufe anbietet, mit deinem Stand.",

@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.2.0.5",
+        date    = "02.01.2027",
+        notes   = {
+            "|cff7C6CFFDeinen Talentplan mit einem Klick vormerken|r: Folgst du einem Plan, steht oben im Talentfenster „Plan vormerken“ mit der Zahl der Punkte. Ein Klick setzt sie, etwa nach dem Verlernen. Gelernt wird erst, wenn du im Talentfenster selbst bestätigst. Lässt das Spiel das Vormerken nicht zu, sagt WeintCodex es dir.",
+            "|cff7C6CFFZwei Spezialisierungen, zwei Pläne|r: WeintCodex merkt sich für jede deiner beiden Talentspezialisierungen, welchem Plan du folgst.",
+            "|cff7C6CFFNummern und rote Kreuze stehen nur noch an deinen eigenen Talenten|r, nicht mehr bei Spielern, die du betrachtest, und nicht im Reiter der anderen Spezialisierung.",
+        },
+    },
+    {
         version = "1.2.0.4",
         date    = "02.01.2027",
         notes   = {

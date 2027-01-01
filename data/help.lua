@@ -196,8 +196,8 @@ P["questtracker/allgemein"] = { title = "Questliste", text = "Die Questliste am 
 
 -- Eigene Fenster ohne Seite (oeffnet ui/help.lua, H.WINDOWS).
 P["fenster:talentplaner"] = { title = "Talentplaner",
-    text = "Talente Punkt für Punkt planen, mehrere Pläne speichern, als Text teilen und beim Leveln folgen. Hast du dich verskillt, zeigt er es und passt den Plan auf Wunsch an. Auch über den Knopf oben im Talentfenster und mit /wcui talente.",
-    words = "talent talente talentplan talentbaum build skillung skillen verskillt umskillen leveln punkte plan planer" }
+    text = "Talente Punkt für Punkt planen, mehrere Pläne speichern, als Text teilen und beim Leveln folgen. Hast du dich verskillt, zeigt er es und passt den Plan auf Wunsch an. Mit „Plan vormerken“ im Talentfenster setzt er die fehlenden Punkte, gelernt wird erst, wenn du dort bestätigst. Auch über den Knopf oben im Talentfenster und mit /wcui talente.",
+    words = "talent talente talentplan talentbaum build skillung skillen verskillt umskillen verlernen vormerken automatisch leveln punkte plan planer" }
 
 -- Woerter, die Spieler tippen, und was in WeintCodex dasteht.
 local S = {

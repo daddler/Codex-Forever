@@ -136,13 +136,24 @@ function TB.Save(class, name, points)
     list[#list + 1] = { name = name, points = copy }
     return true
 end
+-- Aktive Talentspezialisierung: 1 oder 2 (Forever hat zwei, Reiter im
+-- Talentfenster). Ohne Antwort des Clients: die erste.
+function TB.SpecGroup()
+    local f = (_G.C_SpecializationInfo or {}).GetActiveSpecGroup or _G.GetActiveSpecGroup
+    local ok, g = pcall(f or function() return 1 end)
+    return ok and K.Plain(g) == 2 and 2 or 1
+end
+-- 1.2.0.5: je Spezialisierung ein eigener Plan - sonst waere nach dem
+-- Wechsel die halbe Skillung "nicht im Plan".
+local function Slot(key) return TB.SpecGroup() == 2 and key .. "2" or key end
+
 function TB.Follow(name)
     local st = K.CharState and K.CharState()
-    if st then st.followBuild = name end
+    if st then st[Slot("followBuild")] = name end
 end
 function TB.Followed()
     local st = K.CharState and K.CharState()
-    local name = st and st.followBuild
+    local name = st and st[Slot("followBuild")]
     if not name then return nil end
     for _, b in ipairs(TB.Builds(Class() or "") or {}) do
         if b.name == name then return b end
@@ -163,12 +174,19 @@ end
 -- der Hinweis konnte nie kommen. currentRank: auch vorgemerkte, noch nicht
 -- angewendete Punkte - so springt die Markierung beim Klicken weiter.
 local learned = {}
+-- Die Nummer der aktiven Talente. Wie das Fenster des Spiels: erst die
+-- aktive, sonst die der aktiven Spezialisierung.
+function TB.Config()
+    local cfg = K.Plain(Ask((_G.C_ClassTalents or {}).GetActiveConfigID))
+    if type(cfg) ~= "number" then
+        cfg = K.Plain(Ask((_G.C_SpecializationInfo or {}).GetCombatConfigIDForSpecGroup, TB.SpecGroup()))
+    end
+    return type(cfg) == "number" and cfg or nil
+end
 function TB.Learned()
-    local ct, tr = _G.C_ClassTalents, _G.C_Traits
-    local tree = TB.Tree()
-    if not (tree and ct and tr) then return nil end
-    local cfg = K.Plain(Ask(ct.GetActiveConfigID))
-    if type(cfg) ~= "number" then return nil end
+    local tr = _G.C_Traits
+    local tree, cfg = TB.Tree(), TB.Config()
+    if not (tree and tr and cfg) then return nil end
     wipe(learned)
     local any = false
     for node in pairs(tree) do
@@ -325,8 +343,9 @@ function TB.CheckDrift(quiet)
     if not (b and st) then return nil end
     local d = TB.Drift(b.points, TB.Learned())
     if not d then return nil end
-    local before = st.driftPlan == b.name and st.driftN or nil
-    st.driftPlan, st.driftN = b.name, d.n
+    local plan, num = Slot("driftPlan"), Slot("driftN")
+    local before = st[plan] == b.name and st[num] or nil
+    st[plan], st[num] = b.name, d.n
     if quiet or d.n == 0 or (before and d.n <= before) then return d end
     local tree, cs, names = TB.Tree(), _G.C_Spell, {}
     for node in pairs(d.by) do
@@ -373,6 +392,16 @@ function TB.TalentsFrame()
     local f = _G.PlayerSpellsFrame
     local t = type(f) == "table" and _G.rawget(f, "TalentsFrame")
     return type(t) == "table" and t or nil
+end
+-- Zeigt das Fenster gerade die eigenen, aktiven Talente - nicht die eines
+-- betrachteten Spielers und nicht den Reiter der anderen Spezialisierung?
+function TB.WindowReady()
+    local t = TB.TalentsFrame()
+    if not (t and K.Bool(t:IsVisible(), false)) then return nil end
+    if Ask(t.IsInspecting, t) == true then return nil end
+    local shown, cfg = K.Plain(Ask(t.GetConfigID, t)), TB.Config()
+    if type(shown) == "number" and cfg and shown ~= cfg then return nil end
+    return t
 end
 function TB.ButtonOf(t, node)
     local b = Ask(t.GetTalentButtonByNodeID, t, node)
@@ -432,8 +461,8 @@ function TB.HideMarks()
 end
 
 function TB.Mark()
-    local t = TB.TalentsFrame()
-    if not (t and K.Bool(t:IsVisible(), false) and K.IsActive("comfort") and K.Get("comfort", "talentMark")) then
+    local t = TB.WindowReady()
+    if not (t and K.IsActive("comfort") and K.Get("comfort", "talentMark")) then
         TB.HideMarks()
         return 0
     end
@@ -479,11 +508,172 @@ function TB.Mark()
     return n
 end
 
+--------------------------------------------------
+-- Vormerken (1.2.0.5)
+--------------------------------------------------
+-- Spieler: "Ich habe extra meine Talente verlernt und er skillt nichts neu."
+-- Ein Klick setzt die fehlenden Punkte des Plans im Talentfenster des
+-- Spiels als Vormerkung (C_Traits.PurchaseRank). Gelernt ist damit nichts:
+-- bestaetigen (CommitConfig) tut nur der Spieler im Fenster des Spiels,
+-- zuruecknehmen ebenso. WeintCodex ruft das Bestaetigen nie auf.
+--
+-- Die Schnittstelle des Spiels nennt keine Sperre fuer Addons; im Spiel ist
+-- das UNGEMESSEN. Meldet das Spiel ADDON_ACTION_BLOCKED/FORBIDDEN waehrend
+-- des Vormerkens, sagt WeintCodex es und bietet den Knopf nicht mehr an.
+TB.TRIES, TB.WAIT = 15, 0.1
+TB.stage = { runs = 0, asked = 0, got = 0 }
+
+-- Wie viele Punkte dieses Plans liessen sich jetzt vormerken? 0 oder mehr;
+-- nil, wenn der Client nicht antwortet.
+function TB.Stageable(points, ranks)
+    ranks = ranks or TB.Learned()
+    if not ranks or TB.stage.blocked then return nil end
+    local want, missing = {}, 0
+    for _, node in ipairs(points) do
+        want[node] = (want[node] or 0) + 1
+        if (ranks[node] or 0) < want[node] then missing = missing + 1 end
+    end
+    return math.min(missing, TB.Unspent(ranks) or 0)
+end
+function TB.HasStaged()
+    local cfg = TB.Config()
+    return cfg and Ask((_G.C_Traits or {}).ConfigHasStagedChanges, cfg) == true or false
+end
+-- "mit „Änderungen anwenden“" - die Beschriftung des Spiels, wenn es sie nennt.
+function TB.ApplyText()
+    local t = K.Plain(_G.TALENT_FRAME_APPLY_BUTTON_TEXT)
+    return type(t) == "string" and t ~= "" and ("mit „" .. t .. "“") or "dort"
+end
+
+local function Sum(ranks)
+    local n = 0
+    for _, r in pairs(ranks or {}) do n = n + r end
+    return n
+end
+-- Ein Durchgang in der Reihenfolge des Plans, hoechstens left Punkte:
+-- angenommene Punkte, dazu das Talent, an dem das Spiel abgelehnt hat.
+local function Pass(cfg, points, left)
+    local ranks = TB.Learned()
+    if not ranks then return 0 end
+    local have, want, n = {}, {}, 0
+    for node, r in pairs(ranks) do have[node] = r end
+    for _, node in ipairs(points) do
+        if n >= left then return n end
+        want[node] = (want[node] or 0) + 1
+        if (have[node] or 0) < want[node] then
+            local ok, yes = pcall(_G.C_Traits.PurchaseRank, cfg, node)
+            if TB.stage.blocked or not ok or not K.Bool(K.Plain(yes), false) then return n, node end
+            have[node], n = (have[node] or 0) + 1, n + 1
+        end
+    end
+    return n
+end
+
+-- points vormerken. Gibt false, Grund zurueck, wenn es gar nicht anfaengt;
+-- sonst kommt das Ergebnis ueber done(Text, geklappt).
+function TB.Stage(points, done)
+    local st = TB.stage
+    if st.running then return false, "Das Vormerken läuft noch." end
+    if st.blocked then return false, "Das Spiel lässt WeintCodex keine Talente vormerken. Folge den Nummern im Talentfenster." end
+    if K.InCombat() then return false, "Im Kampf geht das nicht." end
+    local cfg = TB.Config()
+    if not (cfg and _G.C_Traits and _G.C_Traits.PurchaseRank) then return false, "Das Spiel nennt deine Talente gerade nicht." end
+    if not TB.WindowReady() then return false, "Öffne das Talentfenster des Spiels mit deinen aktiven Talenten und klick dann noch einmal." end
+    local free = TB.Stageable(points)
+    if not free or free == 0 then return false, "Gerade gibt es nichts vorzumerken." end
+    local before = Sum(TB.Learned())
+    points = { unpack(points) }
+    st.running, st.runs, st.asked, st.got, st.stop = true, st.runs + 1, free, 0, nil
+    local tries, left = 0, free
+    local function Finish(node)
+        local after = TB.Learned()
+        st.running, st.got, st.stop = false, after and Sum(after) - before or 0, node
+        local text
+        if st.blocked then
+            text = "Das Spiel lässt WeintCodex keine Talente vormerken. Folge den Nummern im Talentfenster."
+        elseif st.got <= 0 then
+            text = "Das Spiel hat keinen Punkt angenommen. Folge den Nummern im Talentfenster."
+        else
+            text = (st.got == 1 and "1 Punkt" or st.got .. " Punkte") .. " vorgemerkt"
+            if node then
+                local name = Ask((_G.C_Spell or {}).GetSpellName, TB.Tree()[node][SPELL])
+                text = text .. ", bei " .. (type(name) == "string" and "„" .. name .. "“" or "einem Talent") .. " hat das Spiel abgelehnt"
+            end
+            text = text .. ". Gelernt ist noch nichts: Sieh es dir an und bestätige im Talentfenster " .. TB.ApplyText() .. "."
+        end
+        TB.QueueMark(true)
+        if done then done(text, st.got > 0 and not st.blocked) end
+    end
+    local function Step()
+        tries = tries + 1
+        local n, node = Pass(cfg, points, left)
+        left = left - n
+        -- Abgelehnt, aber vorher ging etwas: der Client zieht vielleicht erst
+        -- nach (Reihe freigeschaltet) - gleich noch einmal.
+        local again = node and n > 0 and not st.blocked and tries < TB.TRIES and not K.InCombat() and TB.Config() == cfg
+        local T = _G.C_Timer
+        if again and T and T.After then T.After(TB.WAIT, Step)
+        elseif T and T.After then T.After(TB.WAIT, function() Finish(node) end)
+        else Finish(node) end
+    end
+    Step()
+    return true
+end
+
+-- Den gefolgten Plan vormerken (Knopf am Talentfenster).
+function TB.StageFollowed()
+    local b = TB.Followed()
+    if not b then Say("Folge erst einem Plan im Talentplaner.") return false end
+    local ok, why = TB.Stage(b.points, Say)
+    if not ok then Say(why) end
+    return ok
+end
+-- Fuer den Knopf: Zahl oder nil. Nur am Fenster mit den eigenen Talenten.
+function TB.StageCount()
+    local b = TB.WindowReady() and TB.Followed()
+    local n = b and TB.Stageable(b.points)
+    return n and n > 0 and n or nil
+end
+function TB.RefreshLink()
+    local CL = WeintCodex.UICodexLinks
+    if CL and CL.RefreshHost then CL.RefreshHost("PlayerSpellsFrame.TalentsFrame") end
+end
+
+local stageEv = CreateFrame("Frame")
+TB.stageEvents = stageEv
+for _, e in ipairs({ "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" }) do pcall(stageEv.RegisterEvent, stageEv, e) end
+stageEv:SetScript("OnEvent", K.Measured("Talente vormerken", function(_, event, addon, what)
+    if not TB.stage.running or K.Plain(addon) ~= "WeintCodex" then return end
+    what = K.Plain(what)
+    TB.stage.blocked = event .. " " .. (type(what) == "string" and what or "?")
+end))
+
+-- Zeilen fuer /wcui pruefen.
+function TB.CheckLines()
+    local ranks, cfg, st = TB.Learned(), TB.Config(), TB.stage
+    local out = {}
+    if not ranks then
+        out[1] = cfg and "Der Client nennt zu keinem Talent einen Rang." or "Der Client nennt keine aktiven Talente."
+        return out, false
+    end
+    local n, all = 0, 0
+    for _ in pairs(TB.Tree()) do all = all + 1 end
+    for _ in pairs(ranks) do n = n + 1 end
+    local b = TB.Followed()
+    out[1] = ("%d von %d Talenten beantwortet, %d Punkte verteilt, %s frei, Spezialisierung %d, Plan: %s"):format(n, all, Sum(ranks),
+        tostring(TB.Unspent(ranks) or "unbekannt"), TB.SpecGroup(), b and ("„" .. b.name .. "“ (" .. #b.points .. " Punkte)") or "keiner")
+    out[2] = st.blocked and ("Vormerken gesperrt: " .. st.blocked)
+        or st.runs == 0 and "Vormerken noch nicht versucht"
+        or ("Vormerken: %d verlangt, %d angenommen%s"):format(st.asked, st.got, st.stop and (", abgelehnt bei Talent " .. st.stop) or "")
+    return out, n == all and not st.blocked and (st.runs == 0 or st.got > 0)
+end
+
 local queued, withHint = false, false
 local function Later()
     queued = false
     if withHint then withHint = false TB.Hint() TB.CheckDrift() end
     TB.Mark()
+    TB.RefreshLink()
     if TB.PaintOpen then TB.PaintOpen() end
 end
 function TB.QueueMark(hint)
@@ -499,6 +689,10 @@ function TB.HookWindow()
     if not t or hookedFrame == t or not t.HookScript then return end
     hookedFrame = t
     t:HookScript("OnShow", function() TB.QueueMark() end)
+    -- Reiter der anderen Spezialisierung: andere Talente im selben Fenster.
+    if _G.hooksecurefunc and type(t.SetConfigID) == "function" then
+        pcall(_G.hooksecurefunc, t, "SetConfigID", function() TB.QueueMark() end)
+    end
     TB.QueueMark()
 end
 

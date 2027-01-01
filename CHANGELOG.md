@@ -9,6 +9,15 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.2.0.5] – 2027-01-02
+### Neu
+- Talentplan vormerken (`TB.Stage` in `ui/talentbuilds.lua`): setzt die fehlenden Punkte des Plans über `C_Traits.PurchaseRank` als Vormerkung; Knopf in der Titelleiste des Talentfensters und im Planer. Bestätigt (`CommitConfig`) wird nur vom Spieler im Fenster des Spiels. Im Spiel ungemessen; eine Sperre wird erkannt und gesagt
+- Gefolgter Plan je Talentspezialisierung (`followBuild`/`followBuild2`)
+- `/wcui prüfen`: Zeile „Talentplan“
+
+### Behoben
+- Markierungen im Talentfenster erschienen auch beim Betrachten anderer Spieler und im Reiter der anderen Spezialisierung
+
 ## [1.2.0.4] – 2027-01-02
 ### Neu
 - Talentplaner: eigenes Fenster im Codex-Stil (`ui/talentplanner.lua`), Pläne in der Liste statt im Kontextmenü, Name und geteilter Text in einem Feld, Klassenauswahl, Reihenfolge je Stufe, Verbindungen zwischen Talenten

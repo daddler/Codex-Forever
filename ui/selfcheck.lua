@@ -835,6 +835,15 @@ Check("Sammeln", function(add)
     for _, line in ipairs(GT.StatusLines()) do add("", "   " .. line) end
 end)
 
+-- Talentplan (1.2.0.5): kennt der Client unsere Talente, darf WeintCodex vormerken?
+Check("Talentplan", function(add)
+    local TB = WeintCodex.UITalentBuilds
+    if not (TB and TB.CheckLines) then add(SC.OPEN, "nicht geladen") return end
+    local lines, good = TB.CheckLines()
+    add(good and SC.OK or SC.BAD, lines[1])
+    if lines[2] then add("", "   " .. lines[2]) end
+end)
+
 -- Quests automatisch (1.1.52.0): was geschah, und warum zuletzt nichts.
 Check("Quests automatisch", function(add)
     local EV = WeintCodex.UIEveryday

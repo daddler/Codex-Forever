@@ -182,10 +182,21 @@ function TB.Status()
             Note("Angepasst" .. (_G.next(gone) and (", dafür fällt weg: " .. TB.Names(gone)) or "") .. ". Noch nicht gespeichert.")
         end
     end
+    if d and TB.HasStaged() then
+        return "Vorgemerkt, aber noch nicht gelernt. Bestätige im Talentfenster " .. TB.ApplyText() .. ".", C.warningBright
+    end
     if d then
         local node = TB.NextOf(TB.points, TB.Learned())
+        local n = TB.Stageable(TB.points) or 0
         return ("Im Spiel gelernt: %d von %d Punkten dieses Plans."):format(d.done, #TB.points)
-            .. (node and (" Als Nächstes: " .. TB.SpellName(node) .. ".") or " Fertig."), C.textMuted
+            .. (node and (" Als Nächstes: " .. TB.SpellName(node) .. ".") or " Fertig."), C.textMuted,
+            n > 0 and "Punkte vormerken" or nil, function()
+                local ok, why = TB.Stage(TB.points, function(text, good)
+                    -- Der Planer liegt ueber dem Talentfenster: Platz machen.
+                    if good then win:Hide() print(WeintCodex.ColorText("accent", "[WeintCodex]") .. " " .. text) else Note(text) end
+                end)
+                if not ok then Note(why) end
+            end
     end
     if Mine() and #TB.points == 0 then
         local ranks = TB.Learned()
