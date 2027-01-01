@@ -32,6 +32,15 @@ bricht sonst ab. Er läuft in beiden Release-Workflows **vor** dem Bauen
 und zusätzlich bei jedem Push (ohne Tag, also nur die Dateien
 gegeneinander).
 
+### Ein Tag darf noch nicht vergeben sein
+
+Die Beta-Zählung (`v6.*`, `v1.0.0.0` bis `v1.10.30.0`, Herbst 2026) trägt
+Nummern, die heute noch einmal kommen. Hängt ein Release an einem solchen
+Tag, zeigt es auf den alten Code, und der Bot liest den alten Changelog.
+**Actions → „Alte Tags aufräumen"** löscht genau die Tags aus
+`.github/data/alte_tags.txt` (Name **und** Commit); ein neuer Tag mit altem
+Namen bleibt stehen. `map` steht nicht auf der Liste.
+
 ### Die Schreibweise des Tags zählt buchstäblich
 
 Der Tag muss **genau** `v` plus die Fassung aus der `.toc` sein.
