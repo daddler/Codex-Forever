@@ -26621,6 +26621,87 @@ do
         .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.2.0.1 (Meldung: "Nachricht trotzdem anzeigen steht da zwar, aber ist
+-- nicht anklickbar"): freigeben, lesen, Zeile im Messenger austauschen.
+do
+    local G = _G
+    local K, MS = WeintCodex.UIKit, WeintCodex.UIMessenger
+    local names = { "C_ChatInfo", "C_Timer", "print", "SetItemRef", "GetNormalizedRealmName", "ChatFrameUtil" }
+    local saved = {}
+    for i, n in ipairs(names) do saved[i] = G[n] end
+    local was = K.Get("comfort", "msgOn")
+    local ok, err = pcall(function()
+        local said, later, game, locked, calls = {}, {}, 0, false, {}
+        local real = { [51] = "Du Esel!", [52] = "Noch einer", [60] = "Mist, verloren" }
+        local open = {}
+        local function Holder(id) return "Die Nachricht von Karl ist möglicherweise anstößig. |Hcensoredmessage:" .. id .. "|h[Nachricht anzeigen]|h" end
+        G.print = function(...) said[#said + 1] = table.concat({ ... }, " ") end
+        G.SetItemRef = function() game = game + 1 end
+        G.GetNormalizedRealmName = function() return "Testrealm" end
+        G.ChatFrameUtil = nil
+        G.C_Timer = { After = function(_, fn) later[#later + 1] = fn end, NewTicker = function() return {} end }
+        G.C_ChatInfo = { UncensorChatLine = function(id) if not locked then open[id] = true end end,
+            GetChatLineText = function(id) return (id == 60 or open[id]) and real[id] or Holder(id) end,
+            IsValidChatLine = function(id) return real[id] ~= nil end,
+            IsChatLineCensored = function(id) return id ~= 60 and not open[id] end,
+            GetChatLineSenderName = function(id) return id == 52 and "Jemand-Testrealm" or "Karl-Testrealm" end,
+            SendCautionaryChatMessage = function(n) calls[#calls + 1] = "send" .. n end,
+            DropCautionaryChatMessage = function(n) calls[#calls + 1] = "drop" .. n end,
+            InChatMessagingLockdown = function() return locked end }
+        for k in pairs(MS.conv) do MS.conv[k] = nil end
+        for i = #MS.order, 1, -1 do MS.order[i] = nil end
+        MS.current, MS.fighting = nil, false
+        K.Set("comfort", "msgOn", true)
+        MS.Build()
+        MS.ResetNote()
+        local function W(id) MS.OnEvent(nil, "CHAT_MSG_WHISPER", Holder(id), "Karl-Testrealm", "", "", "", "", 0, 0, "", 0, id, nil) end
+        local function Click(id) MS.smf:GetScript("OnHyperlinkClick")(MS.smf, "censoredmessage:" .. id, "[Nachricht anzeigen]", "LeftButton") end
+        W(51)
+        local c = MS.conv["w:Karl"]
+        assert(c and c.lines[1].id == 51, "Nummer der Zeile fehlt")
+        -- Gesperrt: nichts zu lesen, der Platzhalter bleibt, und es steht da.
+        locked = true
+        Click(51)
+        for _, f in ipairs(later) do f() end
+        later = {}
+        assert(c.lines[1].text == Holder(51) and said[#said]:find("nicht heraus", 1, true), "Sperre")
+        locked = false
+        Click(51)
+        assert(c.lines[1].text == "Du Esel!", "nicht ausgetauscht: " .. tostring(c.lines[1].text))
+        assert(game == 0, "Link ans Spiel weitergereicht")
+        assert(MS.Snapshot().chars[MS.Me() or "?"].conv["w:Karl"].lines[1].id == nil, "Nummer gespeichert")
+        -- Aus dem Verlauf: nur mit passendem Absender.
+        c.lines = { { t = os.time(), kind = "in", text = Holder(52) } }
+        Click(52)
+        assert(c.lines[1].text == Holder(52) and not open[52] and said[#said]:find("früheren Sitzung", 1, true), "fremde Zeile gezeigt")
+        open[51] = nil
+        c.lines = { { t = os.time(), kind = "in", text = Holder(51) } }
+        Click(51)
+        assert(c.lines[1].text == "Du Esel!", "Verlauf nach /reload")
+        -- Eigene Nachricht zurueckgehalten - auch wenn die Frage zuerst kommt.
+        local function Out() MS.OnEvent(nil, "CHAT_MSG_WHISPER_INFORM", "Mist, verloren", "Karl-Testrealm", "", "", "", "", 0, 0, "", 0, 60, nil) end
+        MS.OnEvent(nil, "CAUTIONARY_CHAT_MESSAGE", 60, 7)
+        Out()
+        local l = c.lines[#c.lines]
+        assert(l.held == 7 and MS.Format(c, l):find("Nicht gesendet", 1, true), "zurückgehalten nicht zu sehen")
+        assert(#MS.Snapshot().chars[MS.Me() or "?"].conv["w:Karl"].lines == 1, "Zurückgehaltenes gespeichert")
+        MS.ClickLink("wccau:send:60", "", "LeftButton")
+        assert(calls[1] == "send7" and not l.held and not MS.Format(c, l):find("Nicht gesendet", 1, true), "Trotzdem senden")
+        table.remove(c.lines)
+        Out()
+        MS.OnEvent(nil, "CAUTIONARY_CHAT_MESSAGE", 60, 8)
+        MS.ClickLink("wccau:edit:60", "", "LeftButton")
+        assert(calls[2] == "drop8" and #c.lines == 1 and MS.input:GetText() == "Mist, verloren", "Ändern")
+        MS.input:SetText("")
+        MS.Close("w:Karl")
+    end)
+    for i, n in ipairs(names) do G[n] = saved[i] end
+    K.Set("comfort", "msgOn", was)
+    MS.lastIn = nil
+    MS.ResetNote()
+    Check(ok, "Messenger: „Nachricht anzeigen“ tauscht die Zeile, zurückgehaltene eigene Nachricht ist zu sehen" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.10.21.0: Danke ab Werk wieder an.
 assert(WeintCodex.UIKit.Get("comfort", "thanks") == true, "Danke ab Werk aus")
 -- 6.53.3.0: Danke in Instanzen schaltbar, ab Werk aus.

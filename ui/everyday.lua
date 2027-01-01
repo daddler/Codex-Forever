@@ -1102,9 +1102,9 @@ end
 -- alle). Retail bietet dafuer im Menue Soziales eine Auswahl, Forever
 -- nicht (Blizzard_SettingsDefinitions_Frame laedt die Auswahl fuer
 -- "camelot" nicht, Quelltext 12.1.7) - es gilt also stumm der Wert von
--- Werk: alle ausser Freunden, auch die eigene Gilde. Warum der Link
--- „Nachricht anzeigen“ nicht reagiert, ist nicht gemessen; WeintCodex
--- faengt ihn nicht ab. Gesetzt ueber PF.SetCVar (alter Wert gemerkt, bei
+-- Werk: alle ausser Freunden, auch die eigene Gilde. Der Link
+-- „Nachricht anzeigen“ wirkt im Chat des Spiels; im Messenger seit 1.2.0.1
+-- (MS.Reveal). Gesetzt ueber PF.SetCVar (alter Wert gemerkt, bei
 -- „Wie im Spiel“ oder abgeschaltetem Komfort zurueck, nur wenn noch
 -- unserer steht).
 EV.CENSOR_CVAR = "excludedCensorSources"

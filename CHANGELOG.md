@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.2.0.1] – 2027-01-01
+### Behoben
+- Messenger: „Nachricht anzeigen“ bei möglicherweise Anstößigem tat scheinbar nichts. Das Spiel gab die Zeile frei, tauschte den Text aber nur in seinen eigenen Chatfenstern aus. `MS.Reveal` gibt jetzt selbst frei (`UncensorChatLine`), liest `GetChatLineText` und tauscht die Zeile im Fenster; aus dem gespeicherten Verlauf nur, wenn Absender und Zeile noch passen. Im Spiel noch nicht gemessen
+- Messenger: hält das Spiel eine eigene Nachricht zurück (`CAUTIONARY_CHAT_MESSAGE`), stand sie wie gesendet da. Jetzt „Nicht gesendet“ mit „Trotzdem senden“ und „Ändern“; zurückgehaltene Zeilen kommen nicht in den gespeicherten Verlauf
+
 ## [1.2.0.0] – 2027-01-01
 ### Hinzugefügt
 - Kampfbericht (`ui/damagereport.lua`): nach dem Kampf einmal gelesen und klein abgelegt (`SavedData.dmFights`, je Charakter, ab Werk nur Bosskämpfe, höchstens 30) – Überblick, Tode mit den letzten Treffern, eigene Zauber gegen den Versuch davor, alle Versuche am selben Gegner; Melden in den Chat auf Klick, `/wcui kampfbericht`

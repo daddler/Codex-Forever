@@ -276,10 +276,11 @@ function MS.Ensure(key, name, target, bn)
 end
 
 -- kind: "in", "out", "sys"
-function MS.Add(c, kind, text)
+-- id: die Nummer der Chatzeile (nur diese Sitzung, nie gespeichert).
+function MS.Add(c, kind, text, id)
     c.live = true
     local lines = c.lines
-    lines[#lines + 1] = { t = Time(), kind = kind, text = text, at = Clock() }
+    lines[#lines + 1] = { t = Time(), kind = kind, text = text, at = Clock(), id = id }
     while #lines > MS.MAX_LINES do table.remove(lines, 1) end
 end
 
@@ -436,6 +437,13 @@ end
 -- (s. OpenGameReply). Jetzt die Schreibmarke ins eigene Feld. Mit
 -- Umschalttaste und bei allen anderen Links wie im Chat.
 function MS.ClickLink(link, text, button)
+    -- 1.2.0.1: "Nachricht anzeigen" bei moeglicherweise Anstoessigem.
+    if type(link) == "string" then
+        local id = link:match("^censoredmessage:(%d+)")
+        if id then return MS.Reveal(tonumber(id)) end
+        local what, held = link:match("^wccau:(%a+):(%d+)$")
+        if what then return MS.Held(what, tonumber(held)) end
+    end
     if not _G.SetItemRef then return end
     if type(link) == "string" and (link:find("^player:") or link:find("^BNplayer:")) then
         local c = conv[MS.current or ""]
@@ -467,7 +475,7 @@ function MS.Format(c, line, prev)
     if MS.SameBlock(prev, line) then
         local col = ColorArr(line.kind == "out" and "msgColorOut" or "msgColorIn")
         local pad = (Get("stamps") and _G.date) and "|c" .. Hex(C.textMuted) .. MS.Stamp(line.t) .. "|r  " or ""
-        return pad .. "|c" .. Hex(col) .. line.text .. "|r"
+        return pad .. "|c" .. Hex(col) .. line.text .. "|r" .. MS.HeldText(line)
     end
     local out = ""
     if Get("stamps") and _G.date then
@@ -478,7 +486,7 @@ function MS.Format(c, line, prev)
     end
     local who = line.kind == "out" and ("|c" .. Hex(ColorArr("msgColorMe")) .. "Du|r") or MS.LinkedName(c)
     local col = ColorArr(line.kind == "out" and "msgColorOut" or "msgColorIn")
-    return out .. who .. ": |c" .. Hex(col) .. line.text .. "|r"
+    return out .. who .. ": |c" .. Hex(col) .. line.text .. "|r" .. MS.HeldText(line)
 end
 
 --------------------------------------------------
@@ -2026,7 +2034,7 @@ function MS.Prune(lines, now)
     local out = {}
     for _, l in ipairs(lines or {}) do
         if type(l) == "table" and type(l.t) == "number" and l.t >= limit and type(l.text) == "string"
-           and (l.kind == "in" or l.kind == "out" or l.kind == "sys") then
+           and (l.kind == "in" or l.kind == "out" or l.kind == "sys") and not l.held then
             out[#out + 1] = { t = l.t, kind = l.kind, text = l.text }
         end
     end
@@ -2208,7 +2216,7 @@ function MS.Ping()
 end
 
 -- Ein- oder ausgehendes Fluestern. Geheim: nur zaehlen.
-function MS.OnWhisper(event, text, sender, guid, bnID)
+function MS.OnWhisper(event, text, sender, guid, bnID, lineID)
     if not MS.Active() then return end
     local kindTxt = (BN_EVENT[event] and "Battle.net" or "Spieler")
         .. ((event == "CHAT_MSG_WHISPER_INFORM" or event == "CHAT_MSG_BN_WHISPER_INFORM") and ", raus" or ", rein")
@@ -2227,7 +2235,12 @@ function MS.OnWhisper(event, text, sender, guid, bnID)
         local cls, locClass, locRace = ClassOf(guid)
         c.class, c.locClass, c.locRace = cls, locClass, locRace
     end
-    MS.Add(c, out and "out" or "in", text)
+    lineID = K.Plain(lineID)
+    lineID = type(lineID) == "number" and lineID > 0 and lineID or nil
+    MS.Add(c, out and "out" or "in", text, lineID)
+    if out and lineID and MS.heldEarly[lineID] then
+        MS.OnHeld(lineID, MS.heldEarly[lineID])
+    end
     if not out then MS.lastIn = key end
     if not out and MS.Hiding() then MS.Ping() end
     local visible = win and win:IsShown()
@@ -2246,6 +2259,133 @@ function MS.OnWhisper(event, text, sender, guid, bnID)
         .. ", Fenster " .. ((win and win:IsShown()) and "offen" or (MS.pending and "eingeklappt (Kampf)" or "zu")))
     -- 1.1.12.1: verborgen im Chat, also muss das Fenster es zeigen.
     if not out and MS.Hiding() then MS.WatchShown(key, text) end
+end
+
+--------------------------------------------------
+-- "Moeglicherweise anstoessig" (1.2.0.1)
+--------------------------------------------------
+-- Meldung: "Nachricht trotzdem anzeigen steht da zwar, aber ist nicht
+-- anklickbar." Der Klick kam an und gab die Zeile frei - das Spiel tauscht
+-- den Text danach aber nur in seinen eigenen Chatfenstern aus
+-- (TransformMessages), nie hier. Darum macht der Messenger beides selbst:
+-- freigeben, lesen, die eigene Zeile austauschen. SetItemRef wird dafuer
+-- nicht mehr gerufen - es schriebe aus WeintCodex heraus in die Chatfenster.
+--
+-- Eine Nummer gilt nur, solange das Spiel sie kennt. Aus dem gespeicherten
+-- Verlauf koennte sie heute eine fremde Zeile sein: dann zaehlt sie nur,
+-- wenn der Absender stimmt (Battle.net: gar nicht).
+local function ChatInfo(name, ...)
+    local ci = _G.C_ChatInfo
+    local f = type(ci) == "table" and ci[name]
+    if type(f) ~= "function" then return nil end
+    local ok, v = pcall(f, ...)
+    if not ok then return nil end
+    return K.Plain(v)
+end
+
+local function IsPlaceholder(text, id)
+    return type(text) ~= "string" or text == "" or text:find("censoredmessage:" .. id, 1, true) ~= nil
+end
+
+local function LineOf(id, kind)
+    for key, c in pairs(conv) do
+        for i = #c.lines, 1, -1 do
+            local line = c.lines[i]
+            if line.id == id and (not kind or line.kind == kind) then return line, key, c, i end
+        end
+    end
+end
+
+function MS.RevealTarget(id)
+    local line, key = LineOf(id, "in")
+    if line then return line, key end
+    for k, c in pairs(conv) do
+        for i = #c.lines, 1, -1 do
+            local l = c.lines[i]
+            if not l.id and type(l.text) == "string" and l.text:find("censoredmessage:" .. id .. "%D") then
+                if c.bn or ChatInfo("IsValidChatLine", id) ~= true or ChatInfo("IsChatLineCensored", id) ~= true then return nil end
+                local who = ChatInfo("GetChatLineSenderName", id)
+                if type(who) ~= "string" or (MS.Short(who) or who) ~= (MS.Short(c.target or "") or c.target) then return nil end
+                return l, k
+            end
+        end
+    end
+end
+
+function MS.Reveal(id)
+    local line, key = MS.RevealTarget(id)
+    if not line then
+        MS.Note("Diese Nachricht gibt das Spiel nicht mehr heraus – sie stammt aus einer früheren Sitzung.")
+        return false
+    end
+    if not IsPlaceholder(line.text, id) then return true end
+    ChatInfo("UncensorChatLine", id)
+    local function Read()
+        local text = ChatInfo("GetChatLineText", id)
+        if IsPlaceholder(text, id) then return false end
+        line.text = text
+        MS.stats.revealed = (MS.stats.revealed or 0) + 1
+        MS.Log("anstößig: auf Klick gezeigt")
+        MS.Redraw()
+        return true
+    end
+    if Read() then return true end
+    local function Fail()
+        MS.stats.notRevealed = (MS.stats.notRevealed or 0) + 1
+        MS.Log("anstößig: kein Text vom Spiel")
+        MS.Note("Das Spiel gibt diese Nachricht gerade nicht heraus"
+            .. (MS.ChatLockdown() and " – im Bosskampf ist der Chat gesperrt. Klick danach noch einmal." or "."))
+    end
+    local t = _G.C_Timer
+    if type(t) == "table" and type(t.After) == "function" then
+        t.After(0.3, function() if not Read() then Fail() end end)
+    else
+        Fail()
+    end
+    return false
+end
+
+-- Die andere Richtung: haelt das Spiel eine eigene Nachricht zurueck, fragt
+-- es in der Chatzeile nach (CAUTIONARY_CHAT_MESSAGE) - "Nur im Fenster" stand
+-- sie hier wie gesendet. Jetzt steht die Frage an der Zeile.
+MS.heldEarly = {}
+function MS.OnHeld(id, number)
+    id, number = K.Plain(id), K.Plain(number)
+    if type(id) ~= "number" or type(number) ~= "number" then return false end
+    local line = LineOf(id, "out")
+    if not line then MS.heldEarly[id] = number return false end
+    MS.heldEarly[id] = nil
+    line.held = number
+    local text = ChatInfo("GetChatLineText", id)
+    if type(text) == "string" and text ~= "" then line.text = text end
+    MS.Log("eigene Nachricht vom Spiel zurückgehalten")
+    if win and win:IsShown() then MS.Redraw() end
+    return true
+end
+
+function MS.HeldText(line)
+    if not (line.held and line.id) then return "" end
+    local function L(what, text) return "|c" .. Hex(C.accent) .. "|Hwccau:" .. what .. ":" .. line.id .. "|h[" .. text .. "]|h|r" end
+    return "  |c" .. Hex(C.textMuted) .. "Nicht gesendet – möglicherweise anstößig.|r " .. L("send", "Trotzdem senden") .. " " .. L("edit", "Ändern")
+end
+
+function MS.Held(what, id)
+    local line, _, c, i = LineOf(id, "out")
+    if not (line and line.held) then return false end
+    local number = line.held
+    if what == "send" then
+        ChatInfo("SendCautionaryChatMessage", number)
+        line.held = nil
+    else
+        ChatInfo("DropCautionaryChatMessage", number)
+        table.remove(c.lines, i)
+        if input then
+            input:SetText(MS.PlainText(line.text))
+            MS.SafeFocus(input)
+        end
+    end
+    MS.Redraw()
+    return true
 end
 
 -- 1.1.12.1 (Meldung: eine Spielerin bekommt Battle.net-Fluestern gar nicht
@@ -3031,6 +3171,7 @@ end
 local ev = CreateFrame("Frame")
 MS.events = ev
 local EVENTS = { "CHAT_MSG_WHISPER", "CHAT_MSG_WHISPER_INFORM", "CHAT_MSG_BN_WHISPER", "CHAT_MSG_BN_WHISPER_INFORM",
+                 "CAUTIONARY_CHAT_MESSAGE",
                  "CHAT_MSG_AFK", "CHAT_MSG_DND", "CHAT_MSG_SYSTEM", "PLAYER_REGEN_ENABLED", "PLAYER_REGEN_DISABLED",
                  "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN", "GUILD_ROSTER_UPDATE",
                  "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "UPDATE_BINDINGS" }
@@ -3039,11 +3180,13 @@ local function OnEvent(_, event, a1, a2, ...)
     if event == "CHAT_MSG_WHISPER" or event == "CHAT_MSG_WHISPER_INFORM" then
         -- Angaben des Spiels: Text, Absender, ..., an 12. Stelle die GUID.
         local guid = select(10, ...)
-        MS.OnWhisper(event, a1, a2, guid)
+        MS.OnWhisper(event, a1, a2, guid, nil, (select(9, ...)))
     elseif event == "CHAT_MSG_BN_WHISPER" or event == "CHAT_MSG_BN_WHISPER_INFORM" then
         -- ... an 13. Stelle die Nummer des Battle.net-Kontos.
         local bnID = select(11, ...)
-        MS.OnWhisper(event, a1, a2, nil, bnID)
+        MS.OnWhisper(event, a1, a2, nil, bnID, (select(9, ...)))
+    elseif event == "CAUTIONARY_CHAT_MESSAGE" then
+        MS.OnHeld(a1, a2)
     elseif event == "PLAYER_REGEN_DISABLED" then
         -- vor der Sperre: InCombatLockdown ist hier noch falsch
         MS.fighting = true

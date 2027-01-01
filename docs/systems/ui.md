@@ -168,8 +168,18 @@ also auch die Gilde. `EV.ApplyCensor` setzt den Wert über `PF.SetCVar`
 auch „nur Freunde“, „niemand“ und „Wie im Spiel“ (gibt den gemerkten Wert
 zurück, nur wenn noch unserer steht). Kennt der Client die Einstellung
 nicht, passiert nichts (`EV.censorState = "missing"`). Gilt für neue Zeilen.
-Warum der Link nicht reagiert, ist **nicht** gemessen – WeintCodex fängt
-ihn nicht ab und baut keinen Ersatz.
+Der Link selbst (1.2.0.1, Meldung: „Nachricht trotzdem anzeigen … ist nicht
+anklickbar“): das Spiel gibt die Zeile beim Klick frei
+(`C_ChatInfo.UncensorChatLine`), tauscht den Text aber nur in **seinen**
+Chatfenstern aus (`TransformMessages`, Quelltext 1.60.1) – im Messenger blieb
+der Platzhalter stehen. `MS.Reveal` gibt frei, liest `GetChatLineText` und
+tauscht die eigene Zeile; `SetItemRef` wird dafür nicht gerufen. Die
+Zeilennummer (`line.id`) gilt nur in der Sitzung; aus dem gespeicherten
+Verlauf zählt sie nur, wenn `GetChatLineSenderName` zum Gespräch passt. Die
+andere Richtung ist `CAUTIONARY_CHAT_MESSAGE`: das Spiel hält eine **eigene**
+Nachricht zurück, sie stand im Fenster aber wie gesendet. Jetzt steht dort
+„Nicht gesendet“ mit „Trotzdem senden“ und „Ändern“ (`MS.Held`). Beides ist im
+Spiel nicht gemessen.
 
 ### Gold pro Stunde *(1.1.17.0, `ui/qolextra.lua`, Seite „Helfer“)*
 

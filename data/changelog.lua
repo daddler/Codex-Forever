@@ -22,6 +22,14 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.2.0.1",
+        date    = "01.01.2027",
+        notes   = {
+            "|cff7C6CFF„Nachricht anzeigen“ klappt jetzt auch im Messenger|r: Stuft das Spiel Geflüstertes als möglicherweise anstößig ein, zeigt ein Klick die Nachricht direkt an dieser Stelle.",
+            "|cff7C6CFFHält das Spiel deine eigene Nachricht zurück, siehst du das jetzt|r. Im Messenger steht dann „Nicht gesendet“ mit „Trotzdem senden“ und „Ändern“ – vorher sah sie aus wie verschickt.",
+        },
+    },
+    {
         version = "1.2.0.0",
         date    = "01.01.2027",
         notes   = {
