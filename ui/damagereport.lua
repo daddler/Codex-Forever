@@ -296,22 +296,26 @@ function DR.Store(make)
     return sd.dmFights[key]
 end
 
+-- ord: Platz nachgelesener Kaempfe, deren Uhrzeit niemand kennt (DR.Pull).
+local function Newer(a, b) return (a.ord or a.at or 0) > (b.ord or b.at or 0) end
+
 -- Alle Kaempfe, neuester zuerst: gemerkte und die seit dem Einloggen.
 function DR.List()
     local out, seen = {}, {}
     for _, r in ipairs(DR.mem) do out[#out + 1] = r seen[r] = true end
     for _, r in ipairs(DR.Store(false) or {}) do if not seen[r] then out[#out + 1] = r end end
-    table.sort(out, function(a, b) return (a.at or 0) > (b.at or 0) end)
+    table.sort(out, Newer)
     return out
 end
 
 local function Short(v) return v and math.floor(v + 0.5) or nil end
 
 -- Den letzten Kampf lesen. Liefert den Bericht, oder nil und warum nicht.
-function DR.Read(session)
+-- session: "Current" oder die Nummer eines frueheren Kampfes, dann mit Dauer.
+function DR.Read(session, secs)
     if not DM.Available() then return nil, "fehlt" end
     local e = _G.Enum.DamageMeterType
-    local secs = DM.FightSecs(session)
+    secs = secs or DM.FightSecs(session)
     if not secs or secs < DR.MIN_SECS then return nil, "kurz" end
     local rec = { at = _G.time and _G.time() or 0, secs = Short(secs), p = {}, d = {} }
     local function Player(src)
@@ -428,12 +432,14 @@ function DR.Keep(rec)
         end
     end
     table.insert(DR.mem, 1, rec)
+    if rec.ord then table.sort(DR.mem, Newer) end
     while #DR.mem > DR.MEM_MAX do table.remove(DR.mem) end
     local keep = Opt("keepFights")
     if (keep == "boss" and rec.boss) or (keep == "all" and (rec.boss or rec.secs >= DR.ALL_SECS)) then
         local st = DR.Store(true)
         if st then
             table.insert(st, 1, rec)
+            if rec.ord then table.sort(st, Newer) end
             while #st > (Opt("keepMax") or 30) do table.remove(st) end
         end
     end
@@ -453,7 +459,88 @@ function DR.Capture()
     local rec, why = DR.Read("Current")
     if not rec then return nil, why end
     Attach(rec)
-    return DR.Keep(rec)
+    if rec.sid then DR.seen[rec.sid] = true end
+    rec = DR.Keep(rec)
+    DR.Pull()
+    return rec
+end
+
+-- 1.2.0.2 (Meldung mit Bild: Anzeige "0:55, 808 Schaden", Bericht "Noch kein
+-- Kampf"): gelesen wurde nur im Augenblick des Kampfendes. Was davor lag
+-- (Neuladen, neue Fassung) oder sofort vom naechsten Kampf abgeloest wurde,
+-- fehlte - obwohl das Spiel es noch weiss. Hier kommt alles nach, was in
+-- seiner Liste der Kaempfe steht und noch nicht im Bericht. Uhrzeit und Ort
+-- nennt das Spiel dazu nicht, also stehen sie auch nicht da.
+DR.seen = {}         -- Nummern, die schon gelesen sind
+local function Known(rec, id)
+    local sum = DR.Sum(rec, "dmg") or 0
+    for _, r in ipairs(DR.List()) do
+        if r.sid ~= nil and r.sid == id and (r.login == DR.login or (DR.Sum(r, "dmg") or 0) == sum) then return r end
+    end
+end
+
+local function SessionSecs(sess)
+    if sess.dur then return sess.dur end
+    local cdm, e = _G.C_DamageMeter, _G.Enum.DamageMeterType
+    if not cdm.GetCombatSessionFromID then return nil end
+    local ok, data = pcall(cdm.GetCombatSessionFromID, sess.id, e.DamageDone)
+    return ok and type(data) == "table" and Num(data.durationSeconds) or nil
+end
+
+DR.WHY = { kurz = "Der letzte Kampf war kürzer als " .. DR.MIN_SECS .. " Sekunden.",
+    geheim = "Das Spiel hält die Zahlen des letzten Kampfes noch zurück.",
+    leer = "Zum letzten Kampf nennt das Spiel niemanden." }
+
+-- Fuer /wcui messung: was das Spiel kennt und was davon im Bericht steht.
+function DR.StateLines()
+    local out = { "Kampfbericht: " .. #DR.List() .. " Kämpfe im Bericht" }
+    local rec, why = DR.Read("Current")
+    out[#out + 1] = "  Letzter Kampf: " .. (rec and ("lesbar, " .. rec.secs .. " s, " .. #rec.p .. " Spieler") or ("nicht gelesen (" .. tostring(why) .. ")"))
+    local list = DM.Sessions()
+    out[#out + 1] = "  Liste des Spiels: " .. #list
+    for i = 1, math.min(5, #list) do
+        out[#out + 1] = "    Nr. " .. list[i].id .. ", " .. tostring(list[i].name or "ohne Namen") .. ", " .. tostring(list[i].dur or "?") .. " s"
+    end
+    return out
+end
+
+function DR.Pull()
+    local BM = WeintCodex.UIBossMod
+    if not DM.Available() or DM._test or K.InCombat() or (BM and BM.fight) then return 0 end
+    local now = _G.time and _G.time() or 0
+    local list, n, ord = DM.Sessions(), 0, now
+    for i, sess in ipairs(list) do
+        if i > DR.MEM_MAX then break end
+        ord = ord - 0.001
+        local have
+        for _, r in ipairs(DR.mem) do if r.sid == sess.id and r.login == DR.login then have = r end end
+        if have then
+            ord = math.min(ord, have.ord or have.at or ord)
+        elseif not DR.seen[sess.id] then
+            local rec, why = DR.Read(sess.id, SessionSecs(sess) or 0)
+            if why ~= "geheim" then DR.seen[sess.id] = true end
+            local old = rec and Known(rec, sess.id)
+            if old then
+                ord = math.min(ord, old.ord or old.at or ord)
+            elseif rec then
+                rec.sid, rec.n, rec.at, rec.ord = sess.id, sess.name, nil, ord
+                rec.zone, rec.inst, rec.diff = nil, nil, nil
+                DR.Keep(rec)
+                n = n + 1
+            end
+        end
+    end
+    -- Nennt das Spiel keine Liste, bleibt der letzte Kampf.
+    if #list == 0 and #DR.mem == 0 and not DR.seen.current then
+        local rec, why = DR.Read("Current")
+        if why ~= "geheim" then DR.seen.current = true end
+        if rec and not Known(rec, nil) then
+            rec.at, rec.ord, rec.zone, rec.inst, rec.diff = nil, now, nil, nil, nil
+            DR.Keep(rec)
+            n = n + 1
+        end
+    end
+    return n
 end
 
 function DR.CaptureSoon(try)
@@ -832,7 +919,7 @@ local function PutHead(r, labels, widths, sortable)
 end
 
 local function WhenText(at)
-    if type(at) ~= "number" or at <= 0 or not _G.date then return "" end
+    if type(at) ~= "number" or at <= 0 or not _G.date then return "früher" end
     return _G.date("%d.%m. %H:%M", at)
 end
 
@@ -1014,8 +1101,10 @@ function DR.Draw()
         r.name:SetText("Noch kein Kampf")
         r.sub:SetText("")
         r.note:SetPoint("TOPLEFT", r, "TOPLEFT", 0, -28)
+        local _, why
+        if DM.Available() and not K.InCombat() then _, why = DR.Read("Current") end
         r.note:SetText(DM.Available()
-            and ("Nach dem nächsten Kampf ab " .. DR.MIN_SECS .. " Sekunden steht er hier. Bosskämpfe bleiben gespeichert, auch nach dem Ausloggen.")
+            and ((DR.WHY[why] and (DR.WHY[why] .. " ") or "") .. "Nach dem nächsten Kampf ab " .. DR.MIN_SECS .. " Sekunden steht er hier. Bosskämpfe bleiben gespeichert, auch nach dem Ausloggen.")
             or "Die Schadensmessung des Spiels steht auf diesem Client nicht zur Verfügung.")
         r.note:Show()
         return
@@ -1058,6 +1147,8 @@ end
 
 function DR.Open(rec)
     DR.Build()
+    local ok, err = pcall(DR.Pull)
+    if not ok then K.Report(KEY, err) end
     DR.sel, DR.follow, DR.off = rec or DR.List()[1], rec == nil, 0
     DR.frame:Show()
     DR.Draw()
@@ -1071,7 +1162,13 @@ end
 DR.login = _G.time and _G.time() or 0
 local ev = CreateFrame("Frame")
 pcall(ev.RegisterEvent, ev, "ENCOUNTER_END")
-ev:SetScript("OnEvent", K.Measured("Schadensanzeige", function(_, _, id, name, _, _, success)
+pcall(ev.RegisterEvent, ev, "DAMAGE_METER_RESET")
+ev:SetScript("OnEvent", K.Measured("Schadensanzeige", function(_, event, id, name, _, _, success)
+    if event == "DAMAGE_METER_RESET" then
+        -- Die Nummern der Kaempfe koennen danach von vorn beginnen.
+        DR.seen, DR.login = {}, DR.login + 1
+        return
+    end
     if not K.IsActive(KEY) then return end
     local pd = DR.pending
     if pd and (_G.time and _G.time() or 0) - pd.at <= 3 then return end

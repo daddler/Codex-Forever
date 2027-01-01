@@ -1071,6 +1071,11 @@ function DM.FieldReport()
         out[#out + 1] = "  C_DeathRecap: " .. (cr and "da" or "fehlt") .. ", Treffer: " .. #ev
         Fields(out, "  ", ev[1], 2)
     end
+    local DR = WeintCodex.UIDamageReport
+    if DR then
+        local sok, lines = pcall(DR.StateLines)
+        for _, l in ipairs(sok and lines or { "Kampfbericht: " .. tostring(lines) }) do out[#out + 1] = l end
+    end
     return out
 end
 

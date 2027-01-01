@@ -9,6 +9,11 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.2.0.2] – 2027-01-01
+### Behoben
+- Kampfbericht: „Noch kein Kampf“, obwohl die Schadensanzeige einen zeigte. Gelesen wurde nur beim Kampfende; nach `/reload` oder bei sofortigem Folgekampf fehlte er. `DR.Pull` liest beim Öffnen und nach jedem Kampf die Liste des Spiels (`GetAvailableCombatSessions`) nach, ab 8 s, höchstens 15; ohne Uhrzeit und Ort, weil das Spiel sie dazu nicht nennt
+- Nach dem Zurücksetzen der Messung (`DAMAGE_METER_RESET`) konnte ein neuer Kampf mit alter Nummer einen früheren Bericht ersetzen
+
 ## [1.2.0.1] – 2027-01-01
 ### Behoben
 - Messenger: „Nachricht anzeigen“ bei möglicherweise Anstößigem tat scheinbar nichts. Das Spiel gab die Zeile frei, tauschte den Text aber nur in seinen eigenen Chatfenstern aus. `MS.Reveal` gibt jetzt selbst frei (`UncensorChatLine`), liest `GetChatLineText` und tauscht die Zeile im Fenster; aus dem gespeicherten Verlauf nur, wenn Absender und Zeile noch passen. Im Spiel noch nicht gemessen

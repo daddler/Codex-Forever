@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.2.0.2",
+        date    = "01.01.2027",
+        notes   = {
+            "|cff7C6CFFKampfbericht zeigt jetzt auch Kämpfe von vorher|r: Nach dem Neuladen oder Aktualisieren blieb er leer, obwohl die Schadensanzeige den Kampf noch kannte. Auch Kämpfe, auf die sofort der nächste folgte, gehen nicht mehr verloren. Weiß das Spiel die Uhrzeit nicht mehr, steht „früher“ da.",
+        },
+    },
+    {
         version = "1.2.0.1",
         date    = "01.01.2027",
         notes   = {

@@ -26702,6 +26702,81 @@ do
     Check(ok, "Messenger: „Nachricht anzeigen“ tauscht die Zeile, zurückgehaltene eigene Nachricht ist zu sehen" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.2.0.2 (Meldung mit Bild): die Anzeige zeigt einen Kampf, der Bericht
+-- "Noch kein Kampf" - nach dem Neuladen und bei sofortigem Folgekampf.
+do
+    local G = _G
+    local DM, DR, K = WeintCodex.UIDamageMeter, WeintCodex.UIDamageReport, WeintCodex.UIKit
+    local sv = { G.C_DamageMeter, G.Enum, G.C_Timer, K.InCombat, G.time, WeintCodex.SavedData.dmFights, DR.login }
+    local ok, err = pcall(function()
+        local T = { DamageDone = 0, HealingDone = 2, DamageTaken = 7 }
+        G.Enum = setmetatable({ DamageMeterType = T, DamageMeterSessionType = { Current = 1, Overall = 0 } }, { __index = sv[2] })
+        local now, combat, reads = 2000000, false, 0
+        G.time = function() return now end
+        G.C_Timer = { After = function() end }
+        K.InCombat = function() return combat end
+        -- Wie gemessen: ein Spieler, 808 Schaden in 55 s, Symbol der Skillung geheim.
+        local S = { { 1, "Wolf", 4, 50 }, { 2, "Baer", 30, 600 }, { 3, "Eisheuler", 55, 808 } }
+        local function Of(id) for _, x in ipairs(S) do if x[1] == id then return x end end return S[#S] end
+        local function Sess(id, mt)
+            reads = reads + 1
+            local x = Of(id)
+            return { durationSeconds = x[3], combatSources = mt == 0 and { { name = "Barty", sourceGUID = "P1", classFilename = "PALADIN",
+                totalAmount = x[4], amountPerSecond = x[4] / x[3], isLocalPlayer = true, deathRecapID = 0 } } or {} }
+        end
+        local function Spell(id) return { combatSpells = { { spellID = 6603, totalAmount = Of(id)[4] } } } end
+        G.C_DamageMeter = { GetCombatSessionFromType = function(_, mt) return Sess(S[#S][1], mt) end, GetCombatSessionFromID = Sess,
+            GetCombatSessionSourceFromType = function() return Spell(S[#S][1]) end, GetCombatSessionSourceFromID = Spell,
+            GetSessionDurationSeconds = function() return S[#S][3] end,
+            GetAvailableCombatSessions = function() local o = {} for i, x in ipairs(S) do o[i] = { sessionID = x[1], name = x[2] } end return o end }
+        WeintCodex.SavedData.dmFights = nil
+        DR.mem, DR.seen, DR.pending, DR.sel = {}, {}, nil, nil
+        local function Names() local t = {} for i, r in ipairs(DR.List()) do t[i] = r.n end return table.concat(t, ",") end
+        combat = true
+        assert(DR.Pull() == 0 and reads == 0, "im Kampf gelesen")
+        combat = false
+        assert(table.concat(DR.StateLines(), "\n"):find("Nr. 3, Eisheuler, 55 s", 1, true), "Messung")
+        DR.Open()
+        assert(Names() == "Eisheuler,Baer", "nachgelesen: " .. Names())     -- 4 s sind zu kurz
+        local r = DR.List()[1]
+        assert(r.secs == 55 and r.p[1].dmg == 808 and r.at == nil and r.zone == nil and r.s[1][1] == 6603, "Inhalt")
+        assert(DR.frame.right.rows[1]:IsShown() and DR.frame.right.sub:GetText() == "früher  ·  0:55", "Kopf: " .. tostring(DR.frame.right.sub:GetText()))
+        local was = reads
+        assert(DR.Pull() == 0 and reads == was, "noch einmal gelesen")
+        -- Zwei Kaempfe kurz hintereinander: nur der zweite wird beim Ende gelesen.
+        now = now + 100
+        S[4], S[5] = { 4, "Yeti", 12, 300 }, { 5, "Troll", 20, 400 }
+        DR.Capture()
+        assert(Names() == "Troll,Yeti,Eisheuler,Baer" and DR.List()[1].at == now and DR.List()[2].at == nil, "Folgekampf: " .. Names())
+        -- Geloescht bleibt geloescht.
+        DR.Remove(DR.List()[2])
+        DR.Pull()
+        assert(Names() == "Troll,Eisheuler,Baer", "Gelöschtes kommt wieder: " .. Names())
+        -- Neuladen: ein gespeicherter Bosskampf kommt nicht doppelt.
+        S[6] = { 6, "Ogerlord", 60, 900 }
+        now = now + 100
+        DR.BossEnd("Ogerlord", "c:test/Ogerlord", "kill", 61)
+        DR.Capture()
+        DR.mem, DR.seen, DR.login, DR.pending = {}, {}, DR.login + 50, nil
+        DR.Pull()
+        assert(Names() == "Ogerlord,Troll,Yeti,Eisheuler,Baer" and DR.List()[1].res == "kill", "nach dem Neuladen: " .. Names())
+        -- Zurueckgesetzt: Nummer 1 ist ein anderer Kampf, der alte Bericht bleibt.
+        DR.events:GetScript("OnEvent")(DR.events, "DAMAGE_METER_RESET")
+        S = { { 2, "Murloc", 15, 222 } }
+        DR.Pull()
+        assert(Names():find("Murloc", 1, true) and Names():find("Baer", 1, true), "Zurücksetzen: " .. Names())
+        -- Leer: der Grund steht da.
+        S, DR.mem, DR.seen, WeintCodex.SavedData.dmFights = { { 9, "Ratte", 3, 5 } }, {}, {}, nil
+        DR.Open()
+        assert(DR.frame.right.note:GetText():find("kürzer als 8", 1, true), "Grund fehlt: " .. tostring(DR.frame.right.note:GetText()))
+        DR.frame:Hide()
+    end)
+    G.C_DamageMeter, G.Enum, G.C_Timer, K.InCombat, G.time = sv[1], sv[2], sv[3], sv[4], sv[5]
+    WeintCodex.SavedData.dmFights, DR.login = sv[6], sv[7]
+    DR.mem, DR.seen, DR.pending, DR.sel = {}, {}, nil, nil
+    Check(ok, "Kampfbericht: liest nach, was das Spiel noch weiss" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.10.21.0: Danke ab Werk wieder an.
 assert(WeintCodex.UIKit.Get("comfort", "thanks") == true, "Danke ab Werk aus")
 -- 6.53.3.0: Danke in Instanzen schaltbar, ab Werk aus.
