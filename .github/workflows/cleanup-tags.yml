@@ -1,0 +1,45 @@
+name: Alte Tags aufräumen
+
+# Löscht die Tags der Beta-Zählung (v6.*, v1.0.0.0 bis v1.10.30.0). Sie
+# tragen Nummern, die WeintCodex jetzt noch einmal vergibt: ein Release
+# "v1.2.0.0" hinge sonst am Code vom Oktober 2026.
+# Nur auf Knopfdruck unter "Actions". Die Liste ist fest
+# (.github/data/alte_tags.txt, Name und Commit) - neue Tags mit gleichem
+# Namen bleiben stehen. Der Code bleibt: alle stecken in main.
+
+on:
+  workflow_dispatch:
+    inputs:
+      modus:
+        description: "Erst zeigen oder gleich löschen"
+        required: true
+        type: choice
+        default: "nur zeigen"
+        options:
+          - "nur zeigen"
+          - "löschen"
+
+permissions:
+  contents: write
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Alte Tags
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          MODUS: ${{ inputs.modus }}
+        run: |
+          set -euo pipefail
+          RELEASES="$(gh api --paginate "repos/$REPO/releases?per_page=100" --jq '.[].tag_name')"
+          export RELEASES
+          if [ "$MODUS" = "löschen" ]; then
+            python3 .github/scripts/cleanup_tags.py --loeschen
+          else
+            python3 .github/scripts/cleanup_tags.py
+          fi
