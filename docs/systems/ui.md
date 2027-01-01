@@ -129,6 +129,14 @@ Dungeon über die Instanznummer); sonst der Bereich ohne Auswahl. Schalter
 `comfort.codexLinks` (Komfort → Anzeigen), ab Werk an: kein Element auf dem
 Bildschirm, nur am offenen Fenster.
 
+`host` darf ein Teil eines Fensters sein (`CL.HostOf`, 1.2.0.3): Zauberbuch
+und Talente teilen sich auf Forever `PlayerSpellsFrame`. Liegen die Talente
+offen, steht dort „WeintCodex: Talentplaner“, sonst „Codex: Lehrer“; der
+Wechsel des Reiters frischt beide auf (`CL.RefreshHost`). Vorher hing der
+Talentplaner an `PlayerTalentFrame`, das es nicht gibt – er war nur über
+`/wcui talente` erreichbar. Eigene Fenster ohne Seite stehen in der Suche
+über `P["fenster:<Name>"]` (`data/help.lua`) und `H.WINDOWS` (`ui/help.lua`).
+
 ### Bequem und Kampfhilfen *(1.0.8.0)*
 
 `ui/everyday.lua` (Seite „Bequem“) und `ui/combataids.lua` (Schalter auf

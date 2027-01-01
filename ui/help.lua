@@ -30,8 +30,15 @@ local function Fold(t)
 end
 
 -- Seite oeffnen, zu der ein Hilfetext gehoert.
+-- Eigene Fenster ohne Seite: "fenster:<Name>" in data/help.lua.
+H.WINDOWS = {
+    talentplaner = function() local TB = WeintCodex.UITalentBuilds if TB and TB.Open then TB.Open() return true end end,
+}
+
 function H.OpenKey(key)
     if type(key) ~= "string" then return false end
+    local own = key:match("^fenster:(.+)$")
+    if own then return H.WINDOWS[own] and H.WINDOWS[own]() or false end
     local tab = key:match("^nav:(.+)$")
     if tab then
         if WeintCodex.MainFrame and WeintCodex.Navigation and WeintCodex.Navigation.GoToTab then
@@ -81,7 +88,7 @@ function H.Search(text, limit, fuzzy)
             -- Eine Hilfeseite beschreibt einen ganzen Bereich: bei
             -- Gleichstand vor der einzelnen Einstellung.
             scored[#scored + 1] = { score = sc + 0.5, order = i, hit = { key = k, title = p.title, text = p.text,
-                path = k:find("^nav:") and "Codex-Fenster" or "Einstellungen", open = function() H.OpenKey(k) end } }
+                path = k:find("^nav:") and "Codex-Fenster" or k:find("^fenster:") and "Eigenes Fenster" or "Einstellungen", open = function() H.OpenKey(k) end } }
         end
     end
     local o = O()

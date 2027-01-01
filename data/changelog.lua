@@ -22,6 +22,13 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.2.0.3",
+        date    = "01.01.2027",
+        notes   = {
+            "|cff7C6CFFDer Talentplaner ist jetzt zu finden|r: Oben im Talentfenster steht ein Knopf dafür. Bisher fehlte er, und der Planer öffnete sich nur mit /wcui talente. Auch die Suche und die Einstellungen unter „Stufenaufstieg“ führen hin.",
+        },
+    },
+    {
         version = "1.2.0.2",
         date    = "01.01.2027",
         notes   = {

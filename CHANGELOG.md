@@ -9,6 +9,13 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.2.0.3] – 2027-01-01
+### Behoben
+- Talentplaner: Der Knopf hing an `PlayerTalentFrame`, das es auf Forever nicht gibt. Er hängt jetzt an `PlayerSpellsFrame.TalentsFrame`; im selben Fenster zeigt das Zauberbuch „Codex: Lehrer“, die Talente „WeintCodex: Talentplaner“
+
+### Neu
+- Talentplaner in beiden Suchen (`P["fenster:…"]` in `data/help.lua`, geöffnet über `H.WINDOWS`) und als Knopf unter „Stufenaufstieg“; Esc schließt ihn
+
 ## [1.2.0.2] – 2027-01-01
 ### Behoben
 - Kampfbericht: „Noch kein Kampf“, obwohl die Schadensanzeige einen zeigte. Gelesen wurde nur beim Kampfende; nach `/reload` oder bei sofortigem Folgekampf fehlte er. `DR.Pull` liest beim Öffnen und nach jedem Kampf die Liste des Spiels (`GetAvailableCombatSessions`) nach, ab 8 s, höchstens 15; ohne Uhrzeit und Ort, weil das Spiel sie dazu nicht nennt

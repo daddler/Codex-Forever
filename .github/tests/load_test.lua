@@ -14086,7 +14086,8 @@ do
         end
         for k in pairs(D.PAGES) do
             local tab = k:match("^nav:(.+)$")
-            assert((tab and tabs[tab]) or pages[k], "Hilfetext ohne Seite: " .. k)
+            local own = k:match("^fenster:(.+)$")
+            assert((tab and tabs[tab]) or pages[k] or (own and H.WINDOWS[own]), "Hilfetext ohne Seite: " .. k)
         end
         -- Woerter einzeln, Reihenfolge egal, Schlagwoerter.
         local function has(hits, pageKey)
@@ -26795,6 +26796,65 @@ do
     WeintCodex.SavedData.dmFights, DR.login = sv[6], sv[7]
     DR.mem, DR.seen, DR.pending, DR.sel = {}, {}, nil, nil
     Check(ok, "Kampfbericht: liest nach, was das Spiel noch weiss" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.2.0.3 (Spieler: "den Talentplan haben wir doch noch gar nicht, oder?"):
+-- der Knopf haengt an den Talenten von PlayerSpellsFrame, die Suche findet ihn.
+do
+    local G = _G
+    local CL, TB, H = WeintCodex.UICodexLinks, WeintCodex.UITalentBuilds, WeintCodex.UIHelp
+    local oF, oOpen, oOrder = G.PlayerSpellsFrame, TB.Open, CL.order
+    local ok, err = pcall(function()
+        local plan, teach
+        for _, l in ipairs(CL.LINKS) do
+            if l.host == "PlayerSpellsFrame.TalentsFrame" then plan = l elseif l.host == "PlayerSpellsFrame" then teach = l end
+        end
+        assert(plan and teach, "Verweis fehlt")
+        CL.buttons[plan], CL.buttons[teach] = nil, nil
+        CL.order = {}
+        local open, tal = true, false
+        local hooks = {}
+        local function Fake(parent, vis)
+            local f = CreateFrame("Frame", nil, parent)
+            f.IsVisible, f.IsShown, f.hooks = vis, vis, {}
+            f.HookScript = function(self, what, fn) hooks[#hooks + 1] = { self, what, fn } end
+            return f
+        end
+        local function Fire(f, what) for _, h in ipairs(hooks) do if h[1] == f and h[2] == what then h[3](f) end end end
+        local host = Fake(UIParent, function() return open end)
+        host.CloseButton = CreateFrame("Button", nil, host)
+        host.GetWidth = function() return 900 end
+        local t = Fake(host, function() return open and tal end)
+        host.TalentsFrame = t
+        G.PlayerSpellsFrame = host
+        local bp, bt = CL.Attach(plan), CL.Attach(teach)
+        assert(bp and bt, "Knopf haengt an keinem Fenster")
+        assert(bt:IsShown() and not bp:IsShown(), "Zauberbuch: falscher Knopf")
+        tal = true Fire(t, "OnShow")
+        assert(bp:IsShown() and not bt:IsShown(), "Talente: Talentplaner fehlt")
+        assert(bp._mode == "title", "Talentplaner nicht in der Titelleiste")
+        tal = false Fire(t, "OnHide")
+        assert(bt:IsShown() and not bp:IsShown(), "zurueck zum Zauberbuch: falscher Knopf")
+        tal = true Fire(t, "OnShow")
+        open = false Fire(t, "OnHide") Fire(host, "OnHide")
+        assert(not bt:IsShown() and not bp:IsShown(), "Fenster zu, Knopf bleibt stehen")
+        local n = 0
+        TB.Open = function() n = n + 1 end
+        plan.go()
+        for _, w in ipairs({ "Talentplan", "Talentplaner", "Skillung planen" }) do
+            local hit
+            for _, h in ipairs(H.Search(w)) do if h.key == "fenster:talentplaner" then hit = h end end
+            assert(hit, "Hilfe findet nicht: " .. w)
+            if w == "Talentplan" then hit.open() end
+            local codex
+            for _, e in ipairs(WeintCodex.Search.Filter(w)) do if e.label:find("Talentplaner", 1, true) and e.category == "help" then codex = e end end
+            assert(codex, "Codex-Suche findet nicht: " .. w)
+        end
+        assert(n == 2, "Planer oeffnet nicht: " .. n)
+        CL.buttons[plan], CL.buttons[teach] = nil, nil
+    end)
+    G.PlayerSpellsFrame, TB.Open, CL.order = oF, oOpen, oOrder
+    Check(ok, "Talentplaner: Knopf am Talentfenster, in beiden Suchen" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.10.21.0: Danke ab Werk wieder an.

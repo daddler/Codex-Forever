@@ -194,6 +194,11 @@ P["comfort/danke"] = { title = "Komfort · Danke", text = "Fremden per Flüstern
 P["comfort/gespraeche"] = { title = "Komfort · Gespräche", text = "Gespräche mit NPCs und Questtexte im eigenen Stil.", words = "gossip dialog npc" }
 P["questtracker/allgemein"] = { title = "Questliste", text = "Die Questliste am Bildschirmrand: Deckkraft, Rand, Banner. Im Dungeon auf Wunsch nur dessen Quests.", words = "tracker questliste" }
 
+-- Eigene Fenster ohne Seite (oeffnet ui/help.lua, H.WINDOWS).
+P["fenster:talentplaner"] = { title = "Talentplaner",
+    text = "Talente Punkt für Punkt planen, mehrere Pläne speichern, als Text teilen und beim Leveln folgen. Auch über den Knopf oben im Talentfenster und mit /wcui talente.",
+    words = "talent talente talentplan talentbaum build skillung skillen leveln punkte plan planer" }
+
 -- Woerter, die Spieler tippen, und was in WeintCodex dasteht.
 local S = {
     aggro = { "bedrohung" }, threat = { "bedrohung" },

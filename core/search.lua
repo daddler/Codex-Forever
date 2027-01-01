@@ -441,7 +441,7 @@ local function HelpIndex()
         local tab = k:match("^nav:(.+)$")
         helpIndex[#helpIndex + 1] = {
             category = tab and "page" or "help",
-            label = p.title .. (tab and "" or "  · Einstellungen"),
+            label = p.title .. (tab and "" or k:find("^fenster:") and "  · Fenster" or "  · Einstellungen"),
             extra = ST.Fold(p.text) .. " " .. ST.Fold(p.words),
             onClick = function()
                 local H = WeintCodex.UIHelp

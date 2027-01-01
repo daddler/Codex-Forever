@@ -411,12 +411,18 @@ local function Build()
     win.info:SetPoint("TOPRIGHT", win, "TOPRIGHT", -36, -12)
     local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", win, "TOPRIGHT", 0, 0)
-    win.heads = {}
+    win.heads, win.pool = {}, {}
     for i = 1, 3 do
         local h = K.NewText(win, 12)
         h:SetPoint("TOPLEFT", win, "TOPLEFT", 20 + (i - 1) * (4 * (TB.ICON + TB.GAP) + 10), -36)
         win.heads[i] = h
     end
+    win.how = K.NewText(win, 11)
+    win.how:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 14, 40)
+    win.how:SetWidth(win:GetWidth() - 28)
+    win.how:SetJustifyH("LEFT")
+    win.how:SetTextColor(unpack(C.textMuted))
+    win.how:SetText("Linksklick setzt einen Punkt, Rechtsklick nimmt ihn zurück. Gespeicherte Pläne lädst du unter „Laden / Folgen …“ – dort wählst du auch, welchem du beim Leveln folgst.")
     -- Knoepfe unten
     local function Btn(text, x, fn)
         local b = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
@@ -431,6 +437,7 @@ local function Build()
     Btn("Teilen", 244, function() K.ShowReport("Talentbuild teilen", { TB.Export(TB.class, TB.points) }) end)
     Btn("Laden / Folgen …", 360, function(self) TB.BuildMenu(self) end)
     win:Hide()
+    if type(_G.UISpecialFrames) == "table" then table.insert(_G.UISpecialFrames, "WeintCodexTalentPlanner") end
 end
 
 local function Layout()
@@ -439,7 +446,7 @@ local function Layout()
     local tree = TB.Tree(TB.class) or {}
     win.specs = nil
     for node, t in pairs(tree) do
-        local b = win.pool and win.pool[node]
+        local b = win.pool[node]
         if not b then
             b = CreateFrame("Button", nil, win)
             b:SetSize(TB.ICON, TB.ICON)
@@ -466,7 +473,6 @@ local function Layout()
                 _G.GameTooltip:Show()
             end)
             b:SetScript("OnLeave", function() if _G.GameTooltip then _G.GameTooltip:Hide() end end)
-            win.pool = win.pool or {}
             win.pool[node] = b
         end
         b.node, b.spell = node, t[SPELL]

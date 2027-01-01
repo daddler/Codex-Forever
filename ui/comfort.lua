@@ -701,7 +701,9 @@ K.Register({
                   { type = "toggle", label = "Neuer Rang, alter in der Leiste", key = "rankCheck",
                     description = "Erinnert, wenn in der Leiste noch ein niedrigerer Rang liegt – mit „Ersetzen“ und „Verstanden – so lassen“ für alle, die bewusst sparen." })
             B:Row(Row2({ type = "toggle", label = "Nächste Talente im Talentfenster markieren", key = "talentMark",
-                         description = "Folgst du einem eigenen Build aus dem Talentplaner (/wcui talente, „Beim Leveln folgen“), tragen seine nächsten fünf Punkte im Talentfenster des Spiels eine Nummer. Das erste ist umrandet und atmet, solange ein Punkt frei ist." }))
+                         description = "Folgst du einem eigenen Build aus dem Talentplaner („Laden / Folgen …“), tragen seine nächsten fünf Punkte im Talentfenster des Spiels eine Nummer. Das erste ist umrandet und atmet, solange ein Punkt frei ist." }))
+            B:Row({ type = "button", label = "Talentplaner", text = "Öffnen",
+                    onClick = function() local TB = WeintCodex.UITalentBuilds if TB and TB.Open then TB.Open() end end })
         end },
         { key = "verweise", label = "Verweise & Seiten", build = function(B)
             B:Section("Codex an Fenstern des Spiels")

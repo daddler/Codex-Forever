@@ -154,6 +154,20 @@ local function IsTradeTrainer()
     return K.Bool(Plain(v), false)
 end
 
+-- Ein Fenster nach Namen, auch ein Teil davon ("PlayerSpellsFrame.TalentsFrame").
+function CL.HostOf(name)
+    local f = _G
+    for part in tostring(name):gmatch("[^.]+") do
+        if type(f) ~= "table" then return nil end
+        f = _G.rawget(f, part)
+    end
+    return type(f) == "table" and f or nil
+end
+
+-- Zauberbuch und Talente teilen sich auf Forever ein Fenster
+-- (PlayerSpellsFrame). Sind die Talente offen?
+function CL.TalentsOpen() return CL.HostVisible(CL.HostOf("PlayerSpellsFrame.TalentsFrame")) end
+
 --------------------------------------------------
 -- Welche Fenster wohin
 --------------------------------------------------
@@ -183,7 +197,8 @@ CL.LINKS = {
     { host = "SpellBookFrame", where = "title", label = function() return "Codex: Lehrer" end,
       tip = "Welche Zauber du bei deinem Lehrer lernen kannst und was sie kosten.",
       go = function() return CL.Open("lehrer") end },
-    { host = "PlayerSpellsFrame", where = "title", label = function() return "Codex: Lehrer" end,
+    { host = "PlayerSpellsFrame", where = "title", when = function() return not CL.TalentsOpen() end,
+      label = function() return "Codex: Lehrer" end,
       tip = "Welche Zauber du bei deinem Lehrer lernen kannst und was sie kosten.",
       go = function() return CL.Open("lehrer") end },
     { host = "BankFrame", where = "title", label = function() return "Codex: Inventar" end,
@@ -221,10 +236,10 @@ CL.LINKS = {
     -- Weitere Fenster (1.0.8.0, Wunsch: "bind zuerst noch die weiteren
     -- Fenster an"). Talentplaner, Ruf-Belohnungen und Feldbuch sind eigene
     -- Fenster von WeintCodex, keine Seiten im Codex.
-    { host = "PlayerTalentFrame", where = "title", label = function() return "WeintCodex: Talentplaner" end,
-      tip = "Talente Stufe für Stufe planen, teilen und beim Leveln folgen.",
-      go = function() local TB = WeintCodex.UITalentBuilds if TB and TB.Open then TB.Open() return true end end },
-    { host = "TalentFrame", where = "title", label = function() return "WeintCodex: Talentplaner" end,
+    -- 1.2.0.3 (Spieler: "den haben wir doch noch gar nicht, oder?"): der
+    -- Knopf hing an PlayerTalentFrame, das es auf Forever nicht gibt - die
+    -- Talente sind ein Teil von PlayerSpellsFrame (gemessen 6.8.0.0).
+    { host = "PlayerSpellsFrame.TalentsFrame", titleHost = "PlayerSpellsFrame", where = "title", label = function() return "WeintCodex: Talentplaner" end,
       tip = "Talente Stufe für Stufe planen, teilen und beim Leveln folgen.",
       go = function() local TB = WeintCodex.UITalentBuilds if TB and TB.Open then TB.Open() return true end end },
     -- Reiter Ruf im Charakterfenster: links, der Knopf zum Charakter steht rechts.
@@ -419,7 +434,7 @@ function CL.Arrange(frame)
     local used, prev, full = 0, nil, false
     -- Steht dort schon ein eigener Knopf (after), beginnt die Reihe links davon.
     for _, link in ipairs(CL.order) do
-        if link.after and _G[link.titleHost or link.host] == frame then
+        if link.after and CL.HostOf(link.titleHost or link.host) == frame then
             local ok, lead = pcall(link.after)
             if ok and type(lead) == "table" and lead.IsShown and lead:IsShown() then
                 prev = lead
@@ -430,7 +445,7 @@ function CL.Arrange(frame)
     end
     for _, link in ipairs(CL.order) do
         local b = CL.buttons[link]
-        if b and link.where == "title" and _G[link.titleHost or link.host] == frame
+        if b and link.where == "title" and CL.HostOf(link.titleHost or link.host) == frame
             and b.IsShown and b:IsShown() then
             local w = Plain(b:GetWidth()) or 0
             local mode
@@ -445,10 +460,10 @@ function CL.Arrange(frame)
             else
                 full = true   -- danach nichts mehr oben: die Reihe bleibt in Ordnung
                 mode = link.fallback or "below"
-                CL.Place(b, _G[link.host], mode)
+                CL.Place(b, CL.HostOf(link.host), mode)
             end
             b._mode = mode
-            local host = _G[link.host]
+            local host = CL.HostOf(link.host)
             local strata = Plain(host.GetFrameStrata and host:GetFrameStrata()) or "HIGH"
             -- 1.0.8.0 (Bild: Knopf in der Titelleiste blass, nicht anklickbar):
             -- die Titelleiste des Spiels liegt ueber Fensterebene + 20. Auf
@@ -528,23 +543,29 @@ end
 
 function CL.Refresh(link)
     local b = CL.buttons[link]
-    local host = _G[link.host]
+    local host = CL.HostOf(link.host)
     if not (b and type(host) == "table") then return end
     local show = CL.On() and CL.HostVisible(host)
         and (not link.when or link.when()) and true or false
     if show then b:SetText(link.label()) end   -- passt die Breite an
     b:SetShown(show)
     if link.where == "title" then
-        CL.Arrange(_G[link.titleHost or link.host])
+        CL.Arrange(CL.HostOf(link.titleHost or link.host))
     elseif show then
         b:SetFrameStrata(Plain(host.GetFrameStrata and host:GetFrameStrata()) or "HIGH")
         b:SetFrameLevel((Plain(host.GetFrameLevel and host:GetFrameLevel()) or 1) + 20)
     end
 end
 
+-- Die Knoepfe des Fensters selbst, wenn darin ein Reiter kommt oder geht
+-- (Zauberbuch <-> Talente).
+function CL.RefreshHost(name)
+    for _, l in ipairs(CL.order) do if l.host == name then CL.Refresh(l) end end
+end
+
 function CL.Attach(link)
     if CL.buttons[link] then return CL.buttons[link] end
-    local host = _G[link.host]
+    local host = CL.HostOf(link.host)
     if type(host) ~= "table" or not host.HookScript then return nil end
     if host.IsForbidden and host:IsForbidden() then return nil end
     -- Alle Knoepfe in Gold mit Logo - auch die ausserhalb der Titelleiste
@@ -560,12 +581,16 @@ function CL.Attach(link)
     CL.buttons[link] = b
     CL.order[#CL.order + 1] = link
     table.sort(CL.order, function(a, c) return Rank(a) < Rank(c) end)
-    host:HookScript("OnShow", function() CL.Refresh(link) end)
+    host:HookScript("OnShow", function()
+        CL.Refresh(link)
+        if link.titleHost then CL.RefreshHost(link.titleHost) end
+    end)
     host:HookScript("OnHide", function()
         b:Hide()
+        if link.titleHost then CL.RefreshHost(link.titleHost) end
         -- Ein Reiter im Fenster (Ruf im Charakterfenster) geht: die anderen
         -- Titelknoepfe ruecken nach.
-        if link.where == "title" and link.titleHost then CL.Arrange(_G[link.titleHost]) end
+        if link.where == "title" and link.titleHost then CL.Arrange(CL.HostOf(link.titleHost)) end
     end)
     CL.Refresh(link)
     return b
