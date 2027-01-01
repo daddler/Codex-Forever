@@ -248,14 +248,14 @@ end
 -- das Mitglied. Geschuetzte Knoepfe (SecureUnitButtonTemplate): Zauber und
 -- Einheit werden nur ausserhalb des Kampfes gesetzt, gezeigt wird ueber
 -- RegisterUnitWatch/RegisterStateDriver - das geht auch im Kampf.
--- Farbe: aus den Debuffs (dispelName). Gibt der Client sie im Kampf nur
--- geheim heraus (12.x), bleibt das Feld grau - klicken geht trotzdem.
-DP.COLORS = {
-    Magic   = { 0.20, 0.60, 1.00 },
-    Curse   = { 0.60, 0.00, 1.00 },
-    Disease = { 0.60, 0.40, 0.00 },
-    Poison  = { 0.00, 0.60, 0.00 },
-}
+-- Farbe: im Kampf ist die Art eines Debuffs (dispelName) geheim, selbst
+-- gelesen blieb das Feld dort grau (Spieler, 01.01.2027). Seit 1.1.53.0
+-- liegt auf jedem Feld ein Auren-Behaelter des Spiels, der nur die Arten
+-- dieses Zaubers zeigt (WeintCodex.UIAuras.DispelMark) - er darf das auch im
+-- Kampf. Das eigene Lesen bleibt daneben: fuer den Ton und fuer Clients
+-- ohne Behaelter.
+local GC = WeintCodex.GameColors
+DP.COLORS = { Magic = GC.dispelMagic, Curse = GC.dispelCurse, Disease = GC.dispelDisease, Poison = GC.dispelPoison }
 DP.MAX_RAID = 40
 DP.MAX_SQ = 3      -- bis zu zwei Zauber der Klasse und ein eigener
 local bar, cells, pendingApply = nil, {}, false
@@ -291,7 +291,7 @@ local function NewCell(parent, unit)
         b.fill:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
         b.fill:SetColorTexture(1, 1, 1, 1)
         b.fill:Hide()
-        b._cell = c
+        b._cell, b._mark, b._markKey, b._markFailed = c, false, false, false
         b:SetScript("OnEnter", function(self)
             local tip = _G.GameTooltip
             if not tip then return end
@@ -325,6 +325,52 @@ function DP.BarFrame()
     end
     K.RegisterMover(bar, "dispelbar", "Entfluchen: Felder", K.Layout("dispelbar"), { secure = true })
     return bar
+end
+
+-- Den Behaelter des Spiels auf ein Feld legen. Schlachtzugfelder erst,
+-- wenn es einen Schlachtzug gibt: 40 Behaelter fuer niemanden sind Ballast.
+DP.marks = { ok = 0, failed = 0 }
+local function InRaid() return _G.IsInRaid and K.Bool(_G.IsInRaid(), false) or false end
+local function TypesKey(types)
+    local t = {}
+    for k in pairs(types) do t[#t + 1] = k end
+    table.sort(t)
+    return table.concat(t, ",")
+end
+function DP.Mark(c, b)
+    if not b._types then
+        if b._mark then pcall(b._mark.SetUnit, b._mark, "none") b._mark:Hide() end
+        return
+    end
+    if c._raid and not b._mark and not InRaid() then return end
+    local A, key = WeintCodex.UIAuras, TypesKey(b._types)
+    if b._mark and b._markKey ~= key then
+        if A.SetMarkTypes(b._mark, b._types) then
+            b._markKey = key
+        else
+            pcall(b._mark.SetUnit, b._mark, "none")
+            b._mark:Hide()
+            b._mark = false
+        end
+    end
+    if not b._mark and b._markFailed ~= key then
+        b._mark = A.DispelMark(b, b._types, function() DP.Chime() end) or false
+        b._markKey = key
+        if b._mark then DP.marks.ok = DP.marks.ok + 1 else DP.marks.failed, b._markFailed = DP.marks.failed + 1, key end
+    end
+    if b._mark then
+        -- "none" dazwischen: derselbe Platz kann jemand anderes sein, und
+        -- eine gleiche Einheit liest der Behaelter nicht neu.
+        pcall(b._mark.SetUnit, b._mark, "none")
+        pcall(b._mark.SetUnit, b._mark, c.unit)
+        b._mark:Show()
+    end
+end
+
+function DP.DiagLine()
+    if not bar or not bar:IsShown() then return nil end
+    return string.format("Entfluchen: %d Felder über das Spiel (auch im Kampf), %d ohne – die lesen selbst, nur außerhalb des Kampfes",
+        DP.marks.ok, DP.marks.failed)
 end
 
 -- Zauber, Groesse, Plaetze - nur ausserhalb des Kampfes.
@@ -371,6 +417,7 @@ function DP.ApplyBar()
                 b._spell, b._types = nil, nil
                 b:Hide()
             end
+            DP.Mark(c, b)
         end
     end
     f:SetSize(5 * (cw + 4), 8 * (size + 4))
@@ -425,7 +472,7 @@ local lastChime = -math.huge
 function DP.Chime(now)
     local key = Opt("dispelSound")
     if type(key) ~= "string" or key == "none" or key == "" then return false end
-    now = now or (_G.GetTime and K.Plain(_G.GetTime())) or 0
+    now = type(now) == "number" and now or (_G.GetTime and K.Plain(_G.GetTime())) or 0
     if type(now) ~= "number" or now - lastChime < DP.SOUND_GAP then
         DP.soundStats.quiet = DP.soundStats.quiet + 1
         return false
@@ -442,6 +489,14 @@ function DP.ResetChime() lastChime = -math.huge end
 function DP.PaintAll()
     if not bar then return end
     for _, c in ipairs(cells) do DP.PaintCell(c) end
+end
+
+function DP.Remark()
+    if not bar or not bar:IsShown() then return end
+    if InCombat() then pendingApply = true return end
+    for _, c in ipairs(cells) do
+        for _, b in ipairs(c.sq) do DP.Mark(c, b) end
+    end
 end
 
 function DP.OnAura(unit)
@@ -495,7 +550,7 @@ function DP.BuildPage(B)
           { type = "dropdown", label = "Zusatztaste", key = "clickDispelMod", items = MODS,
             disabled = function() return not Opt("clickDispel") end })
     B:Note(DP.Summary())
-    B:Note("Im Kampf gibt das Spiel Addons die Art eines Debuffs womöglich nicht heraus – dann bleiben die Felder grau, ein Klick wirkt trotzdem.")
+    B:Note("Die Felder leuchten auch im Kampf: Dort hält das Spiel die Art eines Debuffs vor Addons geheim und färbt das Feld deshalb selbst. Ob der Ton im Kampf kommt, entscheidet ebenfalls das Spiel.")
 end
 DP.BuildSection = nil
 
@@ -526,6 +581,8 @@ bev:SetScript("OnEvent", WeintCodex.Measured("Entfluchen", function(_, event, un
     end
     if event == "PLAYER_ENTERING_WORLD" then DP.ApplyBar() DP.Warn(false) return end
     if event == "SPELLS_CHANGED" then DP.ApplyBar() return end
+    -- Gruppe geaendert: andere Leute auf denselben Plaetzen (im Kampf danach).
+    DP.Remark()
     DP.PaintAll()
 end))
 K.Listen(function(kind, module, key)

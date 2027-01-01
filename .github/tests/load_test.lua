@@ -26333,6 +26333,75 @@ do
     Check(ok, "Entfluchen: Warnungen (kein Zauber, Klasse), Felder leuchten nach Debuff-Art" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.53.0 (Spieler: "im Kampf ausgestellt"): die Felder faerbt ein
+-- Behaelter des Spiels, gefiltert nach den Arten DIESES Zaubers.
+do
+    local G = _G
+    local A, DP, K = WeintCodex.UIAuras, WeintCodex.UIDispel, WeintCodex.UIKit
+    local saved = { G.C_AddOns, G.AnchorUtil, G.C_CurveUtil, G.CreateFrame, DP.Resolve, G.CreateColor, G.IsInRaid, DP.Chime, G.GetTime }
+    local ok, err = pcall(function()
+        G.C_AddOns = { IsAddOnLoaded = function() return true end, LoadAddOn = function() end }
+        G.AnchorUtil = { FlowDirection = { Left = 1, Right = 2, Up = 3, Down = 4 } }
+        G.CreateColor = function(...) return { ... } end
+        G.C_CurveUtil = { CreateColorCurve = function() return { SetType = function() end, AddPoint = function() end } end }
+        local raid, now, rang = false, 1000, 0
+        G.IsInRaid = function() return raid end
+        G.GetTime = function() return now end
+        DP.Chime = function() rang = rang + 1 end
+        local boxes, ears = {}, {}
+        G.CreateFrame = function(kind, name, parent, template)
+            local f = saved[4](kind, name, parent, template)
+            if kind == "AuraContainer" then
+                f.units = {}
+                f.SetUnit = function(self, u) self.units[#self.units + 1] = u end
+                f.SetAuraGroupCandidateFilters = function(self, _, c) self.types = c.includeDispelTypes end
+                f.AddAuraGroup = function(self, _, filter, spec)
+                    self.filter, self.types = filter, spec.candidateFilters and spec.candidateFilters.includeDispelTypes
+                    local b = saved[4]("Button", nil, self)
+                    b.AddDispelTypeTexture = function(_, tex, o) self.tex, self.curve = tex, o.customDispelColorCurve end
+                    boxes[#boxes + 1] = self
+                    spec.initializeFrame(b)
+                end
+            elseif parent and kind == "Frame" and #boxes > 0 then
+                f.SetScript = function(self, what, fn) ears[what] = ears[what] or fn end
+            end
+            return f
+        end
+        A._ResetEngineProbe()
+        local spell = { label = "Magie, Gift", spell = "Läutern", button = 1, types = { Magic = true, Poison = true } }
+        DP.Resolve = function() return { spell }, {}, true end
+        K.Set("comfort", "enabled", true)
+        K.Set("groupframes", "dispelBar", true)
+        assert(DP.ApplyBar() == true and #boxes == 5, "nicht genau ein Behaelter je Gruppenfeld: " .. #boxes)
+        local b = boxes[1]
+        assert(b.filter == "HARMFUL" and b.types.Magic and b.types.Poison and not b.types.Curse, "falscher Filter")
+        assert(b.tex and b.curve and b.units[#b.units] == "player", "ohne Farbe oder Einheit")
+        -- Ton: nur wenn das Feld vorher wirklich dunkel war.
+        ears.OnShow() ears.OnHide() ears.OnShow()
+        assert(rang == 1, "Neuzeichnen klingelt")
+        ears.OnHide() now = now + 3 ears.OnShow()
+        assert(rang == 2, "neuer Debuff klingelt nicht")
+        -- Anderer Zauber: derselbe Behaelter, neue Arten.
+        spell = { label = "Fluch", spell = "Fluch aufheben", button = 1, types = { Curse = true } }
+        DP.ApplyBar()
+        assert(#boxes == 5 and b.types.Curse and not b.types.Magic, "Arten nicht nachgezogen")
+        -- Schlachtzug: Behaelter erst jetzt.
+        raid = true
+        DP.Remark()
+        assert(#boxes == 5 + DP.MAX_RAID, "Schlachtzug ohne Behaelter: " .. #boxes)
+        assert(DP.DiagLine():find("45 Felder", 1, true), "Diagnose zaehlt nicht")
+    end)
+    G.CreateFrame = saved[4]
+    DP.Resolve = function() return {}, {}, false end
+    K.Set("groupframes", "dispelBar", false)
+    pcall(DP.ApplyBar)
+    G.C_AddOns, G.AnchorUtil, G.C_CurveUtil, DP.Resolve, G.CreateColor = saved[1], saved[2], saved[3], saved[5], saved[6]
+    G.IsInRaid, DP.Chime, G.GetTime = saved[7], saved[8], saved[9]
+    A._ResetEngineProbe()
+    K.Set("groupframes", "dispelBar", nil)
+    Check(ok, "Entfluchen: Felder leuchten auch im Kampf (Behaelter des Spiels je Zauber)" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.10.21.0: Danke ab Werk wieder an.
 assert(WeintCodex.UIKit.Get("comfort", "thanks") == true, "Danke ab Werk aus")
 -- 6.53.3.0: Danke in Instanzen schaltbar, ab Werk aus.

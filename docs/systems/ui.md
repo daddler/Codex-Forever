@@ -3364,7 +3364,9 @@ abschneidet, zeigt erst das Spiel.
 Beta-Test: „ein Feature wie Decursive – so haben Spieler, die sonst nicht
 mit Klickzaubern zu tun haben, direkt eine Möglichkeit zu entfluchen.“
 
-**Ton (1.1.12.0, `dispelSound`).** Leuchtet ein Feld auf, spielt `DP.Chime` einen Ton aus der Liste von „Raus da!“ (ab Werk „Glocke der Nachtelfen“), höchstens alle `DP.SOUND_GAP` = 2 s. Keine Datei von Decursive. Im Kampf ohne lesbare Debuff-Art kein Leuchten, also kein Ton.
+**Ton (1.1.12.0, `dispelSound`).** Leuchtet ein Feld auf, spielt `DP.Chime` einen Ton aus der Liste von „Raus da!“ (ab Werk „Glocke der Nachtelfen“), höchstens alle `DP.SOUND_GAP` = 2 s. Keine Datei von Decursive. Im Kampf siehe nächster Absatz.
+
+**Im Kampf (1.1.53.0).** Spieler: „wird im Kampf ausgestellt, erst außerhalb wieder angezeigt“. Ursache: `DP.UnitTypes` liest `dispelName`, und der ist im Kampf geheim. Seitdem liegt auf jedem Feld ein Auren-Behälter des Spiels (`WeintCodex.UIAuras.DispelMark`) mit `candidateFilters.includeDispelTypes` = den Arten **dieses** Zaubers; das Spiel zeigt und färbt den Knopf selbst. Dieser Filter gilt – anders als `includeSpellIDs` – laut Quelltext (`AuraContainerUtil.DoesAuraPassCandidateFilters`, Zweig `forever`) auch bei Mitspielern. Schlachtzugfelder bekommen ihren Behälter erst in einem Schlachtzug, angelegt nur außerhalb des Kampfes. Das eigene Lesen bleibt daneben (Ton, Clients ohne Behälter). Der Ton hängt zusätzlich am `OnShow` eines Kindes des Knopfs; **ungemessen**, ob das Spiel das im Kampf meldet – `/wcui prüfen` nennt Felder und gespielte Töne.
 
 **Die Grundlage, nicht Decursive.** Ein Schalter im Reiter „Klickzauber“
 der Gruppenrahmen (`clickDispel`, von Haus aus aus) legt die Zauber der

@@ -1087,6 +1087,67 @@ function A.DispelFill(frame, opts)
     return c
 end
 
+-- Eine Flaeche, die nur bei bestimmten Debuff-ARTEN leuchtet (1.1.53.0, fuer
+-- die Felder von ui/dispel.lua; Spieler: "wird im Kampf ausgestellt, erst
+-- ausserhalb wieder angezeigt"). Die Art eines Debuffs ist im Kampf geheim -
+-- der Behaelter des Spiels darf sie trotzdem pruefen: candidateFilters.
+-- includeDispelTypes. Gezeigt wird der Knopf nur, solange so ein Debuff
+-- liegt, gefaerbt ueber dieselbe Kurve wie oben.
+--   types: { Magic = true, ... }; onShow: gerufen, wenn er neu erscheint
+-- (fuer den Ton; ob das Spiel das im Kampf meldet, ist ungemessen).
+A.MARK_GAP = 0.5      -- so lange war er weg, sonst ist es nur Neuzeichnen
+function A.DispelMark(area, types, onShow)
+    if not A.EngineAvailable() then return nil end
+    local curve = A.FillCurve(100)
+    if not curve then return nil end
+    local ok, c = pcall(function()
+        local box = CreateFrame("AuraContainer", nil, area, "CustomAuraContainerTemplate")
+        pcall(box.SetEditModePreviewEnabled, box, false)
+        box:SetSize(1, 1)
+        box:SetPoint("TOPLEFT", area, "TOPLEFT")
+        box:AddAuraGroup("wcMark", "HARMFUL", {
+            maxFrameCount = 1,
+            layout = { elementWidth = 1, elementHeight = 1 },
+            candidateFilters = { includeDispelTypes = types },
+            initializeFrame = function(button)
+                pcall(button.SetMouseClickEnabled, button, false)
+                pcall(button.SetMouseMotionEnabled, button, false)
+                local o = { customDispelColorCurve = curve }
+                if _G.Enum and _G.Enum.CustomAuraButtonDispelTypeTextureStyle then
+                    o.style = _G.Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset
+                end
+                local e = button:CreateTexture(nil, "OVERLAY", nil, 7)
+                e:SetColorTexture(1, 1, 1, 1)
+                e:SetPoint("TOPLEFT", area, "TOPLEFT", 1, -1)
+                e:SetPoint("BOTTOMRIGHT", area, "BOTTOMRIGHT", -1, 1)
+                button:AddDispelTypeTexture(e, o)
+                if onShow then
+                    pcall(function()
+                        local gone = -math.huge
+                        local ear = CreateFrame("Frame", nil, button)
+                        ear:SetScript("OnHide", function() gone = _G.GetTime() end)
+                        ear:SetScript("OnShow", function()
+                            if _G.GetTime() - gone >= A.MARK_GAP then onShow() end
+                        end)
+                    end)
+                end
+            end,
+        })
+        pcall(box.SetAuraGroupMaxFrameCount, box, "wcMark", 1)
+        box:SetFrameLevel((area:GetFrameLevel() or 1) + 2)
+        return box
+    end)
+    if not ok then Note("Bannfeld", c) return nil end
+    stats.marks = (stats.marks or 0) + 1
+    return c
+end
+
+-- Andere Arten (neuer Zauber gelernt): true, wenn der Behaelter sie annimmt.
+function A.SetMarkTypes(box, types)
+    if not (box and box.SetAuraGroupCandidateFilters) then return false end
+    return (pcall(box.SetAuraGroupCandidateFilters, box, "wcMark", { includeDispelTypes = types }))
+end
+
 --------------------------------------------------
 -- Nachsehen: was steht wirklich da? (/wcui auren)
 --------------------------------------------------
