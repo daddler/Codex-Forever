@@ -69,6 +69,7 @@ local defaults = {
     -- Eingehende Heilung und Schilde hinter dem Leben (6.6.0.6, Beta-Test:
     -- "auch beim Spieler- und Zielrahmen" - wie in den Gruppenrahmen).
     healPrediction = true,
+    dotRest = true,            -- 1.1.53.0: Restschaden der eigenen DoTs am Ziel (ui/timetodie.lua)
     absorbs        = true,
     -- Treffer und Heilung als kleine Zahl im Rahmen von Spieler und Ziel
     -- (6.6.1.8, Beta-Test: "in kleinen roten Zahlen mit einem Minus davor,
@@ -1226,6 +1227,10 @@ function Frame:Refresh()
     K.PaintBar(self.health, hr, hg, hb)
     self:PaintBg(hr, hg, hb)
     self:UpdatePrediction()
+    if u == "target" then
+        local TD = WeintCodex.UITimeToDie
+        if TD then TD.TargetRest(self.health, Opt("dotRest")) end
+    end
     self:UpdatePvP()
 
     if Opt(u .. "_power") then
@@ -2500,6 +2505,9 @@ local pages = {
               { type = "toggle", label = "Elite und Seltene kennzeichnen", key = "classBadge",
                 description = "Ziel und Fokus: ein Schild „Elite“, „Selten“ oder „Boss“ über der Ecke, der Rand in derselben Farbe." })
         B:Advanced()
+        B:Row({ type = "toggle", label = "Restschaden deiner DoTs am Ziel", key = "dotRest",
+                description = "Ein heller Abschnitt am Ende des Lebens: so viel nehmen deine laufenden DoTs noch. Geschätzt aus der Zauberbeschreibung, ohne Kritische und Talente." },
+              { type = "empty" })
         B:Section("Schrift")
         B:Row({ type = "slider", label = "Größe links", key = "nameSize", min = 8, max = 20, step = 1, format = px },
               { type = "slider", label = "Größe rechts", key = "textSize", min = 8, max = 20, step = 1, format = px })

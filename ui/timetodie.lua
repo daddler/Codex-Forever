@@ -254,8 +254,96 @@ local function Draw(p, now)
     shown[p] = true
 end
 
+--------------------------------------------------
+-- Restschaden auf dem Lebensbalken (1.1.53.0)
+--------------------------------------------------
+-- Ein heller Abschnitt am Ende des Lebens: so viel nehmen die laufenden
+-- eigenen DoTs noch. Gerechnet wird nichts: eine zweite Leiste, so breit
+-- wie der Lebensbalken, Maximum = hoechstes Leben (darf geheim sein), Wert
+-- = Restschaden (offen), von rechts gefuellt, ihr rechtes Ende haengt an
+-- der Kante der Lebensfuellung. Reichen die DoTs, liegt der Abschnitt ueber
+-- dem ganzen Leben; was links hinausragt, schneidet die Klammer ab.
+local rests = setmetatable({}, { __mode = "k" })   -- Lebensbalken -> Markierung
+TD.rests = rests
+function TD.EnsureRest(health)
+    local m = rests[health]
+    if m then return m end
+    local fill = health.GetStatusBarTexture and health:GetStatusBarTexture()
+    if not fill then return nil end
+    local G = WeintCodex.GameColors
+    m = CreateFrame("Frame", nil, health)
+    m:SetAllPoints(health)
+    m:SetFrameLevel((K.Plain(health:GetFrameLevel()) or 1) + 1)
+    if m.SetClipsChildren then pcall(m.SetClipsChildren, m, true) end
+    local bar = CreateFrame("StatusBar", nil, m)
+    bar:SetStatusBarTexture("Interface\\AddOns\\WeintCodex\\media\\ui\\bar")
+    bar:SetStatusBarColor(G.dotRest[1], G.dotRest[2], G.dotRest[3], G.dotRest[4])
+    bar:SetReverseFill(true)
+    bar:SetPoint("TOPRIGHT", fill, "TOPRIGHT", 0, 0)
+    bar:SetPoint("BOTTOMRIGHT", fill, "BOTTOMRIGHT", 0, 0)
+    bar:SetWidth(100)
+    local edge = bar:CreateTexture(nil, "OVERLAY")
+    edge:SetColorTexture(G.dotRestEdge[1], G.dotRestEdge[2], G.dotRestEdge[3], G.dotRestEdge[4])
+    edge:SetWidth(1)
+    local own = bar:GetStatusBarTexture()
+    if own then
+        edge:SetPoint("TOPLEFT", own, "TOPLEFT", 0, 0)
+        edge:SetPoint("BOTTOMLEFT", own, "BOTTOMLEFT", 0, 0)
+    end
+    m.bar, m.edge, m._unit, m._key = bar, edge, false, false
+    m:Hide()
+    rests[health] = m
+    return m
+end
+
+function TD.HideRest(health)
+    local m = rests[health]
+    if m then m:Hide() m._key = false end
+end
+
+local function DrawRest(health, m, now)
+    local rest = m._key and TD.DotRemaining(m._key, now)
+    -- Kein DoT: weg, aber das Ziel bleibt gemerkt - der Takt zeigt den
+    -- naechsten, auch wenn sich das Leben noch nicht geaendert hat.
+    if not rest then m:Hide() return false end
+    local w = K.Plain(health:GetWidth())
+    if type(w) == "number" and w > 0 then m.bar:SetWidth(w) end
+    local max = _G.UnitHealthMax and _G.UnitHealthMax(m._unit)
+    local ok = pcall(m.bar.SetMinMaxValues, m.bar, 0, max)
+    ok = ok and pcall(m.bar.SetValue, m.bar, rest)
+    if not ok then TD.stats.failed = TD.stats.failed + 1 TD.HideRest(health) return false end
+    if not m:IsShown() then TD.stats.rest = (TD.stats.rest or 0) + 1 end
+    m:Show()
+    return true
+end
+
+-- key wie TargetKey: GUID oder "target". nil = nichts zeigen.
+function TD.ShowRest(health, unit, key)
+    if not (health and unit and key) then if health then TD.HideRest(health) end return false end
+    local m = TD.EnsureRest(health)
+    if not m then return false end
+    m._unit, m._key = unit, key
+    return DrawRest(health, m, Now())
+end
+
+-- Eigener Zielrahmen (ui/unitframes.lua).
+function TD.TargetRest(health, on)
+    if not on or not K.Bool(_G.UnitCanAttack and _G.UnitCanAttack("player", "target"), true) then TD.HideRest(health) return false end
+    return TD.ShowRest(health, "target", TargetKey())
+end
+
 -- Aus ui/nameplates.lua: bei jedem UNIT_HEALTH und Zielwechsel.
 function TD.Update(p, S)
+    TD.UpdateIcon(p, S)
+    if not p.health then return end
+    local on = S.ttdBar and not p._friendly and p.unit and (not S.ttdTargetOnly or p._isTarget == true)
+    if not on then TD.HideRest(p.health) return end
+    local g = _G.UnitGUID and _G.UnitGUID(p.unit)
+    local key = type(g) == "string" and not K.IsSecret(g) and g or (p._isTarget == true and "target") or nil
+    TD.ShowRest(p.health, p.unit, key)
+end
+
+function TD.UpdateIcon(p, S)
     if not p.ttd then return end
     if not S.ttdDots or p._friendly or not p.unit
         or (S.ttdTargetOnly and p._isTarget ~= true) then
@@ -278,10 +366,14 @@ function TD.Tick()
     for p in pairs(shown) do
         if p.unit and wins[p] and wins[p]:IsShown() then Draw(p, now) else shown[p] = nil end
     end
+    for health, m in pairs(rests) do
+        if m._key then DrawRest(health, m, now) end
+    end
 end
 
 function TD.Reset()
     wipe(dots) wipe(shown)
+    for health in pairs(rests) do TD.HideRest(health) end
 end
 
 local frame = CreateFrame("Frame")
@@ -324,8 +416,8 @@ function TD.Report()
     local s = TD.stats
     local known = 0
     for _, c in pairs(spellCache) do if c then known = known + 1 end end
-    return string.format("Reichen meine DoTs: %d DoTs gewirkt · %d Zauber gelesen, davon %d DoTs · Symbol gezeigt %d× · Fehler %d",
-        s.dots, s.read, known, s.shown, s.failed)
+    return string.format("Reichen meine DoTs: %d DoTs gewirkt · %d Zauber gelesen, davon %d DoTs · Symbol gezeigt %d× · Balken markiert %d× · Fehler %d",
+        s.dots, s.read, known, s.shown, s.rest or 0, s.failed)
 end
 
 -- /wcui speicher: interne Tabellen dieser Datei (1.0.8.27).

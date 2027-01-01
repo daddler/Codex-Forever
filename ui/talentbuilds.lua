@@ -16,7 +16,8 @@
 -- mehrere Builds mit Namen. TEILEN: ein Text "WCTB1:KLASSE:Talent,Talent,..."
 -- zum Kopieren und Einfuegen (nichts geht ins Netz).
 -- FOLGEN: je Charakter ein Build; hast du freie Punkte, nennt ein Hinweis
--- das naechste Talent laut Plan (verteilte Punkte vom Client).
+-- das naechste Talent laut Plan (verteilte Punkte vom Client), und das
+-- Talentfenster des Spiels traegt die naechsten fuenf als Nummern.
 --------------------------------------------------
 
 WeintCodex = WeintCodex or {}
@@ -146,8 +147,44 @@ function TB.Followed()
     return nil
 end
 
+local function Ask(f, ...)
+    if type(f) ~= "function" then return nil end
+    local ok, v = pcall(f, ...)
+    return ok and v or nil
+end
+
+-- Gelernte Raenge je Talent aus dem aktiven Baum: { [Talent] = Rang } oder
+-- nil, wenn der Client nicht antwortet. 1.1.53.0: bis dahin fragte der
+-- Hinweis GetTalentTabInfo - Forever hat heutige Talente (C_Traits), die
+-- alte Funktion nennt dort nichts (gemessen 6.8.0.x fuer die Namen), und
+-- der Hinweis konnte nie kommen. currentRank: auch vorgemerkte, noch nicht
+-- angewendete Punkte - so springt die Markierung beim Klicken weiter.
+local learned = {}
+function TB.Learned()
+    local ct, tr = _G.C_ClassTalents, _G.C_Traits
+    local tree = TB.Tree()
+    if not (tree and ct and tr) then return nil end
+    local cfg = K.Plain(Ask(ct.GetActiveConfigID))
+    if type(cfg) ~= "number" then return nil end
+    wipe(learned)
+    local any = false
+    for node in pairs(tree) do
+        local info = Ask(tr.GetNodeInfo, cfg, node)
+        local r = type(info) == "table" and K.Plain(info.currentRank)
+        if type(r) ~= "number" then r = type(info) == "table" and K.Plain(info.activeRank) end
+        if type(r) == "number" then learned[node], any = r, true end
+    end
+    return any and learned or nil
+end
+
 -- Verteilte Punkte vom Client (alle drei Baeume) oder nil.
-function TB.SpentPoints()
+function TB.SpentPoints(ranks)
+    ranks = ranks or TB.Learned()
+    if ranks then
+        local sum = 0
+        for _, r in pairs(ranks) do sum = sum + r end
+        return sum
+    end
     if type(_G.GetTalentTabInfo) ~= "function" then return nil end
     local sum, any = 0, false
     for t = 1, 3 do
@@ -158,7 +195,14 @@ function TB.SpentPoints()
     end
     return any and sum or nil
 end
-function TB.Unspent()
+
+-- Freie Punkte: ein Punkt je Stufe ab 10 (hoechstens 51) minus verteilte.
+function TB.Unspent(ranks)
+    local spent = TB.SpentPoints(ranks)
+    local lvl = K.Plain(Ask(_G.UnitLevel, "player"))
+    if spent and type(lvl) == "number" and lvl > 0 then
+        return math.max(0, math.min(TB.MAX_POINTS, lvl - TB.FIRST_LEVEL + 1) - spent)
+    end
     local f = _G.GetUnspentTalentPoints or _G.UnitCharacterPoints
     if not f then return nil end
     local ok, n = pcall(f, f == _G.UnitCharacterPoints and "player" or nil)
@@ -166,17 +210,155 @@ function TB.Unspent()
     return type(n) == "number" and n or nil
 end
 
+-- Die naechsten Punkte des gefolgten Builds: Liste { Talent, ... } in der
+-- Reihenfolge des Plans, oder nil. Verglichen wird Rang gegen Rang - wer
+-- anders geskillt hat als geplant, bekommt trotzdem das erste, was fehlt.
+function TB.Upcoming(n, ranks)
+    local b, tree = TB.Followed(), TB.Tree()
+    if not (b and tree) then return nil end
+    ranks = ranks or TB.Learned()
+    local out = {}
+    if not ranks then
+        local spent = TB.SpentPoints()
+        if not spent then return nil end
+        for i = spent + 1, math.min(#b.points, spent + n) do out[#out + 1] = b.points[i] end
+        return out
+    end
+    local want = {}
+    for _, node in ipairs(b.points) do
+        want[node] = (want[node] or 0) + 1
+        if tree[node] and (ranks[node] or 0) < want[node] then
+            out[#out + 1] = node
+            if #out >= n then break end
+        end
+    end
+    return out
+end
+
 -- Das naechste Talent laut gefolgtem Build: node, Name oder nil.
 function TB.Next()
-    local b = TB.Followed()
-    local spent = TB.SpentPoints()
-    if not (b and spent) then return nil end
-    local node = b.points[spent + 1]
-    local tree = TB.Tree()
+    local up, tree = TB.Upcoming(1), TB.Tree()
+    local node = up and up[1]
     if not (node and tree and tree[node]) then return nil end
     local cs = _G.C_Spell
     local name = cs and cs.GetSpellName and K.Plain(cs.GetSpellName(tree[node][SPELL]))
     return node, type(name) == "string" and name or ("Talent " .. node)
+end
+
+--------------------------------------------------
+-- Markierung im Talentfenster des Spiels (1.1.53.0)
+--------------------------------------------------
+-- Folgst du einem Build, tragen die naechsten Talente im Fenster des Spiels
+-- ihre Nummer, das erste dazu einen Rand in der Akzentfarbe - er atmet,
+-- solange ein Punkt frei ist. Nur gezeichnet: gelernt wird von dir.
+TB.DEFAULTS = { talentMark = true }
+TB.MARKS = 5
+TB.markStats = { shown = 0, missing = 0 }
+local marks = {}
+TB.marks = marks
+
+function TB.TalentsFrame()
+    local f = _G.PlayerSpellsFrame
+    local t = type(f) == "table" and _G.rawget(f, "TalentsFrame")
+    return type(t) == "table" and t or nil
+end
+function TB.ButtonOf(t, node)
+    local b = Ask(t.GetTalentButtonByNodeID, t, node)
+    if type(b) ~= "table" and type(t.nodeIDToButton) == "table" then b = t.nodeIDToButton[node] end
+    return type(b) == "table" and b or nil
+end
+
+local function NewMark(i)
+    local m = CreateFrame("Frame", nil, UIParent)
+    m:Hide()
+    m.edge = false
+    local A = WeintCodex.Colors.accent
+    m.bg = m:CreateTexture(nil, "ARTWORK")
+    m.bg:SetColorTexture(0, 0, 0, 0.85)
+    m.num = K.NewText(m, 11, "OVERLAY")
+    m.num:SetPoint("TOPLEFT", m, "TOPLEFT", -3, 3)
+    m.bg:SetPoint("TOPLEFT", m.num, "TOPLEFT", -3, 1)
+    m.bg:SetPoint("BOTTOMRIGHT", m.num, "BOTTOMRIGHT", 3, -1)
+    if i == 1 then
+        m.edge = K.Border(m, 2, A[1], A[2], A[3], 1, "OVERLAY")
+        m.edge:SetSize(2)
+        local ag = m:CreateAnimationGroup()
+        local a = ag:CreateAnimation("Alpha")
+        a:SetFromAlpha(1) a:SetToAlpha(0.35) a:SetDuration(0.8)
+        ag:SetLooping("BOUNCE")
+        m.pulse = ag
+    end
+    m.num:SetTextColor(A[1], A[2], A[3])
+    return m
+end
+
+function TB.HideMarks()
+    for _, m in ipairs(marks) do
+        if m.edge then m.pulse:Stop() end
+        m:Hide()
+    end
+end
+
+function TB.Mark()
+    local t = TB.TalentsFrame()
+    if not (t and K.Bool(t:IsVisible(), false) and K.IsActive("comfort") and K.Get("comfort", "talentMark")) then
+        TB.HideMarks()
+        return 0
+    end
+    local ranks = TB.Learned()
+    local up = TB.Upcoming(TB.MARKS, ranks)
+    if not up then TB.HideMarks() return 0 end
+    local free, used, n = TB.Unspent(ranks) or 0, {}, 0
+    for i, node in ipairs(up) do
+        -- Mehrere Raenge desselben Talents: eine Nummer, die erste.
+        local btn = not used[node] and TB.ButtonOf(t, node)
+        if btn then
+            used[node], n = true, n + 1
+            local m = marks[n] or NewMark(n)
+            marks[n] = m
+            m:SetParent(btn)
+            m:ClearAllPoints()
+            m:SetAllPoints(btn)
+            m:SetFrameLevel(math.min((K.Plain(btn:GetFrameLevel()) or 1) + 10, 9000))
+            m.num:SetText(tostring(i))
+            m:SetAlpha(1)
+            if m.edge then
+                m.pulse:Stop()
+                if free > 0 then m.pulse:Play() end
+            end
+            m:Show()
+        elseif not used[node] then
+            TB.markStats.missing = TB.markStats.missing + 1
+        end
+    end
+    for i = n + 1, #marks do
+        if marks[i].edge then marks[i].pulse:Stop() end
+        marks[i]:Hide()
+    end
+    TB.markStats.shown = n
+    return n
+end
+
+local queued, withHint = false, false
+local function Later()
+    queued = false
+    if withHint then withHint = false TB.Hint() end
+    TB.Mark()
+end
+function TB.QueueMark(hint)
+    if hint == true then withHint = true end
+    if queued then return end
+    queued = true
+    if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(0, Later) else Later() end
+end
+
+local hookedFrame
+function TB.HookWindow()
+    local t = TB.TalentsFrame()
+    if not t or hookedFrame == t or not t.HookScript then return end
+    hookedFrame = t
+    t:HookScript("OnShow", function() TB.QueueMark() end)
+    TB.QueueMark()
 end
 
 --------------------------------------------------
@@ -354,12 +536,12 @@ function TB.BuildMenu(owner)
                 for i, n in ipairs(b.points) do TB.points[i] = n end
                 Paint()
             end)
-            sub:CreateButton("Beim Leveln folgen", function() TB.Follow(b.name) TB.Hint() end)
+            sub:CreateButton("Beim Leveln folgen", function() TB.Follow(b.name) TB.Hint() TB.QueueMark() end)
             sub:CreateButton("Löschen", function()
                 for i, x in ipairs(list) do if x == b then table.remove(list, i) break end end
             end)
         end
-        if followed then root:CreateButton("Nicht mehr folgen", function() TB.Follow(nil) TB.Hint() end) end
+        if followed then root:CreateButton("Nicht mehr folgen", function() TB.Follow(nil) TB.Hint() TB.QueueMark() end) end
     end)
 end
 
@@ -395,15 +577,25 @@ function TB.Enable()
     if TB.enabled then return end
     TB.enabled = true
     local ev = CreateFrame("Frame")
-    for _, e in ipairs({ "PLAYER_LEVEL_UP", "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "PLAYER_ENTERING_WORLD" }) do
+    for _, e in ipairs({ "PLAYER_LEVEL_UP", "CHARACTER_POINTS_CHANGED", "PLAYER_TALENT_UPDATE", "PLAYER_ENTERING_WORLD",
+        "TRAIT_CONFIG_UPDATED", "TRAIT_NODE_CHANGED", "TRAIT_TREE_CURRENCY_INFO_UPDATED", "ADDON_LOADED" }) do
         pcall(ev.RegisterEvent, ev, e)
     end
-    ev:SetScript("OnEvent", K.Measured("Talentplaner", function() TB.Hint() end))
+    ev:SetScript("OnEvent", K.Measured("Talentplaner", function(_, event, name)
+        if event == "ADDON_LOADED" then
+            if name == "Blizzard_PlayerSpells" then TB.HookWindow() end
+            return
+        end
+        TB.HookWindow()
+        -- Gesammelt: ein Klick im Talentfenster meldet viele Knoten zugleich.
+        TB.QueueMark(true)
+    end))
 end
 
 do
     local m = K.Module("comfort")
     if m then
+        for k, v in pairs(TB.DEFAULTS) do if m.defaults[k] == nil then m.defaults[k] = v end end
         local enable = m.Enable
         m.Enable = function(...)
             if enable then enable(...) end
@@ -414,4 +606,4 @@ do
 end
 
 -- /wcui speicher: interne Tabellen dieser Datei (1.0.8.27).
-WeintCodex.Hold("ui/talentbuilds.lua", function() return { buttons = buttons } end)
+WeintCodex.Hold("ui/talentbuilds.lua", function() return { buttons = buttons, learned = learned, marks = marks } end)

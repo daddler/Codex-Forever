@@ -32720,6 +32720,36 @@ do
         TD.Update(p, S)
         Check(not w:IsShown(), "DoTs: abgelaufen -> kein Symbol")
         Check(K.Get("nameplates", "ttdDots") == false, "DoTs: ab Werk aus")
+        -- 1.1.53.0: Restschaden am Lebensbalken, hoechstes Leben geheim.
+        do
+            local oMax = _G.UnitHealthMax
+            _G.UnitHealthMax = function() return 4000 end
+            _G.issecretvalue = function(v) return v == 4000 end
+            p.health = K.NewBar(p)
+            p.health:SetSize(150, 14)
+            local oldFill = p.health:CreateTexture()
+            p.health.GetStatusBarTexture = function() return oldFill end
+            local S2 = { ttdBar = true, ttdTargetOnly = true }
+            TD.Update(p, S2)
+            Check(not TD.rests[p.health]:IsShown(), "DoT-Rest: ohne DoT keine Markierung")
+            TD.OnCast(589)
+            TD.Tick()
+            local m = TD.rests[p.health]
+            local _, top = m.bar:GetMinMaxValues()
+            Check(m:IsShown() and top == 4000 and m.bar:GetValue() == 1800, "DoT-Rest: Anteil am hoechsten Leben")
+            now = now + 9
+            TD.Tick()
+            Check(m.bar:GetValue() == 900, "DoT-Rest: sinkt mit der Zeit")
+            now = now + 30
+            TD.Tick()
+            Check(not m:IsShown(), "DoT-Rest: abgelaufen -> weg")
+            TD.OnCast(589)
+            Check(TD.TargetRest(p.health, true) and m:IsShown(), "DoT-Rest: am Zielrahmen")
+            TD.TargetRest(p.health, false)
+            Check(not m:IsShown(), "DoT-Rest: Schalter aus")
+            _G.UnitHealthMax, _G.issecretvalue = oMax, oSecret
+            TD.Reset()
+        end
         Check(TD.Report():find("DoTs gewirkt", 1, true) ~= nil, "DoTs: Bericht")
     end)
     _G.GetTime, _G.UnitHealth, _G.UnitGUID, _G.issecretvalue, _G.UnitCanAttack, _G.C_Spell =
@@ -34476,6 +34506,55 @@ do
         assert(TB.Import("Hallo") == nil, "fremder Text angenommen")
     end)
     Check(ok, "Talentplaner: Regeln, Teilen" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.53.0: naechste Talente des gefolgten Builds, Raenge aus C_Traits, am
+-- Knopf des Spiels markiert.
+do
+    local G = _G
+    local TB, K = WeintCodex.UITalentBuilds, WeintCodex.UIKit
+    local saved = { G.C_ClassTalents, G.C_Traits, G.UnitClass, G.UnitLevel, TB.Followed, G.PlayerSpellsFrame, G.GetTalentTabInfo }
+    local ok, err = pcall(function()
+        local tree = WeintCodex.TalentTrees.WARRIOR
+        local a, b
+        for node, e in pairs(tree) do
+            if e[3] == 1 and e[2] >= 2 then if not a then a = node elseif not b then b = node end end
+        end
+        G.UnitClass = function() return "Krieger", "WARRIOR" end
+        G.UnitLevel = function() return 12 end
+        G.GetTalentTabInfo = nil
+        local have = { [a] = 1 }
+        G.C_ClassTalents = { GetActiveConfigID = function() return 7 end }
+        G.C_Traits = { GetNodeInfo = function(_, n) return { currentRank = have[n] or 0 } end }
+        TB.Followed = function() return { name = "x", points = { a, a, b, b } } end
+        K.Set("comfort", "enabled", true)
+        assert(TB.SpentPoints() == 1 and TB.Unspent() == 2, "Punkte falsch: " .. tostring(TB.SpentPoints()) .. "/" .. tostring(TB.Unspent()))
+        assert(TB.Next() == a, "naechstes Talent falsch")
+        -- Anders geskillt als geplant: es fehlt weiter das erste des Plans.
+        have = { [b] = 1 }
+        local up = TB.Upcoming(5)
+        assert(up[1] == a and up[2] == a and up[3] == b and #up == 3, "Abweichung vom Plan nicht erkannt")
+        -- Keine Antwort des Clients ist nicht „0 Punkte".
+        local tr = G.C_Traits
+        G.C_Traits = nil
+        assert(TB.Learned() == nil and TB.SpentPoints() == nil and TB.Next() == nil, "unbekannt als 0 gelesen")
+        G.C_Traits = tr
+        local btnA, btnB = G.CreateFrame("Button"), G.CreateFrame("Button")
+        local t = G.CreateFrame("Frame")
+        t.IsVisible = function() return true end
+        t.nodeIDToButton = { [a] = btnA, [b] = btnB }
+        t.GetTalentButtonByNodeID = function(self, n) return self.nodeIDToButton[n] end
+        G.PlayerSpellsFrame = { TalentsFrame = t }
+        assert(TB.Mark() == 2 and TB.marks[1]:IsShown() and TB.marks[1].num:GetText() == "1", "erstes Talent nicht markiert")
+        assert(TB.marks[2].num:GetText() == "3", "zweites Talent traegt nicht die Nummer seines Punkts")
+        K.Set("comfort", "talentMark", false)
+        assert(TB.Mark() == 0 and not TB.marks[1]:IsShown(), "Schalter aus, Markierung bleibt")
+        K.Set("comfort", "talentMark", nil)
+    end)
+    G.C_ClassTalents, G.C_Traits, G.UnitClass, G.UnitLevel, TB.Followed, G.PlayerSpellsFrame, G.GetTalentTabInfo =
+        saved[1], saved[2], saved[3], saved[4], saved[5], saved[6], saved[7]
+    TB.HideMarks()
+    Check(ok, "Talentplaner: nächste Talente im Talentfenster markiert" .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.0.7.0: Lehrerpreise vom Lehrer, Daemonenbuecher des gerufenen Daemons.

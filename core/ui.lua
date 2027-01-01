@@ -249,6 +249,9 @@ WeintCodex.GameColors = {
     diffEven       = {1.000, 1.000, 0.000, 1.0},
     diffEasy       = {0.250, 0.750, 0.250, 1.0},
     diffTrivial    = {0.500, 0.500, 0.500, 1.0},
+    -- 1.1.53.0: so viel Leben nehmen die eigenen DoTs noch (ui/timetodie.lua).
+    dotRest       = {1.000, 1.000, 1.000, 0.38},
+    dotRestEdge   = {1.000, 1.000, 1.000, 0.95},
     enemyInCombat = {0.800, 0.180, 0.180, 1.0},
     hostile       = {0.450, 0.125, 0.110, 1.0},   -- Feind, der (noch) nicht kaempft
     neutral       = {0.850, 0.720, 0.220, 1.0},

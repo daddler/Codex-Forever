@@ -186,6 +186,7 @@ local defaults = {
     -- 1.8.0.0: "reichen die DoTs?" rechts neben dem Balken (ui/timetodie.lua),
     -- seit 1.0.16.0 als Haken/Kreuz; die Sterbezeit (`ttd`) ist raus.
     ttdDots = false,
+    ttdBar = true,             -- 1.1.53.0: Restschaden der eigenen DoTs am Lebensbalken
     ttdTargetOnly = true,
 
     -- Questfortschritt links vom Namen ("8/10"), wenn der Gegner zu einer
@@ -2759,6 +2760,16 @@ function NP.RefreshPreview()
         else
             w:Hide()
         end
+        -- Restschaden im Beispiel: ein Fuenftel des Lebens.
+        local m = S.ttdBar and TD.EnsureRest(p.health)
+        if m then
+            m.bar:SetWidth(S.width)
+            m.bar:SetMinMaxValues(0, 100)
+            m.bar:SetValue(20)
+            m:Show()
+        else
+            TD.HideRest(p.health)
+        end
     end
 end
 
@@ -3241,8 +3252,11 @@ K.Register({
             B:Section("Reichen meine DoTs?", "Nur für dich sichtbar, nichts wird markiert oder gesendet. Haken: deine laufenden DoTs töten das Ziel, auch wenn du nichts mehr tust. Kreuz: noch nicht. Geschätzt aus der Zauberbeschreibung, ohne Kritische und Talente.")
             B:Row({ type = "toggle", label = "Haken oder Kreuz anzeigen", key = "ttdDots",
                     description = "Rechts neben dem Balken, sobald einer deiner DoTs auf dem Gegner läuft. Das Spiel vergleicht selbst – das Leben von Gegnern bleibt im Kampf geheim." },
-                  { type = "toggle", label = "Nur am Ziel", key = "ttdTargetOnly",
-                    disabled = function() return not K.Get(KEY, "ttdDots") end })
+                  { type = "toggle", label = "Restschaden auf dem Lebensbalken", key = "ttdBar",
+                    description = "Ein heller Abschnitt am Ende des Lebens: so viel nehmen deine laufenden DoTs noch. Liegt er über dem ganzen Leben, reichen sie." })
+            B:Row({ type = "toggle", label = "Nur am Ziel", key = "ttdTargetOnly",
+                    disabled = function() return not (K.Get(KEY, "ttdDots") or K.Get(KEY, "ttdBar")) end },
+                  { type = "empty" })
             B:Advanced()
             B:Section("Textplätze")
             B:Row({ type = "dropdown", label = "Oben", key = "textTop", items = SLOT_ITEMS },
