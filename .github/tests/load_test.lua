@@ -26857,6 +26857,106 @@ do
     Check(ok, "Talentplaner: Knopf am Talentfenster, in beiden Suchen" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.2.0.4: Fenster des Talentplaners und "verskillt".
+do
+    local G = _G
+    local TB, K = WeintCodex.UITalentBuilds, WeintCodex.UIKit
+    local oSD, oClass, oLearned, oState, oPrint, oFF = G.WeintCodex_SavedData, G.UnitClass, TB.Learned, K.CharState, G.print, TB.Followed
+    local ok, err = pcall(function()
+        G.WeintCodex_SavedData = {}
+        local st, ranks, said = {}, nil, {}
+        K.CharState = function() return st end
+        TB.Learned = function() return ranks end
+        G.UnitClass = function() return "Krieger", "WARRIOR" end
+        local tree = WeintCodex.TalentTrees.WARRIOR
+        -- Jede Klasse: Fenster baut sich, jede Verbindung liegt gerade.
+        for _, class in ipairs(TB.CLASSES) do
+            assert(WeintCodex.TalentTrees[class], "Klasse ohne Baum: " .. class)
+            for node, t in pairs(WeintCodex.TalentTrees[class]) do
+                local from = t[6] and WeintCodex.TalentTrees[class][t[6]]
+                assert(not from or (from[4] == t[4] and (from[5] == t[5] or from[3] == t[3])), class .. "/" .. node .. ": schraege Verbindung")
+            end
+            TB.SetPoints({}) TB.Open(class)
+            assert(TB.class == class and TB.win:IsShown(), class .. " nicht gezeigt")
+        end
+        assert(TB.W <= 1000 and TB.H <= 700, "Fenster zu gross: " .. TB.W .. "x" .. TB.H)
+        TB.SetPoints({}) TB.Open()
+        -- Ein voller Plan: erste zwei Baeume der Reihe nach.
+        local ids = {}
+        for n in pairs(tree) do ids[#ids + 1] = n end
+        table.sort(ids, function(a, b) local x, y = tree[a], tree[b]
+            if x[4] ~= y[4] then return x[4] < y[4] end if x[3] ~= y[3] then return x[3] < y[3] end return x[5] < y[5] end)
+        local plan = {}
+        for _ = 1, 3 do for _, n in ipairs(ids) do
+            if tree[n][4] < 3 then while #plan < 51 and TB.Add("WARRIOR", plan, n) do end end
+        end end
+        assert(#plan == 51, "Testplan nicht voll: " .. #plan)
+        local wrong
+        for _, n in ipairs(ids) do if tree[n][4] == 3 and tree[n][3] == 1 then wrong = wrong or n end end
+        TB.SetPoints(plan, nil, true)
+        TB.SaveAs("")
+        assert(#TB.Builds("WARRIOR") == 0, "ohne Namen gespeichert")
+        TB.SaveAs("Test")
+        assert(TB.sel and not TB.dirty and TB.Builds("WARRIOR")[1].name == "Test", "nicht gespeichert")
+        TB.ToggleFollow()
+        assert(TB.Followed() == TB.sel, "folgt nicht")
+        -- Nicht Gespeichertes erst beim zweiten Klick verwerfen.
+        TB.Click(plan[51], "RightButton")
+        assert(TB.dirty and #TB.points == 50, "Rechtsklick nimmt nichts zurueck")
+        TB.NewPlan() assert(#TB.points == 50, "Aenderung sofort verworfen")
+        TB.NewPlan() assert(#TB.points == 0, "zweiter Klick verwirft nicht")
+        TB.Load(TB.Builds("WARRIOR")[1])
+        -- Keine Antwort des Clients: keine Aussage.
+        assert(TB.Drift(plan, nil) == nil and TB.Shown() == nil and TB.CheckDrift() == nil, "ohne Antwort geurteilt")
+        -- Frueher gesetzt als geplant ist nicht verskillt.
+        ranks = { [plan[1]] = 1 }
+        ranks[plan[51]] = 1
+        assert(TB.Drift(plan, ranks).n == 0, "andere Reihenfolge gilt als verskillt")
+        G.print = function(t) said[#said + 1] = t end
+        TB.CheckDrift(true)
+        ranks = {}
+        for i = 1, 20 do ranks[plan[i]] = (ranks[plan[i]] or 0) + 1 end
+        ranks[wrong] = 2
+        local d = TB.Drift(plan, ranks)
+        assert(d.n == 2 and d.by[wrong] == 2 and d.lost == 2 and d.done == 20, "Abweichung falsch gezaehlt")
+        TB.CheckDrift() TB.CheckDrift()
+        assert(#said == 1 and said[1]:find("Test", 1, true), "Meldung nicht genau einmal: " .. #said)
+        local text, _, label, act = TB.Status()
+        assert(text:find("fehlen am Ende 2 Punkte", 1, true) and label == "Plan anpassen", "Zeile: " .. tostring(text))
+        act()
+        assert(#TB.points == 51 and TB.dirty and TB.Check("WARRIOR", TB.points) == nil, "angepasster Plan ungueltig")
+        assert(TB.Drift(TB.points, ranks).n == 0, "nach dem Anpassen noch verskillt")
+        local left = 0
+        for _, n in ipairs(TB.points) do if n == wrong then left = left + 1 end end
+        assert(left == 2, "gelernte Punkte fehlen im angepassten Plan")
+        assert(#TB.Builds("WARRIOR")[1].points == 51 and TB.Drift(TB.Builds("WARRIOR")[1].points, ranks).n == 2, "gespeicherter Plan ungefragt geaendert")
+        -- Kurzer, erfuellter Plan: danach ist alles frei.
+        assert(TB.Drift({ plan[1] }, { [plan[1]] = 1, [wrong] = 1 }).n == 0, "Punkte nach dem Plan gelten als falsch")
+        -- Leerer Planer: Stand aus dem Spiel uebernehmen.
+        TB.SetPoints({}) TB.Paint()
+        local _, _, l2, take = TB.Status()
+        assert(l2 == "Stand übernehmen", "Stand nicht angeboten")
+        take()
+        assert(#TB.points == 22 and TB.Check("WARRIOR", TB.points) == nil, "Stand falsch uebernommen")
+        -- Geteilter Text einer anderen Klasse; danach die eigene ohne dessen Punkte.
+        local pal
+        for n, t in pairs(WeintCodex.TalentTrees.PALADIN) do if t[3] == 1 then pal = n end end
+        assert(TB.Paste(TB.Export("PALADIN", { pal })) and TB.class == "PALADIN" and #TB.points == 1, "Einfuegen")
+        assert(not TB.Paste("Mein Plan"), "Name als Plan gelesen")
+        TB.ToggleFollow() assert(TB.Followed(), "fremde Klasse veraendert das Folgen")
+        TB.Open()
+        assert(TB.class == "WARRIOR" and (#TB.points == 0 or TB.sel), "Punkte der fremden Klasse im eigenen Baum")
+        -- Loeschen: zweimal klicken, Folgen endet.
+        TB.SetPoints({}) TB.Load(TB.Builds("WARRIOR")[1])
+        TB.Delete() assert(#TB.Builds("WARRIOR") == 1, "sofort geloescht")
+        TB.Delete() assert(#TB.Builds("WARRIOR") == 0 and st.followBuild == nil, "nicht geloescht oder folgt weiter")
+        TB.win:Hide()
+    end)
+    G.WeintCodex_SavedData, G.UnitClass, TB.Learned, K.CharState, G.print, TB.Followed = oSD, oClass, oLearned, oState, oPrint, oFF
+    TB.class = nil TB.SetPoints({})
+    Check(ok, "Talentplaner: Fenster, Speichern, verskillt, anpassen" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.10.21.0: Danke ab Werk wieder an.
 assert(WeintCodex.UIKit.Get("comfort", "thanks") == true, "Danke ab Werk aus")
 -- 6.53.3.0: Danke in Instanzen schaltbar, ab Werk aus.

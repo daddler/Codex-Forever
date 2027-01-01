@@ -22,6 +22,15 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.2.0.4",
+        date    = "02.01.2027",
+        notes   = {
+            "|cff7C6CFFDer Talentplaner sieht jetzt nach Codex aus|r: deine Pläne links, die drei Bäume als Karten, darunter die Reihenfolge von Stufe 10 bis 60. Oben wechselst du die Klasse, etwa für Twinks.",
+            "|cff7C6CFFVerskillt? Der Talentplaner zeigt es dir|r: Talente, die nicht in deinem Plan stehen, tragen ein rotes Kreuz, auch im Talentfenster des Spiels. Folgst du dem Plan, sagt dir WeintCodex einmal im Chat Bescheid. Mit „Plan anpassen“ rechnet er mit deinen gelernten Talenten weiter und nennt dir, was dafür wegfällt.",
+            "|cff7C6CFFDeinen Stand aus dem Spiel übernehmen|r: Ist der Planer leer, füllst du ihn mit einem Klick mit den Talenten, die du schon gelernt hast.",
+        },
+    },
+    {
         version = "1.2.0.3",
         date    = "01.01.2027",
         notes   = {

@@ -5882,6 +5882,20 @@ Zielrahmen `dotRest`. Schätzung ohne Kritische und Talente, wie Haken/Kreuz.
 Talentfensters, der nächste pulsiert. Gelernt liest `TB.Learned` aus
 `C_Traits` (`GetTalentTabInfo` antwortet auf Forever vermutlich nicht).
 
+**Talentplaner** *(Fenster seit 1.2.0.4 in `ui/talentplanner.lua`, Rechnen und
+Speichern in `ui/talentbuilds.lua`)*: links die Pläne, in der Mitte drei
+Karten, darunter ein Feld je Stufe und eine Zeile mit dem, was gerade wichtig
+ist (`TB.Status`). Nicht Gespeichertes geht erst beim zweiten Klick verloren
+(`Sure`/`Keep`). **Verskillt** (`TB.Drift`) ist nur ein Punkt, den der *ganze*
+Plan nicht vorsieht – früher gesetzt als geplant zählt nicht, und nach einem
+erfüllten kurzen Plan ist alles frei. Der nächste fehlende Punkt bleibt immer
+setzbar, weil alles davor gelernt ist. `lost` = Punkte des Plans, für die bis
+60 keiner übrig ist. Gemeldet wird einmal je neuem falschen Punkt
+(`TB.CheckDrift`, Stand in `K.CharState().driftN`), auch bei nur vorgemerkten
+Punkten (`currentRank`). Antwortet der Client nicht, gibt es keine Aussage.
+Ob und wie Forever Punkte zurückgibt, behauptet der Planer nicht.
+Vorschau: Szene `talente` (`VIEW=plan|falsch|neu|leer`).
+
 ## Weniger Klicks, Aufräumen, Helfer *(1.1.39.0, Archiv vom 28.12.2026)*
 
 Lücken gegenüber den gesichteten Addons; Verhalten nachgebaut, eigener Code.

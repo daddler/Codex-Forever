@@ -7,6 +7,7 @@
 -- (data/talenttrees.lua, erzeugt). Naowhs eigene Builds sind NICHT dabei -
 -- sie sind seine Arbeit, und WeintCodex schreibt keine Taktik vor.
 --
+-- Das Fenster steht seit 1.2.0.4 in ui/talentplanner.lua.
 -- PLANEN: /wcui talente oeffnet das Fenster: drei Baeume, Linksklick setzt
 -- den naechsten Punkt (Stufe 10, 11, ... in dieser Reihenfolge), Rechtsklick
 -- nimmt den letzten Punkt dieses Talents zurueck, wenn der Rest gueltig
@@ -30,6 +31,7 @@ local C = WeintCodex.Colors
 TB.MAX_POINTS, TB.ROW_POINTS, TB.FIRST_LEVEL = 51, 5, 10
 TB.PREFIX = "WCTB1"
 local SPELL, RANKS, ROW, TREE, COL, NEEDS = 1, 2, 3, 4, 5, 6
+local function Say(t) print(WeintCodex.ColorText("accent", "[WeintCodex]") .. " " .. t) end
 
 local function Class()
     if not _G.UnitClass then return nil end
@@ -37,6 +39,7 @@ local function Class()
     c = K.Plain(c)
     return type(c) == "string" and c or nil
 end
+TB.PlayerClass = Class
 function TB.Tree(class) return (WeintCodex.TalentTrees or {})[class or Class() or ""] end
 
 -- nil, wenn die Reihenfolge gueltig ist, sonst der Grund (Text).
@@ -235,6 +238,113 @@ function TB.Upcoming(n, ranks)
     return out
 end
 
+-- Das erste Talent eines Plans, das noch fehlt.
+function TB.NextOf(points, ranks)
+    if not ranks then return nil end
+    local want = {}
+    for _, node in ipairs(points) do
+        want[node] = (want[node] or 0) + 1
+        if (ranks[node] or 0) < want[node] then return node end
+    end
+    return nil
+end
+
+--------------------------------------------------
+-- Verskillt (1.2.0.4)
+--------------------------------------------------
+-- Spieler: "wie verhaelt sich das, wenn ich mich verskillt haben sollte?"
+-- Verskillt ist ein Punkt, den der ganze Plan nicht vorsieht - nicht einer,
+-- der nur frueher gesetzt wurde als geplant. Der naechste fehlende Punkt
+-- des Plans bleibt trotzdem setzbar: alles davor ist ja gelernt.
+
+-- nil ohne Antwort des Clients, sonst { n = falsche Punkte, by = { [Talent]
+-- = Anzahl }, done = Punkte des Plans, die gelernt sind, lost = Punkte des
+-- Plans, fuer die bis Stufe 60 keiner mehr uebrig ist }.
+function TB.Drift(points, ranks)
+    if not ranks then return nil end
+    local want = {}
+    for _, node in ipairs(points) do want[node] = (want[node] or 0) + 1 end
+    local d = { n = 0, by = {}, done = 0 }
+    for node, r in pairs(ranks) do
+        local w = want[node] or 0
+        d.done = d.done + math.min(r, w)
+        if r > w then d.by[node], d.n = r - w, d.n + r - w end
+    end
+    d.lost = math.max(0, #points + d.n - TB.MAX_POINTS)
+    -- Ein kurzer Plan ist erfuellt: was danach kommt, ist frei.
+    if d.lost == 0 and d.done >= #points then d.n, d.by = 0, {} end
+    return d
+end
+
+-- Gelernte Raenge als gueltige Reihenfolge (Reihe fuer Reihe), oder nil,
+-- wenn sie nach unseren Regeln nicht aufgeht.
+function TB.FromRanks(class, ranks)
+    local tree = TB.Tree(class)
+    if not (tree and ranks) then return nil end
+    local ids, left, total = {}, {}, 0
+    for node in pairs(tree) do
+        local r = ranks[node] or 0
+        if r > 0 then ids[#ids + 1], left[node], total = node, r, total + r end
+    end
+    table.sort(ids, function(a, b)
+        local x, y = tree[a], tree[b]
+        if x[ROW] ~= y[ROW] then return x[ROW] < y[ROW] end
+        if x[TREE] ~= y[TREE] then return x[TREE] < y[TREE] end
+        return x[COL] < y[COL]
+    end)
+    local out, moved = {}, true
+    while moved and #out < total do
+        moved = false
+        for _, node in ipairs(ids) do
+            while left[node] > 0 and TB.Add(class, out, node) do left[node], moved = left[node] - 1, true end
+        end
+    end
+    return #out == total and out or nil
+end
+
+-- Den Plan auf den Stand im Spiel umstellen: erst was gelernt ist, dann der
+-- Rest des Plans, solange Punkte da sind. Dazu, was dafuer wegfaellt.
+function TB.Adapt(class, points, ranks)
+    local out = TB.FromRanks(class, ranks)
+    if not out then return nil end
+    local have, gone = {}, {}
+    for node, r in pairs(ranks) do have[node] = r end
+    for _, node in ipairs(points) do
+        if (have[node] or 0) > 0 then have[node] = have[node] - 1
+        elseif not TB.Add(class, out, node) then gone[node] = (gone[node] or 0) + 1 end
+    end
+    return out, gone
+end
+
+-- Einmal sagen, wenn ein neuer Punkt nicht im gefolgten Plan steht. Der
+-- Stand liegt je Charakter: beim Einloggen wird nichts wiederholt.
+-- currentRank zaehlt auch vorgemerkte Punkte - die Meldung kommt also, bevor
+-- die Talente angewendet sind.
+function TB.CheckDrift(quiet)
+    local b, st = TB.Followed(), K.CharState and K.CharState()
+    if not (b and st) then return nil end
+    local d = TB.Drift(b.points, TB.Learned())
+    if not d then return nil end
+    local before = st.driftPlan == b.name and st.driftN or nil
+    st.driftPlan, st.driftN = b.name, d.n
+    if quiet or d.n == 0 or (before and d.n <= before) then return d end
+    local tree, cs, names = TB.Tree(), _G.C_Spell, {}
+    for node in pairs(d.by) do
+        local name = cs and cs.GetSpellName and K.Plain(cs.GetSpellName(tree[node][SPELL]))
+        names[#names + 1] = type(name) == "string" and name or ("Talent " .. node)
+    end
+    table.sort(names)
+    Say("Nicht in deinem Talentplan „" .. b.name .. "“: " .. table.concat(names, ", ") .. ". "
+        .. (d.lost > 0 and "Damit geht er bis Stufe 60 nicht mehr ganz auf." or "Er geht trotzdem noch auf.")
+        .. " Im Talentplaner kannst du ihn anpassen.")
+    return d
+end
+function TB.Refollow()
+    TB.CheckDrift(true)
+    TB.Hint()
+    TB.QueueMark()
+end
+
 -- Das naechste Talent laut gefolgtem Build: node, Name oder nil.
 function TB.Next()
     local up, tree = TB.Upcoming(1), TB.Tree()
@@ -256,6 +366,8 @@ TB.MARKS = 5
 TB.markStats = { shown = 0, missing = 0 }
 local marks = {}
 TB.marks = marks
+local wrongs = {}      -- rote Kreuze an Talenten, die nicht im Plan stehen
+TB.wrongs = wrongs
 
 function TB.TalentsFrame()
     local f = _G.PlayerSpellsFrame
@@ -292,7 +404,27 @@ local function NewMark(i)
     return m
 end
 
+local function NewWrong()
+    local m = CreateFrame("Frame", nil, UIParent)
+    m:Hide()
+    local D = WeintCodex.Colors.danger
+    K.Border(m, 2, D[1], D[2], D[3], 1, "OVERLAY"):SetSize(2)
+    m.num = K.NewText(m, 16, "OVERLAY")
+    m.num:SetPoint("TOPRIGHT", m, "TOPRIGHT", 2, 4)
+    m.num:SetTextColor(D[1], D[2], D[3])
+    m.num:SetShadowOffset(1, -1)
+    m.num:SetText("×")
+    return m
+end
+local function Put(m, btn)
+    m:SetParent(btn)
+    m:ClearAllPoints()
+    m:SetAllPoints(btn)
+    m:SetFrameLevel(math.min((K.Plain(btn:GetFrameLevel()) or 1) + 10, 9000))
+end
+
 function TB.HideMarks()
+    for _, m in ipairs(wrongs) do m:Hide() end
     for _, m in ipairs(marks) do
         if m.edge then m.pulse:Stop() end
         m:Hide()
@@ -308,6 +440,17 @@ function TB.Mark()
     local ranks = TB.Learned()
     local up = TB.Upcoming(TB.MARKS, ranks)
     if not up then TB.HideMarks() return 0 end
+    local d, w = TB.Drift(TB.Followed().points, ranks), 0
+    for node in pairs(d and d.by or {}) do
+        local btn = TB.ButtonOf(t, node)
+        if btn then
+            w = w + 1
+            wrongs[w] = wrongs[w] or NewWrong()
+            Put(wrongs[w], btn)
+            wrongs[w]:Show()
+        end
+    end
+    for i = w + 1, #wrongs do wrongs[i]:Hide() end
     local free, used, n = TB.Unspent(ranks) or 0, {}, 0
     for i, node in ipairs(up) do
         -- Mehrere Raenge desselben Talents: eine Nummer, die erste.
@@ -316,10 +459,7 @@ function TB.Mark()
             used[node], n = true, n + 1
             local m = marks[n] or NewMark(n)
             marks[n] = m
-            m:SetParent(btn)
-            m:ClearAllPoints()
-            m:SetAllPoints(btn)
-            m:SetFrameLevel(math.min((K.Plain(btn:GetFrameLevel()) or 1) + 10, 9000))
+            Put(m, btn)
             m.num:SetText(tostring(i))
             m:SetAlpha(1)
             if m.edge then
@@ -342,8 +482,9 @@ end
 local queued, withHint = false, false
 local function Later()
     queued = false
-    if withHint then withHint = false TB.Hint() end
+    if withHint then withHint = false TB.Hint() TB.CheckDrift() end
     TB.Mark()
+    if TB.PaintOpen then TB.PaintOpen() end
 end
 function TB.QueueMark(hint)
     if hint == true then withHint = true end
@@ -359,196 +500,6 @@ function TB.HookWindow()
     hookedFrame = t
     t:HookScript("OnShow", function() TB.QueueMark() end)
     TB.QueueMark()
-end
-
---------------------------------------------------
--- Fenster
---------------------------------------------------
-
-local win
-TB.ICON, TB.GAP = 30, 8
-local buttons = {}
-TB.class, TB.points = nil, {}
-
-local function Say(t) print(WeintCodex.ColorText("accent", "[WeintCodex]") .. " " .. t) end
-
-local function Paint()
-    if not win then return end
-    local count, spent = TB.Ranks(TB.points)
-    local tree = TB.Tree(TB.class) or {}
-    for node, b in pairs(buttons) do
-        local t = tree[node]
-        local r = count[node] or 0
-        b.rank:SetText(r .. "/" .. t[RANKS])
-        b.icon:SetDesaturated(r == 0)
-        b.icon:SetAlpha(r == 0 and 0.55 or 1)
-    end
-    for i = 1, 3 do win.heads[i]:SetText((win.specs and win.specs[i] or ("Baum " .. i)) .. " (" .. (spent[i] or 0) .. ")") end
-    local n = #TB.points
-    win.info:SetText(n .. " / " .. TB.MAX_POINTS .. " Punkte · bis Stufe " .. (n > 0 and (n + TB.FIRST_LEVEL - 1) or "–"))
-end
-
-local function Build()
-    if win then return end
-    win = CreateFrame("Frame", "WeintCodexTalentPlanner", UIParent)
-    win:SetSize(3 * (4 * (TB.ICON + TB.GAP)) + 60, 7 * (TB.ICON + TB.GAP) + 120)
-    win:SetPoint("CENTER")
-    win:SetFrameStrata("DIALOG")
-    win:EnableMouse(true)
-    win:SetMovable(true)
-    win:RegisterForDrag("LeftButton")
-    win:SetScript("OnDragStart", win.StartMoving)
-    win:SetScript("OnDragStop", win.StopMovingOrSizing)
-    local bg = win:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(win)
-    local p = C.bgPanel
-    bg:SetColorTexture(p[1], p[2], p[3], 0.97)
-    K.Border(win, 1, 0, 0, 0, 1, "BORDER")
-    local title = K.NewText(win, 14)
-    title:SetPoint("TOPLEFT", win, "TOPLEFT", 12, -10)
-    title:SetText("Talentplaner")
-    win.info = K.NewText(win, 11)
-    win.info:SetPoint("TOPRIGHT", win, "TOPRIGHT", -36, -12)
-    local close = CreateFrame("Button", nil, win, "UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT", win, "TOPRIGHT", 0, 0)
-    win.heads, win.pool = {}, {}
-    for i = 1, 3 do
-        local h = K.NewText(win, 12)
-        h:SetPoint("TOPLEFT", win, "TOPLEFT", 20 + (i - 1) * (4 * (TB.ICON + TB.GAP) + 10), -36)
-        win.heads[i] = h
-    end
-    win.how = K.NewText(win, 11)
-    win.how:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 14, 40)
-    win.how:SetWidth(win:GetWidth() - 28)
-    win.how:SetJustifyH("LEFT")
-    win.how:SetTextColor(unpack(C.textMuted))
-    win.how:SetText("Linksklick setzt einen Punkt, Rechtsklick nimmt ihn zurück. Gespeicherte Pläne lädst du unter „Laden / Folgen …“ – dort wählst du auch, welchem du beim Leveln folgst.")
-    -- Knoepfe unten
-    local function Btn(text, x, fn)
-        local b = CreateFrame("Button", nil, win, "UIPanelButtonTemplate")
-        b:SetSize(110, 22)
-        b:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", x, 10)
-        b:SetText(text)
-        b:SetScript("OnClick", fn)
-        return b
-    end
-    Btn("Leeren", 12, function() for i = #TB.points, 1, -1 do TB.points[i] = nil end Paint() end)
-    Btn("Speichern …", 128, function() TB.AskName() end)
-    Btn("Teilen", 244, function() K.ShowReport("Talentbuild teilen", { TB.Export(TB.class, TB.points) }) end)
-    Btn("Laden / Folgen …", 360, function(self) TB.BuildMenu(self) end)
-    win:Hide()
-    if type(_G.UISpecialFrames) == "table" then table.insert(_G.UISpecialFrames, "WeintCodexTalentPlanner") end
-end
-
-local function Layout()
-    for _, b in pairs(buttons) do b:Hide() end
-    wipe(buttons)
-    local tree = TB.Tree(TB.class) or {}
-    win.specs = nil
-    for node, t in pairs(tree) do
-        local b = win.pool[node]
-        if not b then
-            b = CreateFrame("Button", nil, win)
-            b:SetSize(TB.ICON, TB.ICON)
-            b.icon = b:CreateTexture(nil, "ARTWORK")
-            b.icon:SetAllPoints(b)
-            b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-            K.Border(b, 1, 0, 0, 0, 1, "OVERLAY")
-            b.rank = K.NewText(b, 9)
-            b.rank:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", 2, -2)
-            b.rank:SetShadowOffset(1, -1)
-            b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-            b:SetScript("OnClick", function(self, button)
-                local ok, why
-                if button == "RightButton" then ok, why = TB.Remove(TB.class, TB.points, self.node)
-                else ok, why = TB.Add(TB.class, TB.points, self.node) end
-                if not ok and why then Say(why) end
-                Paint()
-            end)
-            b:SetScript("OnEnter", function(self)
-                if not _G.GameTooltip then return end
-                _G.GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                pcall(_G.GameTooltip.SetSpellByID, _G.GameTooltip, self.spell)
-                _G.GameTooltip:AddLine("Linksklick: Punkt setzen · Rechtsklick: zurücknehmen", 0.7, 0.7, 0.7)
-                _G.GameTooltip:Show()
-            end)
-            b:SetScript("OnLeave", function() if _G.GameTooltip then _G.GameTooltip:Hide() end end)
-            win.pool[node] = b
-        end
-        b.node, b.spell = node, t[SPELL]
-        local cs = _G.C_Spell
-        local tex = cs and cs.GetSpellTexture and K.Plain(cs.GetSpellTexture(t[SPELL]))
-        b.icon:SetTexture(tex or 134400)
-        b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", win, "TOPLEFT", 20 + (t[TREE] - 1) * (4 * (TB.ICON + TB.GAP) + 10) + (t[COL] - 1) * (TB.ICON + TB.GAP),
-            -56 - (t[ROW] - 1) * (TB.ICON + TB.GAP))
-        b:Show()
-        buttons[node] = b
-    end
-    -- Namen der Baeume aus data/specs.lua, sonst Nummer. Nicht vom Client:
-    -- der nennt nur die der eigenen Klasse, und nicht alle richtig (1.1.32.2).
-    win.specs = {}
-    for i = 1, 3 do
-        local spec = WeintCodex.Specs.ByIndex(TB.class, i)
-        win.specs[i] = spec and spec.name or nil
-    end
-end
-
-function TB.Open(class)
-    Build()
-    TB.class = class or Class()
-    if not TB.Tree(TB.class) then Say("Für deine Klasse gibt es keinen Talentbaum.") return end
-    Layout()
-    Paint()
-    win:Show()
-end
-
-function TB.AskName()
-    local SP = _G.StaticPopupDialogs
-    if not (SP and _G.StaticPopup_Show) then return end
-    SP.WEINTCODEX_TALENTBUILD = SP.WEINTCODEX_TALENTBUILD or {
-        text = "Name des Builds (oder einen geteilten Text einfügen):", button1 = "Speichern", button2 = "Abbrechen",
-        hasEditBox = true, timeout = 0, whileDead = true, hideOnEscape = true,
-        OnAccept = function(self)
-            local eb = self.editBox or (self.GetEditBox and self:GetEditBox())
-            local text = eb and eb:GetText() or ""
-            if text:find("^%s*" .. TB.PREFIX .. ":") then
-                local class, points = TB.Import(text)
-                if not class then Say(points) return end
-                TB.class, TB.points = class, points
-                if win and win:IsShown() then Layout() Paint() end
-                Say("Build übernommen – noch nicht gespeichert.")
-                return
-            end
-            if text == "" then return end
-            if TB.Save(TB.class, text, TB.points) then Say("Gespeichert: " .. text) end
-        end,
-    }
-    _G.StaticPopup_Show("WEINTCODEX_TALENTBUILD")
-end
-
-function TB.BuildMenu(owner)
-    local MU = _G.MenuUtil
-    if not (MU and MU.CreateContextMenu) then return end
-    local list = TB.Builds(TB.class) or {}
-    local followed = TB.Followed()
-    MU.CreateContextMenu(owner, function(_, root)
-        if root.CreateTitle then root:CreateTitle("Gespeicherte Builds") end
-        if #list == 0 then root:CreateButton("Noch keine – erst „Speichern …“", function() end) end
-        for _, b in ipairs(list) do
-            local sub = root:CreateButton(b.name .. (followed == b and " (gefolgt)" or ""))
-            sub:CreateButton("Laden", function()
-                TB.points = {}
-                for i, n in ipairs(b.points) do TB.points[i] = n end
-                Paint()
-            end)
-            sub:CreateButton("Beim Leveln folgen", function() TB.Follow(b.name) TB.Hint() TB.QueueMark() end)
-            sub:CreateButton("Löschen", function()
-                for i, x in ipairs(list) do if x == b then table.remove(list, i) break end end
-            end)
-        end
-        if followed then root:CreateButton("Nicht mehr folgen", function() TB.Follow(nil) TB.Hint() TB.QueueMark() end) end
-    end)
 end
 
 --------------------------------------------------
@@ -612,4 +563,4 @@ do
 end
 
 -- /wcui speicher: interne Tabellen dieser Datei (1.0.8.27).
-WeintCodex.Hold("ui/talentbuilds.lua", function() return { buttons = buttons, learned = learned, marks = marks } end)
+WeintCodex.Hold("ui/talentbuilds.lua", function() return { learned = learned, marks = marks, wrongs = wrongs } end)

@@ -9,6 +9,14 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.2.0.4] – 2027-01-02
+### Neu
+- Talentplaner: eigenes Fenster im Codex-Stil (`ui/talentplanner.lua`), Pläne in der Liste statt im Kontextmenü, Name und geteilter Text in einem Feld, Klassenauswahl, Reihenfolge je Stufe, Verbindungen zwischen Talenten
+- Verskillt: `TB.Drift` vergleicht gelernte Ränge mit dem ganzen Plan; rotes Kreuz im Planer und im Talentfenster, eine Chatzeile je neuem falschen Punkt (Stand je Charakter), „Plan anpassen“ (`TB.Adapt`), „Stand übernehmen“ (`TB.FromRanks`)
+
+### Behoben
+- Nach dem Einfügen eines Plans für eine andere Klasse zeigte der Planer beim nächsten Öffnen dessen Punkte am falschen Baum
+
 ## [1.2.0.3] – 2027-01-01
 ### Behoben
 - Talentplaner: Der Knopf hing an `PlayerTalentFrame`, das es auf Forever nicht gibt. Er hängt jetzt an `PlayerSpellsFrame.TalentsFrame`; im selben Fenster zeigt das Zauberbuch „Codex: Lehrer“, die Talente „WeintCodex: Talentplaner“
