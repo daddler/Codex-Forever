@@ -524,6 +524,10 @@ ui/bosstarget.lua
 ui/dungeonrun.lua
 # Zwischenzeiten je Boss und Verlauf der Laeufe (1.2.0.0), hoert auf dungeonrun.
 ui/splits.lua
+# Abklingzeiten der Gruppe (1.2.0.0, auf Wunsch): still, nur an Gruppe/Schlachtzug.
+ui/groupcds.lua
+# Filter neben der Gruppensuche des Spiels (1.2.0.0): liest nur.
+ui/groupfinder.lua
 # Auf welcher Ebene oder Seite stehst du (1.1.30.0), Reihenfolge der Bossliste danach.
 ui/dungeonfloor.lua
 # Vorhersage aus den Kampfskripten - Fenster, Abgleich mit geheimen Zaubern (1.1.1.0).

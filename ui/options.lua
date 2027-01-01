@@ -105,7 +105,7 @@ O.PLACE = {
     reminders = { abklingzeitmanager = "cat_klasse", _ = "cat_kampf" },
     comfort = {
         automatik = "cat_taschen", auktion = "cat_taschen", post = "cat_taschen",
-        anzeigen = "cat_kampf", rausda = "cat_kampf", wenigleben = "cat_kampf",
+        anzeigen = "cat_kampf", rausda = "cat_kampf", wenigleben = "cat_kampf", gruppencds = "cat_kampf",
         boss = "cat_kampf.boss", boss_bars = "cat_kampf.boss", boss_sounds = "cat_kampf.boss", boss_bosses = "cat_kampf.boss",
         wuerfe = "cat_klasse", automark = "cat_klasse", helfer = "cat_klasse", ringe = "cat_klasse", segen = "cat_klasse", klicks = "cat_klasse", notizen = "cat_klasse",
         klickzauber = "cat_klasse.klick", entfluchen = "cat_klasse.klick", pvp = "cat_klasse.klick",
@@ -128,7 +128,7 @@ O.VIEW_TITLES = {
     ["nameplates@cat_chat"]       = { "Farben je NPC", "Plaketten einzelner NPCs in eigener Farbe." },
     ["groupframes@cat_klasse"]    = { "Gruppenwerkzeuge", "Bereitschaftscheck, Pull-Timer, Markierungen und was die Gruppenführung braucht." },
     ["reminders@cat_klasse"]      = { "Abklingzeitmanager", "Eigene Abklingzeiten und Procs als Symbole und Leisten." },
-    ["comfort@cat_kampf"]         = { "Hinweise & Warnungen", "Kampfhinweis, Bildrate, schwebende Zahlen, Haltbarkeit, wenig Leben und „Raus da!“." },
+    ["comfort@cat_kampf"]         = { "Hinweise & Warnungen", "Kampfhinweis, Bildrate, schwebende Zahlen, Haltbarkeit, wenig Leben, „Raus da!“ und die Abklingzeiten deiner Gruppe." },
     ["comfort@cat_kampf.boss"]    = { "Bosskämpfe", "Timer und Warnungen im Bosskampf: Pull und Pause, Leisten und Zeitleiste, Töne je Anlass – und je Boss, wann seine Fähigkeiten kommen." },
     ["comfort@cat_klasse"]        = { "Gruppenhilfen", "Würfe, Markieren, Annehmen ohne Klick, Notizen zu Spielern, Helfer, Ringe und – für Paladine – die Segen." },
     ["comfort@cat_klasse.klick"]  = { "Klickzauber & PvP", "Klickzauber, Entfluchen auf Klick und Hilfen im PvP." },

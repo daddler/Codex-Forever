@@ -24452,10 +24452,10 @@ do
         end
         local order = table.concat(keys, ",")
         local pal = WeintCodex.UIPaladinBuffs.IsPaladin()
-        assert(order == "automatik,anzeigen,wuerfe,klicks,notizen,stufenaufstieg,verweise,inventar,taschenhelfer,fehler,aufraeumen,zeiger,bequem,rausda,wenigleben,automark,klickzauber,entfluchen,makros,automakros,belegung,helfer," .. (pal and "segen," or "") .. "ringe,pvp,boss,boss_bars,boss_sounds,boss_bosses,karte,rezepthaendler,questhilfe,sammeln,glitzern,selten,flugspiele,auktion,post,fluestern,chatfilter,danke,gespraeche",
+        assert(order == "automatik,anzeigen,wuerfe,klicks,notizen,stufenaufstieg,verweise,inventar,taschenhelfer,fehler,aufraeumen,zeiger,bequem,rausda,wenigleben,gruppencds,automark,klickzauber,entfluchen,makros,automakros,belegung,helfer," .. (pal and "segen," or "") .. "ringe,pvp,boss,boss_bars,boss_sounds,boss_bosses,karte,rezepthaendler,questhilfe,sammeln,glitzern,selten,flugspiele,auktion,post,fluestern,chatfilter,danke,gespraeche",
             "Reihenfolge: " .. order)
         local d = pal and 5 or 4
-        assert(O.PageIndex("comfort", "gespraeche") == 37 + d and O.PageIndex("comfort", "fluestern") == 34 + d, "Index nach Sortieren")
+        assert(O.PageIndex("comfort", "gespraeche") == 38 + d and O.PageIndex("comfort", "fluestern") == 35 + d, "Index nach Sortieren")
         for _, h in ipairs(WL.HELPERS) do
             local mod = K.Module(h.module)
             assert(mod and mod.group ~= "ui" or h.module == "groupframes", h.label .. ": haengt an einem Modul der Oberflaeche")
@@ -26466,6 +26466,158 @@ do
     G.IsInInstance, G.GetInstanceInfo, G.time, G.print = oII, oGI, oTime, oPrint
     sd.dungeonRun, sd.dungeonRuns = oRun, oRuns
     Check(ok, "Zwischenzeiten: Uhr ab erstem Kampf, Pause zählt nicht, Vergleich mit dem besten Lauf, tot gesehen ohne Zeit, Verlauf begrenzt"
+        .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.2.0.0: Abklingzeiten der Gruppe (ui/groupcds.lua).
+do
+    local G = _G
+    local names = { "GetTime", "IsInGroup", "IsInRaid", "UnitName", "UnitClass", "UnitIsUnit", "GetNumGroupMembers", "IsPlayerSpell", "IsSpellKnown",
+        "GetSpellBaseCooldown", "C_ChatInfo", "C_Spell" }
+    local saved = {}
+    for i, n in ipairs(names) do saved[i] = G[n] end
+    local oSend = WeintCodex.Comm.Send
+    local ok, err = pcall(function()
+        local GC, K = WeintCodex.UIGroupCDs, WeintCodex.UIKit
+        local now, locked, sent, secret = 1000, false, {}, false
+        local res = 0
+        G.GetTime = function() return now end
+        G.IsInGroup = function(c) return c == nil end
+        G.IsInRaid = function() return false end
+        G.GetNumGroupMembers = function() return 3 end
+        local who = { player = { "Ich", "ROGUE" }, party1 = { "Mag Ier", "MAGE", "Fern" }, party2 = { "Krieger", "WARRIOR" } }
+        G.UnitName = function(u) local w = who[u] if w then return w[1], w[3] end end
+        G.UnitClass = function(u) local w = who[u] if w then return w[2], w[2] end end
+        G.UnitIsUnit = function(a, b) return a == b end
+        G.IsPlayerSpell = function(id) return id == 1766 or id == 1767 end
+        G.IsSpellKnown = function() return false end
+        G.GetSpellBaseCooldown = function(id) return id == 2139 and 30000 or 10000 end
+        G.C_ChatInfo = { InChatMessagingLockdown = function() return locked end }
+        G.C_Spell = { GetSpellName = function(id) return "Z" .. id end, GetSpellTexture = function() return 1 end,
+            GetSpellCooldown = function() if secret then return nil end return { startTime = 0, duration = 0 } end }
+        WeintCodex.Comm.Send = function(p, msg, dist) sent[#sent + 1] = p .. " " .. dist .. " " .. msg return true, res end
+        K.Set("comfort", "gcdShare", true) K.Set("comfort", "gcdShow", "off")
+        for _, l in pairs(GC.SPELLS) do for _, s in ipairs(l) do assert(GC.KINDS[s[2]] and GC.byId[s[1]].key == s[1], "Liste: " .. s[1]) end end
+        GC.ev:GetScript("OnEvent")(GC.ev, "GROUP_ROSTER_UPDATE")
+        assert(GC.own[1766] and GC.own[1766].id == 1767, "eigener Zauber fehlt oder falscher Rang")
+        GC.Pump() now = now + 5 GC.Pump()
+        assert(sent[1] == "WCCD PARTY 1|Q" and sent[2] == "WCCD PARTY 1|L|1766:0:10", "gesendet: " .. tostring(sent[1]) .. " / " .. tostring(sent[2]))
+        -- Gewirkt: Rest geht raus.
+        secret = true
+        GC.ev:GetScript("OnEvent")(GC.ev, "UNIT_SPELLCAST_SUCCEEDED", "player", "x", 1767)
+        GC.Pump()
+        assert(sent[3] == "WCCD PARTY 1|C|1766:10:10", "Wirken: " .. tostring(sent[3]))
+        -- Empfangen: nur aus der Gruppe, nur die eigene Klasse, nur die Gruppe als Weg.
+        assert(GC.OnMessage("WCCD", "1|L|2139:12:30", "PARTY", "Mag Ier-Fern") == true, "Meldung verworfen")
+        assert(GC.OnMessage("WCCD", "1|L|2139:12:30", "GUILD", "Mag Ier-Fern") == nil, "Gilde angenommen")
+        assert(GC.OnMessage("WCCD", "1|L|2139:12:30", "PARTY", "Fremder-Fern") == false, "Fremder angenommen")
+        assert(GC.OnMessage("WCCD", "1|L|2139:12:30", "PARTY", "Krieger") == false, "fremde Klasse angenommen")
+        assert(GC.OnMessage("WCCD", "1|L|2139:99:30", "PARTY", "Mag Ier-Fern") == false, "unmögliche Zeit angenommen")
+        -- Ohne WeintCodex: gesehen, sobald die Nummer offen ist.
+        GC.ev:GetScript("OnEvent")(GC.ev, "UNIT_SPELLCAST_SUCCEEDED", "party2", "x", 6552)
+        K.Set("comfort", "gcdShow", "party")
+        local l = GC.List()
+        assert(#l == 3 and GC.frame:IsShown(), "Zeilen: " .. #l)
+        assert(l[1].who == "Ich" or l[1].who == "Krieger", "Reihenfolge")
+        -- Sperre: laufende zaehlen, bereit ist nur der alte Stand, nichts wird versucht.
+        locked = true
+        now = now + 15
+        GC.ev:GetScript("OnEvent")(GC.ev, "ENCOUNTER_START")
+        local n = #sent
+        GC.pending = 1766 GC.Pump()
+        assert(#sent == n and GC.dirtyAt, "in der Sperre gesendet")
+        local seen = {}
+        for _, r in ipairs(GC.frame.rows) do if r._e then seen[r._e.who] = r._state end end
+        assert(seen["Ich"] == "ready" and seen["Krieger"] == "old", "Stand in der Sperre: " .. tostring(seen["Krieger"]))
+        locked = false
+        GC.Pump()
+        assert(#sent == n + 1 and sent[#sent]:find("|L|"), "nach der Sperre kein voller Stand")
+        -- Schalter aus: nichts senden, nichts annehmen, Gemeldetes vergessen.
+        K.Set("comfort", "gcdShare", false)
+        assert(GC.OnMessage("WCCD", "1|L|2139:12:30", "PARTY", "Mag Ier-Fern") == nil, "aus: angenommen")
+        GC.dirtyAt = 0 n = #sent GC.Pump()
+        assert(#sent == n, "aus: gesendet")
+        -- Gruppe verlassen: alles weg.
+        G.IsInGroup = function() return false end
+        GC.ev:GetScript("OnEvent")(GC.ev, "GROUP_ROSTER_UPDATE")
+        assert(next(GC.roster) == nil and not GC.frame:IsShown(), "ohne Gruppe bleibt etwas")
+        assert(GC.StatusLine():find("aus"), "Statuszeile")
+        K.Set("comfort", "gcdShare", true) K.Set("comfort", "gcdShow", "off")
+        for k in pairs(GC.own) do GC.own[k] = nil end
+        GC.pending, GC.dirtyAt, GC.ask, GC.holdUntil = nil, nil, nil, nil
+    end)
+    WeintCodex.Comm.Send = oSend
+    for i, n in ipairs(names) do G[n] = saved[i] end
+    Check(ok, "Abklingzeiten der Gruppe: nur an die Gruppe, geprüft, in der Sperre still und ehrlich, Schalter aus"
+        .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.2.0.0: Filter neben der Gruppensuche (ui/groupfinder.lua).
+do
+    local G = _G
+    local oL, oF, oLvl, oCI = G.C_LFGList, G.LFGBrowseFrame, G.UnitLevel, G.C_ChatInfo
+    local ok, err = pcall(function()
+        local GF, K = WeintCodex.UIGroupFinder, WeintCodex.UIKit
+        local function P(name, class, lvl, role, lead) return { name = name, classFilename = class, className = class, level = lvl, assignedRole = role,
+            isLeader = lead or false, lfgRoles = { tank = role == "TANK", healer = role == "HEALER", dps = role == "DAMAGER" } } end
+        local R = {
+            [1] = { info = { numMembers = 3, comment = "zügig", activityIDs = { 7 }, numGuildMates = 1 }, p = { P("Anna", "MAGE", 22, "DAMAGER", true), P("Bert", "ROGUE", 21, "DAMAGER"), P("Cem", "WARRIOR", 23, "TANK") },
+                    c = { TANK_REMAINING = 0, HEALER_REMAINING = 1, DAMAGER_REMAINING = 1 } },
+            [2] = { info = { numMembers = 1, comment = "", activityIDs = { 7, 8 } }, p = { P("Dora", "PRIEST", 40, "HEALER", true) } },
+            [3] = { info = { numMembers = 2, comment = "", activityIDs = {} }, p = { P("Emil", "HUNTER", nil, "DAMAGER", true) } },   -- Plaetze unbekannt
+            [4] = { info = { numMembers = 5, comment = "", activityIDs = {}, isDelisted = true }, p = {} },
+            [5] = { info = { numMembers = 1, comment = "", activityIDs = {}, hasSelf = true }, p = {} },
+        }
+        local locked = false
+        G.C_ChatInfo = { InChatMessagingLockdown = function() return locked end }
+        G.C_LFGList = { GetFilteredSearchResults = function() return 5, { 1, 2, 3, 4, 5 } end,
+            GetSearchResultInfo = function(id) return R[id].info end,
+            GetSearchResultPlayerInfo = function(id, i) return R[id].p[i] end,
+            GetSearchResultMemberCounts = function(id) return R[id].c end,
+            GetActivityInfoTable = function(a) return { shortName = a == 7 and "Burg Schattenfang" or "Gnomeregan" } end }
+        G.UnitLevel = function() return 22 end
+        local host = CreateFrame("Frame", "LFGBrowseFrame", UIParent)
+        G.LFGBrowseFrame = host
+        local rows = { CreateFrame("Button"), CreateFrame("Button") }
+        rows[1].resultID, rows[2].resultID = 1, 2
+        host.ScrollBox = { ForEachFrame = function(_, fn) for _, r in ipairs(rows) do fn(r) end end }
+        K.Set("comfort", "groupFinder", true)
+        GF.hooked = nil
+        assert(GF.Hook(), "nicht eingehängt")
+        GF.Show()
+        local p = GF.panel
+        assert(GF.total == 3 and #GF.shown == 3, "gelesen: " .. GF.total)
+        assert(GF.RoleText(GF.shown[1]) == "sucht Heiler, Schaden" and GF.RoleText(GF.shown[2]) == "spielt Heiler"
+            and GF.RoleText(GF.shown[3]) == "freie Plätze nicht bekannt", "Rollentext")
+        local function Names() local t = {} for _, e in ipairs(GF.shown) do t[#t + 1] = e.name end return table.concat(t, ",") end
+        local f = GF.filter
+        f.role = "TANK" GF.Apply()
+        assert(Names() == "Emil", "Tank: " .. Names())           -- unbekannt bleibt stehen
+        f.role = "HEALER" GF.Apply()
+        assert(Names() == "Anna,Dora,Emil", "Heiler: " .. Names())
+        f.role, f.kind = "any", "solo" GF.Apply()
+        assert(Names() == "Dora", "Einzelne: " .. Names())
+        assert(rows[1]:GetAlpha() < 0.5 and rows[2]:GetAlpha() == 1, "Liste des Spiels nicht abgeblendet")
+        f.kind, f.level = "all", true GF.Apply()
+        assert(Names() == "Anna,Emil", "Stufe: " .. Names())
+        f.level, f.known = false, true GF.Apply()
+        assert(Names() == "Anna", "Gilde: " .. Names())
+        f.known, f.text = false, "gnomer" GF.Apply()
+        assert(Names() == "Dora", "Ziel: " .. Names())
+        p.reset:GetScript("OnClick")(p.reset)
+        assert(Names() == "Anna,Dora,Emil" and not GF.Filtered(), "Zurücksetzen")
+        GF.Tooltip(p.rows[1])
+        -- Sperre: nichts lesen, und es dransagen.
+        locked = true
+        GF.Refresh()
+        assert(#GF.shown == 0 and p.note:GetText():find("Bosskampf"), "Sperre: " .. tostring(p.note:GetText()))
+        locked = false
+        K.Set("comfort", "groupFinder", false)
+        assert(not p:IsShown(), "aus: Feld bleibt")
+        K.Set("comfort", "groupFinder", true)
+    end)
+    G.C_LFGList, G.LFGBrowseFrame, G.UnitLevel, G.C_ChatInfo = oL, oF, oLvl, oCI
+    Check(ok, "Gruppensuche: liest Gruppen und Einzelne, unbekannt bleibt sichtbar, Filter, Sperre, Schalter"
         .. (ok and "" or (": " .. tostring(err))))
 end
 

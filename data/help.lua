@@ -170,6 +170,9 @@ P["comfort/taschenhelfer"] = { title = "Komfort · Taschen-Helfer", text = "Gege
 P["comfort/rezepthaendler"] = { title = "Komfort · Rezepthändler", text = "Händler auf der Weltkarte, die ein Rezept verkaufen, das dir fehlt.", words = "rezept händler beruf karte vendor" }
 P["comfort/ringe"] = { title = "Komfort · Ringe", text = "Ringmenü für Zauber und Gegenstände.", words = "ring menü" }
 P["comfort/pvp"] = { title = "Komfort · PvP", text = "Gegnerrahmen in der Arena, Liste im Schlachtfeld, Heiler erkennen, Zeiten im Schlachtfeld (Geistheiler, Flaggen, Eroberungen).", words = "arena schlachtfeld bg geistheiler flagge timer" }
+P["comfort/gruppencds"] = { title = "Abklingzeiten der Gruppe",
+    text = "Ein Fenster zeigt, wer Unterbrechen, Spott oder Schutz bereit hat. Ab Werk aus. Der Austausch bleibt in deiner Gruppe; in Bosskämpfen sperrt ihn das Spiel.",
+    words = "abklingzeit gruppe kick unterbrechen spott taunt schildwall cooldown" }
 P["comfort/boss"] = { title = "Bosskämpfe · Allgemein",
     text = "Timer und Warnungen im Bosskampf, /pull und /break. Dazu Zwischenzeiten: wie schnell du bei jedem Boss gegen deinen besten Lauf bist.",
     words = "bossmod pull timer warnung boss zwischenzeit speedrun lauf verlauf" }

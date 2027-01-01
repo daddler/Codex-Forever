@@ -908,6 +908,8 @@ Check("Bosskämpfe", function(add)
     add((s.timeline > 0 and s.secret >= s.timeline) and SC.BAD or (s.encounters > 0 and SC.OK or SC.OPEN), BM.StatusLine())
     local BS = WeintCodex.UIBossShare
     if BS then add((BS.stats.taken > 0 or BS.stats.sent > 0) and SC.OK or SC.OPEN, BS.StatusLine()) end
+    local GC = WeintCodex.UIGroupCDs
+    if GC then add((GC.stats.taken > 0 or GC.stats.seen > 0) and SC.OK or SC.OPEN, GC.StatusLine()) end
     local HC = WeintCodex.HiddenChannels
     if HC then add(HC.Misplaced() and SC.OPEN or SC.OK, HC.StatusLine()) end
     local CM = WeintCodex.Comm

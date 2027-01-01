@@ -1126,7 +1126,7 @@ end))
 --------------------------------------------------
 E.CATEGORIES = {
     { id = "units", label = "Einheiten", match = { "uf_", "gf_", "cotank", "arenaframes", "bgenemies", "bgtimers", "focuscast", "raidtools" } },
-    { id = "boss", label = "Bosse & Gruppe", match = { "boss", "splits", "damagemeter", "healer", "dispel", "paladinbuffs", "threat",
+    { id = "boss", label = "Bosse & Gruppe", match = { "boss", "splits", "groupcds", "damagemeter", "healer", "dispel", "paladinbuffs", "threat",
         "combattimer" } },
     { id = "combat", label = "Eigener Kampf", match = { "gcd", "swing", "procs", "ocd_", "cooldowns", "combatalert", "selftext",
         "spellhistory", "druidmana", "lowhealth", "talenthint", "stealthwarn", "reminders", "summontimes", "bufftimes", "trinketbar",

@@ -764,7 +764,7 @@ end
 --   Handel, Gespraeche Auktionshaus, Fluestern, Gespraeche
 QoL.PAGE_ORDER = {
     automatik = 1, anzeigen = 2, wuerfe = 2.1, klicks = 2.15, notizen = 2.16, stufenaufstieg = 2.2, verweise = 2.3, inventar = 2.35, taschenhelfer = 2.36, fehler = 2.4,
-    rausda = 10, wenigleben = 10.5, automark = 11, klickzauber = 12, entfluchen = 12.5, makros = 13, automakros = 13.1, belegung = 13.2, helfer = 13.5,
+    rausda = 10, wenigleben = 10.5, gruppencds = 10.6, automark = 11, klickzauber = 12, entfluchen = 12.5, makros = 13, automakros = 13.1, belegung = 13.2, helfer = 13.5,
     karte = 20, rezepthaendler = 20.2, questhilfe = 20.5, sammeln = 21, glitzern = 22, selten = 23,
     auktion = 30, fluestern = 31, chatfilter = 31.2, gespraeche = 32, aufraeumen = 2.45,
 }
