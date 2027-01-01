@@ -1110,6 +1110,7 @@ function A.DispelMark(area, types, onShow)
             layout = { elementWidth = 1, elementHeight = 1 },
             candidateFilters = { includeDispelTypes = types },
             initializeFrame = function(button)
+                pcall(button.SetSize, button, 1, 1)
                 pcall(button.SetMouseClickEnabled, button, false)
                 pcall(button.SetMouseMotionEnabled, button, false)
                 local o = { customDispelColorCurve = curve }

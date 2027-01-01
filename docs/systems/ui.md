@@ -3378,6 +3378,8 @@ mit Klickzaubern zu tun haben, direkt eine Möglichkeit zu entfluchen.“
 
 **Im Kampf (1.2.0.0).** Spieler: „wird im Kampf ausgestellt, erst außerhalb wieder angezeigt“. Ursache: `DP.UnitTypes` liest `dispelName`, und der ist im Kampf geheim. Seitdem liegt auf jedem Feld ein Auren-Behälter des Spiels (`WeintCodex.UIAuras.DispelMark`) mit `candidateFilters.includeDispelTypes` = den Arten **dieses** Zaubers; das Spiel zeigt und färbt den Knopf selbst. Dieser Filter gilt – anders als `includeSpellIDs` – laut Quelltext (`AuraContainerUtil.DoesAuraPassCandidateFilters`, Zweig `forever`) auch bei Mitspielern. Schlachtzugfelder bekommen ihren Behälter erst in einem Schlachtzug, angelegt nur außerhalb des Kampfes. Das eigene Lesen bleibt daneben (Ton, Clients ohne Behälter). Der Ton hängt zusätzlich am `OnShow` eines Kindes des Knopfs; **ungemessen**, ob das Spiel das im Kampf meldet – `/wcui prüfen` nennt Felder und gespielte Töne.
 
+**Was ein Zauber entfernt (1.2.0.2).** `DP.TypesOf`: Beschreibung des Zaubers im Client (`DP.WORDS`), sonst der Bestand, je Zauber (`byId`) – „Läutern“ (1152) entfernt in Classic keine Magie, das Feld leuchtete trotzdem. Spieler (Paladin, Stufe 10) meldete danach erneut „im Kampf nicht“; ob das die ganze Ursache war, ist **offen**. Deshalb zählt `DP.clicks` Klicks und gewirkte Zauber, `DP.marks.lit`/`litFight` das Aufleuchten, im Kampf und außerhalb (`/wcui prüfen`).
+
 **Die Grundlage, nicht Decursive.** Ein Schalter im Reiter „Klickzauber“
 der Gruppenrahmen (`clickDispel`, von Haus aus aus) legt die Zauber der
 Klasse auf Zusatztaste (`clickDispelMod`, Standard Strg; „ohne“ gibt es

@@ -151,6 +151,7 @@ Check("Tooltips, Questlinks, Töne", function(add)
         local line = DP.DiagLine()
         if line then
             add(DP.marks.failed > 0 and SC.BAD or SC.OK, line .. (A and A.stats.errors["Bannfeld"] and (" · " .. A.stats.errors["Bannfeld"]) or ""))
+            for _, l in ipairs(DP.ClickLines()) do add("", "   " .. l) end
         end
     end
     local g = DL and DL.stats

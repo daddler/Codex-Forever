@@ -499,7 +499,7 @@ function DR.StateLines()
     local list = DM.Sessions()
     out[#out + 1] = "  Liste des Spiels: " .. #list
     for i = 1, math.min(5, #list) do
-        out[#out + 1] = "    Nr. " .. list[i].id .. ", " .. tostring(list[i].name or "ohne Namen") .. ", " .. tostring(list[i].dur or "?") .. " s"
+        out[#out + 1] = "    Nr. " .. list[i].id .. ", " .. tostring(list[i].name or "ohne Namen") .. ", " .. tostring(SessionSecs(list[i]) or "?") .. " s"
     end
     return out
 end

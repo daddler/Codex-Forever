@@ -13,6 +13,10 @@ nicht zusammen.
 ### Behoben
 - Kampfbericht: „Noch kein Kampf“, obwohl die Schadensanzeige einen zeigte. Gelesen wurde nur beim Kampfende; nach `/reload` oder bei sofortigem Folgekampf fehlte er. `DR.Pull` liest beim Öffnen und nach jedem Kampf die Liste des Spiels (`GetAvailableCombatSessions`) nach, ab 8 s, höchstens 15; ohne Uhrzeit und Ort, weil das Spiel sie dazu nicht nennt
 - Nach dem Zurücksetzen der Messung (`DAMAGE_METER_RESET`) konnte ein neuer Kampf mit alter Nummer einen früheren Bericht ersetzen
+- Entfluchen: „Läutern“ (Paladin) galt als Mittel gegen Magie; die Arten kommen jetzt aus der Beschreibung des Zaubers, sonst aus dem Bestand je Zauber (`DP.TypesOf`)
+
+### Neu
+- `/wcui messung` nennt den Stand des Kampfberichts, `/wcui prüfen` zählt beim Entfluchen Klicks, gewirkte Zauber und Aufleuchten, im Kampf und außerhalb
 
 ## [1.2.0.1] – 2027-01-01
 ### Behoben

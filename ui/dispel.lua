@@ -46,7 +46,8 @@ DP.SOURCE = "classic"
 DP.SPELLS = {
     PRIEST  = { { label = "Magie",               ids = { 527, 988 },   types = { Magic = true } },        -- Magiebannung
                 { label = "Krankheit",           ids = { 552, 528 },   types = { Disease = true } } },    -- Krankheit aufheben / heilen
-    PALADIN = { { label = "Gift, Krankheit, Magie", ids = { 4987, 1152 }, types = { Poison = true, Disease = true, Magic = true } } }, -- Reinigung des Glaubens / Laeutern
+    PALADIN = { { label = "Gift, Krankheit, Magie", ids = { 4987, 1152 }, types = { Poison = true, Disease = true, Magic = true },     -- Reinigung des Glaubens / Laeutern
+                  byId = { [1152] = { Poison = true, Disease = true } } } },     -- Laeutern (Classic): keine Magie
     DRUID   = { { label = "Fluch",               ids = { 2782 },       types = { Curse = true } },        -- Fluch aufheben
                 { label = "Gift",                ids = { 2893, 8946 }, types = { Poison = true } } },     -- Vergiftung aufheben / heilen
     MAGE    = { { label = "Fluch",               ids = { 475 },        types = { Curse = true } } },      -- Geringen Fluch aufheben
@@ -101,6 +102,31 @@ function DP.Known(id, name, book)
     return false
 end
 
+-- Was entfernt DIESER Zauber? Zuerst sagt es seine Beschreibung im Client,
+-- sonst der Bestand. 1.2.0.2 (Paladin Stufe 10: "kann im Kampf nicht
+-- dispelln"): Laeutern galt als Mittel gegen Magie - das Feld leuchtete, und
+-- der Klick konnte nichts bewirken.
+DP.WORDS = { Magic = { "[Mm]agi" }, Curse = { "[Ff]luch", "[Ff]l\195\188ch", "[Cc]urse" },
+    Disease = { "[Kk]rankheit", "[Dd]isease" }, Poison = { "[Gg]ift", "[Pp]oison" } }
+function DP.TypesOf(id, group)
+    local cs = _G.C_Spell
+    local d = cs and Plain(cs.GetSpellDescription, id)
+    if type(d) == "string" and d ~= "" then
+        local out, any = {}, false
+        for t, words in pairs(DP.WORDS) do
+            for _, w in ipairs(words) do if d:find(w) then out[t], any = true, true end end
+        end
+        if any then return out end
+    end
+    return group.byId and group.byId[id] or group.types
+end
+local ORDER = { "Poison", "Disease", "Curse", "Magic" }
+function DP.TypesLabel(types)
+    local t = {}
+    for _, k in ipairs(ORDER) do if types[k] then t[#t + 1] = DP.TYPE_LABEL[k] end end
+    return table.concat(t, ", ")
+end
+
 -- Je Gruppe der beste gelernte Zauber: { { label, spell, button } ... }
 -- und die Gruppen, fuer die noch nichts gelernt ist.
 function DP.Resolve(class)
@@ -129,13 +155,14 @@ function DP.Resolve(class)
         return found, missing, #found > 0
     end
     for i, g in ipairs(groups) do
-        local pick
+        local pick, pickId
         for _, id in ipairs(g.ids) do
             local name = DP.NameOf(id)
-            if name and DP.Known(id, name, book) then pick = name break end
+            if name and DP.Known(id, name, book) then pick, pickId = name, id break end
         end
         if pick then
-            found[#found + 1] = { label = g.label, spell = pick, button = DP.BUTTONS[i], types = g.types }
+            local types = DP.TypesOf(pickId, g)
+            found[#found + 1] = { label = DP.TypesLabel(types), spell = pick, button = DP.BUTTONS[i], types = types }
         else
             missing[#missing + 1] = g.label
         end
@@ -263,6 +290,34 @@ DP.cells = cells
 
 local function InCombat() return _G.InCombatLockdown and K.Bool(_G.InCombatLockdown(), true) or false end
 
+-- 1.2.0.2: was ein Klick auf ein Feld bewirkt hat, im Kampf und ausserhalb -
+-- fuer /wcui pruefen. Nur gezaehlt, nichts daran greift in den Klick ein.
+DP.clicks = { fight = { n = 0, cast = 0, secret = 0 }, calm = { n = 0, cast = 0, secret = 0 }, err = false }
+local lastClick = { at = -math.huge, spell = false, into = false }
+local function Now() return (_G.GetTime and K.Plain(_G.GetTime())) or 0 end
+function DP.OnClick(b)
+    local into = InCombat() and DP.clicks.fight or DP.clicks.calm
+    into.n = into.n + 1
+    lastClick.at, lastClick.spell, lastClick.into = Now(), b._spell or false, into
+end
+function DP.OnResult(event, a, b, c)
+    if not lastClick.into or Now() - lastClick.at > 1 then return end
+    if event == "UI_ERROR_MESSAGE" then
+        local msg = K.Plain(b)      -- (Art, Text)
+        DP.clicks.err = type(msg) == "string" and msg or "geheim"
+        return
+    end
+    local id = K.Plain(c)
+    if type(id) ~= "number" then
+        lastClick.into.secret = lastClick.into.secret + 1
+    elseif DP.NameOf(id) == lastClick.spell then
+        lastClick.into.cast = lastClick.into.cast + 1
+    else
+        return
+    end
+    lastClick.into = false
+end
+
 local function NewCell(parent, unit)
     local c = CreateFrame("Frame", nil, parent)
     c.unit = unit
@@ -301,6 +356,7 @@ local function NewCell(parent, unit)
             if self._spell then tip:AddLine("Links- oder Rechtsklick: " .. self._spell, 1, 1, 1) end
             tip:Show()
         end)
+        pcall(b.SetScript, b, "PostClick", DP.OnClick)
         b:SetScript("OnLeave", function() if _G.GameTooltip then _G.GameTooltip:Hide() end end)
         c.sq[i] = b
     end
@@ -329,7 +385,12 @@ end
 
 -- Den Behaelter des Spiels auf ein Feld legen. Schlachtzugfelder erst,
 -- wenn es einen Schlachtzug gibt: 40 Behaelter fuer niemanden sind Ballast.
-DP.marks = { ok = 0, failed = 0 }
+DP.marks = { ok = 0, failed = 0, lit = 0, litFight = 0 }
+function DP.OnLit()
+    DP.marks.lit = DP.marks.lit + 1
+    if InCombat() then DP.marks.litFight = DP.marks.litFight + 1 end
+    DP.Chime()
+end
 local function InRaid() return _G.IsInRaid and K.Bool(_G.IsInRaid(), false) or false end
 local function TypesKey(types)
     local t = {}
@@ -354,7 +415,7 @@ function DP.Mark(c, b)
         end
     end
     if not b._mark and b._markFailed ~= key then
-        b._mark = A.DispelMark(b, b._types, function() DP.Chime() end) or false
+        b._mark = A.DispelMark(b, b._types, DP.OnLit) or false
         b._markKey = key
         if b._mark then DP.marks.ok = DP.marks.ok + 1 else DP.marks.failed, b._markFailed = DP.marks.failed + 1, key end
     end
@@ -371,6 +432,18 @@ function DP.DiagLine()
     if not bar or not bar:IsShown() then return nil end
     return string.format("Entfluchen: %d Felder über das Spiel (auch im Kampf), %d ohne – die lesen selbst, nur außerhalb des Kampfes",
         DP.marks.ok, DP.marks.failed)
+end
+
+function DP.ClickLines()
+    local c, out = DP.clicks, {}
+    for _, e in ipairs({ { "im Kampf", c.fight }, { "außerhalb", c.calm } }) do
+        out[#out + 1] = string.format("Klicks auf die Felder %s: %d, davon gewirkt %d%s", e[1], e[2].n, e[2].cast,
+            e[2].secret > 0 and (", ohne Auskunft " .. e[2].secret) or "")
+    end
+    out[#out + 1] = string.format("Vom Spiel zum Leuchten gebracht: %d mal, im Kampf %d mal%s", DP.marks.lit, DP.marks.litFight,
+        c.err and (" · letzte Meldung nach einem Klick: " .. c.err) or "")
+    for _, f in ipairs((DP.Resolve())) do out[#out + 1] = f.spell .. " entfernt: " .. f.label end
+    return out
 end
 
 -- Zauber, Groesse, Plaetze - nur ausserhalb des Kampfes.
@@ -585,6 +658,10 @@ bev:SetScript("OnEvent", WeintCodex.Measured("Entfluchen", function(_, event, un
     DP.Remark()
     DP.PaintAll()
 end))
+local rev = CreateFrame("Frame")
+if rev.RegisterUnitEvent then pcall(rev.RegisterUnitEvent, rev, "UNIT_SPELLCAST_SUCCEEDED", "player") end
+pcall(rev.RegisterEvent, rev, "UI_ERROR_MESSAGE")
+rev:SetScript("OnEvent", WeintCodex.Measured("Entfluchen", function(_, event, a, b, c) DP.OnResult(event, a, b, c) end))
 K.Listen(function(kind, module, key)
     if kind ~= "setting" then return end
     if module == KEY and type(key) == "string" and (key:find("ispel", 1, true) or key:sub(1, 5) == "click") then

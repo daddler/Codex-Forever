@@ -5078,6 +5078,26 @@ do
         -- ID ohne Namen im Client (in Forever geaendert): nichts Falsches.
         names[2893], names[8946] = nil, nil
         assert(#CC.Effective() == 0, "Zauber ohne Namen vom Client belegt")
+        -- 1.2.0.2: Laeutern entfernt keine Magie; die Beschreibung des Clients geht vor.
+        class, book = "PALADIN", { { name = "Läutern" } }
+        names[1152], names[4987] = "Läutern", "Reinigung des Glaubens"
+        local pal = DP.Resolve()[1]
+        assert(pal.spell == "Läutern" and not pal.types.Magic and pal.types.Poison and pal.label == "Gift, Krankheit", "Läutern gegen Magie: " .. pal.label)
+        _G.C_Spell.GetSpellDescription = function() return "Entfernt 1 Gifteffekt und 1 Magieeffekt vom Ziel." end
+        pal = DP.Resolve()[1]
+        assert(pal.types.Magic and pal.types.Poison and not pal.types.Disease, "Beschreibung nicht gelesen: " .. pal.label)
+        _G.C_Spell.GetSpellDescription = nil
+        book[#book + 1] = { name = "Reinigung des Glaubens" }
+        assert(DP.Resolve()[1].label == "Gift, Krankheit, Magie", "Reinigung des Glaubens")
+        -- Was der Klick bewirkt hat.
+        local cl = DP.clicks.calm
+        local n0, c0 = cl.n, cl.cast
+        DP.OnClick({ _spell = "Läutern" })
+        DP.OnResult("UNIT_SPELLCAST_SUCCEEDED", "player", "x", 1152)
+        DP.OnClick({ _spell = "Läutern" })
+        DP.OnResult("UI_ERROR_MESSAGE", 50, "Nichts zu entfernen")
+        assert(cl.n == n0 + 2 and cl.cast == c0 + 1 and table.concat(DP.ClickLines(), "\n"):find("Nichts zu entfernen", 1, true), "Klickzähler")
+        DP.clicks.err = false
         -- Klasse ohne Entfluchen.
         class = "WARRIOR"
         assert(#CC.Effective() == 0 and DP.Summary():find("keinen Zauber", 1, true), "Krieger: " .. DP.Summary())
