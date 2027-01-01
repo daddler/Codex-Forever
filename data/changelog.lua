@@ -22,6 +22,18 @@
 
 WeintCodex_ChangelogData = {
     {
+        version = "1.1.53.0",
+        date    = "01.01.2027",
+        notes   = {
+            "|cff7C6CFFKampfbericht nach jedem Kampf|r: wer wie viel Schaden und Heilung gemacht hat, wer unterbrochen hat, wer gestorben ist, deine Zauber gegen den Versuch davor und alle Versuche am selben Boss nebeneinander. Bosskämpfe bleiben auch nach dem Ausloggen da. Öffnen mit Klick auf die neue Zeile unten an der Schadensanzeige oder mit /wcui kampfbericht.",
+            "|cff7C6CFFWoran bist du gestorben?|r Stell die Schadensanzeige auf „Tode“ und klick auf einen Namen: die letzten Treffer, von wem, wie viel, und wie viel Leben noch da war. Nennt das Spiel die Treffer nicht, steht das dort.",
+            "|cff7C6CFFSchadensanzeige zeigt mehr|r: unten die ganze Gruppe, dein Platz und die Tode, im Tooltip alle Werte einer Person auf einen Blick, dazu „Ziele“ – gegen wen der Schaden ging. „Schaden an Gegnern“ lässt sich jetzt aufschlüsseln. Auf Wunsch: im Kampf dieser Kampf, danach die ganze Sitzung, und Fenster nur im Kampf, in der Gruppe oder in Instanzen.",
+            "|cff7C6CFFUhrzeit vor jeder Chatnachricht|r. Ab Werk Stunde und Minute, auf Wunsch mit Sekunden – unter Chat in den Einstellungen. Hast du im Spiel schon selbst eine Anzeige gewählt, bleibt sie.",
+            "|cff7C6CFFBeute: Alle Gegenstände|r. Über 25.000 Gegenstände nach Namen durchsuchen, für jede Klasse, mit Filtern für Art, Qualität, Stufe und „für mich tragbar“. Wo bekannt, steht dabei, woher das Teil kommt. Auch die Suche oben links findet sie.",
+            "|cff7C6CFFDaten nachgezogen|r: Beute, Quests, Rezeptquellen und die Zeiten für mehrere Raidbosse sind auf dem Stand vom 1. Januar. Einige Quests der Baumrindenfurbolgs erscheinen jetzt erst ab neutralem Ruf.",
+        },
+    },
+    {
         version = "1.1.52.0",
         date    = "31.12.2026",
         notes   = {

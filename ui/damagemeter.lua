@@ -59,6 +59,13 @@ local defaults = {
     reportLines  = 5,      -- so viele Plaetze werden gemeldet
     autoReset    = false,  -- 1.1.0.3: beim Betreten einer neuen Instanz leeren
     bestCompare  = true,   -- 1.1.0.3: eigener Wert gegen letzten Kampf und Bestwert
+    -- 1.1.53.0 (Wunsch: "ein Upgrade fuer den Damagemeter")
+    summary      = true,   -- Fusszeile unter Fenster 1: Gruppe, dein Platz, Tode
+    glance       = true,   -- Tooltip: die anderen Messarten derselben Person
+    specIcons    = false,  -- Symbol der Skillung statt der Klasse
+    showWhen     = "always", -- always | combat | group | instance
+    keepFights   = "boss", -- boss | all | off: was der Kampfbericht behaelt
+    keepMax      = 30,
     -- Je Fenster Messart und Zeitraum (flach gespeichert: UIKit.Set
     -- vergleicht Tabellen nur eine Ebene tief).
     w1mode = "DamageDone",  w1session = "Current",
@@ -280,9 +287,18 @@ function Win:Mode() return ModeInfo(Opt("w" .. self.index .. "mode")) end
 -- Zeitraum: "Current", "Overall" oder die Nummer eines frueheren Kampfes
 -- (C_DamageMeter.GetAvailableCombatSessions). Fruehere Kaempfe gelten nur
 -- in dieser Sitzung - gespeichert wird nur "Aktuell" oder "Gesamt".
+-- "Auto" (1.1.53.0): im Kampf dieser Kampf, danach die ganze Sitzung.
 function Win:Session()
     if self._sessionID then return self._sessionID end
-    return Opt("w" .. self.index .. "session") == "Overall" and "Overall" or "Current"
+    local v = Opt("w" .. self.index .. "session")
+    if v == "Auto" then return K.InCombat() and "Current" or "Overall" end
+    return v == "Overall" and "Overall" or "Current"
+end
+-- Was gewaehlt ist (fuer den Haken in der Liste), nicht was es gerade heisst.
+function Win:SessionChoice()
+    if self._sessionID then return self._sessionID end
+    local v = Opt("w" .. self.index .. "session")
+    return (v == "Auto" or v == "Overall") and v or "Current"
 end
 
 -- Fruehere Kaempfe, neuester zuerst. Leer, wenn der Client sie nicht nennt.
@@ -337,7 +353,8 @@ function Win:SetSession(v)
 end
 
 function DM.SessionItems()
-    local out = { { value = "Current", text = "Dieser Kampf" }, { value = "Overall", text = "Ganze Sitzung" } }
+    local out = { { value = "Current", text = "Dieser Kampf" }, { value = "Overall", text = "Ganze Sitzung" },
+        { value = "Auto", text = "Automatisch (im Kampf dieser, danach alles)" } }
     for i, info in ipairs(DM.Sessions()) do
         local t = info.name or ("Kampf −" .. i)
         if info.dur and info.dur > 0 then t = t .. "  " .. Clock(info.dur) end
@@ -353,9 +370,14 @@ function Win:SessionMenu(owner)
     MU.CreateContextMenu(owner, function(_, root)
         if root.CreateTitle then root:CreateTitle("Zeitraum") end
         for i, it in ipairs(DM.SessionItems()) do
-            if i == 3 and root.CreateDivider then root:CreateDivider() end
-            root:CreateRadio(it.text, function() return w:Session() == it.value end,
+            if i == 4 and root.CreateDivider then root:CreateDivider() end
+            root:CreateRadio(it.text, function() return w:SessionChoice() == it.value end,
                 function() w:SetSession(it.value) end)
+        end
+        local DR = WeintCodex.UIDamageReport
+        if DR and root.CreateButton then
+            if root.CreateDivider then root:CreateDivider() end
+            root:CreateButton("Kampfbericht öffnen", function() DR.Open() end)
         end
     end)
     return true
@@ -476,8 +498,20 @@ function DM.BarField(mode, first)
     return "totalAmount"
 end
 
+-- Wann im Kampf jemand starb ("1:23"). -1 heisst beim Client: ganze
+-- Sitzung, keine Zeit - das bleibt leer, nicht 0:00.
+function DM.DeathAt(src)
+    local t = K.Plain(src and src.deathTimeSeconds)
+    return type(t) == "number" and t >= 0 and t < 6 * 3600 and t or nil
+end
+
 local function Amount(fs, src, mode, pct)
-    if mode.deaths or type(src.totalAmount) == "nil" then fs:SetText("") return end
+    if mode.deaths then
+        local t = DM.DeathAt(src)
+        fs:SetText(t and ("nach " .. Clock(t)) or "")
+        return
+    end
+    if type(src.totalAmount) == "nil" then fs:SetText("") return end
     local fmt = Opt("numbers")
     local rate = src.amountPerSecond
     local tail = (pct and Opt("showPercent")) and string.format("  %d%%", math.floor(pct + 0.5)) or ""
@@ -499,6 +533,15 @@ end
 
 -- Klassensymbol aus dem Bild des Spiels (alle Klassen auf einem Blatt).
 local CLASS_SHEET = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"
+-- Skillung (1.1.53.0): specIconID ist immer geheim - durchreichen an
+-- SetTexture darf man sie, ansehen nicht. Offen 0 oder nichts: Klasse.
+local function SpecIcon(tex, src)
+    if not Opt("specIcons") or type(src.specIconID) == "nil" or K.Plain(src.specIconID) == 0 then return false end
+    if not pcall(tex.SetTexture, tex, src.specIconID) then return false end
+    tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    tex:Show()
+    return true
+end
 local function ClassIcon(tex, class)
     local tc = class and _G.CLASS_ICON_TCOORDS and _G.CLASS_ICON_TCOORDS[class]
     if not tc then tex:Hide() return false end
@@ -522,13 +565,60 @@ DM.IsMe = IsMe
 function Win:Fit(rows)
     local h = Opt("barHeight")
     local n = Opt("fitRows") and math.max(1, math.min(rows, Opt("bars"))) or Opt("bars")
-    self.frame:SetHeight(24 + n * (h + 1) + 3)
+    self.frame:SetHeight(24 + n * (h + 1) + 3 + (self:HasFoot() and DM.FOOT or 0))
+end
+
+-- Fusszeile (1.1.53.0): Gruppe, dein Platz, Tode - nur unter Fenster 1.
+-- Ein Klick oeffnet den Kampfbericht.
+DM.FOOT = 17
+function Win:HasFoot() return self.index == 1 and Opt("summary") and true or false end
+
+-- Der eigene Platz in einer Liste, oder nil (nicht dabei oder geheim).
+function DM.MyRank(sources)
+    for i, src in ipairs(sources or {}) do if DM.IsMe(src) then return i end end
+    return nil
+end
+
+-- Im Kampf ist die Summe geheim: durchgereicht an SetFormattedText, nie
+-- gerechnet. Pro Sekunde steht erst da, wenn die Zahlen offen sind.
+function Win:PaintFoot(mode, session, sources)
+    local b = self.foot
+    if not b then return end
+    b:SetShown(self:HasFoot())
+    if not b:IsShown() then return end
+    if not sources or #sources == 0 then b.text:SetText("Kampfbericht") return end
+    local tail = ""
+    local rank = not mode.deaths and DM.MyRank(sources)
+    if rank then tail = string.format("  ·  du %d. von %d", rank, #sources) end
+    local now = (_G.GetTime and K.Plain(_G.GetTime())) or 0
+    if DM._test then self._dead = 1
+    elseif mode.deaths then self._dead = #sources
+    elseif not self._deadAt or now - self._deadAt >= 2 or self._deadOf ~= session or not K.InCombat() then
+        self._deadAt, self._deadOf = now, session
+        local e = _G.Enum and _G.Enum.DamageMeterType
+        local ok, data
+        if e and e.Deaths ~= nil then ok, data = DM.Fetch(session, "Deaths") end
+        self._dead = ok and type(data) == "table" and type(data.combatSources) == "table" and #data.combatSources or nil
+    end
+    if self._dead then tail = tail .. "  ·  " .. (self._dead == 1 and "1 Tod" or (self._dead .. " Tode")) end
+    local total, secs = self._total, DM._test and 42 or DM.FightSecs(session)
+    local open = K.Plain(total)
+    if mode.deaths then
+        b.text:SetText("Kampfbericht" .. tail)
+    elseif type(total) == "nil" then
+        b.text:SetText("Gruppe –" .. tail)
+    elseif mode.rate and type(open) == "number" and secs and secs > 0 and not K.InCombat() then
+        b.text:SetText("Gruppe " .. DM.Format(open / secs) .. "/s" .. tail)
+    else
+        b.text:SetFormattedText("Gruppe %s%s", DM.Format(total), tail)
+    end
 end
 
 function Win:ShowEmpty(text)
     for _, r in ipairs(self.rows) do r:Hide() end
     self.empty:SetText(text)
     self.empty:Show()
+    self:PaintFoot(self:Mode(), self:Session(), nil)
     self:Fit(2)   -- zwei Zeilen Platz fuer den Satz
 end
 
@@ -614,7 +704,7 @@ function Win:Refresh()
         if r and src and i <= count then
             r._src, r._rank, r._threat = src, rank, nil
             r.amount:SetTextColor(1, 1, 1, 1)
-            local icon = Opt("classIcons") and ClassIcon(r.icon, K.Plain(src.classFilename))
+            local icon = Opt("classIcons") and (SpecIcon(r.icon, src) or ClassIcon(r.icon, K.Plain(src.classFilename)))
             if not icon then r.icon:Hide() end
             r.icon:SetWidth(h)
             r.bar:SetPoint("TOPLEFT", r, "TOPLEFT", icon and (h + 1) or 0, 0)
@@ -661,6 +751,7 @@ function Win:Refresh()
             r:Hide()
         end
     end
+    self:PaintFoot(mode, session, sources)
     self:Fit(count)
 end
 
@@ -892,16 +983,18 @@ end
 
 -- Die Zauber eines Eintrags, groesste zuerst. Leer, wo der Client sie
 -- nicht herausgibt.
-function DM.Spells(session, modeKey, guid)
+-- 1.1.53.0: Gegner haben keine GUID, sondern eine Kreaturnummer
+-- (sourceCreatureID) - ohne sie blieb "Schaden an Gegnern" immer leer.
+function DM.Spells(session, modeKey, guid, creature)
     local cdm, e = _G.C_DamageMeter, _G.Enum
-    if not (cdm and e and e.DamageMeterType) or type(guid) == "nil" then return {} end
+    if not (cdm and e and e.DamageMeterType) or (type(guid) == "nil" and type(creature) == "nil") then return {} end
     local mt = e.DamageMeterType[modeKey]
     local ok, data
     if type(session) == "number" and cdm.GetCombatSessionSourceFromID then
-        ok, data = pcall(cdm.GetCombatSessionSourceFromID, session, mt, guid)
+        ok, data = pcall(cdm.GetCombatSessionSourceFromID, session, mt, guid, creature)
     elseif type(session) == "string" and cdm.GetCombatSessionSourceFromType then
         local st = e.DamageMeterSessionType[session] or e.DamageMeterSessionType.Current
-        ok, data = pcall(cdm.GetCombatSessionSourceFromType, st, mt, guid)
+        ok, data = pcall(cdm.GetCombatSessionSourceFromType, st, mt, guid, creature)
     end
     local list = ok and type(data) == "table" and (data.combatSpells or data.spells) or nil
     return type(list) == "table" and list or {}
@@ -924,7 +1017,7 @@ local function Fields(out, prefix, t, depth)
         if K.IsSecret(v) then shown = "geheim"
         elseif type(pv) == "table" then shown = "Tabelle (" .. #pv .. ")"
         else shown = tostring(pv) end
-        if #out < 60 then out[#out + 1] = prefix .. tostring(k) .. " = " .. shown end
+        if #out < 90 then out[#out + 1] = prefix .. tostring(k) .. " = " .. shown end
         if type(pv) == "table" and depth < 2 and type(k) ~= "number" then
             Fields(out, prefix .. tostring(k) .. ".", pv[1] or pv, depth + 1)
         end
@@ -962,6 +1055,22 @@ function DM.FieldReport()
         table.sort(names)
         out[#out + 1] = "  " .. table.concat(names, ", ")
     end
+    -- 1.1.53.0: ob Forever die letzten Treffer vor einem Tod nennt, ist
+    -- nicht gemessen - nach einem Kampf mit einem Tod steht es hier.
+    local dok, dd = DM.Fetch("Current", "Deaths")
+    local dead = dok and type(dd) == "table" and type(dd.combatSources) == "table" and dd.combatSources[1] or nil
+    if not dead then
+        out[#out + 1] = "Tod: niemand gestorben – Todesanalyse nicht messbar."
+    else
+        local id = K.Plain(dead.deathRecapID)
+        out[#out + 1] = "Tod: deathRecapID = " .. tostring(id) .. ", deathTimeSeconds = " .. tostring(K.Plain(dead.deathTimeSeconds))
+        local cr = _G.C_DeathRecap
+        local rok, ev
+        if cr and cr.GetRecapEvents and type(id) == "number" then rok, ev = pcall(cr.GetRecapEvents, id) end
+        ev = rok and type(ev) == "table" and ev or {}
+        out[#out + 1] = "  C_DeathRecap: " .. (cr and "da" or "fehlt") .. ", Treffer: " .. #ev
+        Fields(out, "  ", ev[1], 2)
+    end
     return out
 end
 
@@ -991,7 +1100,10 @@ function DM.SpellExtra(sp)
     if K.Bool(sp.isAvoidable, false) then Gap() GameTooltip:AddLine("Vermeidbar", 1, 0.6, 0.3) end
     if K.Bool(sp.isDeadly, false) then Gap() GameTooltip:AddLine("Tödlich", 1, 0.3, 0.3) end
     local det = K.Plain(sp.combatSpellDetails)
-    if type(det) == "table" and #det > 0 then
+    -- 1.1.53.0: der Client nennt EINEN Eintrag (kein Feld von Eintraegen) -
+    -- mit `#det` blieb das hier immer leer.
+    if type(det) == "table" and #det == 0 then det = { det } end
+    if type(det) == "table" then
         local rows = {}
         for _, d in ipairs(det) do
             local n, a = K.Plain(d.unitName), K.Plain(d.amount)
@@ -1001,7 +1113,7 @@ function DM.SpellExtra(sp)
         if #rows > 0 then
             Gap()
             local a = C.accent
-            GameTooltip:AddLine("Ziele", a[1], a[2], a[3])
+            GameTooltip:AddLine("Beteiligt", a[1], a[2], a[3])
             for i = 1, math.min(6, #rows) do
                 local t = DM.Format(rows[i][2])
                 if type(total) == "number" and total > 0 then t = string.format("%s  %d%%", t, math.floor(rows[i][2] / total * 100 + 0.5)) end
@@ -1034,12 +1146,15 @@ local function SpellIcon(id)
     return nil
 end
 
+DM.SpellName, DM.SpellIcon, DM.Clock = SpellName, SpellIcon, Clock
+
 -- Tooltip einer Zeile: Summe, pro Sekunde, Anteil, dann die Zauber.
 function DM.ShowTooltip(w, r)
     if r._threat then return DM.ShowThreatTooltip(r) end
     local src = r._src
     if not src then return end
     local mode = w:Mode()
+    local DR = WeintCodex.UIDamageReport
     GameTooltip:SetOwner(r, "ANCHOR_LEFT")
     pcall(GameTooltip.SetText, GameTooltip, src.name or "?", 1, 1, 1)
     local muted = C.textMuted
@@ -1054,12 +1169,13 @@ function DM.ShowTooltip(w, r)
             GameTooltip:AddDoubleLine("Anteil", string.format("%d%%", math.floor(pct + 0.5)), 1, 1, 1, 1, 1, 1)
         end
     end
-    local spells = DM._test and {} or DM.Spells(w:Session(), mode.base or mode.key, src.sourceGUID)
+    if mode.deaths and DR then DR.DeathTooltip(src) end
+    local spells = (DM._test or mode.deaths) and {} or DM.Spells(w:Session(), mode.base or mode.key, src.sourceGUID, src.sourceCreatureID)
     if #spells > 0 then
         GameTooltip:AddLine(" ")
         for i = 1, math.min(8, #spells) do
             local sp = spells[i]
-            local name = SpellName(sp.spellID) or "?"
+            local name = DM.SpellLabel(sp)
             local icon = SpellIcon(sp.spellID)
             local pct = Share(sp, src.totalAmount)
             local right = DM.Format(sp.totalAmount)
@@ -1071,14 +1187,34 @@ function DM.ShowTooltip(w, r)
     elseif not mode.deaths and not DM._test then
         GameTooltip:AddLine("Zauber nennt der Client hier nicht.", muted[1], muted[2], muted[3], true)
     end
+    if Opt("glance") and not mode.deaths and DR then DR.Glance(w:Session(), mode, src) end
     if IsMe(src) and not DM._test and w:Session() == "Current" then
         for _, l in ipairs(DM.CompareLines(mode.key)) do
             pcall(GameTooltip.AddDoubleLine, GameTooltip, l[1], l[2], muted[1], muted[2], muted[3], 1, 1, 1)
         end
     end
     local a = C.accent
-    GameTooltip:AddLine("Klick: Aufschlüsselung", a[1], a[2], a[3])
+    GameTooltip:AddLine(mode.deaths and "Klick: Todesanalyse" or "Klick: Aufschlüsselung", a[1], a[2], a[3])
     GameTooltip:Show()
+end
+
+-- Name eines Zaubers mit dem, der ihn wirkte: der Begleiter (creatureName)
+-- oder - bei einem Gegner als Eintrag - der Spieler aus combatSpellDetails.
+function DM.SpellUnit(sp)
+    local who = K.Plain(sp and sp.creatureName)
+    if type(who) == "string" and who ~= "" then return who end
+    local det = K.Plain(sp and sp.combatSpellDetails)
+    if type(det) == "table" then
+        who = K.Plain((det[1] or det).unitName)
+        if type(who) == "string" and who ~= "" then return who end
+    end
+    return nil
+end
+function DM.SpellLabel(sp)
+    local label = SpellName(sp.spellID) or "?"
+    local who = DM.SpellUnit(sp)
+    if who and not K.IsSecret(label) then label = label .. " (" .. who .. ")" end
+    return label
 end
 
 --------------------------------------------------
@@ -1114,9 +1250,12 @@ local AURA_SIZE, AURA_GAP, AURA_MAX = 24, 3, 32
 local bd
 
 -- Dieselbe Person in einer anderen Liste: ueber die GUID, sonst den Namen.
-local function SameSource(a, guid, name)
+-- Gegner (1.1.53.0) ueber ihre Kreaturnummer.
+local function SameSource(a, guid, name, creature)
     local g = K.Plain(a.sourceGUID)
     if type(guid) == "string" and type(g) == "string" then return g == guid end
+    local cr = K.Plain(a.sourceCreatureID)
+    if type(creature) == "number" and type(cr) == "number" then return cr == creature end
     local n = K.Plain(a.name)
     return type(name) == "string" and type(n) == "string" and n == name
 end
@@ -1471,7 +1610,9 @@ end
 DM.VIEWS = {
     { key = "spells", label = "Zauber" },
     { key = "graph",  label = "Verlauf" },
+    { key = "targets", label = "Ziele" },
     { key = "auras",  label = "Auren" },
+    { key = "death",  label = "Tod" },
 }
 
 local function SavePos(f)
@@ -1632,7 +1773,7 @@ local function BuildBreakdown()
     bd.note:SetWidth(BD_W - 24)
     bd.note:SetTextColor(unpack(C.textDim))
 
-    f:SetScript("OnHide", function() bd.guid, bd.name_ = nil, nil end)
+    f:SetScript("OnHide", function() bd.guid, bd.name_, bd.creature, bd.death = nil, nil, nil, nil end)
     -- Esc schliesst, wie jedes Fenster des Spiels.
     if type(_G.UISpecialFrames) == "table" then table.insert(_G.UISpecialFrames, "WeintCodexDamageBreakdown") end
     f:Hide()
@@ -1645,10 +1786,20 @@ local function PaintTabs()
         t.text:SetTextColor(unpack(on and C.textBright or C.textMuted))
         t.line:SetShown(on)
     end
+    local x = 0
     for _, t in ipairs(bd.views) do
         local on = (t._view == bd.view)
         t.text:SetTextColor(unpack(on and C.textBright or C.textMuted))
         t.line:SetShown(on)
+        -- "Tod" nur, wo ein Tod aufgeschlagen ist; "Ziele" nur, wo der
+        -- Client den Schaden an Gegnern nennt.
+        local show = (t._view ~= "death" or bd.death ~= nil) and (t._view ~= "targets" or DM.HasTargets())
+        t:SetShown(show)
+        if show then
+            t:ClearAllPoints()
+            t:SetPoint("LEFT", bd.viewRow, "LEFT", x, 0)
+            x = x + t:GetWidth() + 4
+        end
     end
 end
 
@@ -1743,9 +1894,10 @@ local function SourcesFor(session, modeKey)
     return data.combatSources, total
 end
 
-local function Find(sources, guid, name)
+DM.SameSource, DM.SourcesFor = SameSource, SourcesFor
+local function Find(sources, guid, name, creature)
     for i, s in ipairs(sources or {}) do
-        if SameSource(s, guid, name) then return s, i end
+        if SameSource(s, guid, name, creature) then return s, i end
     end
     return nil, nil
 end
@@ -1753,7 +1905,7 @@ end
 local function SpellsOf(session, mode, src, rank)
     if not src then return {} end
     if DM._test then return DM.TEST_SPELLS[rank] or {} end
-    return DM.Spells(session, mode.key, src.sourceGUID)
+    return DM.Spells(session, mode.key, src.sourceGUID, src.sourceCreatureID)
 end
 
 -- "+12 %": A gegen B, nur mit offenen Zahlen.
@@ -1835,10 +1987,7 @@ local function DrawSpells(session, mode, src, rank, cmpSrc, cmpRank, secs, total
             row._entry = e.a
             local icon = SpellIcon(e.id)
             if type(icon) ~= "nil" then row.icon:SetTexture(icon) row.icon:Show() else row.icon:Hide() end
-            local who = (e.a or e.b) and K.Plain((e.a or e.b).creatureName)
-            local label = SpellName(e.id) or "?"
-            if type(who) == "string" and who ~= "" then label = label .. " (" .. who .. ")" end
-            row.name:SetText(label)
+            row.name:SetText(DM.SpellLabel(e.a or e.b or e))
             local ta = shared or topA
             if type(ta) ~= "nil" then row.bar:SetMinMaxValues(0, ta) end
             -- Geheime Werte nie in "a and b or c": ausdruecklich verzweigen.
@@ -2137,7 +2286,7 @@ function DM.RefreshBreakdown()
     local mode = ModeInfo(bd.mode)
     PaintTabs()
     local sources, total = SourcesFor(session, mode.key)
-    local src, rank = Find(sources, bd.guid, bd.name_)
+    local src, rank = Find(sources, bd.guid, bd.name_, bd.creature)
     bd.sources, bd.rank = sources, rank
     local cmpSrc, cmpRank
     if bd.cmp then cmpSrc, cmpRank = Find(sources, bd.cmp.guid, bd.cmp.name) end
@@ -2205,6 +2354,12 @@ function DM.RefreshBreakdown()
     elseif bd.view == "auras" then
         box = bd.auraBox
         h, note = DrawAuras()
+    elseif bd.view == "targets" then
+        box = bd.list
+        h, note = DM.DrawTargets(session, mode, src)
+    elseif bd.view == "death" and bd.death then
+        box = bd.list
+        h, note = DM.DrawDeath(bd.death)
     else
         box = bd.list
         h, note = DrawSpells(session, mode, src, rank, cmpSrc, cmpRank, SessionSeconds(session), total)
@@ -2233,15 +2388,26 @@ function DM.OpenBreakdown(w, src)
     local guid, name = K.Plain(src.sourceGUID), K.Plain(src.name)
     if type(guid) ~= "string" then guid = nil end
     if type(name) ~= "string" then name = nil end
-    if bd.frame:IsShown() and bd.win == w and SameSource(src, bd.guid, bd.name_) then
+    local wm = w:Mode()
+    local creature = K.Plain(src.sourceCreatureID)
+    if type(creature) ~= "number" then creature = nil end
+    if bd.frame:IsShown() and bd.win == w and SameSource(src, bd.guid, bd.name_, bd.creature)
+        and (not wm.deaths or (bd.death and bd.death.id == K.Plain(src.deathRecapID) and bd.death.at == DM.DeathAt(src))) then
         bd.frame:Hide()
         return
     end
-    bd.win, bd.guid, bd.name_ = w, guid, name
+    bd.win, bd.guid, bd.name_, bd.creature = w, guid, name, creature
     bd.class = K.Plain(src.classFilename)
-    local wm = w:Mode()
     bd.mode = wm.base or wm.key
-    if wm.deaths then bd.mode = "DamageDone" end
+    -- 1.1.53.0: ein Klick auf einen Tod zeigt den Tod, nicht den Schaden.
+    bd.death = nil
+    if wm.deaths then
+        bd.mode = "DamageTaken"
+        bd.death = { src = src, id = K.Plain(src.deathRecapID), at = DM.DeathAt(src) }
+        bd.view = "death"
+    elseif bd.view == "death" then
+        bd.view = "spells"
+    end
     -- Der Vergleich gilt einem Paar; wer jemand Neues aufschlaegt, faengt
     -- ohne an - ausser er schlaegt den Verglichenen selbst auf.
     if bd.cmp and SameSource(src, bd.cmp.guid, bd.cmp.name) then bd.cmp = nil end
@@ -2260,6 +2426,10 @@ function DM.StepBreakdown(dir)
     bd.guid = type(guid) == "string" and guid or nil
     bd.name_ = type(name) == "string" and name or nil
     bd.class = K.Plain(s.classFilename)
+    local cr = K.Plain(s.sourceCreatureID)
+    bd.creature = type(cr) == "number" and cr or nil
+    bd.death = nil
+    if bd.view == "death" then bd.view = "spells" end
     if bd.cmp and SameSource(s, bd.cmp.guid, bd.cmp.name) then bd.cmp = nil end
     DM.RefreshBreakdown()
 end
@@ -2533,6 +2703,40 @@ local function CreateWindow(i)
     w.empty:SetTextColor(unpack(C.textDim))
     w.empty:Hide()
 
+    if i == 1 then
+        local ft = CreateFrame("Button", nil, f)
+        ft:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 2, 2)
+        ft:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -2, 2)
+        ft:SetHeight(DM.FOOT - 2)
+        ft.text = K.NewText(ft, 10)
+        ft.text:SetPoint("LEFT", ft, "LEFT", 6, 0)
+        ft.text:SetPoint("RIGHT", ft, "RIGHT", -16, 0)
+        ft.text:SetJustifyH("LEFT")
+        ft.text:SetWordWrap(false)
+        ft.text:SetTextColor(unpack(C.textMuted))
+        ft.more = K.NewText(ft, 12)
+        ft.more:SetPoint("RIGHT", ft, "RIGHT", -5, 1)
+        ft.more:SetText("›")
+        ft.more:SetTextColor(unpack(C.textDim))
+        ft:SetScript("OnClick", function()
+            local DR = WeintCodex.UIDamageReport
+            if DR then DR.Toggle() end
+        end)
+        ft:SetScript("OnEnter", function(self)
+            self.text:SetTextColor(unpack(C.textBright))
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:SetText("Kampfbericht", 1, 1, 1)
+            GameTooltip:AddLine("Wer wie viel, wer woran gestorben ist, deine Zauber und der Vergleich der Versuche – auch früherer Kämpfe.", 0.7, 0.7, 0.75, true)
+            GameTooltip:Show()
+        end)
+        ft:SetScript("OnLeave", function(self)
+            self.text:SetTextColor(unpack(C.textMuted))
+            GameTooltip:Hide()
+        end)
+        ft:Hide()
+        w.foot = ft
+    end
+
     f.WCShowForUnlock = function() end
     local width = Width()
     -- Weitere Fenster reihen sich vom Rand weg an: links verankert nach
@@ -2547,7 +2751,31 @@ end
 
 -- Die Fenster auf den gespeicherten Stand bringen: so viele zeigen wie
 -- eingestellt, die uebrigen verstecken (und ihre Verschiebeflaeche).
+-- Wann die Fenster da sind (1.1.53.0). Im Testmodus und beim Gestalten
+-- immer - sonst liessen sie sich nicht einrichten.
+function DM.Wanted()
+    local when = Opt("showWhen")
+    if when == "always" or when == nil or DM._test or K.IsUnlocked() then return true end
+    if when == "combat" then return K.InCombat() and true or false end
+    if when == "group" then return _G.IsInGroup and K.Bool(_G.IsInGroup(), false) or false end
+    if when == "instance" then
+        local _, kind
+        if _G.IsInInstance then _, kind = _G.IsInInstance() end
+        kind = K.Plain(kind)
+        return kind == "party" or kind == "raid" or kind == "pvp" or kind == "arena"
+    end
+    return true
+end
+function DM.ApplyShown()
+    local on = DM.Wanted()
+    if on == DM._shown then return on end
+    DM._shown = on
+    for i = 1, Count() do if windows[i] then windows[i].frame:SetShown(on) end end
+    return on
+end
+
 local function Sync()
+    DM._shown = nil
     local n = Count()
     for i = 1, MAX_WINDOWS do
         local w = windows[i]
@@ -2561,6 +2789,7 @@ local function Sync()
         end
     end
     for i = 1, n do windows[i]:Layout() end
+    DM.ApplyShown()
 end
 
 function DM.Refresh()
@@ -2699,6 +2928,13 @@ function DM.ReportLines(w)
             end
             local pct = Share(src, total)
             if pct then text = text .. ", " .. Pct(pct) end
+        else
+            -- 1.1.53.0: wann und woran, soweit der Client es nennt.
+            local DR = WeintCodex.UIDamageReport
+            local t = DM.DeathAt(src)
+            if t then text = "nach " .. Clock(t) end
+            local cause = DR and DR.CauseText(DR.Recap(K.Plain(src.deathRecapID)))
+            if cause then text = text .. (t and ", " or "") .. cause end
         end
         out[#out + 1] = string.format("%d. %s  %s", i, name, text)
     end
@@ -2759,6 +2995,11 @@ end
 function DM.Report(w, channel, target)
     local lines, why = DM.ReportLines(w)
     if not lines then Note(why) return false end
+    return DM.SendLines(lines, channel, target)
+end
+
+-- Fertige Zeilen melden (auch aus dem Kampfbericht).
+function DM.SendLines(lines, channel, target)
     if not DM.DIRECT[channel] then
         local prefix = channel == "WHISPER" and type(target) == "string" and ("/w " .. target .. " ") or DM.SLASH[channel]
         if not prefix then Note("Diesen Kanal kennt WeintCodex nicht.") return false end
@@ -2779,15 +3020,16 @@ function DM.Report(w, channel, target)
 end
 
 -- Klick auf die Sprechblase: Kanal waehlen.
-function DM.ReportMenu(w, owner)
+function DM.ReportMenu(w, owner, send)
+    send = send or function(channel, target) return DM.Report(w, channel, target) end
     local channels = DM.ReportChannels()
     local open = WeintCodex.OpenDropMenu
-    if not open then return DM.Report(w, channels[1].value, channels[1].target) end
+    if not open then return send(channels[1].value, channels[1].target) end
     local items = {}
     for i, c in ipairs(channels) do items[i] = { value = i, text = c.text } end
     open(owner, items, nil, function(i)
         local c = channels[i]
-        if c then DM.Report(w, c.value, c.target) end
+        if c then send(c.value, c.target) end
     end, 150)
 end
 
@@ -2833,8 +3075,12 @@ DM.TEST_SPELLS = {
     { { spellID = 585, totalAmount = 380 } },
 }
 
+-- Nur fuer die Vorschau ohne Spiel (.github/preview).
+function DM.TestWindow() Sync() return windows[1] end
+
 function DM.ShowTest(on)
     DM._test = on and true or nil
+    DM.ApplyShown()
     DM.Refresh()
 end
 
@@ -2868,7 +3114,8 @@ local function Enable()
         "PLAYER_TARGET_CHANGED", "GROUP_ROSTER_UPDATE" }) do
         pcall(threatEv.RegisterEvent, threatEv, e)
     end
-    threatEv:SetScript("OnEvent", WeintCodex.Measured("Schadensanzeige", function()
+    threatEv:SetScript("OnEvent", WeintCodex.Measured("Schadensanzeige", function(_, event)
+        if event == "GROUP_ROSTER_UPDATE" then DM.ApplyShown() end
         if DM.ShowsThreat() then DM.RefreshSoon() end
     end))
     DM.threatEvents = threatEv
@@ -2895,10 +3142,12 @@ local function Enable()
             DM.StopHistory()
             DM.SnapAll()
             if _G.C_Timer and _G.C_Timer.After then _G.C_Timer.After(1, function() pcall(DM.RecordBest) end) end
+            if WeintCodex.UIDamageReport then WeintCodex.UIDamageReport.CaptureSoon() end
         elseif event == "PLAYER_ENTERING_WORLD" then
             DM.SnapAll()
             DM.MaybeAutoReset(isLogin, isReload)
         end
+        if event:sub(1, 6) == "PLAYER" then DM.ApplyShown() end
         -- Die Mess-Ereignisse kommen im Kampf bei fast jedem Treffer, und
         -- jedes Neuzeichnen holt frische Tabellen vom Client (6.6.1.8,
         -- Speicher). Gesammelt: hoechstens alle 0,25 s.
@@ -2918,7 +3167,8 @@ local function ModeItems()
     for _, m in ipairs(MODES) do items[#items + 1] = { value = m.key, text = m.label } end
     return items
 end
-local SESSION_ITEMS = { { value = "Current", text = "Dieser Kampf" }, { value = "Overall", text = "Ganze Sitzung" } }
+local SESSION_ITEMS = { { value = "Current", text = "Dieser Kampf" }, { value = "Overall", text = "Ganze Sitzung" },
+    { value = "Auto", text = "Automatisch" } }
 
 -- Komfort, nicht Oberflaeche (6.9.0.0): ein eigenes Fenster, das dem
 -- Spiel fehlt - es geht auch ohne die WeintCodex-Oberflaeche. Von Haus aus
@@ -2981,6 +3231,29 @@ K.Register({
                   { type = "slider", label = "Plätze", key = "reportLines", min = 1, max = 10, step = 1,
                     format = function(v) return tostring(v) end })
             B:Note("Gemeldet wird nur nach dem Kampf: im Kampf hält das Spiel die Zahlen geheim, und eine Meldung mit Lücken wäre falsch. Beispielzahlen aus dem Testmodus werden nie gemeldet.")
+        end },
+        { key = "bericht", label = "Kampfbericht", build = function(B)
+            B:Section("Kampfbericht")
+            B:Note("Nach jedem Kampf: wer wie viel Schaden und Heilung gemacht, erlitten, unterbrochen hat; wer wann woran gestorben ist; deine Zauber gegen den Versuch davor; und alle Versuche am selben Boss nebeneinander. Öffnen: Klick auf die Zeile unten an der Schadensanzeige, über den Zeitraum oben rechts oder mit /wcui kampfbericht.")
+            B:Row({ type = "dropdown", label = "Kämpfe behalten", key = "keepFights", items = {
+                        { value = "boss", text = "Bosskämpfe" },
+                        { value = "all",  text = "Alle ab 20 Sekunden" },
+                        { value = "off",  text = "Nur bis zum Ausloggen" } },
+                    description = "Behalten wird je Charakter, nur auf deinem Rechner. Die Kämpfe seit dem Einloggen zeigt der Bericht immer." },
+                  { type = "slider", label = "Höchstens", key = "keepMax", min = 10, max = 60, step = 5,
+                    format = function(v) return string.format("%d Kämpfe", v) end })
+            B:Section("Am Fenster")
+            B:Row({ type = "toggle", label = "Zusammenfassung unten", key = "summary",
+                    description = "Unter Fenster 1: was die Gruppe zusammen macht, dein Platz und wie viele gestorben sind. Klick öffnet den Kampfbericht." },
+                  { type = "toggle", label = "Auf einen Blick im Tooltip", key = "glance",
+                    description = "Maus über einem Namen: dazu Heilung, erlittener Schaden, Unterbrechungen, Bannungen und Tode derselben Person." })
+            B:Row({ type = "dropdown", label = "Fenster zeigen", key = "showWhen", items = {
+                        { value = "always",   text = "Immer" },
+                        { value = "combat",   text = "Nur im Kampf" },
+                        { value = "group",    text = "Nur in einer Gruppe" },
+                        { value = "instance", text = "Nur in Instanzen" } } },
+                  { type = "toggle", label = "Symbol der Skillung", key = "specIcons",
+                    description = "Statt des Klassensymbols. Ob das Spiel die Skillung jedes Mitspielers kennt, sagt es nicht – bleibt ein Feld leer, schalte es wieder aus." })
         end },
         { key = "fenster", label = "Je Fenster", build = function(B)
             for i = 1, MAX_WINDOWS do

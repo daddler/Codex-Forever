@@ -286,6 +286,16 @@ geparst, nie ausgeführt; kein Code, keine Grafik; TBC/Wrath/SoD nicht).
 `PVP_FOREVER_DE`, Art `community` –, 701 Gruppen, 4458 Gegenstände). Je Boss ein Text
 „Name, NPC oder s<Set>, Nummer[:Dropchance][a|h]“.
 
+- **Alle Gegenstände (1.1.53.0):** Rubrik `a` und der Abschnitt „Weitere
+  Gegenstände“ unter jeder Suche. Bestand `data/itemindex.lua` – **erzeugt**
+  von `.github/scripts/import_itemindex.py <QuestieDB-Ordner> <CSV-Ordner>`
+  (25.127 Gegenstände): ItemSparse des Clients kennt nur rund 19.500, den
+  Rest liefert der Server, darum ergänzt aus Item, QuestieDB (Namen,
+  Quellen), wowsims/forever und Classic Era. Gelesen über
+  `modules/itemindex.lua` (`II.Search`, `II.Sources`), Index erst bei der
+  ersten Suche. Unbekannte Qualität bleibt unbekannt, keine Quelle heißt
+  „Woher, ist nicht bekannt“. Keine Filterung nach der eigenen Klasse,
+  außer der Spieler schaltet „für mich tragbar“ ein.
 - **Platz:** eigener Eintrag in der Spalte direkt unter „Dungeons“ – er
   nimmt den Platz, den 6.61.1.0 freigegeben hatte (678 von 684 px, die
   Spalte ist wieder **voll**). Ein Reiter unter Dungeons ging nicht: deren

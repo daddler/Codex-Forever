@@ -32,6 +32,7 @@ LB.CELL_MIN_W = 250
 
 LB.CATEGORIES = {
     { key = "wish", label = "Wunschliste" },
+    { key = "a",    label = "Alle Gegenstände" },     -- 1.1.53.0
     { key = "d",    label = "Dungeons" },
     { key = "r",    label = "Schlachtzüge" },
     { key = "f",    label = "Ruf" },
@@ -394,11 +395,33 @@ local Fold = function(s)
 end
 LB.Fold = Fold
 
+-- 1.1.53.0: das Verzeichnis aller Gegenstaende (modules/itemindex.lua).
+local II = WeintCodex.ItemIndex
+LB.MORE_MAX = 60          -- "Weitere Gegenstaende" unter den Treffern der Beute
+LB.FILTER = { kind = "all", quality = 0, mine = false, level = false, known = false }
+if II then II.KnownElsewhere = function(id) return LB.SourceOf(id) ~= nil end end
+
+-- Der Reiter "Alle Gegenstaende": ein Abschnitt, gefiltert und sortiert.
+function LB.AllItems(query)
+    if not (II and II.Available()) then return {}, 0 end
+    local q = Fold(query or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    local F = LB.FILTER
+    local lvl = F.level and _G.UnitLevel and Plain(_G.UnitLevel("player")) or nil
+    local list, total = II.Search({ q = q, kind = F.kind, class = F.mine and II.ClassId() or nil,
+        quality = F.quality > 0 and F.quality or nil, level = type(lvl) == "number" and lvl or nil,
+        known = F.known, max = LB.MAX_CELLS })
+    if #list == 0 then return {}, 0 end
+    local items = {}
+    for _, h in ipairs(list) do items[#items + 1] = { id = h[1], idx = true } end
+    return { { title = II.Kind(F.kind).label, items = items } }, total
+end
+
 -- Ergebnis: Liste von Abschnitten { title, inst, boss, items = { it, ... } }
 function LB.Sections(cat, instIndex, query)
     local faction = PlayerFaction()
     local q = Fold(query or ""):gsub("^%s+", ""):gsub("%s+$", "")
     local out, total = {}, 0
+    if cat == "a" then return LB.AllItems(query) end
     local function Push(title, inst, boss, items)
         local vis = {}
         for _, it in ipairs(items) do
@@ -422,10 +445,22 @@ function LB.Sections(cat, instIndex, query)
                     local hits = {}
                     for _, it in ipairs(b.items) do
                         local nm = LB.names[it.id]
-                        if nm and Fold(nm):find(q, 1, true) then hits[#hits + 1] = it end
+                        -- 1.1.53.0: auch was der Client noch nicht geladen hat.
+                        if (nm and Fold(nm):find(q, 1, true)) or (II and II.Matches(it.id, q)) then hits[#hits + 1] = it end
                     end
                     if #hits > 0 then Push(iname .. " · " .. bname, inst, b, hits) end
                 end
+            end
+        end
+        local seen = {}
+        for _, sec in ipairs(out) do for _, it in ipairs(sec.items) do seen[it.id] = true end end
+        if II and II.Available() then
+            local list, all = II.Search({ q = q, max = LB.MORE_MAX, skip = function(id) return seen[id] or LB.SourceOf(id) ~= nil end })
+            local items = {}
+            for _, h in ipairs(list) do items[#items + 1] = { id = h[1], idx = true } end
+            if #items > 0 then
+                out[#out + 1] = { title = "Weitere Gegenstände", items = items, sub = all > #items and (#items .. " von " .. all) or nil }
+                total = total + #items
             end
         end
         return out, total
@@ -602,6 +637,54 @@ local function SearchBox(parent, hintText, onChange)
     return box, eb
 end
 
+-- Filter des Reiters "Alle Gegenstaende": vier Pillen, aktiv = Akzent.
+LB.QUALITY_STEPS = { { 0, "Jede Qualität" }, { 2, "Ab ungewöhnlich" }, { 3, "Ab selten" }, { 4, "Ab episch" } }
+local function QualityLabel()
+    for _, s in ipairs(LB.QUALITY_STEPS) do if s[1] == LB.FILTER.quality then return s[2] end end
+    return LB.QUALITY_STEPS[1][2]
+end
+function LB.BuildFilters(f, card)
+    local BP = WeintCodex.BooksPage
+    f.Filters = CreateFrame("Frame", nil, card)
+    f.Filters:SetHeight(24)
+    f.Filters:SetPoint("TOPLEFT", card, "TOPLEFT", 18, -54)
+    f.Filters:SetPoint("TOPRIGHT", card, "TOPRIGHT", -18, -54)
+    f.Filters:Hide()
+    f.Pills = {}
+    if not (BP and BP.Pill) then return end
+    local F = LB.FILTER
+    local function NextQuality()
+        for i, s in ipairs(LB.QUALITY_STEPS) do
+            if s[1] == F.quality then F.quality = (LB.QUALITY_STEPS[i + 1] or LB.QUALITY_STEPS[1])[1] return end
+        end
+        F.quality = 0
+    end
+    local defs = {
+        { text = QualityLabel, on = function() return F.quality > 0 end, click = NextQuality },
+        { text = function() return "Nur meine Klasse" end, on = function() return F.mine end, click = function() F.mine = not F.mine end },
+        { text = function() return "Bis meine Stufe" end, on = function() return F.level end, click = function() F.level = not F.level end },
+        { text = function() return "Nur mit Fundort" end, on = function() return F.known end, click = function() F.known = not F.known end },
+    }
+    for i, d in ipairs(defs) do
+        local b = BP.Pill(f.Filters, d.text(), { height = 24 })
+        b.def = d
+        b:SetScript("OnClick", function() d.click() LB.Draw() end)
+        f.Pills[i] = b
+    end
+end
+function LB.PaintFilters(f, width)
+    if #f.Pills == 0 then return end
+    local w = math.floor((width - 8 * (#f.Pills - 1)) / #f.Pills)
+    for i, b in ipairs(f.Pills) do
+        b:ClearAllPoints()
+        b:SetPoint("LEFT", f.Filters, "LEFT", (i - 1) * (w + 8), 0)
+        b:SetWidth(w)
+        b.label:SetText(b.def.text())
+        b.primary = b.def.on()
+        b:Paint(false)
+    end
+end
+
 local function BuildPage()
     if page then return page end
     local cp = WeintCodex.ContentPanel
@@ -611,7 +694,7 @@ local function BuildPage()
     f.Head = WeintCodex.PageHead(f, {
         eyebrow = "Instanzen",
         title   = "Beute",
-        sub     = "Was in Dungeons, Schlachtzügen, beim Ruf und im PvP zu holen ist – mit Wunschliste.",
+        sub     = "Alle Gegenstände mit Fundort, dazu die Beute je Dungeon, Schlachtzug, Ruf und PvP – mit Wunschliste.",
         height  = 84,
     })
     local lc = WeintCodex.CreateSurface(f, { tone = "plain", radius = 14, backdrop = "bgDark" })
@@ -640,6 +723,7 @@ local function BuildPage()
     f.Count:SetPoint("TOPRIGHT", ic, "TOPRIGHT", -18, -54)
     f.Count:SetWordWrap(false)
     f.ItemScroll, f.ItemBody = WeintCodex.CreateScrollArea(ic, 20, -74, 420, 300, true)
+    LB.BuildFilters(f, ic)
 
     f:SetScript("OnSizeChanged", function(self, width)
         width = Plain(width)
@@ -719,25 +803,48 @@ end
 
 local QUESTION_ICON = "Interface\\Icons\\INV_Misc_QuestionMark"
 
+-- Woher, in einem Satz: zuerst die Beute der Instanzen, dann das Verzeichnis.
+function LB.Where(id, e)
+    local n, bi = LB.SourceOf(id)
+    if n then
+        local b = LB.Bosses(n)[bi]
+        return LB.InstanceName(LB.Instance(n)) .. (b and (" · " .. LB.BossName(b)) or "")
+    end
+    return II and II.SourceShort(e) or nil
+end
+
 function LB.PaintCell(r)
     local it = r.item
     local inf = LB.Info(it.id)
     r.icon:SetTexture(inf.icon or QUESTION_ICON)
-    if inf.missing then
+    -- 1.1.53.0: Name und Farbe aus dem Verzeichnis, bis der Client antwortet.
+    local e = II and ((it.idx or not inf.name) and II.Get(it.id)) or nil
+    if inf.missing and e then
+        r.title:SetText(e.name)
+        r.title:SetTextColor(LB.QualityRGB(e.quality))
+    elseif inf.missing then
         r.title:SetText("vom Spiel nicht genannt")
         r.title:SetTextColor(C.textMuted[1], C.textMuted[2], C.textMuted[3])
-    elseif inf.loading then
+    elseif inf.loading and not e then
         r.title:SetText("lädt …")
         r.title:SetTextColor(C.textMuted[1], C.textMuted[2], C.textMuted[3])
+    elseif inf.loading then
+        r.title:SetText(e.name)
+        r.title:SetTextColor(LB.QualityRGB(e.quality))
     else
         r.title:SetText(inf.name)
         r.title:SetTextColor(LB.QualityRGB(inf.quality))
     end
     local parts = {}
-    if inf.kind and inf.kind ~= "" then parts[#parts + 1] = inf.kind end
+    if inf.kind and inf.kind ~= "" then parts[#parts + 1] = inf.kind
+    elseif e then parts[#parts + 1] = II.KindText(e) end
+    if it.idx then
+        if e and e.req > 1 then parts[#parts + 1] = "ab " .. e.req end
+        parts[#parts + 1] = LB.Where(it.id, e) or WeintCodex.ColorText("textMuted", "Fundort nicht bekannt")
+    end
     if it.rate then parts[#parts + 1] = (tostring(it.rate):gsub("%.", ",")) .. " %" end
     if it.only then parts[#parts + 1] = it.only == "a" and "nur Allianz" or "nur Horde" end
-    if LB.KindOf(r.inst, it.id) == "community" then parts[#parts + 1] = WeintCodex.ColorText("textMuted", "neu in Forever") end
+    if not it.idx and LB.KindOf(r.inst, it.id) == "community" then parts[#parts + 1] = WeintCodex.ColorText("textMuted", "neu in Forever") end
     r.sub:SetText(table.concat(parts, "  ·  "))
     local wished = LB.IsWished(it.id)
     local sc = wished and C.goldBright or C.textGhost
@@ -754,6 +861,11 @@ local function ItemTooltip(self)
         gt:SetItemByID(self.item.id)
     else
         gt:SetText(LB.names[self.item.id] or "lädt …")
+    end
+    if self.item.idx then
+        local e = II and II.Get(self.item.id)
+        gt:AddLine("Fundort: " .. (LB.Where(self.item.id, e) or "nicht bekannt – vielleicht gibt es ihn noch nicht"),
+            C.textMuted[1], C.textMuted[2], C.textMuted[3], true)
     end
     if self.item.rate then
         gt:AddLine("Dropchance aus Classic: " .. (tostring(self.item.rate):gsub("%.", ",")) .. " %",
@@ -838,6 +950,12 @@ local function Cell(body, x, y, w, it, inst)
     return r
 end
 
+LB.MORE_WORD = { q = "Quests", v = "Händler", d = "Gegner", o = "Objekte", b = "Behälter" }
+function LB.ZoneName(map)
+    local L = WeintCodex.Library
+    return L and L.ZoneName and L.ZoneName(map) or nil
+end
+
 -- Detailbereich: der gewaehlte Gegenstand, sonst die Instanz.
 function LB.InspectorBlocks()
     local S = WeintCodex.Sources
@@ -848,15 +966,40 @@ function LB.InspectorBlocks()
         local b = n and LB.Bosses(n)[bi]
         local inf = LB.Info(id)
         local src = LB.Source(LB.KindOf(inst, id))
-        local rows = {
-            { label = "Fundort", value = inst and LB.InstanceName(inst) or "unbekannt" },
-            { label = "Boss / Gruppe", value = b and LB.BossName(b) or "unbekannt" },
-            { label = "Dropchance", value = (it and it.rate) and ((tostring(it.rate):gsub("%.", ",")) .. " % (Classic)") or "unbekannt" },
-            { label = "Herkunft", value = src and S.Prefix(src) or "—" },
-        }
-        if inf.kind and inf.kind ~= "" then table.insert(rows, 1, { label = "Art", value = inf.kind }) end
+        local e = II and II.Get(id) or nil
+        local rows, where, more = {}, {}, {}
+        if inst then
+            rows = {
+                { label = "Fundort", value = LB.InstanceName(inst) },
+                { label = "Boss / Gruppe", value = b and LB.BossName(b) or "unbekannt" },
+                { label = "Dropchance", value = (it and it.rate) and ((tostring(it.rate):gsub("%.", ",")) .. " % (Classic)") or "unbekannt" },
+                { label = "Herkunft", value = src and S.Prefix(src) or "—" },
+            }
+        end
+        if e then
+            if e.req > 1 then table.insert(rows, 1, { label = "Ab Stufe", value = tostring(e.req) }) end
+            if e.ilvl > 1 then table.insert(rows, 1, { label = "Gegenstandsstufe", value = tostring(e.ilvl) }) end
+            where, more = II.Sources(e)
+        end
+        local art = (inf.kind and inf.kind ~= "") and inf.kind or II and II.KindText(e) or ""
+        if art ~= "" then table.insert(rows, 1, { label = "Art", value = art }) end
+        -- 1.1.53.0: Haendler, Quests, Gegner aus dem Verzeichnis.
+        for _, s in ipairs(where) do
+            local zone = s.map and LB.ZoneName(s.map)
+            rows[#rows + 1] = { label = s.label, value = s.name .. (zone and (", " .. zone) or "")
+                .. (s.side == "A" and " (Allianz)" or s.side == "H" and " (Horde)" or "") }
+        end
+        for _, tag in ipairs({ "q", "v", "d", "o", "b" }) do
+            if more[tag] then
+                rows[#rows + 1] = { label = "", value = "und " .. more[tag] .. " weitere " .. LB.MORE_WORD[tag] }
+            end
+        end
+        if not inst and #where == 0 then rows[#rows + 1] = { label = "Fundort", value = "nicht bekannt" } end
+        if not inst then src = LB.Source("community") end
+        local goal
+        for _, s in ipairs(where) do if not goal and s.map and s.x and (s.tag == "v" or s.tag == "d") then goal = s end end
         local blocks = {
-            { type = "header", text = inf.name or "lädt …" },
+            { type = "header", text = inf.name or (e and e.name) or "lädt …" },
             { type = "rows", rows = rows },
             { type = "button", label = LB.IsWished(id) and "Von der Wunschliste nehmen" or "Auf die Wunschliste",
               style = "primary", onClick = function() LB.ToggleWish(id) LB.Draw() end },
@@ -864,9 +1007,19 @@ function LB.InspectorBlocks()
         if inf.link and _G.DressUpItemLink then
             blocks[#blocks + 1] = { type = "button", label = "Anprobieren", onClick = function() _G.DressUpItemLink(inf.link) end }
         end
+        local QA = WeintCodex.UIQuestArrow
+        if goal and QA and QA.SetCustom then
+            blocks[#blocks + 1] = { type = "button", label = goal.tag == "v" and "Questpfeil zum Händler" or "Questpfeil zum Gegner",
+                onClick = function() QA.SetCustom({ map = goal.map, x = goal.x / 100, y = goal.y / 100, title = goal.name }) end }
+        end
         blocks[#blocks + 1] = { type = "button", label = "Auswahl aufheben", onClick = function() LB.selected = nil LB.Draw() end }
         blocks[#blocks + 1] = { type = "divider" }
-        blocks[#blocks + 1] = { type = "text", text = (src and S.Why and S.Why(src)) or "" }
+        if not inst and #where == 0 then
+            blocks[#blocks + 1] = { type = "text", text = "Diesen Gegenstand kennt der Client von Forever, "
+                .. "aber niemand hat gesammelt, woher er kommt. Vielleicht gibt es ihn noch nicht." }
+        else
+            blocks[#blocks + 1] = { type = "text", text = (src and S.Why and S.Why(src)) or "" }
+        end
         return blocks
     end
     local inst = LB.inst and LB.Instance(LB.inst)
@@ -874,6 +1027,7 @@ function LB.InspectorBlocks()
         { type = "header", text = "Beute" },
         { type = "rows", rows = {
             { label = "Bereiche im Bestand", value = tostring(LB.Count()) },
+            { label = "Gegenstände im Verzeichnis", value = II and II.Count() > 0 and tostring(II.Count()) or "—" },
             { label = "Auf deiner Wunschliste", value = tostring(#LB.WishIds()) },
         }},
     }
@@ -905,9 +1059,9 @@ function LB.InspectorBlocks()
     end
     blocks[#blocks + 1] = { type = "header", text = "Woher das stammt" }
     blocks[#blocks + 1] = { type = "card", lines = {
-        "Aus Classic: Bosse, Beute und Dropchancen – Forever",
-        "hat die Beute überarbeitet. Neue Inhalte von Forever:",
-        "von Spielern gesammelt. Namen, Bilder und Werte liefert dein Client.",
+        "Bosse, Beute, Dropchancen: aus Classic.",
+        "Neues aus Forever, Händler und Quests:",
+        "von Spielern gesammelt. Werte: dein Client.",
     }}
     return blocks
 end
@@ -919,7 +1073,7 @@ function LB.Draw()
     f:Show()
     local inst = LB.inst and LB.Instance(LB.inst)
     if inst and inst.cat ~= LB.cat then LB.inst, inst = nil, nil end
-    if not inst and LB.cat ~= "wish" then
+    if not inst and LB.cat ~= "wish" and LB.cat ~= "a" then
         LB.inst = LB.InstancesOf(LB.cat)[1]
         inst = LB.inst and LB.Instance(LB.inst)
     end
@@ -938,6 +1092,19 @@ function LB.Draw()
     local ih = (Plain(f.ItemCard:GetHeight()) or 360) - 90
     f.ListScroll:SetSize(196, math.max(60, lh))
     f.ListBody:SetWidth(186)
+    -- Im Reiter "Alle Gegenstaende" liegt die Filterzeile unter der Suche.
+    local shift = LB.cat == "a" and 32 or 0
+    f.Filters:SetShown(shift > 0)
+    if shift > 0 then LB.PaintFilters(f, iw + 4) end
+    if f.shift ~= shift then
+        f.shift = shift
+        f.Count:ClearAllPoints()
+        f.Count:SetPoint("TOPLEFT", f.ItemCard, "TOPLEFT", 26, -54 - shift)
+        f.Count:SetPoint("TOPRIGHT", f.ItemCard, "TOPRIGHT", -18, -54 - shift)
+        f.ItemScroll:ClearAllPoints()
+        f.ItemScroll:SetPoint("TOPLEFT", f.ItemCard, "TOPLEFT", 20, -74 - shift)
+    end
+    ih = ih - shift
     f.ItemScroll:SetSize(iw, math.max(60, ih))
     f.ItemBody:SetWidth(iw - 10)
 
@@ -950,6 +1117,13 @@ function LB.Draw()
             if f.Search and LB.query ~= "" then LB.query = "" f.Search:SetText("") end
             LB.Draw()
         end)
+    elseif LB.cat == "a" then
+        for _, k in ipairs(II and II.KINDS or {}) do
+            y = ListRow(f.ListBody, y, 186, k.label, nil, LB.FILTER.kind == k.key, function()
+                LB.FILTER.kind, LB.selected = k.key, nil
+                LB.Draw()
+            end, k.indent)
+        end
     else
         for _, n in ipairs(LB.InstancesOf(LB.cat)) do
             local i2 = LB.Instance(n)
@@ -976,7 +1150,7 @@ function LB.Draw()
         if drawn >= LB.MAX_CELLS then break end
         local src = LB.Source(sec.inst and sec.inst.kind or "classic")
         local S = WeintCodex.Sources
-        by = Head(f.ItemBody, by, bw, sec.title, src and S and S.Prefix(src) or nil)
+        by = Head(f.ItemBody, by, bw, sec.title, sec.sub or (sec.inst and src and S and S.Prefix(src)) or nil)
         local col = 0
         for _, it in ipairs(sec.items) do
             if drawn >= LB.MAX_CELLS then break end
@@ -990,7 +1164,8 @@ function LB.Draw()
     end
     f.ItemBody:SetHeight(math.max(1, -by))
     if count == 0 then
-        f.Count:SetText(LB.query ~= "" and "Nichts gefunden – Namen kennt die Suche erst, wenn der Client sie geladen hat"
+        f.Count:SetText(LB.cat == "a" and "Nichts gefunden – vielleicht hilft ein Filter weniger"
+            or LB.query ~= "" and "Nichts gefunden"
             or LB.cat == "wish" and "Noch nichts gewünscht – Rechtsklick oder Stern setzt einen Gegenstand drauf"
             or "Für diesen Bereich ist keine Beute hinterlegt")
     elseif count > drawn then
@@ -1051,6 +1226,10 @@ function LB.Show()
     local keepInst, keepSel = LB.inst, LB.selected
     nav.ActivateIndex(active)
     LB.inst, LB.selected = keepInst, keepSel
+    if LB.pendingQuery then
+        LB.query, LB.pendingQuery = LB.pendingQuery, nil
+        if page and page.Search then page.Search:SetText(LB.query) end
+    end
     LB.Draw()
 end
 
@@ -1060,6 +1239,18 @@ function LB.Open(key, itemID)
     if n then LB.cat, LB.inst = LB.Instance(n).cat, n end
     LB.query, LB.selected = "", itemID
     if page and page.Search then page.Search:SetText("") end
+end
+
+-- Ein Gegenstand, der in keiner Instanz steht: Reiter "Alle Gegenstaende"
+-- mit seinem Namen als Suche.
+function LB.OpenItem(id)
+    local n = LB.SourceOf(id)
+    if n then return LB.Open(LB.Instance(n).key, id) end
+    LB.cat, LB.inst = "a", nil
+    local F = LB.FILTER
+    F.kind, F.quality, F.mine, F.level, F.known = "all", 0, false, false, false
+    LB.pendingQuery = II and II.Name(id) or ""
+    LB.selected = id
 end
 
 local queued = false

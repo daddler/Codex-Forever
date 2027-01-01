@@ -71,6 +71,9 @@ local defaults = {
     -- heraus - danach kann die Taste R im Kampf scheitern, bis zum Neuladen
     -- (s. ui/messenger.lua, OpenGameReply).
     rightGuild  = false,
+    -- 1.1.53.0 (Wunsch: "die Uhrzeit immer sehen, wann was gepostet wurde"):
+    -- hm | hms | game, siehe CH.ApplyStamps.
+    stamps      = "hm",
 }
 local INFO_H = 22
 
@@ -1760,13 +1763,35 @@ end
 
 local function px(v) return string.format("%d px", v) end
 
+-- Uhrzeit vor jeder Nachricht (1.1.53.0). WeintCodex schreibt keine
+-- Nachricht um: das Spiel setzt die Zeit selbst davor, hier wird nur seine
+-- Einstellung gestellt (showTimestamps) und beim Ausschalten zurueckgegeben.
+-- Wer im Spiel schon eine Anzeige gewaehlt hat, behaelt sie bei "hm".
+CH.STAMPS = { hm = { "TIMESTAMP_FORMAT_HHMM_24HR", "%H:%M " }, hms = { "TIMESTAMP_FORMAT_HHMMSS_24HR", "%H:%M:%S " } }
+function CH.ApplyStamps()
+    local PF = WeintCodex.UIProfile
+    if not PF then return nil end
+    local want = CH.STAMPS[K.Get(KEY, "stamps")]
+    if PF.Record("showTimestamps") then PF.Release("showTimestamps") end
+    if not want then return "game" end
+    local now = PF.GetCVar("showTimestamps")
+    if now == nil then return nil end
+    if K.Get(KEY, "stamps") == "hm" and now ~= "none" and now ~= "" then return "own" end
+    local fmt = _G[want[1]]
+    return PF.SetCVar("showTimestamps", type(fmt) == "string" and fmt or want[2], KEY) and "set" or nil
+end
+
 K.Register({
     key = KEY, group = "ui", order = 45,
     title = "Chat",
     description = "Die Chatfenster im Stil von WeintCodex: eigene Schrift, ruhiger Grund, flache Reiter, schlichte Eingabezeile.",
     defaults = defaults,
-    Enable = Enable,
-    OnSetting = function() if K.IsActive(KEY) then ApplyAll() end end,
+    Enable = function() CH.ApplyStamps() return Enable() end,
+    OnSetting = function(key)
+        if not K.IsActive(KEY) then return end
+        if key == "stamps" or key == nil then CH.ApplyStamps() end
+        ApplyAll()
+    end,
     pages = {
         { key = "allgemein", label = "Allgemein", build = function(B)
             B:Section("Fenster")
@@ -1776,7 +1801,12 @@ K.Register({
             B:Row({ type = "dropdown", label = "Schrift im Chat", key = "chatFont", items = {
                         { value = "game", text = "Wie im Spiel – alle Schriftzeichen" },
                         { value = "ui",   text = "Schrift der Oberfläche" } },
-                    description = "Die Schrift der Oberfläche kennt keine kyrillischen und griechischen Buchstaben und keine Zeichen wie Herzen oder Sterne – solche Zeichen fehlen dann im Chat." })
+                    description = "Die Schrift der Oberfläche kennt keine kyrillischen und griechischen Buchstaben und keine Zeichen wie Herzen oder Sterne – solche Zeichen fehlen dann im Chat." },
+                  { type = "dropdown", label = "Uhrzeit vor Nachrichten", key = "stamps", items = {
+                        { value = "hm",   text = "Stunde und Minute" },
+                        { value = "hms",  text = "Mit Sekunden" },
+                        { value = "game", text = "Wie im Spiel eingestellt" } },
+                    description = "Die Zeit setzt das Spiel selbst vor jede neue Nachricht. Hast du in seinen Optionen schon eine Anzeige gewählt, bleibt sie bei „Stunde und Minute“ stehen." })
             B:Row({ type = "dropdown", label = "Knöpfe des Spiels", key = "buttons", reload = true, items = {
                         { value = "tabrow", text = "Klein in der Reiterzeile" },
                         { value = "column", text = "In einer Spalte links" },
@@ -1804,7 +1834,7 @@ K.Register({
                     disabled = function() return not K.Get(KEY, "editBoxSkin") end })
             B:EndAdvanced()
             B:Section("Was es hier nicht gibt")
-            B:Note("Kurze Kanalnamen, anklickbare Links und Zeitstempel im Text bräuchten das Umschreiben jeder Nachricht. Auf dem neuen Client können Nachrichten im Kampf für Addons gesperrt sein, und ein Fehler dabei würde die Nachricht verschlucken. Zeitstempel bietet das Spiel selbst an: Optionen → Soziales.")
+            B:Note("Kurze Kanalnamen und anklickbare Links bräuchten das Umschreiben jeder Nachricht. Auf dem neuen Client können Nachrichten im Kampf für Addons gesperrt sein, und ein Fehler dabei würde die Nachricht verschlucken.")
         end },
         { key = "info", label = "Infozeile", build = function(B)
             local off = function() return not K.Get(KEY, "infoBar") end

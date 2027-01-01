@@ -16023,6 +16023,243 @@ do
     Check(ok, "Knopfbreite geschaetzt, Reiter weichen der Herkunft" .. (ok and "" or (": " .. tostring(err))))
 end
 
+-- 1.1.53.0: Kampfbericht, Todesanalyse, Gegner und Ziele, Fusszeile, Uhrzeit im Chat.
+do
+    local G = _G
+    local DM, DR, K = WeintCodex.UIDamageMeter, WeintCodex.UIDamageReport, WeintCodex.UIKit
+    local sv = { cdm = G.C_DamageMeter, enum = G.Enum, rec = G.C_DeathRecap, timer = G.C_Timer, ic = K.InCombat, time = G.time,
+        fights = WeintCodex.SavedData and WeintCodex.SavedData.dmFights, inst = G.GetInstanceInfo, grp = G.IsInGroup, lock = G.InCombatLockdown }
+    local ok, err = pcall(function()
+        local T = { DamageDone = 0, HealingDone = 2, DamageTaken = 7, EnemyDamageTaken = 10, Interrupts = 5, Dispels = 6, Deaths = 9 }
+        G.Enum = setmetatable({ DamageMeterType = T, DamageMeterSessionType = { Current = 1, Overall = 0 } }, { __index = sv.enum })
+        local combat, secs, sid, now, dmg = false, 60, 5, 1000000, 6000
+        K.InCombat = function() return combat end
+        G.InCombatLockdown = function() return combat end
+        G.time = function() return now end
+        G.C_Timer = { After = function() end }
+        G.GetInstanceInfo = function() return "Probehoehle", "party", 1 end
+        local asked
+        local function Src(mt)
+            if mt == T.DamageDone then
+                return { { name = "Kaelen", sourceGUID = "P2", classFilename = "MAGE", totalAmount = 9000, amountPerSecond = 150 },
+                         { name = "Ich", sourceGUID = "P1", classFilename = "HUNTER", totalAmount = dmg, amountPerSecond = dmg / 60, isLocalPlayer = true } }
+            elseif mt == T.Deaths then
+                return { { name = "Kaelen", sourceGUID = "P2", classFilename = "MAGE", totalAmount = 1, deathRecapID = 77, deathTimeSeconds = 42 },
+                         { name = "Ich", sourceGUID = "P1", classFilename = "HUNTER", totalAmount = 1, deathRecapID = 78, deathTimeSeconds = -1, isLocalPlayer = true } }
+            elseif mt == T.EnemyDamageTaken then
+                return { { name = "Ogerlord", sourceCreatureID = 4711, totalAmount = 15000 } }
+            elseif mt == T.Interrupts then
+                return { { name = "Ich", sourceGUID = "P1", totalAmount = 3, isLocalPlayer = true } }
+            end
+            return {}
+        end
+        local function Spells(_, mt, guid, creature)
+            asked = { mt, guid, creature }
+            if mt == T.EnemyDamageTaken and creature == 4711 then
+                return { combatSpells = { { spellID = 133, totalAmount = 9000, combatSpellDetails = { unitName = "Kaelen", amount = 9000 } },
+                    { spellID = 75, totalAmount = dmg, combatSpellDetails = { unitName = "Ich", amount = dmg } } } }
+            end
+            if guid == "P1" then return { combatSpells = { { spellID = 75, totalAmount = dmg }, { spellID = 1978, totalAmount = 500 } } } end
+            return { combatSpells = {} }
+        end
+        G.C_DamageMeter = {
+            GetCombatSessionFromType = function(_, mt) return { combatSources = Src(mt) } end,
+            GetCombatSessionSourceFromType = Spells,
+            GetSessionDurationSeconds = function() return secs end,
+            GetAvailableCombatSessions = function() return { { sessionID = sid, name = "Ogerlord", durationSeconds = secs } } end,
+        }
+        G.C_DeathRecap = {
+            GetRecapEvents = function(id)
+                if id ~= 77 then return {} end
+                return { { event = "SPELL_DAMAGE", spellId = 133, spellName = "Feuerball", sourceName = "Ogerlord", amount = 1200, currentHP = 900, timestamp = 50.0, avoidable = true },
+                         { event = "SWING_DAMAGE", sourceName = "Ogerlord", amount = 600, currentHP = 1500, timestamp = 48.5 } }
+            end,
+            GetRecapMaxHealth = function() return 3000 end,
+        }
+        -- Die letzten Treffer: Abstand zum Tod, Leben beim Treffer.
+        local r = DR.Recap(77)
+        assert(r and #r.hits == 2 and r.sum == 1800 and r.hits[1].before == 0 and r.hits[2].before == 1.5, "Treffer")
+        assert(math.abs(r.hits[1].hp - 0.3) < 0.001 and r.hits[1].avoid and r.hits[2].name ~= "?", "Leben/vermeidbar")
+        assert(DR.CauseText(r) == "Feuerball (Ogerlord), 1,2K", "Ursache: " .. tostring(DR.CauseText(r)))
+        assert(DR.Recap(78) == nil and DR.Recap(0) == nil and DR.Recap(nil) == nil, "leerer Bericht gilt als Bericht")
+        -- Tode: Zeit in der Zeile, Klick zeigt den Tod; -1 ist keine Zeit.
+        local w = DM.Window(1)
+        K.Set("damagemeter", "w1mode", "Deaths")
+        K.Set("damagemeter", "w1session", "Current")
+        w._sessionID = nil
+        DM.Refresh()
+        assert(DM.AmountText(1, 1) == "nach 0:42" and DM.AmountText(1, 2) == "", "Todeszeit: " .. tostring(DM.AmountText(1, 1)) .. "/" .. tostring(DM.AmountText(1, 2)))
+        DM.OpenBreakdown(w, w.rows[1]._src)
+        local bd = DM.Breakdown()
+        assert(bd.view == "death" and bd.rows[1]:IsShown() and bd.rows[1].name:GetText():find("Feuerball (Ogerlord)", 1, true)
+            and select(2, DM.DrawDeath(bd.death)):find("Davon vermeidbar: 1", 1, true), "Todesanalyse: " .. tostring(bd.rows[1].name:GetText()))
+        assert(bd.rows[1].amount:GetText():find("bei 30%%"), "Leben fehlt: " .. tostring(bd.rows[1].amount:GetText()))
+        DM.OpenBreakdown(w, w.rows[2]._src)
+        assert(bd.frame:IsShown() and not bd.rows[1]:IsShown() and bd.note:GetText():find(DR.NO_RECAP, 1, true), "fehlende Treffer verschwiegen")
+        bd.frame:Hide()
+        local rep = DM.ReportLines(w)
+        assert(rep and rep[2]:find("nach 0:42, Feuerball", 1, true), "Meldung der Tode: " .. tostring(rep and rep[2]))
+        -- Schaden an Gegnern: Kreaturnummer geht mit, Spieler steht am Zauber.
+        K.Set("damagemeter", "w1mode", "EnemyDamageTaken")
+        bd.view = "spells"
+        DM.Refresh()
+        DM.OpenBreakdown(w, w.rows[1]._src)
+        assert(asked[3] == 4711 and bd.rows[1]:IsShown() and bd.rows[1].name:GetText():find("(Kaelen)", 1, true),
+            "Gegner ohne Aufschluesselung: " .. tostring(bd.rows[1].name:GetText()))
+        bd.view = "targets"
+        DM.RefreshBreakdown()
+        assert(bd.rows[1].name:GetText() == "Kaelen" and bd.rows[2].name:GetText() == "Ich", "wer den Gegner traf")
+        bd.frame:Hide()
+        -- Ziele eines Spielers.
+        local list, sum = DR.Targets("Current", Src(T.DamageDone)[2], false)
+        assert(#list == 1 and list[1].name == "Ogerlord" and list[1].amount == 6000 and sum == 6000, "Ziele")
+        -- Fusszeile: Gruppe pro Sekunde, eigener Platz, Tode.
+        K.Set("damagemeter", "w1mode", "DamageDone")
+        bd.view = "spells"
+        DM.Refresh()
+        assert(w.foot:IsShown() and w.foot.text:GetText() == "Gruppe 250/s  ·  du 2. von 2  ·  2 Tode", "Fusszeile: " .. tostring(w.foot.text:GetText()))
+        local h = w.frame:GetHeight()
+        K.Set("damagemeter", "summary", false)
+        assert(not w.foot:IsShown() and w.frame:GetHeight() == h - DM.FOOT, "Fusszeile laesst sich nicht abschalten")
+        K.Set("damagemeter", "summary", nil)
+        -- Automatischer Zeitraum und wann die Fenster da sind.
+        K.Set("damagemeter", "w1session", "Auto")
+        assert(w:Session() == "Overall" and w:SessionChoice() == "Auto", "Auto ausserhalb")
+        combat = true
+        assert(w:Session() == "Current", "Auto im Kampf")
+        combat = false
+        K.Set("damagemeter", "w1session", nil)
+        G.IsInGroup = function() return false end
+        K.Set("damagemeter", "showWhen", "group")
+        assert(not w.frame:IsShown(), "ohne Gruppe noch da")
+        G.IsInGroup = function() return true end
+        DM.ApplyShown()
+        assert(w.frame:IsShown(), "in der Gruppe weg")
+        K.Set("damagemeter", "showWhen", nil)
+
+        -- Kampfbericht: nur nach dem Kampf, Boss bleibt gespeichert.
+        WeintCodex.SavedData.dmFights = nil
+        DR.mem, DR.pending = {}, nil
+        combat = true
+        assert(DR.Capture() == nil and #DR.List() == 0, "im Kampf gelesen")
+        combat = false
+        DR.BossEnd("Ogerlord", "c:test/Ogerlord", "wipe", 61)
+        local a = DR.Capture()
+        assert(a and a.n == "Ogerlord" and a.res == "wipe" and a.secs == 61 and #a.p == 2 and #a.d == 2, "Bericht")
+        assert(a.p[2].me and a.p[2].int == 3 and a.p[1].int == nil and a.p[1].dead == 1, "fehlende Unterbrechung als 0")
+        assert(a.d[1].n == "Kaelen" and a.d[1].t == 42 and #a.d[1].h == 2 and a.d[2].t == nil and a.d[2].h == nil, "Tode im Bericht")
+        assert(#DR.Store(false) == 1, "Boss nicht gespeichert")
+        -- Derselbe Kampf noch einmal gelesen: ersetzt, nicht doppelt.
+        now = now + 5
+        local a2 = DR.Capture()
+        assert(#DR.List() == 1 and #DR.Store(false) == 1 and a2.res == "wipe", "derselbe Kampf doppelt")
+        -- Zweiter Versuch: besser, und der Vergleich steht da.
+        now, sid, dmg = now + 300, 6, 7200
+        DR.BossEnd("Ogerlord", "c:test/Ogerlord", "kill", 60)
+        local b = DR.Capture()
+        assert(DR.Previous(b) == a2 and #DR.Attempts(b) == 2 and b.res == "kill", "Versuche")
+        -- Trash: in der Sitzung da, aber nicht gespeichert.
+        now, sid = now + 300, 7
+        DR.Capture()
+        assert(#DR.List() == 3 and #DR.Store(false) == 2 and DR.List()[1].res == nil and not DR.List()[1].boss, "Trash gespeichert oder Bossname uebernommen")
+        -- Zu kurz oder geheim: kein Bericht.
+        secs = 4
+        assert(select(2, DR.Read("Current")) == "kurz", "kurzer Kampf")
+        secs = 60
+        local oP = K.Plain
+        K.Plain = function(v) if v == dmg then return nil end return oP(v) end
+        assert(select(2, DR.Read("Current")) == "geheim", "geheime Zahl gelesen")
+        K.Plain = oP
+        -- Das Fenster: alle vier Ansichten zeichnen, nichts laeuft unten hinaus.
+        DR.Open(b)
+        local f = DR.frame
+        for _, t in ipairs(DR.TABS) do
+            DR.view, DR.off = t.key, 0
+            DR.Draw()
+            assert(f.right.rows[1]:IsShown(), "Ansicht leer: " .. t.key)
+        end
+        DR.view = "spells"
+        DR.Draw()
+        assert(f.right.rows[1].cells[6]:GetText() == "+22 %", "Vergleich: " .. tostring(f.right.rows[1].cells[6]:GetText()))
+        DR.view = "tries"
+        DR.Draw()
+        assert(f.right.rows[1].name:GetText():find("Sieg", 1, true) and f.right.rows[2].name:GetText():find("Wipe", 1, true), "Versuche ohne Ausgang")
+        assert(44 + 134 + 12 * DR.ROW + 30 <= DR.H, "Zeilen laufen aus dem Fenster")
+        local lines = DR.Lines(b)
+        assert(lines[1]:find("Ogerlord, Sieg, 1:00", 1, true) and lines[#lines]:find("Tode: Kaelen 0:42", 1, true), "Chatzeilen: " .. lines[1])
+        assert(DR.Remove(b) and #DR.List() == 2 and #DR.Store(false) == 1, "loeschen")
+        f:Hide()
+        -- Aus: nichts gespeichert.
+        K.Set("damagemeter", "keepFights", "off")
+        now, sid = now + 300, 8
+        DR.BossEnd("Ogerlord", "c:test/Ogerlord", "kill", 60)
+        DR.Capture()
+        assert(#DR.Store(false) == 1 and #DR.List() == 3, "trotz Aus gespeichert")
+        K.Set("damagemeter", "keepFights", nil)
+    end)
+    G.C_DamageMeter, G.Enum, G.C_DeathRecap, G.C_Timer, K.InCombat, G.time = sv.cdm, sv.enum, sv.rec, sv.timer, sv.ic, sv.time
+    G.GetInstanceInfo, G.IsInGroup, G.InCombatLockdown = sv.inst, sv.grp, sv.lock
+    WeintCodex.SavedData.dmFights = sv.fights
+    DR.mem, DR.pending, DR.sel = {}, nil, nil
+    K.Set("damagemeter", "w1mode", nil)
+    K.Set("damagemeter", "w1session", nil)
+    DM.Refresh()
+    Check(ok, "Schadensanzeige 1.1.53.0: Todesanalyse, Gegner/Ziele, Fusszeile, Auto-Zeitraum, Kampfbericht" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.53.0: alle Gegenstaende durchsuchen, nicht nur die der eigenen Klasse.
+do
+    local II, LB = WeintCodex.ItemIndex, WeintCodex.LootBook
+    local ok, err = pcall(function()
+        assert(II.Available() and II.Count() > 20000, "Bestand fehlt")
+        local function Has(o, id)
+            o.max = o.max or 200
+            for _, e in ipairs((II.Search(o))) do if e[1] == id then return true end end
+            return false
+        end
+        -- Donnerzorn (19019) fuer jede Klasse auffindbar, auch ohne Umlaut/Gross.
+        local name = II.Name(19019)
+        assert(type(name) == "string" and Has({ q = WeintCodex.Search.Fold(name) }, 19019) and Has({ q = WeintCodex.Search.Fold("WINDSUCHERS") }, 19019), "Name nicht gefunden")
+        -- Der Filter "fuer mich tragbar" grenzt ein, von selbst filtert nichts.
+        local _, all = II.Search({ kind = "head" })
+        local _, mage = II.Search({ kind = "head", class = 8 })
+        assert(all > mage and mage > 0, "Klassenfilter: " .. tostring(all) .. "/" .. tostring(mage))
+        -- Unbekannt bleibt unbekannt: keine Quelle ist nil/leer, nie erfunden.
+        assert(II.Get(999999999) == nil and II.Name(999999999) == nil, "unbekannter Gegenstand")
+        local found = false
+        for _, sec in ipairs(LB.Sections("a", nil, "windsucher")) do
+            for _, it in ipairs(sec.items or {}) do if it.id == 19019 then found = true end end
+        end
+        assert(found, "Rubrik zeigt Donnerzorn nicht")
+    end)
+    Check(ok, "Beute: alle Gegenstaende durchsuchen, Klassenfilter nur auf Wunsch" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.1.53.0: Uhrzeit vor Chatnachrichten ueber die Einstellung des Spiels.
+do
+    local G = _G
+    local CH, K, PF = WeintCodex.UIChat, WeintCodex.UIKit, WeintCodex.UIProfile
+    local svc = G.C_CVar
+    local ok, err = pcall(function()
+        local cv = { showTimestamps = "none" }
+        G.C_CVar = { GetCVar = function(n) return cv[n] end, SetCVar = function(n, v) cv[n] = v return true end }
+        PF.ForgetCVar("showTimestamps")
+        assert(CH.ApplyStamps() == "set" and cv.showTimestamps == "%H:%M ", "nicht gestellt: " .. tostring(cv.showTimestamps))
+        K.Set("chat", "stamps", "hms")
+        CH.ApplyStamps()
+        assert(cv.showTimestamps == "%H:%M:%S ", "Sekunden")
+        K.Set("chat", "stamps", "game")
+        CH.ApplyStamps()
+        assert(cv.showTimestamps == "none" and not PF.Record("showTimestamps"), "Wert von vorher nicht zurueck")
+        K.Set("chat", "stamps", nil)
+        cv.showTimestamps = "%I:%M "
+        assert(CH.ApplyStamps() == "own" and cv.showTimestamps == "%I:%M ", "eigene Wahl im Spiel ueberschrieben")
+    end)
+    PF.ForgetCVar("showTimestamps")
+    G.C_CVar = svc
+    Check(ok, "Chat: Uhrzeit vor Nachrichten, eigene Wahl im Spiel bleibt" .. (ok and "" or (": " .. tostring(err))))
+end
+
 -- 1.1.0.3: Leeren erst beim zweiten Klick, Bestwert je Gegner, Leeren bei neuer Instanz.
 do
     local DM = WeintCodex.UIDamageMeter
@@ -29024,7 +29261,7 @@ do
         assert(LB.lastDraw.cells <= LB.MAX_CELLS, "Raster nicht gedeckelt")
         -- Suche: Boss, Instanz, geladener Gegenstand.
         local secs = LB.Sections("d", nil, "cleef")
-        assert(#secs == 1 and secs[1].boss == vc, "Suche nach Boss")
+        assert(secs[1].boss == vc and (#secs == 1 or (#secs == 2 and secs[2].title == "Weitere Gegenstände")), "Suche nach Boss")
         assert(#LB.Sections("d", nil, "todesminen") >= 5, "Suche nach Instanz")
         secs = LB.Sections("d", nil, "bruderschaft")
         assert(#secs >= 1, "Suche nach geladenem Gegenstand")
@@ -31542,9 +31779,9 @@ do
         step(44)
         t = BM.timers["nxZ1311134"]
         assert(t and math.abs(t.ends - 71.1) < 0.01, "dritter Einsatz: " .. tostring(t and t.ends))
-        -- Summon Tears (30 s, dann alle 40 s) laeuft ebenso weiter.
+        -- Summon Tears (30 s, dann fruehestens alle 39,3 s) laeuft ebenso weiter.
         t = BM.timers["nxZ1293400"]
-        assert(t and math.abs(t.ends - 70) < 0.01, "Summon Tears weiter: " .. tostring(t and t.ends))
+        assert(t and math.abs(t.ends - 69.3) < 0.01, "Summon Tears weiter: " .. tostring(t and t.ends))
         -- Verpasstes Fenster (lange nichts gezeichnet): gleich weiter, nie haengen.
         local a = BTM.state["Z1311134"]
         now = 200
@@ -41823,22 +42060,23 @@ do
         standing[21] = 0
         assert(QH.Offer(990001, Q("21::-6000;576:3000:"), me) == nil, "zweite Fraktion verfehlt")
         -- Baumrindenfurbolgs: Start feindselig, nach Brerufas Quest geht es hinein.
-        assert(type(d.q[93828]) == "string" and QH.Parse(d.q[93828])[24] == "2747:-3000:", "Hoehlenkraeuter ohne Ruf")
+        assert(type(d.q[93828]) == "string" and QH.Parse(d.q[93828])[24] == "2747:0:", "Hoehlenkraeuter ohne Ruf")
         assert(QH.Parse(d.q[93952])[24] == "", "Brerufas erste Quest darf nicht gesperrt sein")
         standing[2747] = -3400
         assert(QH.Offer(93828, QH.Quest(93828), me) == nil, "feindselig, trotzdem angeboten")
         assert(QH.Offer(93952, QH.Quest(93952), me) == "avail", "erste Quest fehlt")
         QH.RepChanged()
-        standing[2747] = -3000
+        standing[2747] = 0
         local changed, crossed = QH.RepChanged()
         assert(changed and crossed, "Schwelle nicht bemerkt")
-        assert(QH.Offer(93828, QH.Quest(93828), me) == "avail", "unfreundlich, nicht angeboten")
-        standing[2747] = -2990
+        assert(QH.Offer(93828, QH.Quest(93828), me) == "avail", "neutral, nicht angeboten")
+        standing[2747] = 10
         assert(not QH.RepChanged(), "jeder Rufpunkt rechnet neu")
         -- Aus dem Questtext: Symbole der Macht (Zul'Gurub).
         assert(QH.Parse(d.q[8054])[24] == "270:9000:", "Ruf aus dem Questtext")
-        -- "Erhoeht euren Ruf auf ..." ist das Ziel, keine Bedingung.
-        assert(QH.Parse(d.q[96666])[24] == "2747:-3000:", "Questziel als Bedingung gelesen")
+        -- "Erhoeht euren Ruf auf ..." ist das Ziel, keine Bedingung: hier gilt
+        -- der Wert der Quelle (seit 1.1.53.0 Neutral, vorher vom Geber abgeleitet).
+        assert(QH.Parse(d.q[96666])[24] == "2747:0:", "Questziel als Bedingung gelesen")
     end)
     G.C_Reputation, G.C_QuestLog, QH.NotOffered = sv.rep, sv.log, sv.off
     QH.ReadLog()

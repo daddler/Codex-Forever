@@ -9,6 +9,21 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
+## [1.1.53.0] – 2027-01-01
+### Hinzugefügt
+- Kampfbericht (`ui/damagereport.lua`): nach dem Kampf einmal gelesen und klein abgelegt (`SavedData.dmFights`, je Charakter, ab Werk nur Bosskämpfe, höchstens 30) – Überblick, Tode mit den letzten Treffern, eigene Zauber gegen den Versuch davor, alle Versuche am selben Gegner; Melden in den Chat auf Klick, `/wcui kampfbericht`
+- Todesanalyse aus `deathRecapID` und `C_DeathRecap`; ohne Treffer steht das da. Im Spiel noch nicht gemessen, `/wcui messung` nennt es
+- Schadensanzeige: Fußzeile (Gruppe, eigener Platz, Tode), „Auf einen Blick“ im Tooltip, Ansicht „Ziele“, automatischer Zeitraum, „Fenster zeigen“, Symbol der Skillung (ab Werk aus)
+- Chat: Uhrzeit vor Nachrichten über die Spieleinstellung `showTimestamps` (`CH.ApplyStamps`); eine eigene Wahl im Spiel bleibt
+- Beute: Rubrik „Alle Gegenstände“ (`modules/itemindex.lua`, `data/itemindex.lua`, erzeugt von `.github/scripts/import_itemindex.py`), auch in der globalen Suche
+
+### Behoben
+- „Schaden an Gegnern“ ließ sich nicht aufschlüsseln: `sourceCreatureID` wurde nicht übergeben
+- Zauber-Tooltip: `combatSpellDetails` ist ein einzelner Eintrag, kein Feld – „Ziele“ erschien nie
+
+### Geändert
+- Daten nachgezogen (Update_01_01): Beute, Quests (Ruf ab Neutral bei den Baumrindenfurbolgs), Rezeptquellen, Abzeichen; Raidzeiten aus BigWigs_Forever 12.1.21 (nur Zahlen)
+
 ## [1.1.52.0] – 2026-12-31
 ### Behoben
 - Quests automatisch (`ui/everyday.lua`): mit Gesprächen im Codex-Stil kam es aus einem Gespräch heraus nie zur Annahme – das Ereignis erreicht `EV` vor `DL`, und `TryAccept` fragte schon beim ersten Versuch nach der Seite

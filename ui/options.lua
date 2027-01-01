@@ -2591,6 +2591,11 @@ local function SlashUI(msg)
         else for _, line in ipairs(lines) do print(line) end end
         return
     end
+    if msg == "kampfbericht" or msg == "bericht kampf" then
+        local DR = WeintCodex.UIDamageReport
+        if DR then DR.Open() end
+        return
+    end
     if msg == "messung" then
         local DMx = WeintCodex.UIDamageMeter
         for _, line in ipairs(DMx and DMx.FieldReport and DMx.FieldReport() or { "Schadensanzeige nicht geladen." }) do

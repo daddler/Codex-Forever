@@ -474,6 +474,25 @@ local function SettingsIndex()
     return list
 end
 
+-- 1.1.53.0: das Verzeichnis aller Gegenstaende (modules/itemindex.lua) -
+-- auch was nie in der eigenen Tasche lag. Was oben schon als Beute steht
+-- (Name vom Client geladen, in einer Instanz gefuehrt), nicht doppelt.
+local function ItemHits(query)
+    local II, LB = WeintCodex.ItemIndex, WeintCodex.LootBook
+    local q = Fold(query or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    if not (II and LB and II.Available()) or #q < 3 then return {} end
+    local out = {}
+    for _, h in ipairs((II.Search({ q = q, max = 12 }))) do
+        local id = h[1]
+        if not (LB.names[id] and LB.SourceOf(id)) then
+            local name = II.Name(id)
+            out[#out + 1] = { category = "loot", label = name .. "  · " .. (LB.Where(id, II.Get(id)) or "Gegenstand"),
+                onClick = function() LB.OpenItem(id) GoTo("beute") end }
+        end
+    end
+    return out
+end
+
 local function Filter(query, fuzzy)
     local ST = WeintCodex.SearchText
     local q = ST and ST.Parse(query)
@@ -495,6 +514,7 @@ local function Filter(query, fuzzy)
     Scan(StaticIndex())
     Scan(SettingsIndex())
     Scan(BuildDynamic())
+    Scan(ItemHits(query))
     -- Kaum etwas gefunden: noch einmal mit Tippfehlern.
     if #scored < 3 and not fuzzy then
         local again = Filter(query, true)

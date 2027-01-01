@@ -1187,6 +1187,9 @@ function BM.Finish(result)
     if not f then return nil end
     local secs = Now() - f.start
     BM.ShareAfter(f)
+    -- 1.1.53.0: der Kampfbericht der Schadensanzeige braucht Name und Ausgang.
+    local DR = WeintCodex.UIDamageReport
+    if DR and K.IsActive("damagemeter") then DR.BossEnd(f.name, BM.FightKey(f), (result == "kill" or result == "wipe") and result or nil, secs) end
     -- 1.10.13.0 (wie DBM): Siege und Wipes je Charakter und Boss.
     local tally = (result == "kill" or result == "wipe") and BM.Tally(f, result) or nil
     if not Opt("bossFight") then return result end

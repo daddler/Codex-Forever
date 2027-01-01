@@ -127,6 +127,7 @@ P["bags/kategorien"] = { title = "Taschen · Kategorien",
     text = "Gegenstände nach Art gruppiert (Ausrüstung, Material, Quest …), Spezialtaschen als eigener Block.",
     words = "sortieren ordnen kategorie munition köcher" }
 P["damagemeter/allgemein"] = { title = "Schadensanzeige · Allgemein", text = "Schaden, Heilung und Bedrohung der Gruppe.", words = "dps meter damage heilung" }
+P["damagemeter/bericht"] = { title = "Schadensanzeige · Kampfbericht", text = "Was von einem Kampf bleibt: Überblick, Tode mit den letzten Treffern, deine Zauber und alle Versuche am selben Boss. Öffnen mit Klick auf die Zeile unten an der Schadensanzeige oder /wcui kampfbericht.", words = "kampfbericht tod gestorben todesanalyse versuche wipe vergleich recap" }
 P["damagemeter/fenster"] = { title = "Schadensanzeige · Je Fenster", text = "Mehrere Fenster mit eigener Messart.", words = "fenster" }
 P["reminders/regeln"] = { title = "Erinnerungen · Regeln",
     text = "Was fehlen darf, bevor WeintCodex erinnert: Buffs, Essen, Waffe, Begleiter, Munition, Talentpunkte. Jede Regel einzeln an und aus.",

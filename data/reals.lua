@@ -2,8 +2,8 @@
 -- WeintCodex :: Undermine Reals (1.1.27.0)
 --------------------------------------------------
 -- ERZEUGT von .github/scripts/import_reals.py - nicht von Hand aendern.
--- HERKUNFT (nur fuer Betreuer): Bossliste aus Naowh Forever 3.3.0
--- (UndermineReal/Data/Bosses.lua), Preise aus Naowh Forever und OneForAll 6.23.0
+-- HERKUNFT (nur fuer Betreuer): Bossliste aus Naowh Forever 3.6.0
+-- (UndermineReal/Data/Bosses.lua), Preise aus Naowh Forever und OneForAll 6.24.0
 -- (Data/RealRewards.lua, GPL-3.0, nur Daten) - nur, wo sie sich nicht
 -- widersprechen. Art `community`. Wer wirklich einen wirft, ist umstritten
 -- (Anleitungen nennen ab Bossstufe 52 oder 55) - im Spiel Gesehenes geht vor
@@ -21,8 +21,15 @@ WeintCodex.RealsData = {
     -- Pix Xizzix <Undermine Trader>, Beutebucht (Quest 83934 in data/questdb.lua).
     VENDOR = 227853,
     BOSSES = {
+        { "sunken_temple", "atalalarion", 3582, 8580 },
+        { "sunken_temple", "dreamscythe", 3588, 5721 },
+        { "sunken_temple", "jammalan", 3589, 5710 },
+        { "sunken_temple", "morphaz", 3586, 5719 },
+        { "sunken_temple", "eranikus", 3584, 5709 },
+        { "sunken_temple", "avatar_of_hakkar", 3583, 8443 },
         { "blackrock_depths", "fineous_darkvire", 234, 9056 },
         { "blackrock_depths", "lord_incendius", 232, 9017 },
+        { "blackrock_depths", "baelgar", 235, 9016 },
         { "blackrock_depths", "hurley_blackbreath", 238, 9537 },
         { "blackrock_depths", "phalanx", 239, 9502 },
         { "blackrock_depths", "general_angerforge", 236, 9033 },
@@ -53,6 +60,18 @@ WeintCodex.RealsData = {
         { "dire_maul", "illyanna_ravenoak", 347, 11488 },
         { "dire_maul", "immolthar", 349, 11496 },
         { "dire_maul", "prince_tortheldrin", 361, 11486 },
+        { "blackmaw_hold", "withermaw", 3315, 247195 },
+        { "blackmaw_hold", "impaan_the_imprisoner", 3316, 247206 },
+        { "blackmaw_hold", "elder_shaman_bloodmane", 3327, 247209 },
+        { "blackmaw_hold", "bonesnout_the_unbroken", 3322, 247198 },
+        { "blackmaw_hold", "varrox_bleakhoof", 3334, 247234 },
+        { "blackmaw_hold", "blackmaw_behemoth", 3323, 247207 },
+        { "blackmaw_hold", "unbound_spirit", 3336, 247231 },
+        { "shapers_terrace", "titanosaur", 3498, 253201 },
+        { "shapers_terrace", "venomridge", 3501, 261813 },
+        { "shapers_terrace", "thunderhoof", 3500, 261812 },
+        { "shapers_terrace", "direhorn_matriarch", 3507, 262127 },
+        { "shapers_terrace", "nanaya", 3502, 261809 },
         { "scholomance", "marduk_blackpool", 2809, 10433 },
         { "scholomance", "vectus", 2813, 10432 },
         { "scholomance", "theolen_krastinov", 2802, 11261 },
@@ -71,6 +90,9 @@ WeintCodex.RealsData = {
         { "stratholme", "timmy_the_cruel", 474, 10808 },
         { "stratholme", "cannon_master_willey", 475, 10997 },
         { "stratholme", "archivist_galford", 477, 10811 },
+        { "stratholme", "balnazzar", 478, 10812 },
+        { "stratholme", "malor_the_zealous", 476, 11032 },
+        { "stratholme", "fras_siabi", 2797, 11058 },
         { "stratholme", "magistrate_barthilas", 482, 10435 },
         { "stratholme", "nerubenkan", 480, 10437 },
         { "stratholme", "maleki_the_pallid", 481, 10438 },

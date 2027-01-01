@@ -42,6 +42,9 @@
 -- der Dornen (Wutanfall, entfernbar) und Mehrfachschuss von Stillwind (im
 -- Wechsel 20,6 und 71 s). Del'lynars Advance stand unter zwei Nummern und damit
 -- als zwei Leisten da: `same` nennt die zweite, sie faellt aus der Messung.
+-- Seit 1.1.53.0 (Update_01_01) BigWigs_Forever 12.1.21: Fenster statt fester
+-- Zeiten bei Summon Totem (erstes ab 8,1 s), Passion Nova (je Wirkender) und
+-- Marks of the Legion, Summon Tears ab 39,3 s. DBM r848: keine Zahl geaendert.
 -- Art `community` ("von Spielern gesammelt").
 --
 -- NICHT uebernommen:
@@ -85,7 +88,7 @@ WeintCodex.BossTimersLive = {
     ["barrow_deeps/well_of_sorrow"] = {
         { 1311134, 10.5, 10.5, 30.3, 30.3, 100, sync = false },          -- Power Overwhelming
         { 1293569, 21.8, 25.2, 23, 31.7, 100, sync = false },             -- Merciless Flood
-        { 1293400, 30, 30, 40, 40, 100, sync = false },                  -- Summon Tears
+        { 1293400, 30, 30, 39.3, 40, 100, sync = false },                  -- Summon Tears
     },
     -- Khalith (1.1.16.0, Update_14_12; 1.1.17.0, Update_15_12): Dreadful
     -- Pierce und Ruinous Blight wirkt nicht Khalith, sondern Broodweaver Arrax
@@ -125,7 +128,7 @@ WeintCodex.BossTimersLive = {
     -- BigWigs_Forever 12.1.16 nennt 13,0 s und 42,4 s - die untere Grenze
     -- folgt dem.
     ["barrow_deeps/elder_tangleclaw"] = {
-        { 1298801, 13, 15.6, 42.4, 52.3, 100, sync = false },             -- Summon Totem
+        { 1298801, 8.1, 15.6, 42.4, 52.3, 100, sync = false },             -- Summon Totem
     },
     -- Ravus and Darlissa (1.1.18.0, Update_16_12): BigWigs_Forever 12.1.12
     -- (nur Zahlen). Out With a Bang und Primal Attraction laufen dort auf
@@ -140,7 +143,7 @@ WeintCodex.BossTimersLive = {
     ["barrow_deeps/ravus_and_darlissa"] = {
         { 1292397, 15.65, 15.8, 30.33, 30.41, 100, sync = false },       -- Out With a Bang
         { 1292375, 24.8, 25.5, 39.5, 41.2, 100, sync = false },          -- Primal Attraction
-        { 1293180, 15.4, 15.4, 17, 17, 100, sync = false },              -- Passion Nova
+        { 1293180, 15.4, 22.4, 17, 25, 100, sync = false },              -- Passion Nova
     },
     -- Umbrinoth (1.1.18.0, optionaler Boss): BigWigs_Forever 12.1.12 (nur
     -- Zahlen). Marks of the Legion 15,6 s, dann alle 40,1 s; Infernal Slash
@@ -153,7 +156,7 @@ WeintCodex.BossTimersLive = {
     -- Wirken ohne Ziel, nicht einer Uhr: nur in der Faehigkeitenliste.
     ["barrow_deeps/umbrinoth"] = {
         { 1295903, 10, 10, 16.9, 16.9, 100, sync = false },              -- Infernal Slash
-        { 1296016, 15.6, 15.6, 40.12, 40.12, 100, sync = false },        -- Marks of the Legion
+        { 1296016, 15.6, 17.6, 40.12, 40.12, 100, sync = false },        -- Marks of the Legion
         { 1295719, 30, 30.1, 30.7, 30.7, 100, sync = false },            -- Rain of Chaos
         { 26662, 510, 514, 0, 0, 100, sync = false },                    -- Berserker
     },

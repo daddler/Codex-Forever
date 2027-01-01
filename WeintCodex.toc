@@ -3,7 +3,7 @@
 ## Notes: Raid Guide & Intelligence System — Forever Edition
 ## Author: Fabian
 ## IconTexture: Interface\AddOns\WeintCodex\media\ui\logo_64
-## Version: 1.1.52.0
+## Version: 1.1.53.0
 ## SavedVariables: WeintCodex_SavedData, WeintCompanionDB, WeintCompanionInboxDB, WeintCodex_WhispersAccount
 ## SavedVariablesPerCharacter: WeintCodex_Whispers, WeintCodex_Backup
 
@@ -147,6 +147,8 @@ data/beasts_ofa.lua
 # Beute je Boss, Ruf, PvP, Sets (erzeugt); gelesen von modules/lootbook.lua.
 data/loot.lua
 data/loot_ofa.lua
+# Alle Gegenstaende mit Fundort (erzeugt); gelesen von modules/itemindex.lua.
+data/itemindex.lua
 # NPC-Nummer und deutscher Name je Boss des Kompendiums (erzeugt, 1.10.10.0)
 data/boss_npcs.lua
 # Bosse der neuen Forever-Dungeons (1.0.5.43); gelesen von ui/nameplates.lua.
@@ -320,6 +322,8 @@ modules/raidpages.lua
 modules/questmap.lua
 modules/dungeonpages.lua
 # Beute: Eintrag unter Dungeons in der Gruppe Leveln (liest data/loot.lua).
+# Verzeichnis aller Gegenstaende fuer Beute und Suche.
+modules/itemindex.lua
 modules/lootbook.lua
 modules/signup.lua
 modules/calendar.lua
@@ -420,6 +424,7 @@ ui/chat.lua
 ui/bags.lua
 ui/bankcats.lua
 ui/damagemeter.lua
+ui/damagereport.lua
 ui/reminders.lua
 ui/bufftimes.lua
 ui/reminderpick.lua
