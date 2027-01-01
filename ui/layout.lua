@@ -133,6 +133,7 @@ K.LAYOUT = {
     flighttimer     = { point = "TOP",         relPoint = "TOP", x = 0, y = -230 },
     -- Wuerfe in der Gruppe (ui/rollwatch.lua, 1.6.0.0): rechts ueber den
     -- Wuerfelfenstern des Spiels.
+    splits          = { point = "RIGHT",       relPoint = "RIGHT", x = -20, y = 200 },   -- Zwischenzeiten (ui/splits.lua)
     rollwatch       = { point = "RIGHT",       relPoint = "RIGHT", x = -260, y = 120 },
     -- Bosskaempfe (ui/bossmod.lua, 1.10.0.0): Leisten links der Mitte wie
     -- bei Bossmods ueblich, die Warnung ueber dem Hinweis "im Kampf".

@@ -249,7 +249,7 @@ WeintCodex.GameColors = {
     diffEven       = {1.000, 1.000, 0.000, 1.0},
     diffEasy       = {0.250, 0.750, 0.250, 1.0},
     diffTrivial    = {0.500, 0.500, 0.500, 1.0},
-    -- 1.1.53.0: so viel Leben nehmen die eigenen DoTs noch (ui/timetodie.lua).
+    -- 1.2.0.0: so viel Leben nehmen die eigenen DoTs noch (ui/timetodie.lua).
     dotRest       = {1.000, 1.000, 1.000, 0.38},
     dotRestEdge   = {1.000, 1.000, 1.000, 0.95},
     enemyInCombat = {0.800, 0.180, 0.180, 1.0},

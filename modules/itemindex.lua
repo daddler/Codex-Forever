@@ -1,7 +1,7 @@
 --------------------------------------------------
 -- WeintCodex :: Verzeichnis aller Gegenstaende
 --------------------------------------------------
--- Wunsch (1.1.53.0): "alle Items durchsuchen und nicht nur die Items der
+-- Wunsch (1.2.0.0): "alle Items durchsuchen und nicht nur die Items der
 -- Klasse, mit der man online ist". Bis dahin kannte die Suche der Beute
 -- nur Namen, die der Client in dieser Sitzung schon geladen hatte - also
 -- praktisch das eigene Gepaeck.

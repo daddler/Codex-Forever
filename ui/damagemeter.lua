@@ -59,7 +59,7 @@ local defaults = {
     reportLines  = 5,      -- so viele Plaetze werden gemeldet
     autoReset    = false,  -- 1.1.0.3: beim Betreten einer neuen Instanz leeren
     bestCompare  = true,   -- 1.1.0.3: eigener Wert gegen letzten Kampf und Bestwert
-    -- 1.1.53.0 (Wunsch: "ein Upgrade fuer den Damagemeter")
+    -- 1.2.0.0 (Wunsch: "ein Upgrade fuer den Damagemeter")
     summary      = true,   -- Fusszeile unter Fenster 1: Gruppe, dein Platz, Tode
     glance       = true,   -- Tooltip: die anderen Messarten derselben Person
     specIcons    = false,  -- Symbol der Skillung statt der Klasse
@@ -287,7 +287,7 @@ function Win:Mode() return ModeInfo(Opt("w" .. self.index .. "mode")) end
 -- Zeitraum: "Current", "Overall" oder die Nummer eines frueheren Kampfes
 -- (C_DamageMeter.GetAvailableCombatSessions). Fruehere Kaempfe gelten nur
 -- in dieser Sitzung - gespeichert wird nur "Aktuell" oder "Gesamt".
--- "Auto" (1.1.53.0): im Kampf dieser Kampf, danach die ganze Sitzung.
+-- "Auto" (1.2.0.0): im Kampf dieser Kampf, danach die ganze Sitzung.
 function Win:Session()
     if self._sessionID then return self._sessionID end
     local v = Opt("w" .. self.index .. "session")
@@ -533,7 +533,7 @@ end
 
 -- Klassensymbol aus dem Bild des Spiels (alle Klassen auf einem Blatt).
 local CLASS_SHEET = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"
--- Skillung (1.1.53.0): specIconID ist immer geheim - durchreichen an
+-- Skillung (1.2.0.0): specIconID ist immer geheim - durchreichen an
 -- SetTexture darf man sie, ansehen nicht. Offen 0 oder nichts: Klasse.
 local function SpecIcon(tex, src)
     if not Opt("specIcons") or type(src.specIconID) == "nil" or K.Plain(src.specIconID) == 0 then return false end
@@ -568,7 +568,7 @@ function Win:Fit(rows)
     self.frame:SetHeight(24 + n * (h + 1) + 3 + (self:HasFoot() and DM.FOOT or 0))
 end
 
--- Fusszeile (1.1.53.0): Gruppe, dein Platz, Tode - nur unter Fenster 1.
+-- Fusszeile (1.2.0.0): Gruppe, dein Platz, Tode - nur unter Fenster 1.
 -- Ein Klick oeffnet den Kampfbericht.
 DM.FOOT = 17
 function Win:HasFoot() return self.index == 1 and Opt("summary") and true or false end
@@ -983,7 +983,7 @@ end
 
 -- Die Zauber eines Eintrags, groesste zuerst. Leer, wo der Client sie
 -- nicht herausgibt.
--- 1.1.53.0: Gegner haben keine GUID, sondern eine Kreaturnummer
+-- 1.2.0.0: Gegner haben keine GUID, sondern eine Kreaturnummer
 -- (sourceCreatureID) - ohne sie blieb "Schaden an Gegnern" immer leer.
 function DM.Spells(session, modeKey, guid, creature)
     local cdm, e = _G.C_DamageMeter, _G.Enum
@@ -1055,7 +1055,7 @@ function DM.FieldReport()
         table.sort(names)
         out[#out + 1] = "  " .. table.concat(names, ", ")
     end
-    -- 1.1.53.0: ob Forever die letzten Treffer vor einem Tod nennt, ist
+    -- 1.2.0.0: ob Forever die letzten Treffer vor einem Tod nennt, ist
     -- nicht gemessen - nach einem Kampf mit einem Tod steht es hier.
     local dok, dd = DM.Fetch("Current", "Deaths")
     local dead = dok and type(dd) == "table" and type(dd.combatSources) == "table" and dd.combatSources[1] or nil
@@ -1100,7 +1100,7 @@ function DM.SpellExtra(sp)
     if K.Bool(sp.isAvoidable, false) then Gap() GameTooltip:AddLine("Vermeidbar", 1, 0.6, 0.3) end
     if K.Bool(sp.isDeadly, false) then Gap() GameTooltip:AddLine("Tödlich", 1, 0.3, 0.3) end
     local det = K.Plain(sp.combatSpellDetails)
-    -- 1.1.53.0: der Client nennt EINEN Eintrag (kein Feld von Eintraegen) -
+    -- 1.2.0.0: der Client nennt EINEN Eintrag (kein Feld von Eintraegen) -
     -- mit `#det` blieb das hier immer leer.
     if type(det) == "table" and #det == 0 then det = { det } end
     if type(det) == "table" then
@@ -1250,7 +1250,7 @@ local AURA_SIZE, AURA_GAP, AURA_MAX = 24, 3, 32
 local bd
 
 -- Dieselbe Person in einer anderen Liste: ueber die GUID, sonst den Namen.
--- Gegner (1.1.53.0) ueber ihre Kreaturnummer.
+-- Gegner (1.2.0.0) ueber ihre Kreaturnummer.
 local function SameSource(a, guid, name, creature)
     local g = K.Plain(a.sourceGUID)
     if type(guid) == "string" and type(g) == "string" then return g == guid end
@@ -2399,7 +2399,7 @@ function DM.OpenBreakdown(w, src)
     bd.win, bd.guid, bd.name_, bd.creature = w, guid, name, creature
     bd.class = K.Plain(src.classFilename)
     bd.mode = wm.base or wm.key
-    -- 1.1.53.0: ein Klick auf einen Tod zeigt den Tod, nicht den Schaden.
+    -- 1.2.0.0: ein Klick auf einen Tod zeigt den Tod, nicht den Schaden.
     bd.death = nil
     if wm.deaths then
         bd.mode = "DamageTaken"
@@ -2751,7 +2751,7 @@ end
 
 -- Die Fenster auf den gespeicherten Stand bringen: so viele zeigen wie
 -- eingestellt, die uebrigen verstecken (und ihre Verschiebeflaeche).
--- Wann die Fenster da sind (1.1.53.0). Im Testmodus und beim Gestalten
+-- Wann die Fenster da sind (1.2.0.0). Im Testmodus und beim Gestalten
 -- immer - sonst liessen sie sich nicht einrichten.
 function DM.Wanted()
     local when = Opt("showWhen")
@@ -2929,7 +2929,7 @@ function DM.ReportLines(w)
             local pct = Share(src, total)
             if pct then text = text .. ", " .. Pct(pct) end
         else
-            -- 1.1.53.0: wann und woran, soweit der Client es nennt.
+            -- 1.2.0.0: wann und woran, soweit der Client es nennt.
             local DR = WeintCodex.UIDamageReport
             local t = DM.DeathAt(src)
             if t then text = "nach " .. Clock(t) end

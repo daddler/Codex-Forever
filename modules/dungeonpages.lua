@@ -2969,6 +2969,10 @@ function WeintCodex.DungeonPages.Standing(dungeon)
     if run > 0 then
         out[#out + 1] = { label = "Dieser Lauf", value = run .. (run == 1 and " Boss besiegt" or " Bosse besiegt"), tone = "successBright" }
     end
+    -- 1.2.0.0: fruehere Laeufe mit Zeiten (ui/splits.lua).
+    local SP = WeintCodex.UISplits
+    local runs = SP and DM and DM.InstOf and SP.Standing(DM.InstOf(dungeon.id), dungeon.id)
+    if runs then out[#out + 1] = runs end
     -- Gruppe und was deine Klasse darin sein kann.
     local frame = WeintCodex.Roles and WeintCodex.Roles.Frame(dungeon.size)
     if frame then

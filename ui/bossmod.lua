@@ -1187,7 +1187,7 @@ function BM.Finish(result)
     if not f then return nil end
     local secs = Now() - f.start
     BM.ShareAfter(f)
-    -- 1.1.53.0: der Kampfbericht der Schadensanzeige braucht Name und Ausgang.
+    -- 1.2.0.0: der Kampfbericht der Schadensanzeige braucht Name und Ausgang.
     local DR = WeintCodex.UIDamageReport
     if DR and K.IsActive("damagemeter") then DR.BossEnd(f.name, BM.FightKey(f), (result == "kill" or result == "wipe") and result or nil, secs) end
     -- 1.10.13.0 (wie DBM): Siege und Wipes je Charakter und Boss.
@@ -2799,6 +2799,8 @@ local function BuildGeneral(B)
     B:Row({ type = "toggle", label = "Bestzeit und Kampfdauer im Chat", key = "bossFight" },
           { type = "button", label = "Probe", text = "Probekampf abspielen", onClick = BM.Demo,
             tooltip = "Pull, Fähigkeit mit Vorwarnung, Warnung und Sieg – mit deinen Tönen, in gut 14 Sekunden. Nur bei dir." })
+    local SP = WeintCodex.UISplits
+    if SP then SP.BuildSection(B) end
     B:Section("Was das Spiel meldet", "Nur, was das Spiel selbst sagt – eigene Taktiken gibt es nicht. Die Zeitleiste der Fähigkeiten kommt nur bei Kämpfen, für die das Spiel eine hat; in alten Dungeons und auf Classic-Servern bleiben die Zauber, die ein Boss gerade wirkt, und seine Emotes. Was ankam, zeigt /wcui prüfen.")
     B:Row({ type = "toggle", label = "Fähigkeiten als Leisten", key = "bossTimeline",
             description = "Aus der Zeitleiste des Spiels – mit Pausen, wie das Spiel sie meldet." },

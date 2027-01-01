@@ -171,8 +171,8 @@ P["comfort/rezepthaendler"] = { title = "Komfort · Rezepthändler", text = "Hä
 P["comfort/ringe"] = { title = "Komfort · Ringe", text = "Ringmenü für Zauber und Gegenstände.", words = "ring menü" }
 P["comfort/pvp"] = { title = "Komfort · PvP", text = "Gegnerrahmen in der Arena, Liste im Schlachtfeld, Heiler erkennen, Zeiten im Schlachtfeld (Geistheiler, Flaggen, Eroberungen).", words = "arena schlachtfeld bg geistheiler flagge timer" }
 P["comfort/boss"] = { title = "Bosskämpfe · Allgemein",
-    text = "Timer und Warnungen im Bosskampf, /pull und /break.",
-    words = "bossmod pull timer warnung boss" }
+    text = "Timer und Warnungen im Bosskampf, /pull und /break. Dazu Zwischenzeiten: wie schnell du bei jedem Boss gegen deinen besten Lauf bist.",
+    words = "bossmod pull timer warnung boss zwischenzeit speedrun lauf verlauf" }
 P["comfort/boss_bars"] = { title = "Bosskämpfe · Leisten", text = "Aussehen und Platz der Timerleisten.", words = "leiste timer" }
 P["comfort/boss_sounds"] = { title = "Bosskämpfe · Töne", text = "Ton je Anlass: Pull, Warnung, Sieg.", words = "ton sound" }
 P["comfort/boss_bosses"] = { title = "Bosskämpfe · Bosse", text = "Je Boss und Fähigkeit: Ton, Warnung, Auslöser.", words = "fähigkeit" }

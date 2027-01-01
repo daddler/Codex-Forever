@@ -71,7 +71,7 @@ local defaults = {
     -- heraus - danach kann die Taste R im Kampf scheitern, bis zum Neuladen
     -- (s. ui/messenger.lua, OpenGameReply).
     rightGuild  = false,
-    -- 1.1.53.0 (Wunsch: "die Uhrzeit immer sehen, wann was gepostet wurde"):
+    -- 1.2.0.0 (Wunsch: "die Uhrzeit immer sehen, wann was gepostet wurde"):
     -- hm | hms | game, siehe CH.ApplyStamps.
     stamps      = "hm",
 }
@@ -1763,7 +1763,7 @@ end
 
 local function px(v) return string.format("%d px", v) end
 
--- Uhrzeit vor jeder Nachricht (1.1.53.0). WeintCodex schreibt keine
+-- Uhrzeit vor jeder Nachricht (1.2.0.0). WeintCodex schreibt keine
 -- Nachricht um: das Spiel setzt die Zeit selbst davor, hier wird nur seine
 -- Einstellung gestellt (showTimestamps) und beim Ausschalten zurueckgegeben.
 -- Wer im Spiel schon eine Anzeige gewaehlt hat, behaelt sie bei "hm".

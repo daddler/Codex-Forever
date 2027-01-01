@@ -238,6 +238,10 @@ function WeintCodex.RaidPages.Standing(raid, lock)
             out[#out + 1] = { label = "Bisher", value = "noch kein Kampf aufgezeichnet" }
         end
     end
+    -- 1.2.0.0: fruehere Laeufe mit Zeiten (ui/splits.lua).
+    local SP = WeintCodex.UISplits
+    local runs = SP and raid.instance and SP.Standing(raid.instance)
+    if runs then out[#out + 1] = runs end
     if LB and LB.IsWished and DM and DM.LootOf then
         local n, names = 0, {}
         for _, b in ipairs(bosses) do

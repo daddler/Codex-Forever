@@ -32,7 +32,7 @@ LB.CELL_MIN_W = 250
 
 LB.CATEGORIES = {
     { key = "wish", label = "Wunschliste" },
-    { key = "a",    label = "Alle Gegenstände" },     -- 1.1.53.0
+    { key = "a",    label = "Alle Gegenstände" },     -- 1.2.0.0
     { key = "d",    label = "Dungeons" },
     { key = "r",    label = "Schlachtzüge" },
     { key = "f",    label = "Ruf" },
@@ -395,7 +395,7 @@ local Fold = function(s)
 end
 LB.Fold = Fold
 
--- 1.1.53.0: das Verzeichnis aller Gegenstaende (modules/itemindex.lua).
+-- 1.2.0.0: das Verzeichnis aller Gegenstaende (modules/itemindex.lua).
 local II = WeintCodex.ItemIndex
 LB.MORE_MAX = 60          -- "Weitere Gegenstaende" unter den Treffern der Beute
 LB.FILTER = { kind = "all", quality = 0, mine = false, level = false, known = false }
@@ -445,7 +445,7 @@ function LB.Sections(cat, instIndex, query)
                     local hits = {}
                     for _, it in ipairs(b.items) do
                         local nm = LB.names[it.id]
-                        -- 1.1.53.0: auch was der Client noch nicht geladen hat.
+                        -- 1.2.0.0: auch was der Client noch nicht geladen hat.
                         if (nm and Fold(nm):find(q, 1, true)) or (II and II.Matches(it.id, q)) then hits[#hits + 1] = it end
                     end
                     if #hits > 0 then Push(iname .. " · " .. bname, inst, b, hits) end
@@ -817,7 +817,7 @@ function LB.PaintCell(r)
     local it = r.item
     local inf = LB.Info(it.id)
     r.icon:SetTexture(inf.icon or QUESTION_ICON)
-    -- 1.1.53.0: Name und Farbe aus dem Verzeichnis, bis der Client antwortet.
+    -- 1.2.0.0: Name und Farbe aus dem Verzeichnis, bis der Client antwortet.
     local e = II and ((it.idx or not inf.name) and II.Get(it.id)) or nil
     if inf.missing and e then
         r.title:SetText(e.name)
@@ -983,7 +983,7 @@ function LB.InspectorBlocks()
         end
         local art = (inf.kind and inf.kind ~= "") and inf.kind or II and II.KindText(e) or ""
         if art ~= "" then table.insert(rows, 1, { label = "Art", value = art }) end
-        -- 1.1.53.0: Haendler, Quests, Gegner aus dem Verzeichnis.
+        -- 1.2.0.0: Haendler, Quests, Gegner aus dem Verzeichnis.
         for _, s in ipairs(where) do
             local zone = s.map and LB.ZoneName(s.map)
             rows[#rows + 1] = { label = s.label, value = s.name .. (zone and (", " .. zone) or "")

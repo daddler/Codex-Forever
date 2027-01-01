@@ -1,7 +1,7 @@
 --------------------------------------------------
 -- WeintCodex :: Oberflaeche - Kampfbericht und Todesanalyse
 --------------------------------------------------
--- Seit 1.1.53.0 (Wunsch: "ein Upgrade fuer den Damagemeter"). Die
+-- Seit 1.2.0.0 (Wunsch: "ein Upgrade fuer den Damagemeter"). Die
 -- Schadensanzeige (ui/damagemeter.lua) zeigt, was gerade laeuft; hier
 -- steht, was von einem Kampf bleibt:
 --   * TODESANALYSE: die letzten Treffer vor dem Tod, mit Abstand, Leben

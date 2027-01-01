@@ -147,7 +147,7 @@ Check("Tooltips, Questlinks, Töne", function(add)
     if d then
         add(SC.OK, string.format("Entfluchen-Ton: %d gespielt, %d gedrosselt · gewählt: %s",
             d.played, d.quiet, tostring(K.Get("groupframes", "dispelSound"))))
-        -- 1.1.53.0: die Felder faerbt im Kampf das Spiel selbst.
+        -- 1.2.0.0: die Felder faerbt im Kampf das Spiel selbst.
         local line = DP.DiagLine()
         if line then
             add(DP.marks.failed > 0 and SC.BAD or SC.OK, line .. (A and A.stats.errors["Bannfeld"] and (" · " .. A.stats.errors["Bannfeld"]) or ""))

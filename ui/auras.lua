@@ -1087,7 +1087,7 @@ function A.DispelFill(frame, opts)
     return c
 end
 
--- Eine Flaeche, die nur bei bestimmten Debuff-ARTEN leuchtet (1.1.53.0, fuer
+-- Eine Flaeche, die nur bei bestimmten Debuff-ARTEN leuchtet (1.2.0.0, fuer
 -- die Felder von ui/dispel.lua; Spieler: "wird im Kampf ausgestellt, erst
 -- ausserhalb wieder angezeigt"). Die Art eines Debuffs ist im Kampf geheim -
 -- der Behaelter des Spiels darf sie trotzdem pruefen: candidateFilters.

@@ -154,7 +154,7 @@ local function Ask(f, ...)
 end
 
 -- Gelernte Raenge je Talent aus dem aktiven Baum: { [Talent] = Rang } oder
--- nil, wenn der Client nicht antwortet. 1.1.53.0: bis dahin fragte der
+-- nil, wenn der Client nicht antwortet. 1.2.0.0: bis dahin fragte der
 -- Hinweis GetTalentTabInfo - Forever hat heutige Talente (C_Traits), die
 -- alte Funktion nennt dort nichts (gemessen 6.8.0.x fuer die Namen), und
 -- der Hinweis konnte nie kommen. currentRank: auch vorgemerkte, noch nicht
@@ -246,7 +246,7 @@ function TB.Next()
 end
 
 --------------------------------------------------
--- Markierung im Talentfenster des Spiels (1.1.53.0)
+-- Markierung im Talentfenster des Spiels (1.2.0.0)
 --------------------------------------------------
 -- Folgst du einem Build, tragen die naechsten Talente im Fenster des Spiels
 -- ihre Nummer, das erste dazu einen Rand in der Akzentfarbe - er atmet,

@@ -255,7 +255,7 @@ local function Draw(p, now)
 end
 
 --------------------------------------------------
--- Restschaden auf dem Lebensbalken (1.1.53.0)
+-- Restschaden auf dem Lebensbalken (1.2.0.0)
 --------------------------------------------------
 -- Ein heller Abschnitt am Ende des Lebens: so viel nehmen die laufenden
 -- eigenen DoTs noch. Gerechnet wird nichts: eine zweite Leiste, so breit

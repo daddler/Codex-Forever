@@ -3,7 +3,7 @@
 ## Notes: Raid Guide & Intelligence System — Forever Edition
 ## Author: Fabian
 ## IconTexture: Interface\AddOns\WeintCodex\media\ui\logo_64
-## Version: 1.1.53.0
+## Version: 1.2.0.0
 ## SavedVariables: WeintCodex_SavedData, WeintCompanionDB, WeintCompanionInboxDB, WeintCodex_WhispersAccount
 ## SavedVariablesPerCharacter: WeintCodex_Whispers, WeintCodex_Backup
 
@@ -522,6 +522,8 @@ ui/bossshare.lua
 ui/bosstarget.lua
 # Welche Bosse liegen in diesem Lauf schon (1.1.29.0), gelesen von der Dungeonkarte.
 ui/dungeonrun.lua
+# Zwischenzeiten je Boss und Verlauf der Laeufe (1.2.0.0), hoert auf dungeonrun.
+ui/splits.lua
 # Auf welcher Ebene oder Seite stehst du (1.1.30.0), Reihenfolge der Bossliste danach.
 ui/dungeonfloor.lua
 # Vorhersage aus den Kampfskripten - Fenster, Abgleich mit geheimen Zaubern (1.1.1.0).

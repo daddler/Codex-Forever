@@ -69,7 +69,7 @@ local defaults = {
     -- Eingehende Heilung und Schilde hinter dem Leben (6.6.0.6, Beta-Test:
     -- "auch beim Spieler- und Zielrahmen" - wie in den Gruppenrahmen).
     healPrediction = true,
-    dotRest = true,            -- 1.1.53.0: Restschaden der eigenen DoTs am Ziel (ui/timetodie.lua)
+    dotRest = true,            -- 1.2.0.0: Restschaden der eigenen DoTs am Ziel (ui/timetodie.lua)
     absorbs        = true,
     -- Treffer und Heilung als kleine Zahl im Rahmen von Spieler und Ziel
     -- (6.6.1.8, Beta-Test: "in kleinen roten Zahlen mit einem Minus davor,

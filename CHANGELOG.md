@@ -9,7 +9,7 @@ Die Fassung für *Mists of Pandaria Classic* (`daddler/WeintCodex`) hat ihren
 eigenen Changelog und ihren eigenen Update-Kanal. Die beiden Zweige laufen
 nicht zusammen.
 
-## [1.1.53.0] – 2027-01-01
+## [1.2.0.0] – 2027-01-01
 ### Hinzugefügt
 - Kampfbericht (`ui/damagereport.lua`): nach dem Kampf einmal gelesen und klein abgelegt (`SavedData.dmFights`, je Charakter, ab Werk nur Bosskämpfe, höchstens 30) – Überblick, Tode mit den letzten Treffern, eigene Zauber gegen den Versuch davor, alle Versuche am selben Gegner; Melden in den Chat auf Klick, `/wcui kampfbericht`
 - Todesanalyse aus `deathRecapID` und `C_DeathRecap`; ohne Treffer steht das da. Im Spiel noch nicht gemessen, `/wcui messung` nennt es

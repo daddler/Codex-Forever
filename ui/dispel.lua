@@ -249,7 +249,7 @@ end
 -- Einheit werden nur ausserhalb des Kampfes gesetzt, gezeigt wird ueber
 -- RegisterUnitWatch/RegisterStateDriver - das geht auch im Kampf.
 -- Farbe: im Kampf ist die Art eines Debuffs (dispelName) geheim, selbst
--- gelesen blieb das Feld dort grau (Spieler, 01.01.2027). Seit 1.1.53.0
+-- gelesen blieb das Feld dort grau (Spieler, 01.01.2027). Seit 1.2.0.0
 -- liegt auf jedem Feld ein Auren-Behaelter des Spiels, der nur die Arten
 -- dieses Zaubers zeigt (WeintCodex.UIAuras.DispelMark) - er darf das auch im
 -- Kampf. Das eigene Lesen bleibt daneben: fuer den Ton und fuer Clients

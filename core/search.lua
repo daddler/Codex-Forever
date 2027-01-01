@@ -474,7 +474,7 @@ local function SettingsIndex()
     return list
 end
 
--- 1.1.53.0: das Verzeichnis aller Gegenstaende (modules/itemindex.lua) -
+-- 1.2.0.0: das Verzeichnis aller Gegenstaende (modules/itemindex.lua) -
 -- auch was nie in der eigenen Tasche lag. Was oben schon als Beute steht
 -- (Name vom Client geladen, in einer Instanz gefuehrt), nicht doppelt.
 local function ItemHits(query)

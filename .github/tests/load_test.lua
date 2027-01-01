@@ -16023,7 +16023,7 @@ do
     Check(ok, "Knopfbreite geschaetzt, Reiter weichen der Herkunft" .. (ok and "" or (": " .. tostring(err))))
 end
 
--- 1.1.53.0: Kampfbericht, Todesanalyse, Gegner und Ziele, Fusszeile, Uhrzeit im Chat.
+-- 1.2.0.0: Kampfbericht, Todesanalyse, Gegner und Ziele, Fusszeile, Uhrzeit im Chat.
 do
     local G = _G
     local DM, DR, K = WeintCodex.UIDamageMeter, WeintCodex.UIDamageReport, WeintCodex.UIKit
@@ -16204,10 +16204,10 @@ do
     K.Set("damagemeter", "w1mode", nil)
     K.Set("damagemeter", "w1session", nil)
     DM.Refresh()
-    Check(ok, "Schadensanzeige 1.1.53.0: Todesanalyse, Gegner/Ziele, Fusszeile, Auto-Zeitraum, Kampfbericht" .. (ok and "" or (": " .. tostring(err))))
+    Check(ok, "Schadensanzeige 1.2.0.0: Todesanalyse, Gegner/Ziele, Fusszeile, Auto-Zeitraum, Kampfbericht" .. (ok and "" or (": " .. tostring(err))))
 end
 
--- 1.1.53.0: alle Gegenstaende durchsuchen, nicht nur die der eigenen Klasse.
+-- 1.2.0.0: alle Gegenstaende durchsuchen, nicht nur die der eigenen Klasse.
 do
     local II, LB = WeintCodex.ItemIndex, WeintCodex.LootBook
     local ok, err = pcall(function()
@@ -16235,7 +16235,7 @@ do
     Check(ok, "Beute: alle Gegenstaende durchsuchen, Klassenfilter nur auf Wunsch" .. (ok and "" or (": " .. tostring(err))))
 end
 
--- 1.1.53.0: Uhrzeit vor Chatnachrichten ueber die Einstellung des Spiels.
+-- 1.2.0.0: Uhrzeit vor Chatnachrichten ueber die Einstellung des Spiels.
 do
     local G = _G
     local CH, K, PF = WeintCodex.UIChat, WeintCodex.UIKit, WeintCodex.UIProfile
@@ -26333,7 +26333,7 @@ do
     Check(ok, "Entfluchen: Warnungen (kein Zauber, Klasse), Felder leuchten nach Debuff-Art" .. (ok and "" or (": " .. tostring(err))))
 end
 
--- 1.1.53.0 (Spieler: "im Kampf ausgestellt"): die Felder faerbt ein
+-- 1.2.0.0 (Spieler: "im Kampf ausgestellt"): die Felder faerbt ein
 -- Behaelter des Spiels, gefiltert nach den Arten DIESES Zaubers.
 do
     local G = _G
@@ -26400,6 +26400,73 @@ do
     A._ResetEngineProbe()
     K.Set("groupframes", "dispelBar", nil)
     Check(ok, "Entfluchen: Felder leuchten auch im Kampf (Behaelter des Spiels je Zauber)" .. (ok and "" or (": " .. tostring(err))))
+end
+
+-- 1.2.0.0: Zwischenzeiten und Verlauf der Laeufe (ui/splits.lua).
+do
+    local G = _G
+    local oII, oGI, oTime, oPrint = G.IsInInstance, G.GetInstanceInfo, G.time, G.print
+    local sd = WeintCodex.SavedData
+    local oRun, oRuns = sd.dungeonRun, sd.dungeonRuns
+    local said = {}
+    local ok, err = pcall(function()
+        local SP, DR, K = WeintCodex.UISplits, WeintCodex.UIDungeonRun, WeintCodex.UIKit
+        local now = 2000000
+        G.time = function() return now end
+        G.print = function(t) if tostring(t):find("Zwischenzeit", 1, true) then said[#said + 1] = t end end
+        local inside = true
+        G.IsInInstance = function() return inside, inside and "raid" or "none" end
+        G.GetInstanceInfo = function() return "Hyjal", "raid", 1, "", 20, 0, false, 2981 end
+        sd.dungeonRun, sd.dungeonRuns = nil, nil
+        K.Set("comfort", "splitsWindow", "raid")
+        local raid
+        for _, r in ipairs(WeintCodex.RaidData.raids or WeintCodex.RaidData.List and WeintCodex.RaidData.List() or {}) do if r.instance == 2981 then raid = r end end
+        local function Kill(n) return DR.Mark({ dungeon = "r", boss = "b" .. n, de = "Boss " .. n }) end
+        assert(SP.Standing(2981) == nil, "ohne Lauf eine Zeile")
+        DR.Check()
+        assert(DR.Begin() and not DR.Begin(), "Beginn nicht genau einmal")
+        now = now + 100 Kill(1)
+        now = now + 100 Kill(2)
+        assert(#said == 0, "ohne Vergleich gemeldet: " .. tostring(said[1]))
+        -- Abend vorbei: eine Stunde draussen zaehlt nicht mit.
+        inside = false DR.Check() now = now + 3600 inside = true DR.Check()
+        now = now + 50 Kill(3)
+        local _, n, secs = SP.Best(2981)
+        assert(n == 3 and secs == 250, "Pause mitgezaehlt: " .. tostring(secs))
+        -- Zweiter Lauf: schneller beim ersten, langsamer beim zweiten; der dritte nur tot gesehen.
+        DR.SeeUID(2981, "1") DR.SeeUID(2981, "2")
+        DR.Begin()
+        now = now + 80 Kill(1)
+        assert(#said == 1 and said[1]:find("%-20"), "schneller nicht gemeldet: " .. tostring(said[1]))
+        now = now + 140 Kill(2)
+        assert(#said == 2 and said[2]:find("%+20"), "langsamer nicht gemeldet: " .. tostring(said[2]))
+        local inst, r = SP.Here()
+        local l = SP.Lines(inst, r)
+        assert(#l == 3 and l[1][3] == -20 and l[2][3] == 20 and l[3][4] == true and l[3][2] == 250, "Zeilen falsch")
+        assert(SP.frame and SP.frame:IsShown(), "Fenster fehlt")
+        DR.Mark({ dungeon = "r", boss = "b3", de = "Boss 3" }, true)
+        l = SP.Lines(inst, r)
+        assert(#l == 3 and l[3][2] == nil and #said == 2, "nur tot gesehen hat eine Zeit")
+        local st = SP.Standing(2981)
+        assert(st.value:find("2 Läufe") and st.value:find("3 Bosse in"), "Stand falsch: " .. st.value)
+        assert(SP.Standing(2981, "anders") == nil, "fremder Dungeon bekommt die Läufe")
+        K.Set("comfort", "splitsWindow", "off")
+        assert(not SP.frame:IsShown(), "aus: Fenster bleibt")
+        -- Hoechstens KEEP Laeufe, der beste bleibt.
+        for i = 1, SP.KEEP + 5 do
+            now = now + 10000
+            DR.SeeUID(2981, "x" .. i)
+            DR.Begin() now = now + 900 Kill(1)
+        end
+        local list = sd.dungeonRuns[K.CharKey()][2981]
+        local _, n2, s2 = SP.Best(2981)
+        assert(#list == SP.KEEP and n2 == 3, "Aufraeumen: " .. #list .. "/" .. tostring(n2))
+    end)
+    WeintCodex.UIKit.Set("comfort", "splitsWindow", "raid")
+    G.IsInInstance, G.GetInstanceInfo, G.time, G.print = oII, oGI, oTime, oPrint
+    sd.dungeonRun, sd.dungeonRuns = oRun, oRuns
+    Check(ok, "Zwischenzeiten: Uhr ab erstem Kampf, Pause zählt nicht, Vergleich mit dem besten Lauf, tot gesehen ohne Zeit, Verlauf begrenzt"
+        .. (ok and "" or (": " .. tostring(err))))
 end
 
 -- 1.10.21.0: Danke ab Werk wieder an.
@@ -32720,7 +32787,7 @@ do
         TD.Update(p, S)
         Check(not w:IsShown(), "DoTs: abgelaufen -> kein Symbol")
         Check(K.Get("nameplates", "ttdDots") == false, "DoTs: ab Werk aus")
-        -- 1.1.53.0: Restschaden am Lebensbalken, hoechstes Leben geheim.
+        -- 1.2.0.0: Restschaden am Lebensbalken, hoechstes Leben geheim.
         do
             local oMax = _G.UnitHealthMax
             _G.UnitHealthMax = function() return 4000 end
@@ -34508,7 +34575,7 @@ do
     Check(ok, "Talentplaner: Regeln, Teilen" .. (ok and "" or (": " .. tostring(err))))
 end
 
--- 1.1.53.0: naechste Talente des gefolgten Builds, Raenge aus C_Traits, am
+-- 1.2.0.0: naechste Talente des gefolgten Builds, Raenge aus C_Traits, am
 -- Knopf des Spiels markiert.
 do
     local G = _G
@@ -42223,7 +42290,7 @@ do
         -- Aus dem Questtext: Symbole der Macht (Zul'Gurub).
         assert(QH.Parse(d.q[8054])[24] == "270:9000:", "Ruf aus dem Questtext")
         -- "Erhoeht euren Ruf auf ..." ist das Ziel, keine Bedingung: hier gilt
-        -- der Wert der Quelle (seit 1.1.53.0 Neutral, vorher vom Geber abgeleitet).
+        -- der Wert der Quelle (seit 1.2.0.0 Neutral, vorher vom Geber abgeleitet).
         assert(QH.Parse(d.q[96666])[24] == "2747:0:", "Questziel als Bedingung gelesen")
     end)
     G.C_Reputation, G.C_QuestLog, QH.NotOffered = sv.rep, sv.log, sv.off

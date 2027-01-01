@@ -286,7 +286,7 @@ geparst, nie ausgeführt; kein Code, keine Grafik; TBC/Wrath/SoD nicht).
 `PVP_FOREVER_DE`, Art `community` –, 701 Gruppen, 4458 Gegenstände). Je Boss ein Text
 „Name, NPC oder s<Set>, Nummer[:Dropchance][a|h]“.
 
-- **Alle Gegenstände (1.1.53.0):** Rubrik `a` und der Abschnitt „Weitere
+- **Alle Gegenstände (1.2.0.0):** Rubrik `a` und der Abschnitt „Weitere
   Gegenstände“ unter jeder Suche. Bestand `data/itemindex.lua` – **erzeugt**
   von `.github/scripts/import_itemindex.py <QuestieDB-Ordner> <CSV-Ordner>`
   (25.127 Gegenstände): ItemSparse des Clients kennt nur rund 19.500, den

@@ -186,7 +186,7 @@ local defaults = {
     -- 1.8.0.0: "reichen die DoTs?" rechts neben dem Balken (ui/timetodie.lua),
     -- seit 1.0.16.0 als Haken/Kreuz; die Sterbezeit (`ttd`) ist raus.
     ttdDots = false,
-    ttdBar = true,             -- 1.1.53.0: Restschaden der eigenen DoTs am Lebensbalken
+    ttdBar = true,             -- 1.2.0.0: Restschaden der eigenen DoTs am Lebensbalken
     ttdTargetOnly = true,
 
     -- Questfortschritt links vom Namen ("8/10"), wenn der Gegner zu einer

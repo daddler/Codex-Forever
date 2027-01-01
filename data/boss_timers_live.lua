@@ -42,7 +42,7 @@
 -- der Dornen (Wutanfall, entfernbar) und Mehrfachschuss von Stillwind (im
 -- Wechsel 20,6 und 71 s). Del'lynars Advance stand unter zwei Nummern und damit
 -- als zwei Leisten da: `same` nennt die zweite, sie faellt aus der Messung.
--- Seit 1.1.53.0 (Update_01_01) BigWigs_Forever 12.1.21: Fenster statt fester
+-- Seit 1.2.0.0 (Update_01_01) BigWigs_Forever 12.1.21: Fenster statt fester
 -- Zeiten bei Summon Totem (erstes ab 8,1 s), Passion Nova (je Wirkender) und
 -- Marks of the Legion, Summon Tears ab 39,3 s. DBM r848: keine Zahl geaendert.
 -- Art `community` ("von Spielern gesammelt").

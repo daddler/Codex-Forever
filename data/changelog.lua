@@ -22,7 +22,7 @@
 
 WeintCodex_ChangelogData = {
     {
-        version = "1.1.53.0",
+        version = "1.2.0.0",
         date    = "01.01.2027",
         notes   = {
             "|cff7C6CFFKampfbericht nach jedem Kampf|r: wer wie viel Schaden und Heilung gemacht hat, wer unterbrochen hat, wer gestorben ist, deine Zauber gegen den Versuch davor und alle Versuche am selben Boss nebeneinander. Bosskämpfe bleiben auch nach dem Ausloggen da. Öffnen mit Klick auf die neue Zeile unten an der Schadensanzeige oder mit /wcui kampfbericht.",
