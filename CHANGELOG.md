@@ -16,12 +16,20 @@ nicht zusammen.
 - Schadensanzeige: Fußzeile (Gruppe, eigener Platz, Tode), „Auf einen Blick“ im Tooltip, Ansicht „Ziele“, automatischer Zeitraum, „Fenster zeigen“, Symbol der Skillung (ab Werk aus)
 - Chat: Uhrzeit vor Nachrichten über die Spieleinstellung `showTimestamps` (`CH.ApplyStamps`); eine eigene Wahl im Spiel bleibt
 - Beute: Rubrik „Alle Gegenstände“ (`modules/itemindex.lua`, `data/itemindex.lua`, erzeugt von `.github/scripts/import_itemindex.py`), auch in der globalen Suche
+- Abklingzeiten der Gruppe (`ui/groupcds.lua`, auf Wunsch, zehnte Ausnahme): Prefix `WCCD`, nur PARTY/RAID/INSTANCE_CHAT, nur Zaubernummer, Rest und Länge; Schalter `gcdShare` (ab Werk an), Fenster `gcdShow` (ab Werk aus). Während `InChatMessagingLockdown` wird nichts versucht, fremdes „bereit“ heißt dann „bereit?“
+- Filter neben der Gruppensuche (`ui/groupfinder.lua`): liest `C_LFGList`, schreibt nichts in die Listen des Spiels; Unbekanntes bleibt sichtbar
+- Zwischenzeiten und Verlauf (`ui/splits.lua`, `SavedData.dungeonRuns`, höchstens 20 Läufe je Instanz): Uhr ab dem ersten Kampf, über zehn Minuten draußen zählen nicht, nur tot Gesehenes ohne Zeit; Zeile „Läufe“ in „Dein Stand“
+- DoT-Restschaden auf dem Lebensbalken (`ui/timetodie.lua`, `TD.ShowRest`): Plaketten (`ttdBar`) und eigener Zielrahmen (`dotRest`), beide ab Werk an; gerechnet wird mit geheimem Maximum nur vom Client
+- Nächste fünf Punkte des Talentplans im Talentfenster (`ui/talentbuilds.lua`, `talentMark`)
 
 ### Behoben
+- Entfluchen auf Klick: Kästchen gingen im Kampf aus, weil die Auren dort geheim sind. Jetzt färbt der Aurenbehälter des Spiels sie (`A.DispelMark`); im Spiel noch nicht gemessen, `/wcui prüfen` nennt die Zahl der Felder
+- „Nächstes Talent laut Plan“ erschien nie: gelesen wird jetzt `C_Traits` statt `GetTalentTabInfo`
 - „Schaden an Gegnern“ ließ sich nicht aufschlüsseln: `sourceCreatureID` wurde nicht übergeben
 - Zauber-Tooltip: `combatSpellDetails` ist ein einzelner Eintrag, kein Feld – „Ziele“ erschien nie
 
 ### Geändert
+- Die Fassung heißt 1.2.0.0 (Wunsch des Besitzers; der alte Eintrag 1.2.0.0 weiter unten stammt aus der Beta)
 - Daten nachgezogen (Update_01_01): Beute, Quests (Ruf ab Neutral bei den Baumrindenfurbolgs), Rezeptquellen, Abzeichen; Raidzeiten aus BigWigs_Forever 12.1.21 (nur Zahlen)
 
 ## [1.1.52.0] – 2026-12-31

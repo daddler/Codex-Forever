@@ -5819,6 +5819,49 @@ aus OneForAll, dort aus „Skyborne Leyline & Convergence Marker“, MIT).
 Einstellung `mapSkyborne` ab Werk `"auto"`: an für Skyborne (Volk 95/96),
 sonst aus; der Kartenfilter legt es fest.
 
+## Gruppe, Läufe, DoTs, Talente (1.2.0.0)
+
+Fünf Lücken aus dem Vergleich der Addons vom 01.01.2027, vom Besitzer
+bestellt („Mach das, was du meintest, was sich für Codex aus der Sicht
+lohnt“). Nichts davon ist im Spiel gemessen. Vorschau: Szene `gruppe`,
+`VIEW=finder|cds|splits|dots`.
+
+**Abklingzeiten der Gruppe** (`ui/groupcds.lua`, Seite `gruppencds` unter
+„Hinweise & Warnungen“). Zehnte Ausnahme: `WCCD`, nur Gruppe/Schlachtzug.
+`1|Q` fragt, `1|L|id:rest:länge,…` ist der ganze Stand, `1|C|…` eine
+Änderung. Die Liste `GC.SPELLS` nennt nur Nummern und Art; Dauer und ob
+gelernt sagt der Client – im Code steht keine Sekunde. Zusammengerechnet wird
+aus dem eigenen Wirken (`OC.cdLen`, sonst `GetSpellBaseCooldown`), außerhalb
+des Kampfes verbessert durch `GetSpellCooldown`. Mitspieler ohne WeintCodex
+erscheinen, wenn `UNIT_SPELLCAST_SUCCEEDED` die Nummer offen nennt. Während
+`C_ChatInfo.InChatMessagingLockdown` sendet `GC.Pump` nichts und merkt sich
+den vollen Stand für danach; fremdes „bereit“ wird „bereit?“. Wer nicht
+gemeldet ist, fehlt – nie „hat nichts“. Zahlen: `/wcui prüfen`.
+
+**Filter neben der Gruppensuche** (`ui/groupfinder.lua`, Schalter
+`groupFinder` auf „Verweise & Seiten“). Hängt rechts an `LFGBrowseFrame`
+(nachgeladen, `GF.Hook` bei `ADDON_LOADED`). Nur gelesen; in der Liste des
+Spiels allein `SetAlpha`, nie eine Auswahl (die Knöpfe dort sind geschützt).
+Filter gelten bis zum Ausloggen. Nennt das Spiel Plätze oder Stufe nicht,
+bleibt der Eintrag stehen.
+
+**Zwischenzeiten** (`ui/splits.lua`, Abschnitt auf „Bosskämpfe ·
+Allgemein“). `ui/dungeonrun.lua` meldet über `DR.Listen` Siege und den
+Beginn (`PLAYER_REGEN_DISABLED`). Ab `PAUSE_MIN` (600 s) draußen steht die
+Uhr. Ein Boss, der nur tot daliegt (`DR.Mark(e, true)`), hat keine Zeit.
+Bester Lauf = meiste Bosse, dann kürzeste Zeit; „vollständig“ wird nie
+behauptet, weil niemand sicher weiß, welche Bosse dazugehören.
+
+**DoT-Restschaden** (`TD.ShowRest`): eine Leiste mit dem höchsten Leben als
+Maximum (darf geheim sein) und dem Restschaden als Wert, von rechts gefüllt,
+ihr rechtes Ende an der Kante der Lebensfüllung, in einer Klammer über dem
+Balken. Farben `GameColors.dotRest`/`dotRestEdge`. Plaketten `ttdBar`, eigener
+Zielrahmen `dotRest`. Schätzung ohne Kritische und Talente, wie Haken/Kreuz.
+
+**Nächste Talente** (`TB.Mark`): bis zu `TB.MARKS` Rahmen auf den Knöpfen des
+Talentfensters, der nächste pulsiert. Gelernt liest `TB.Learned` aus
+`C_Traits` (`GetTalentTabInfo` antwortet auf Forever vermutlich nicht).
+
 ## Weniger Klicks, Aufräumen, Helfer *(1.1.39.0, Archiv vom 28.12.2026)*
 
 Lücken gegenüber den gesichteten Addons; Verhalten nachgebaut, eigener Code.

@@ -502,7 +502,7 @@ local function Draw(r, now, locked)
     r._state = state
     r.bar:SetValue(1)
     r.time:SetText(state == "old" and "bereit?" or "bereit")
-    local c = state == "old" and C.textMuted or C.successBright
+    local c = state == "old" and C.textMuted or C.textBright
     r.time:SetTextColor(c[1], c[2], c[3], 1)
     r:SetAlpha(state == "old" and 0.6 or 1)
 end

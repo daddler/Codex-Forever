@@ -236,7 +236,7 @@ MODE=verlauf python3 .github/preview/render.py messenger messenger.png 2
 ```
 
 `page` kennt `TAB`, `DUNGEON`, `BOSS`, `VIEW` (Reiter), `map` kennt `INST`, `FLOOR`,
-`PICK`, `KILL`, `messenger` kennt `MODE` (`verlauf`, `unten`, `leer`). `TILES=<Ordner>` legt Kartenbilder des Clients darunter; sie
+`PICK`, `KILL`, `gruppe` kennt `VIEW` (`finder`, `cds`, `splits`, `dots`), `messenger` kennt `MODE` (`verlauf`, `unten`, `leer`). `TILES=<Ordner>` legt Kartenbilder des Clients darunter; sie
 gehören Blizzard und **nie** ins Repository.
 
 Es ist kein Bildschirmfoto: Symbole des Spiels fehlen, Schriftbreiten sind

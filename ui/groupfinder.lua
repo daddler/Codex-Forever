@@ -33,7 +33,7 @@ GF.LEVELS = 5
 -- heute Gruppen versteckt, waere eine Falle.
 GF.filter = { kind = "all", role = "any", level = false, known = false, text = "" }
 
-local KINDS = { { "all", "Alle" }, { "group", "Gruppen" }, { "solo", "Einzelne" } }
+local KINDS = { { "all", "Alle Einträge" }, { "group", "Gruppen" }, { "solo", "Einzelne" } }
 local ROLES = { { "any", "Jede Rolle" }, { "TANK", "Tank" }, { "HEALER", "Heiler" }, { "DAMAGER", "Schaden" } }
 local ROLE_TEXT = { TANK = "Tank", HEALER = "Heiler", DAMAGER = "Schaden" }
 local ORDER = { "TANK", "HEALER", "DAMAGER" }
@@ -211,7 +211,7 @@ end
 function GF.DimAll()
     local f = _G.rawget(_G, "LFGBrowseFrame")
     local box = f and f.ScrollBox
-    if box and type(box.ForEachFrame) == "function" then pcall(box.ForEachFrame, box, GF.Dim) end
+    if type(box) == "table" and type(box.ForEachFrame) == "function" then pcall(box.ForEachFrame, box, GF.Dim) end
 end
 
 --------------------------------------------------
@@ -314,7 +314,7 @@ function GF.Build()
     p.kind:SetPoint("TOPLEFT", p, "TOPLEFT", 10, -32)
     p.role = Small(p, 92, function() f.role = Cycle(ROLES, f.role) end, "Gruppen, denen diese Rolle noch fehlt – und einzelne Spieler, die sie anbieten.")
     p.role:SetPoint("LEFT", p.kind, "RIGHT", 4, 0)
-    p.reset = Small(p, 88, function()
+    p.reset = Small(p, 92, function()
         f.kind, f.role, f.level, f.known, f.text = "all", "any", false, false, ""
         p.edit:SetText("")
     end, "Alle Filter aus.")
@@ -415,10 +415,10 @@ function GF.Draw()
         local e = shown[GF.offset + i]
         r._e = e or false
         if e then
-            r.name:SetText(e.name or "Name nicht bekannt")
+            r.name:SetText((e.name or "Name nicht bekannt") .. (e.n > 1 and (" +" .. (e.n - 1)) or ""))
             r.name:SetTextColor(ClassRGB(e.lead and e.lead.class))
             local lvl = e.lead and e.lead.level
-            r.right:SetText((lvl and ("Stufe " .. lvl) or "Stufe ?") .. (e.solo and "" or ("  ·  " .. e.n)))
+            r.right:SetText(lvl and ("Stufe " .. lvl) or "Stufe ?")
             r.sub:SetText(GF.RoleText(e) .. (e.acts[1] and ("  ·  " .. e.acts[1] .. (#e.acts > 1 and (" +" .. (#e.acts - 1)) or "")) or ""))
             r:Show()
         else

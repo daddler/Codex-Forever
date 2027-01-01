@@ -98,6 +98,16 @@ function Rect(o)
     if o == UIParent then return 0, 0, o._w, o._h end
     if o._rgen == gen and o._r then return o._r[1], o._r[2], o._r[3], o._r[4] end
     if busy[o] then return 0, 0, 1, 1 end
+    -- Fuellung eines waagerechten Balkens: so breit wie ihr Stand - an ihrer
+    -- Kante haengen Markierungen (Heilung, Restschaden der DoTs).
+    local host = rawget(o, "_barOf")
+    if host and host._orient ~= "VERTICAL" then
+        local l, b, w, h = Rect(host)
+        if not l then return nil end
+        local lo, hi = host._min or 0, host._max or 1
+        local v = hi > lo and math.max(0, math.min(1, ((host._value or 0) - lo) / (hi - lo))) or 0
+        return host._reverse and l + w * (1 - v) or l, b, w * v, h
+    end
     busy[o] = true
     local xs, ys = {}, {}
     if #o._points == 0 and o._isRegion and o._all == nil then
@@ -253,6 +263,7 @@ function M:GetStatusBarTexture()
     t = newTexture(self)
     t._mask = true
     t:SetAllPoints(self)
+    t._barOf = self
     local vc, gr = t.SetVertexColor, t.SetGradient
     t.SetVertexColor = function(o, r, g, b, a) vc(o, r, g, b, a) self._barc, self._bargrad = { r, g, b, a or 1 }, nil end
     t.SetGradient = function(o, dir, x, y) gr(o, dir, x, y) self._bargrad = o._grad end
@@ -262,6 +273,7 @@ function M:GetStatusBarTexture()
 end
 -- Senkrechte Balken: die Fuellung liegt wirklich so hoch wie der Stand - an
 -- ihrer Kante haengen Felder (ui/trackfit.lua).
+function M:SetReverseFill(v) self._reverse = v and true or false end
 function M:SetOrientation(v) self._orient = v if rawget(self, "_fillTex") then self:SetValue(self._value or 0) end end
 local setValue = M.SetValue
 function M:SetValue(v)
@@ -374,7 +386,7 @@ for _, o in ipairs(all) do
             elseif bar then
                 local lo, hi = o._min or 0, o._max or 1
                 local v = hi > lo and math.max(0, math.min(1, ((o._value or 0) - lo) / (hi - lo))) or 0
-                row[4] = { l, b, w * v, h }
+                row[4] = { rawget(o, "_reverse") and l + w * (1 - v) or l, b, w * v, h }
                 put("tex", tostring(o._bar)) put("vc", o._barc or { 1, 1, 1, 1 }) put("grad", rawget(o, "_bargrad"))
                 if v > 0 then rows[#rows + 1] = row end
             elseif o._color or o._tex or o._grad then
